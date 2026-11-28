@@ -95,7 +95,8 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
 | `ide_open_document` | `openDocument` | Opens a file and moves the caret to an optional line. |
 | `ide_open_solution` | (MCP only) | Launches Visual Studio's devenv with the `.sln`. Does not use the bridge. Elevated under the same rule as `IdeLaunchInstance`. |
 | `bookmark_list`, `bookmark_get`, `bookmark_set`, `bookmark_remove` | `bookmarkList`, `bookmarkGet`, `bookmarkSet`, `bookmarkRemove` | Visual Studio bookmarks. VS Code returns not-supported. See Limits. |
-| `model_server_status`, `model_server_capacity` | (MCP only) | Reads the SimpleModelServer router over HTTP: status, models, and capacity. Does not use the bridge. See `docs/Host-MCP/model-server-contract.md`. |
+| `model_server_status`, `model_server_capacity` | (MCP only) | Reads the SimpleModelServer router over HTTP: status, models, and capacity. Does not use the bridge, and runs on every toolset path. See `docs/Host-MCP/model-server-contract.md`. |
+| `container`, `wsl` | (MCP only) | Run only on the `Standalone` toolset path. On a `VisualStudio` or `VsCode` path they refuse and name the path. See `docs/Host-MCP/toolset-path-contract.md`. |
 | `model_generate`, `model_chat` | (MCP only) | Non-streaming generate (`/api/generate`) and chat (`/v1/chat/completions`) on the SimpleModelServer router. Replies capped at 20,000 characters. Does not use the bridge. See `docs/Host-MCP/model-generate-contract.md`. |
 | `model_route` | (MCP only) | Picks the model name for a model type (any name the caller's route table defines) from that table. Returns the name only; does not call the router. |
 | `clean_and_chat` | (MCP only) | Cleans the prompt, sends the 20 most recent history entries and the prompt in one chat call. Refuses prompts over 20,000 characters. Does not use the bridge. |
