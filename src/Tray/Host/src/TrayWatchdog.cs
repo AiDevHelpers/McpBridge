@@ -36,12 +36,15 @@ public sealed class TrayWatchdogCore
     private readonly Func<bool> _isHeld;
     private readonly Dictionary<uint, Slot> _slots = [];
 
-    public TrayWatchdogCore(Func<IReadOnlyList<SessionEntry>> sessions, ITrayProbe probe, ITrayLauncher launcher, Func<bool> isHeld)
+    private readonly ITrayQuitGate _quits;
+
+    public TrayWatchdogCore(Func<IReadOnlyList<SessionEntry>> sessions, ITrayProbe probe, ITrayLauncher launcher, Func<bool> isHeld, ITrayQuitGate? quits = null)
     {
         _sessions = sessions;
         _probe = probe;
         _launcher = launcher;
         _isHeld = isHeld;
+        _quits = quits ?? NoQuits.Instance;
     }
 
     /// <summary>One pass over the logged-on sessions at <paramref name="now"/>.</summary>
@@ -53,6 +56,8 @@ public sealed class TrayWatchdogCore
             _slots.Remove(gone);
         }
 
+        _quits.ForgetSessionsNotIn(logged);
+
         foreach (var session in logged)
         {
             var slot = SlotFor(session);
@@ -63,7 +68,7 @@ public sealed class TrayWatchdogCore
                 Schedule(slot, now);
             }
 
-            if (slot.GaveUp || slot.Handle is not null || _probe.IsRunning(session) || _isHeld() || now < slot.NextAt)
+            if (slot.GaveUp || slot.Handle is not null || _probe.IsRunning(session) || _isHeld() || _quits.IsQuit(session) || now < slot.NextAt)
             {
                 continue;
             }
@@ -113,6 +118,34 @@ public sealed class TrayWatchdogCore
         public int Failures { get; set; }
         public bool GaveUp { get; set; }
     }
+}
+
+/// <summary>Whether a user quit the tray in a session. The watchdog does not relaunch it there.</summary>
+public interface ITrayQuitGate
+{
+    bool IsQuit(uint session);
+
+    void ForgetSessionsNotIn(IEnumerable<uint> loggedOn);
+}
+
+/// <summary>No quits recorded; the default when the quit store is not wired.</summary>
+internal sealed class NoQuits : ITrayQuitGate
+{
+    public static readonly NoQuits Instance = new();
+
+    public bool IsQuit(uint session) => false;
+
+    public void ForgetSessionsNotIn(IEnumerable<uint> loggedOn)
+    {
+    }
+}
+
+/// <summary>Reads quits from the store, resolving the session's user SID.</summary>
+public sealed class StoreQuitGate(TrayQuitStore store) : ITrayQuitGate
+{
+    public bool IsQuit(uint session) => UserSession.GetUserSid(session) is { } sid && store.IsQuit(sid.Value, session);
+
+    public void ForgetSessionsNotIn(IEnumerable<uint> loggedOn) => store.ForgetSessionsNotIn(loggedOn);
 }
 
 /// <summary>Runs <see cref="TrayWatchdogCore"/> every 10 seconds for the life of the service.</summary>

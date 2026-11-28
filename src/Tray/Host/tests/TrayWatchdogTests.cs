@@ -131,6 +131,41 @@ public sealed class TrayWatchdogTests
         Assert.Equal(TrayBackoff.MaxFailures, launcher.Starts.Count);
     }
 
+    private sealed class Quits(params uint[] quit) : ITrayQuitGate
+    {
+        public HashSet<uint> Quit { get; } = [.. quit];
+        public List<IEnumerable<uint>> Forgets { get; } = [];
+
+        public bool IsQuit(uint session) => Quit.Contains(session);
+
+        public void ForgetSessionsNotIn(IEnumerable<uint> loggedOn)
+        {
+            Forgets.Add(loggedOn.ToList());
+        }
+    }
+
+    [Fact]
+    public void NoLaunchWhileTheUserQuitTheTrayInThatSession()
+    {
+        var launcher = new Launcher();
+        var core = new TrayWatchdogCore(() => [User1], new Probe(), launcher, () => false, new Quits(1));
+
+        core.Tick(T0);
+
+        Assert.Empty(launcher.Starts);
+    }
+
+    [Fact]
+    public void QuitsAreForgottenForSessionsNoLongerLoggedOn()
+    {
+        var gate = new Quits();
+        var core = new TrayWatchdogCore(() => [User1], new Probe(), new Launcher(), () => false, gate);
+
+        core.Tick(T0);
+
+        Assert.Equal([1u], Assert.Single(gate.Forgets));
+    }
+
     [Fact]
     public void SessionThatGoesAwayIsForgotten()
     {
