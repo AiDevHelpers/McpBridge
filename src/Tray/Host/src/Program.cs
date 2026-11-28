@@ -44,6 +44,14 @@ builder.Services.AddHostedService(sp => new StartupUpdateService(
     UpdatesFolderAcl.Apply,
     sp.GetRequiredService<ILogger<StartupUpdateService>>()));
 builder.Services.AddHostedService<McpSupervisor>();
+
+// The tray watchdog: keeps one tray running in each logged-on session. The tray exe sits beside the Host (Tray:Exe is unit 10).
+var trayExe = Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.Tray.exe");
+builder.Services.AddSingleton<ITrayProbe>(new ProcessTrayProbe(trayExe));
+builder.Services.AddSingleton<ITrayLauncher>(sp => new TrayLauncher(sp.GetRequiredService<ISessionLauncher>(), trayExe));
+builder.Services.AddSingleton(sp => new TrayWatchdogCore(
+    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(), () => false));
+builder.Services.AddHostedService<TrayWatchdog>();
 builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<IGitHubReleaseSource>(),
     sp.GetRequiredService<IUpdateDownloader>(),
