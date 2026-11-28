@@ -8,8 +8,6 @@ public sealed class ToolsetRoutingTests
     [Theory]
     [InlineData("container")]
     [InlineData("wsl")]
-    [InlineData("model_server_status")]
-    [InlineData("model_server_capacity")]
     public void StandaloneOnlyToolsAreRefusedOnTheIdePaths(string tool)
     {
         Assert.NotNull(ToolsetRouting.RefusalFor(tool, ToolsetPaths.VisualStudio));
@@ -19,9 +17,18 @@ public sealed class ToolsetRoutingTests
     [Theory]
     [InlineData("container")]
     [InlineData("wsl")]
-    [InlineData("model_server_status")]
     public void StandaloneOnlyToolsRunOnTheStandalonePath(string tool)
     {
+        Assert.Null(ToolsetRouting.RefusalFor(tool, ToolsetPaths.Standalone));
+    }
+
+    [Theory]
+    [InlineData("model_server_status")]
+    [InlineData("model_server_capacity")]
+    public void ModelServerStatusRunsOnEveryPath(string tool)
+    {
+        Assert.Null(ToolsetRouting.RefusalFor(tool, ToolsetPaths.VisualStudio));
+        Assert.Null(ToolsetRouting.RefusalFor(tool, ToolsetPaths.VsCode));
         Assert.Null(ToolsetRouting.RefusalFor(tool, ToolsetPaths.Standalone));
     }
 

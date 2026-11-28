@@ -1,3 +1,5 @@
+using AiDevHelpers.Bridge;
+
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>
@@ -42,19 +44,25 @@ public static class ToolsetRepoDiscovery
         ToolsetSessionLock locks, string? sessionId, IdeToolsOptions options, string? explicitRoot, string currentDirectory)
     {
         var existing = locks.Find(sessionId);
-        if (existing is not null)
+        var repoRoot = RepoRootFor(explicitRoot, currentDirectory);
+
+        // Only a call that names a repo (root or solutionPath) changes the lock. A call that falls back to the current directory keeps the lock it has.
+        if (repoRoot is null || (existing is not null && explicitRoot is null))
         {
             return existing;
         }
 
-        var repoRoot = RepoRootFor(explicitRoot, currentDirectory);
-        if (repoRoot is null)
+        if (existing is not null && existing.RepoRoot == repoRoot)
         {
-            return null;
+            return existing;
         }
 
         // RepoSettings.Resolve takes a solution path and looks for the repo above its folder, so a probe file inside the repo root stands in.
+        // A preferredIde in the repo's .claude/aidevhelpers.json wins over toolsetPath, as decided.
         var probe = Path.Combine(repoRoot, "probe.sln");
-        return locks.Lock(sessionId, repoRoot, () => RepoSettings.Resolve(options, probe).Options.ToolsetPath);
+        return locks.Lock(sessionId, repoRoot, () =>
+            RepoConfig.PreferredIde(probe) is { } ide && ToolsetPaths.IsKnown(ide)
+                ? ide
+                : RepoSettings.Resolve(options, probe).Options.ToolsetPath);
     }
 }

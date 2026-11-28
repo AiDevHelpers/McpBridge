@@ -12,8 +12,6 @@ public static class ToolsetRouting
     {
         "container",
         "wsl",
-        "model_server_status",
-        "model_server_capacity",
     };
 
     /// <summary>The refusal text for a tool that cannot run on <paramref name="path"/>, or null when the call may proceed.</summary>

@@ -22,11 +22,21 @@ public sealed class ToolsetSessionLock
         _locks.TryGetValue(Key(sessionId), out var locked) ? locked : null;
 
     /// <summary>
-    /// Locks the session to <paramref name="repoRoot"/>. The first call runs <paramref name="resolve"/> for the path and keeps both;
-    /// later calls return the existing lock without running it again.
+    /// Locks the session to <paramref name="repoRoot"/>. A call for the repo already locked returns the existing lock without running
+    /// <paramref name="resolve"/>. A call that names a different repo re-locks the session and resolves the path again.
     /// </summary>
-    public ToolsetLock Lock(string? sessionId, string repoRoot, Func<string> resolve) =>
-        _locks.GetOrAdd(Key(sessionId), _ => new ToolsetLock(repoRoot, ToolsetPaths.Normalize(resolve())));
+    public ToolsetLock Lock(string? sessionId, string repoRoot, Func<string> resolve)
+    {
+        var key = Key(sessionId);
+        if (_locks.TryGetValue(key, out var current) && current.RepoRoot == repoRoot)
+        {
+            return current;
+        }
+
+        var fresh = new ToolsetLock(repoRoot, ToolsetPaths.Normalize(resolve()));
+        _locks[key] = fresh;
+        return fresh;
+    }
 
     private static string Key(string? sessionId) => string.IsNullOrEmpty(sessionId) ? ProcessKey : sessionId;
 }

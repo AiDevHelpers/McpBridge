@@ -20,15 +20,29 @@ public sealed class ToolsetSessionLockTests
     }
 
     [Fact]
-    public void SameSessionKeepsItsFirstLock()
+    public void SameRepoKeepsItsLockWithoutResolvingAgain()
+    {
+        var locks = new ToolsetSessionLock();
+        var resolves = 0;
+
+        locks.Lock("chat-a", Repo, () => { resolves++; return ToolsetPaths.VsCode; });
+        var later = locks.Lock("chat-a", Repo, () => { resolves++; return ToolsetPaths.Standalone; });
+
+        Assert.Equal(ToolsetPaths.VsCode, later.Path);
+        Assert.Equal(1, resolves);
+    }
+
+    [Fact]
+    public void ANamedDifferentRepoRelocksTheSession()
     {
         var locks = new ToolsetSessionLock();
 
         locks.Lock("chat-a", Repo, () => ToolsetPaths.VsCode);
-        var later = locks.Lock("chat-a", @"C:\repos\other", () => ToolsetPaths.Standalone);
+        var moved = locks.Lock("chat-a", @"C:\repos\other", () => ToolsetPaths.Standalone);
 
-        Assert.Equal(Repo, later.RepoRoot);
-        Assert.Equal(ToolsetPaths.VsCode, later.Path);
+        Assert.Equal(@"C:\repos\other", moved.RepoRoot);
+        Assert.Equal(ToolsetPaths.Standalone, moved.Path);
+        Assert.Equal(moved, locks.Find("chat-a"));
     }
 
     [Fact]
@@ -71,8 +85,9 @@ public sealed class ToolsetSessionLockTests
         var fromNull = locks.Lock(null, Repo, () => ToolsetPaths.VisualStudio);
         var fromEmpty = locks.Lock(string.Empty, @"C:\repos\other", () => ToolsetPaths.Standalone);
 
-        Assert.Equal(ToolsetPaths.VisualStudio, fromEmpty.Path);
-        Assert.Same(fromNull, locks.Find(null));
+        Assert.Equal(ToolsetPaths.Standalone, fromEmpty.Path);
+        Assert.Equal(fromEmpty, locks.Find(null));
+        Assert.NotSame(fromNull, fromEmpty);
     }
 
     [Fact]
