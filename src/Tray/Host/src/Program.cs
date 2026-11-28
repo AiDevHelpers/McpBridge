@@ -13,7 +13,10 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(options => options.ServiceName = "AiDevHelpers");
 builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
-builder.Services.AddSingleton<IMcpProcessControl, McpProcessControl>();
+// The update holds MCP.Http and the tray (unit 9); the watchdog stands down while the tray is held.
+builder.Services.AddSingleton<TrayHold>();
+builder.Services.AddSingleton<IMcpProcessControl>(sp => new UpdateHold(
+    new McpProcessControl(sp.GetRequiredService<McpHold>()), sp.GetRequiredService<TrayHold>()));
 
 // Updates (unit 10b). The install folder holds program files only; the updates folder is in ProgramData and admin-writable (UpdatesFolderAcl).
 // Packages are accepted only with a valid signature from the release key (ReleaseSigningKeys).
@@ -54,7 +57,8 @@ var trayQuitDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFold
 builder.Services.AddSingleton(new TrayQuitStore(trayQuitDir));
 var trayHeartbeatDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "tray");
 builder.Services.AddSingleton(sp => new TrayWatchdogCore(
-    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(), () => false,
+    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(),
+    () => sp.GetRequiredService<TrayHold>().IsHeld,
     new StoreQuitGate(sp.GetRequiredService<TrayQuitStore>()),
     new FileTrayHeartbeat(trayHeartbeatDir),
     (ITrayKiller)sp.GetRequiredService<ITrayProbe>()));
