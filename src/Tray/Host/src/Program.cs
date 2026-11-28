@@ -75,6 +75,25 @@ public static class RestartBackoff
         TimeSpan.FromSeconds(16), TimeSpan.FromSeconds(32), TimeSpan.FromSeconds(60),
     ];
 
+    /// <summary>
+    /// The wait for a delay table and a give-up count. Zero failures is an immediate start; reaching
+    /// <paramref name="maxFailures"/> gives up. The last delay repeats.
+    /// </summary>
+    public static TimeSpan? Next(int consecutiveFailures, IReadOnlyList<TimeSpan> delays, int maxFailures)
+    {
+        if (consecutiveFailures <= 0)
+        {
+            return TimeSpan.Zero;
+        }
+
+        if (consecutiveFailures >= maxFailures)
+        {
+            return null;
+        }
+
+        return delays[Math.Min(consecutiveFailures - 1, delays.Count - 1)];
+    }
+
     /// <summary>The wait before the next start, or null to stop trying (a crash loop).</summary>
     public static TimeSpan? Next(int consecutiveFailures)
     {
