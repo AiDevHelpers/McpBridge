@@ -70,7 +70,10 @@ public sealed class ProjectTests
 
         var snapshot = await HealthPoller.ReadOnceAsync(new Unreachable(), Health, () => status, CancellationToken.None);
 
-        Assert.Equal(TrayConnection.PortConflict, snapshot.State);
+        // The message carries the inputs, so a CI-only failure shows what the poller saw.
+        Assert.True(
+            snapshot.State == TrayConnection.PortConflict,
+            $"expected PortConflict; got {snapshot.State}, detail '{snapshot.Detail}', status '{status}'");
         Assert.Contains("address already in use", snapshot.Detail, StringComparison.Ordinal);
     }
 }
