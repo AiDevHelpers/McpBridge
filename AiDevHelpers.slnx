@@ -145,6 +145,10 @@
     <Project Path="src/Tray/Host/src/AiDevHelpers.Host.csproj" />
     <Project Path="src/Tray/Host/tests/AiDevHelpers.Host.Tests.csproj" />
   </Folder>
+  <Folder Name="/Tray/Contracts/">
+    <Project Path="src/Tray/Contracts/AiDevHelpers.Tray.Contracts.csproj" />
+    <Project Path="src/Tray/Contracts/tests/AiDevHelpers.Tray.Contracts.Tests.csproj" />
+  </Folder>
   <Folder Name="/Tray/Tray/">
     <Project Path="src/Tray/Tray/src/AiDevHelpers.Tray.csproj" />
     <Project Path="src/Tray/Tray/tests/AiDevHelpers.Tray.Tests.csproj" />

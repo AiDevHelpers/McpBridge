@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using AiDevHelpers.Tray;
+using AiDevHelpers.Tray.Contracts;
 
 namespace AiDevHelpers.Tray;
 
@@ -27,7 +28,7 @@ public static class TrayEntry
                 "AiDevHelpers",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
-            return 1;
+            return TrayExitCodes.CrashGuardTripped;
         }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
