@@ -127,6 +127,24 @@ public sealed class WorktreeTests : IDisposable
     }
 
     [Fact]
+    public void CommitIsRefusedWhenTheBranchIsUnknown()
+    {
+        var rules = new EffectiveRules(RepoRules.Empty with { ProtectedBranches = ["main"] }, null);
+
+        var refusal = RuleGuard.Check(rules, "commit", null, null);
+
+        Assert.NotNull(refusal);
+    }
+
+    [Fact]
+    public void CommitOnAKnownUnprotectedBranchIsAllowed()
+    {
+        var rules = new EffectiveRules(RepoRules.Empty with { ProtectedBranches = ["main"] }, null);
+
+        Assert.Null(RuleGuard.Check(rules, "commit", null, "feat/x"));
+    }
+
+    [Fact]
     public async Task ForceDeleteStaysOnGitAndNeverReachesVsCode()
     {
         var router = new Router();

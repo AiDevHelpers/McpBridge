@@ -110,6 +110,24 @@ public sealed class HeadGuardTests
         Assert.True(result.Ok);
     }
 
+    [Theory]
+    [InlineData("push", 10)]
+    [InlineData("pull", 10)]
+    [InlineData("commit", 10)]
+    [InlineData("merge", 10)]
+    [InlineData("rev-parse", 2)]
+    [InlineData("status", 2)]
+    public void TimeoutDependsOnTheCommand(string command, int minutes)
+    {
+        Assert.Equal(TimeSpan.FromMinutes(minutes), ProcessGitRunner.TimeoutFor([command, "x"]));
+    }
+
+    [Fact]
+    public void TimeoutWithNoArgumentsIsTheShortOne()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(2), ProcessGitRunner.TimeoutFor([]));
+    }
+
     [Fact]
     public async Task UnbornHeadThatBecomesBornIsRefused()
     {

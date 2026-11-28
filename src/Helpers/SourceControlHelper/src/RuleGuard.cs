@@ -36,7 +36,10 @@ public static class RuleGuard
     {
         switch (action)
         {
-            case "commit" when currentBranch is not null && rules.IsProtected(currentBranch):
+            // An unknown branch (detached HEAD, unborn) is refused, not waved through, as for merge.
+            case "commit" when currentBranch is null:
+                return new RuleRefusal(action, string.Empty, Strings.Get("RuleCommitUnknownBranch"));
+            case "commit" when rules.IsProtected(currentBranch):
                 return new RuleRefusal(action, currentBranch, Strings.Format("RuleCommitOnProtected", currentBranch));
             // The merge target is the checked-out branch. An unknown branch is refused, not waved through.
             case "merge" when currentBranch is null:

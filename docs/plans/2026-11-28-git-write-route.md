@@ -22,7 +22,7 @@ Close the gaps in the two-step git write route (`git_plan` then `git_confirm`) s
 2. Guard is HEAD **and** branch name, recorded at plan time for HEAD-sensitive actions only: commit, push, pull, merge, delete_branch. Stage and stash skip it, so the existing VS Code route tests keep their exact call counts.
 3. Only step 1 of a sequence can be checked against plan time. Later steps cannot be known at plan time, and re-reading HEAD after each step checks nothing. So a sequence is checked once, before step 1, against `HeadAtPlan`. Document this.
 4. Plan-time capture with no repo or an unborn HEAD gives `null` ("unknown"). `null` is compared as a value. Catch `InvalidOperationException` at the tool layer as well as `ArgumentException`.
-5. Timeouts are not a flat 60 s (a flat limit breaks pull, push with hooks, and commit with hooks). Built in Unit 1: the existing 10-minute ceiling stays, plus a 5-minute no-output timeout for the silent-hang case, and `GIT_TERMINAL_PROMPT=0` so git never waits for a credential prompt. Per-action ceilings are not built: the ceiling already covers the long actions, so they were dropped as not needed.
+5. Timeouts are not a flat 60 s (a flat limit breaks pull, push with hooks, and commit with hooks). Built in Unit 1: the existing 10-minute ceiling stays, plus a 5-minute no-output timeout for the silent-hang case, and `GIT_TERMINAL_PROMPT=0` so git never waits for a credential prompt. Follow-up (item 4): the ceiling now depends on the command. push, pull, fetch, clone, commit and merge get 10 minutes (they reach a remote or run hooks); everything else gets 2 minutes. `ProcessGitRunner.TimeoutFor` picks it, so the runner interface is unchanged.
 6. Non-interactive argv everywhere: `merge --no-ff --no-edit <from>`.
 7. Rules: `WriteActions` must include the new actions, because `CheckRulesAsync` is gated on it. `RuleGuard.Check` gets a merge case and the target is the current branch. Merge into a protected current branch is refused. Null current branch (detached HEAD, unreadable): refuse merge and commit, and say so in the tool text. Do not fail open.
 8. `delete_branch` force, and the VS Code route: a force delete returns null from `VsCodeRoute` and stays on git.exe, because the route would otherwise run non-force `-d`. Covered by a test.
@@ -52,7 +52,7 @@ Done when: `push origin HEAD:wip` is a plan, not a raw command (dogfood row 46).
 
 ### Unit 3: merge — DONE
 
-Status: `MergeTests.cs` (9 cases; 6 red before the change, 3 passed because the old code refused unknown actions). Green: SourceControlHelper 71/71, MCP Core 454/454. Deviations: the source ref uses the existing `branch` parameter (no new `from` parameter); merge is HEAD-sensitive; merge into an unknown branch (detached or unborn) is refused. Commit's null-branch behaviour is unchanged, and the plan's "refuse commit on null" is not done. A real-git conflict and abort run is not done yet.
+Status: `MergeTests.cs` (9 cases; 6 red before the change, 3 passed because the old code refused unknown actions). Green: SourceControlHelper 71/71, MCP Core 454/454. Deviations: the source ref uses the existing `branch` parameter (no new `from` parameter); merge is HEAD-sensitive; merge into an unknown branch (detached or unborn) is refused. Commit on an unknown branch is refused too (added in item 4, with `RuleEnforcementTests` updated: it used to assert the old fail-open behaviour). A real-git conflict and abort run is not done yet.
 
 Original text:
 

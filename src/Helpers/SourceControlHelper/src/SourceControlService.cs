@@ -517,6 +517,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 /// <summary>Runs git.exe with an argument list (no shell), capturing stdout and stderr through the shared Common runner.</summary>
 public sealed class ProcessGitRunner : IGitRunner
 {
+    // Commands that talk to a remote or run hooks get a longer ceiling; reads and local index changes get a short one.
+    private static readonly HashSet<string> LongCommands = ["push", "pull", "fetch", "clone", "commit", "merge"];
+
+    public static TimeSpan TimeoutFor(IReadOnlyList<string> arguments) =>
+        arguments.Count > 0 && LongCommands.Contains(arguments[0]) ? TimeSpan.FromMinutes(10) : TimeSpan.FromMinutes(2);
+
     public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
     {
         var result = await CommandRunner.RunAsync(
@@ -528,6 +534,7 @@ public sealed class ProcessGitRunner : IGitRunner
                 // Never wait on a credential prompt, and stop a call that goes silent (no tty to answer it).
                 Environment = new Dictionary<string, string?> { ["GIT_TERMINAL_PROMPT"] = "0" },
                 NoOutputTimeout = TimeSpan.FromMinutes(5),
+                Timeout = TimeoutFor(arguments),
             }, ct);
         if (!result.Launched)
         {
