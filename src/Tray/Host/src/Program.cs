@@ -52,9 +52,12 @@ builder.Services.AddSingleton<ITrayLauncher>(sp => new TrayLauncher(sp.GetRequir
 // Quit records: the service writes them (SYSTEM-only folder); the tray reaches them over the pipe.
 var trayQuitDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "tray-quit");
 builder.Services.AddSingleton(new TrayQuitStore(trayQuitDir));
+var trayHeartbeatDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "tray");
 builder.Services.AddSingleton(sp => new TrayWatchdogCore(
     () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(), () => false,
-    new StoreQuitGate(sp.GetRequiredService<TrayQuitStore>())));
+    new StoreQuitGate(sp.GetRequiredService<TrayQuitStore>()),
+    new FileTrayHeartbeat(trayHeartbeatDir),
+    (ITrayKiller)sp.GetRequiredService<ITrayProbe>()));
 builder.Services.AddHostedService<TrayWatchdog>();
 builder.Services.AddHostedService<TrayPipeServer>();
 builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
