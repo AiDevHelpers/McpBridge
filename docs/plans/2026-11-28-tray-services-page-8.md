@@ -66,4 +66,5 @@ The page shows the AiDevHelpers service state and the extension install state, a
 - Plan written 2026-11-28. Review: done, findings folded in.
 - Unit 8.1: done. Red: `ServiceActionRulesTests` failed to compile. Green: Tray 69/69.
 - Unit 8.2: done. Red was not recorded separately: the tests and `RunAtLogin.cs` were written in one batch. Green: RunAtLoginTests 5/5; Tray 74/74.
-- Units 8.3 to 8.6: next is the install-script ACL change and its pin, then the remaining units.
+- Unit 8.3 (part): `service-install.ps1` grants the installing user's SID start, stop, config and query rights via `sc sdset`, and is re-pinned. Not verified: the grant needs an elevated install on a real machine (user's UAC). The SDDL splice was checked only on a service with no SACL; the `S:(` branch is untested.
+- Units 8.3 (rest), 8.4 to 8.6: not started. Next: ServiceController calls in the tray for start, stop, restart and startup type, then extension install, then the Services page.
