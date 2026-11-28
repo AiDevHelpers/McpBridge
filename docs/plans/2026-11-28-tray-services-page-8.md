@@ -65,4 +65,5 @@ The page shows the AiDevHelpers service state and the extension install state, a
 ## Status
 - Plan written 2026-11-28. Review: done, findings folded in.
 - Unit 8.1: done. Red: `ServiceActionRulesTests` failed to compile. Green: Tray 69/69.
-- Units 8.2 to 8.6: not started. Next: 8.2 (run-at-login, red first), then the install-script ACL change and its pin.
+- Unit 8.2: done. Red was not recorded separately: the tests and `RunAtLogin.cs` were written in one batch. Green: RunAtLoginTests 5/5; Tray 74/74.
+- Units 8.3 to 8.6: next is the install-script ACL change and its pin, then the remaining units.
