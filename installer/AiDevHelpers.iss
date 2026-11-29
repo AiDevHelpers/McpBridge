@@ -36,4 +36,4 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 
 [Registry]
 ; The watchdog is the only logon starter. Older builds wrote a Run entry; remove it for the installing user.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue uninsdeletevalue

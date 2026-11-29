@@ -37,8 +37,8 @@ public sealed class ExtensionInstallTests
         var code = ExtensionInstall.Plan(ExtensionTarget.VsCode, new FakeProcesses(), Scripts);
 
         Assert.True(vs.Allowed);
-        Assert.Equal(@"C:\pkg\scripts\update-vs-extension.ps1", vs.Script);
+        Assert.Equal(@"C:\pkg\scripts\install-vs-extension.ps1", vs.Script);
         Assert.True(code.Allowed);
-        Assert.Equal(@"C:\pkg\scripts\update-vscode-extension.ps1", code.Script);
+        Assert.Equal(@"C:\pkg\scripts\install-vscode-extension.ps1", code.Script);
     }
 }

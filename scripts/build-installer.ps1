@@ -13,6 +13,18 @@ foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-unin
     Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
 }
 
+# The extension install scripts run as the signed-in user from the tray's Services page, with prebuilt VSIX files beside them. They are not
+# elevated, so they have no pin. The VS Code package step builds, lints and tests the extension; -NoPackageInstall stops before installing it.
+foreach ($name in 'install-vs-extension.ps1', 'install-vscode-extension.ps1') {
+    Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
+}
+& (Join-Path $PSScriptRoot 'build-vs-extension-vsix.ps1')
+& (Join-Path $PSScriptRoot 'update-vscode-extension.ps1') -NoPackageInstall
+$extensions = Join-Path $pkg 'extensions'
+New-Item -ItemType Directory -Path $extensions -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix') -Destination $extensions -Force
+Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\aidevhelpers-vscode.vsix') -Destination $extensions -Force
+
 # elev reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
 Copy-Item -LiteralPath (Join-Path $repo 'installer\package.elevated.json') -Destination (Join-Path $pkg '.elevated.json') -Force
 

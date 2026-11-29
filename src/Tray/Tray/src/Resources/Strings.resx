@@ -68,5 +68,23 @@
   <data name="ServiceUninstall"><value>Uninstall service</value></data>
   <data name="RunAtLoginLabel"><value>Open the tray when I sign in</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>
+  <data name="ActionNotAllowed"><value>{0} is not allowed while the service is {1}.</value></data>
+  <data name="ActionDone"><value>{0} done.</value></data>
+  <data name="ActionFailed"><value>{0} failed: {1}</value></data>
+  <data name="ActionExit"><value>exit {0}: {1}</value></data>
+  <data name="ActionLastOk"><value>{0} finished: {1}</value></data>
+  <data name="ActionLastFailed"><value>{0} did not finish: {1}</value></data>
+  <data name="ElevNotFound"><value>elev.exe not found next to the tray ({0}).</value></data>
+  <data name="ElevNotStarted"><value>elev.exe did not start.</value></data>
+  <data name="ElevTimeout"><value>elev.exe did not finish within the time limit.</value></data>
+  <data name="ScNotStarted"><value>sc.exe did not start.</value></data>
+  <data name="ScConfigFailed"><value>sc.exe config failed with {0}.</value></data>
+  <data name="ExtensionVsRunning"><value>Visual Studio is running. Close it, then install the extension.</value></data>
+  <data name="ExtensionVsInstalling"><value>Installing the Visual Studio extension.</value></data>
+  <data name="ExtensionCodeInstalling"><value>Installing the VS Code extension. Reload its window afterwards.</value></data>
+  <data name="PwshNotStarted"><value>PowerShell 7 (pwsh.exe) did not start.</value></data>
+  <data name="ScriptTimeout"><value>The script did not finish within the time limit.</value></data>
+  <data name="ExtensionVsButton"><value>Install Visual Studio extension</value></data>
+  <data name="ExtensionCodeButton"><value>Install VS Code extension</value></data>
 </root>
 

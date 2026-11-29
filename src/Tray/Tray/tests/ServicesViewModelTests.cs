@@ -69,6 +69,93 @@ public sealed class ServicesViewModelTests
     }
 
     [Fact]
+    public async Task UninstallRemovesTheRunValueFirst()
+    {
+        var key = new FakeRunKey();
+        key.Set("\"" + TrayPath + "\"");
+        var gate = new TaskCompletionSource<ElevatedResult>();
+        var vm = Build(ServiceState.Running, new BlockingRunner(gate), key);
+
+        var pending = vm.RunAsync(ServiceAction.Uninstall);
+
+        Assert.Null(key.Value);
+        gate.SetResult(new ElevatedResult(0, "uninstalled"));
+        await pending;
+    }
+
+    private sealed class FakeProcesses(params string[] names) : IProcessList
+    {
+        public IReadOnlyList<string> RunningNames() => names;
+    }
+
+    private sealed class RecordingScripts(int exitCode, string message) : IScriptRunner
+    {
+        public List<string> Ran { get; } = [];
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, CancellationToken ct)
+        {
+            Ran.Add(scriptPath);
+            return Task.FromResult(new ElevatedResult(exitCode, message));
+        }
+    }
+
+    private static ServicesViewModel BuildWithScripts(IProcessList processes, IScriptRunner scripts) =>
+        new(
+            () => ServiceState.Running,
+            new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1"),
+            new RunAtLogin(new FakeRunKey(), TrayPath),
+            @"C:\pkg",
+            processes,
+            scripts,
+            @"C:\pkg");
+
+    [Fact]
+    public async Task ExtensionInstallRunsThePackagedScriptAndShowsItsOutput()
+    {
+        var scripts = new RecordingScripts(0, "Installed the bridge.");
+        var vm = BuildWithScripts(new FakeProcesses(), scripts);
+
+        await vm.InstallExtensionAsync(ExtensionTarget.VsCode);
+
+        Assert.Equal([@"C:\pkg\install-vscode-extension.ps1"], scripts.Ran);
+        Assert.Equal("Installed the bridge.", vm.StatusLine);
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task ExtensionInstallIsRefusedWhileVisualStudioRuns()
+    {
+        var scripts = new RecordingScripts(0, "x");
+        var vm = BuildWithScripts(new FakeProcesses("devenv"), scripts);
+
+        await vm.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+
+        Assert.Empty(scripts.Ran);
+        Assert.Contains("Visual Studio is running", vm.StatusLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExtensionInstallFailureShowsTheExitCode()
+    {
+        var vm = BuildWithScripts(new FakeProcesses(), new RecordingScripts(1, "code is not on PATH"));
+
+        await vm.InstallExtensionAsync(ExtensionTarget.VsCode);
+
+        Assert.Contains("exit 1", vm.StatusLine, StringComparison.Ordinal);
+        Assert.Contains("code is not on PATH", vm.StatusLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEarlierResultIsShownInTheStatusLine()
+    {
+        var vm = Build(ServiceState.Running, new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), new FakeRunKey());
+
+        vm.ShowEarlierResult("Install service finished: ok");
+
+        Assert.Equal("Install service finished: ok", vm.StatusLine);
+    }
+
+    [Fact]
     public void RunAtLoginToggleUpdatesRegistry()
     {
         var key = new FakeRunKey();

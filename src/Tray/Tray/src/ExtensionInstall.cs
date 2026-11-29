@@ -32,9 +32,9 @@ public static class ExtensionInstall
     public static ExtensionPlan Plan(ExtensionTarget target, IProcessList processes, string scriptsFolder) => target switch
     {
         ExtensionTarget.VisualStudio when processes.RunningNames().Contains("devenv", StringComparer.OrdinalIgnoreCase) =>
-            new ExtensionPlan(false, "Visual Studio is running. Close it, then install the extension.", null),
+            new ExtensionPlan(false, Strings.Get("ExtensionVsRunning"), null),
         ExtensionTarget.VisualStudio =>
-            new ExtensionPlan(true, "Installing the Visual Studio extension.", Path.Combine(scriptsFolder, "update-vs-extension.ps1")),
-        _ => new ExtensionPlan(true, "Installing the VS Code extension. Reload its window afterwards.", Path.Combine(scriptsFolder, "update-vscode-extension.ps1")),
+            new ExtensionPlan(true, Strings.Get("ExtensionVsInstalling"), Path.Combine(scriptsFolder, "install-vs-extension.ps1")),
+        _ => new ExtensionPlan(true, Strings.Get("ExtensionCodeInstalling"), Path.Combine(scriptsFolder, "install-vscode-extension.ps1")),
     };
 }

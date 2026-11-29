@@ -92,10 +92,22 @@ public sealed class TrayApp : IDisposable
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
                 new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
-                "scripts/service-install.ps1",
-                "scripts/service-uninstall.ps1"),
+                PackageScripts.ServiceInstall,
+                PackageScripts.ServiceUninstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
+            packageFolder,
+            new SystemProcessList(),
+            new PwshScriptRunner(),
             packageFolder);
+        // Install and uninstall stop this tray, so their result is read from the file they leave, once, on the next start.
+        var earlier = LastActionResult.Take(
+            Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "tray", "last-action.json"),
+            Path.Combine(Path.GetDirectoryName(TraySettings.DefaultPath)!, "last-action-shown.txt"));
+        if (earlier is not null)
+        {
+            _services.ShowEarlierResult(earlier);
+        }
+
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {
             serviceState = s;

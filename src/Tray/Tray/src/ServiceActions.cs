@@ -35,7 +35,7 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
     {
         if (!ServiceActionRules.Allowed(state).Contains(action))
         {
-            return new ServiceActionResult(false, $"{action} is not allowed while the service is {state}.");
+            return new ServiceActionResult(false, Strings.Format("ActionNotAllowed", ActionLabel.Of(action), state));
         }
 
         switch (action)
@@ -56,11 +56,11 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
                         case ServiceAction.StartupManual: control.SetStartMode(false); break;
                     }
 
-                    return new ServiceActionResult(true, $"{action} done.");
+                    return new ServiceActionResult(true, Strings.Format("ActionDone", ActionLabel.Of(action)));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.ServiceProcess.TimeoutException)
                 {
-                    return new ServiceActionResult(false, $"{action} failed: {ex.Message}");
+                    return new ServiceActionResult(false, Strings.Format("ActionFailed", ActionLabel.Of(action), ex.Message));
                 }
         }
     }
@@ -70,8 +70,23 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
         var result = await runner.RunAsync(script, args, ct).ConfigureAwait(false);
         return result.ExitCode == 0
             ? new ServiceActionResult(true, result.Message)
-            : new ServiceActionResult(false, $"exit {result.ExitCode}: {result.Message}");
+            : new ServiceActionResult(false, Strings.Format("ActionExit", result.ExitCode, result.Message));
     }
+}
+
+/// <summary>The page's label for an action, from the same resource strings as the buttons.</summary>
+internal static class ActionLabel
+{
+    public static string Of(ServiceAction action) => Strings.Get(action switch
+    {
+        ServiceAction.Install => "ServiceInstall",
+        ServiceAction.Uninstall => "ServiceUninstall",
+        ServiceAction.Start => "ServiceStart",
+        ServiceAction.Stop => "ServiceStop",
+        ServiceAction.Restart => "ServiceRestart",
+        ServiceAction.StartupAutomatic => "ServiceStartAutomatic",
+        _ => "ServiceStartManual",
+    });
 }
 
 /// <summary>The real service controller. Start and stop use ServiceController; startup type uses sc.exe, which the granted rights allow.</summary>
@@ -95,11 +110,11 @@ public sealed class WindowsServiceControl(string serviceName = "AiDevHelpers") :
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-        }) ?? throw new InvalidOperationException("sc.exe did not start.");
+        }) ?? throw new InvalidOperationException(Strings.Get("ScNotStarted"));
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"sc.exe config failed with {process.ExitCode}.");
+            throw new InvalidOperationException(Strings.Format("ScConfigFailed", process.ExitCode));
         }
     }
 

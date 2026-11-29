@@ -52,6 +52,10 @@
           <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
+        <WrapPanel Margin="0,4,0,0">
+          <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
+        </WrapPanel>
         <CheckBox x:Name="RunAtLoginBox" Margin="0,8,0,0" Click="RunAtLogin_Click"/>
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>

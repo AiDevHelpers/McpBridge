@@ -135,6 +135,8 @@ public sealed class InstallToolFilesTests : IDisposable
         public AiDevHelpers.Common.Contracts.SetupResult AllowAll(string root) => throw new NotSupportedException();
         public AiDevHelpers.Common.Contracts.SetupResult AllowAllApproved(string root, string approvedHash) => throw new NotSupportedException();
         public AiDevHelpers.Common.Contracts.SetupResult PruneStale(string root) => throw new NotSupportedException();
+
+        public AiDevHelpers.Common.Contracts.SetupResult Unregister(string root) => throw new NotSupportedException();
     }
 
     private sealed class FakeTools : IToolCommands

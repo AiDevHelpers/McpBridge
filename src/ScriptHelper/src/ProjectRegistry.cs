@@ -109,7 +109,15 @@ public sealed class ProjectRegistry
     /// Removes the registry entry, approvals, allows and version files for a project whose folder no longer exists. Other entries
     /// and folders that still exist are left alone. Needs an elevated shell, like Register.
     /// </summary>
-    public SetupResult Prune(string root)
+    public SetupResult Prune(string root) => Remove(root, requireFolderGone: true);
+
+    /// <summary>
+    /// Removes the registry entry and its approvals, allows and version files while the folder may still exist. For an uninstall that
+    /// deletes the folder itself. Other entries and the shared broker are left alone. Needs an elevated shell.
+    /// </summary>
+    public SetupResult Unregister(string root) => Remove(root, requireFolderGone: false);
+
+    private SetupResult Remove(string root, bool requireFolderGone)
     {
         if (!_elevation.IsElevated())
             return Fail("setup needs an elevated shell");
@@ -131,7 +139,7 @@ public sealed class ProjectRegistry
         if (entry is null)
             return Fail("project is not registered");
 
-        if (Directory.Exists(full))
+        if (requireFolderGone && Directory.Exists(full))
             return Fail("project folder still exists; nothing pruned");
 
         if (!System.Text.RegularExpressions.Regex.IsMatch(entry.Id, "^[A-Za-z0-9_-]+$"))

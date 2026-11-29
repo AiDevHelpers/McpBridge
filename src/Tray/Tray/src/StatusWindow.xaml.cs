@@ -42,6 +42,8 @@ public partial class StatusWindow : Window
         ManualButton.IsEnabled = _services.CanRun(ServiceAction.StartupManual);
         InstallButton.IsEnabled = _services.CanRun(ServiceAction.Install);
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
+        ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
+        ExtensionCodeButton.IsEnabled = _services.CanInstallExtension;
     }
 
     private void ServiceStart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Start);
@@ -57,6 +59,10 @@ public partial class StatusWindow : Window
     private void ServiceInstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Install);
 
     private void ServiceUninstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Uninstall);
+
+    private void ExtensionVs_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+
+    private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
 
     private void RunAtLogin_Click(object sender, RoutedEventArgs e) => _services.SetRunAtLogin(RunAtLoginBox.IsChecked == true);
 
@@ -88,6 +94,8 @@ public partial class StatusWindow : Window
         ManualButton.Content = Strings.Get("ServiceStartManual");
         InstallButton.Content = Strings.Get("ServiceInstall");
         UninstallButton.Content = Strings.Get("ServiceUninstall");
+        ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
+        ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
         RunAtLoginBox.Content = Strings.Get("RunAtLoginLabel");
         RunAtLoginBox.IsChecked = services.RunAtLoginEnabled;
         services.PropertyChanged += (_, _) => RefreshServiceButtons();
