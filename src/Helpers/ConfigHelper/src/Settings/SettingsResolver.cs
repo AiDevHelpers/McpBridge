@@ -3,6 +3,17 @@ namespace AiDevHelpers.Helpers.ConfigHelper.Settings;
 /// <summary>The effective value of every key, with the problems found in the files.</summary>
 public sealed record SettingsSnapshot(IReadOnlyDictionary<string, bool> Values, IReadOnlyList<string> Problems);
 
+/// <summary>Which layer supplied a value.</summary>
+public enum SettingSource
+{
+    Default,
+    Global,
+    Repo,
+}
+
+/// <summary>One key's effective value and the layer it came from.</summary>
+public sealed record SettingValue(string Key, bool Value, SettingSource Source);
+
 /// <summary>Where the global and per-repo settings files live.</summary>
 public static class SettingsLocations
 {
@@ -61,6 +72,22 @@ public sealed class SettingsResolver
         }
 
         return Current().Values[key];
+    }
+
+    /// <summary>Every key with its effective value and the layer that set it, for config_resolve and config_read.</summary>
+    public IReadOnlyList<SettingValue> Explain()
+    {
+        var snapshot = Current();
+        var global = SettingsFile.Load(_globalPath).Values;
+        var repo = _repoPath is null ? new Dictionary<string, bool>() : SettingsFile.Load(_repoPath).Values;
+
+        return SettingKeys.Defaults.Keys
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .Select(key => new SettingValue(
+                key,
+                snapshot.Values[key],
+                repo.ContainsKey(key) ? SettingSource.Repo : global.ContainsKey(key) ? SettingSource.Global : SettingSource.Default))
+            .ToList();
     }
 
     private static DateTime Stamp(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;

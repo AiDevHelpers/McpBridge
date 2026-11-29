@@ -107,6 +107,21 @@ public sealed class SettingsResolverTests : IDisposable
     }
 
     [Fact]
+    public void Explain_reports_the_layer_that_set_each_value()
+    {
+        var global = Write("g.json", "{\"intercepts.debuggerTelemetry\": false, \"intercepts.contextClean\": false}");
+        var repo = Write("r.json", "{\"intercepts.contextClean\": true}");
+
+        var rows = new SettingsResolver(global, repo).Explain().ToDictionary(row => row.Key);
+
+        Assert.Equal(SettingSource.Repo, rows[SettingKeys.ContextClean].Source);
+        Assert.True(rows[SettingKeys.ContextClean].Value);
+        Assert.Equal(SettingSource.Global, rows[SettingKeys.DebuggerTelemetry].Source);
+        Assert.False(rows[SettingKeys.DebuggerTelemetry].Value);
+        Assert.Equal(SettingSource.Default, rows[SettingKeys.DraftGuidance].Source);
+    }
+
+    [Fact]
     public void Unknown_key_lookup_throws()
     {
         var resolver = new SettingsResolver(Missing("g.json"), null);
