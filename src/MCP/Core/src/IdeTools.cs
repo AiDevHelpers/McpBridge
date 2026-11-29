@@ -20,7 +20,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     /// <summary>Events read by default (plan 4.3): run results, status and errors. Build and break errors come through here.</summary>
     private static readonly string[] DefaultEventNames =
     {
-        "buildDone", "enterBreakMode", "enterRunMode", "solutionOpened", "solutionClosing", "dropped",
+        "buildDone", "projectBuildBegin", "projectBuildDone", "enterBreakMode", "enterRunMode", "solutionOpened", "solutionClosing", "dropped",
     };
 
     private readonly IdeSolutionOpener _opener = new(
@@ -1758,7 +1758,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [McpServerTool]
     [SafeTool]
-    [Description("Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Read-only.")]
+    [Description("Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, projectBuildBegin, projectBuildDone, enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Read-only.")]
     public string IdeReadEvents(
         [Description("Optional: process id of the instance. Needed when more than one instance is subscribed.")] int? instancePid = null,
         [Description("Return events with a sequence number greater than this. Default 0.")] long sinceSeq = 0,
