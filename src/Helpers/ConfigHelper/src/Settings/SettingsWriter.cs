@@ -30,7 +30,7 @@ public static class SettingsWriter
     {
         if (!SettingKeys.Defaults.ContainsKey(key))
         {
-            throw new ArgumentException($"Unknown setting '{key}'.", nameof(key));
+            throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
         }
     }
 
