@@ -29,7 +29,7 @@ Nothing is implemented. Plan reviewed twice by read-only Sonnet agents; findings
 
 - (R1) `src/Helpers/ConfigHelper` here is a path resolver and redacted reader for external files (`ConfigFileKind`: RemoteDebugger, LaunchSettings, AppSettings, UserSettings, SolutionSettings). `ConfigTools` has only `config_resolve` and `config_read` and is `[SafeTool]`. There is no AiDevHelpers settings store, merge, watcher or writer. It has to be built. `ServerControl.Read()` (`McpServiceCollectionExtensions.cs:92`) is a precedent for an in-process read.
 - (R2) TokenSaver's only link to AiDevHelpers is the NuGet package `AiDevHelpers.AgentHelpers` (`TokenSaver.MCP.csproj:29`). AiDevHelpers must never reference TokenSaver packages.
-- (R7) The intercepts are per-server HTTP middleware (`Program.cs` lines 109 to 114: EndpointAuth, DebuggerContext via `app.UseDebuggerContextInterceptor()`, FaultTracking, WorkspaceScope, AgentDetection, ContextIntercept). A filter in the AiDevHelpers server cannot see calls made to TokenSaver's tools: `AddCallToolFilter` (`McpServiceCollectionExtensions.cs:88`) wraps only its own tools and `src/` has no proxy code. So the intercepts can act on TokenSaver tools only after those tools move here.
+- (R7) The intercepts are per-server HTTP middleware (`Program.cs` lines 109 to 114: EndpointAuth, DebuggerContext via `app.UseDebuggerContextInterceptor()`, FaultTracking, WorkspaceScope, AgentDetection, ContextIntercept). A filter in the AiDevHelpers server cannot see calls made to TokenSaver's tools: `AddCallToolFilter` (`McpServiceCollectionExtensions.cs:86`) wraps only its own tools and `src/` has no proxy code. So the intercepts can act on TokenSaver tools only after those tools move here.
 - (R6) `ContextInterceptMiddleware` relies on `WorkspaceScope` and `AgentDetection`, which are TokenSaver middleware.
 
 ## Inventory (TokenSaver)
@@ -64,12 +64,12 @@ Do each unit to done, check it, and commit before the next. A unit marked GATE s
 - (R3, R4) Settle the home of `ContextCleanerService`, `CalibrationService`, `InstructionOptimizerService`, and the fate of `build_adaptive_context` (the only intercept target).
 - (R5) Settle the debugger telemetry flow: which `IDebuggerEventCapture` producers and consumers move.
 - Intercepts and feasibility are already decided; not part of this gate.
-- Result (Haiku pass, 2026-11-29; decisions by name and role, method bodies not compared; provisional until sign-off):
+- Result (Haiku pass, 2026-11-29; decisions by name and role, method bodies not compared; signed off by user 2026-11-29):
 
 | class (file in TokenSaver.MCP/Tools) | tools | decision | target | reason |
 |---|---|---|---|---|
 | AccuracyTest | agent_config | stay | - | Per-agent prompt and temperature tuning; no AiDevHelpers equivalent. |
-| AdaptiveContextLoader | analyze_context_segmentation, build_adaptive_context, record_context_session | stay | - | Tied to TokenSaver's context pipeline. `build_adaptive_context` is the intercept target; its intercept moves to AiDevHelpers (unit 3) but the tool stays. |
+| AdaptiveContextLoader | analyze_context_segmentation, build_adaptive_context, record_context_session | move (decided 2026-11-29) | AiDevHelpers (unit 2) | Tied to TokenSaver's context pipeline, but `build_adaptive_context` is the only target of contextClean, which now runs in AiDevHelpers. |
 | AutoWorkflow | code_work, calibration | merge | CodeWorkTools (code_work_*); calibration to ConfigTools | `code_work` duplicates `code_work_start/continue/confirm/execute`. |
 | CodeHelper | code_index, edit_file, manage_plan | merge | edit_file to FileEditTools; manage_plan to CodeWorkTools; code_index stays | `edit_file` duplicates `file_edit`. `code_index` is TokenSaver-only. |
 | ContextDiagnostics | context_diag | stay | - | Diagnoses TokenSaver's context pipeline. |
@@ -86,7 +86,7 @@ Do each unit to done, check it, and commit before the next. A unit marked GATE s
 | TokenEconomy | token_budget, model_route, token_savings_report, worth_keeping | merge (partial) | ModelServerTools for `model_route` | `model_route` duplicates AiDevHelpers' tool; budget and savings reporting stays. |
 | WslControl | wsl_status, wsl_health, wsl_do, wsl_run, wsl_debug_setup | merge | WslTools | AiDevHelpers `wsl` covers most; port `wsl_debug_setup` as the unique piece. |
 
-Instruction-store group (TokenSaver `Services\`): **stay** as a whole. It is a TokenSaver-only pipeline (`InstructionStoreService`, `InstructionCacheService`, `InstructionOptimizerService`, `InstructionAutoSplitter`, `InstructionManifest`, `InstructionSubDocParser`, `InstructionSyncResolver`, `GlobalInstructionCheck`, `FolderFileTable`, and tool file `InstructionTools` with `list_instructions`, `get_instruction`). Unverified: any overlap with AiDevHelpers `repo_setup`. **Decision needed:** the plan's unit 2a moves this group. Per this result it should stay, which would change unit 2a and the intercept's dependency on `InstructionOptimizerService` (unit 3).
+Instruction-store group (TokenSaver `Services\`): **stay** as a whole. It is a TokenSaver-only pipeline (`InstructionStoreService`, `InstructionCacheService`, `InstructionOptimizerService`, `InstructionAutoSplitter`, `InstructionManifest`, `InstructionSubDocParser`, `InstructionSyncResolver`, `GlobalInstructionCheck`, `FolderFileTable`, and tool file `InstructionTools` with `list_instructions`, `get_instruction`). Unverified: any overlap with AiDevHelpers `repo_setup`. **Decided (user, 2026-11-29):** the group moves (unit 2a) despite the stay classification.
 
 Not found in Tools\ (listed only as deferred tools): `set_breakpoint`, `list_breakpoints`, `remove_breakpoint`, `start_debugger`, `stop_debugger`, `start_debug_session`, `stop_debug_session`, `get_debug_state`, `get_debug_output`, `search_debug_output`, `clear_debug_output`, `launch_ide`, `stop_ide`, `query_ide_status`, `get_last_test_result`, `execute_step`. User decision (2026-11-29): find an AiDevHelpers tool that matches each one's purpose, and make the intercept skills use the preferred tool path (VS bridge `ide_*` or standalone), per the preference setting. Map each tool to its AiDevHelpers match before unit 2 starts.
 
@@ -114,7 +114,8 @@ Other flags: stray copies of AiDevHelpers `ModelServerTools.cs` and `IdeToolsOpt
 
 ### 1. AiDevHelpers settings store (new; R1)
 - Design and build the store: file location (`%ProgramData%\AiDevHelpers\config.json` global, `.aidevhelpers/config.json` local), JSON schema, per-property merge with local over global, `FileSystemWatcher` live reload, redaction, tests. Read in-process.
-- Writer: `config_set` as a new tool with its own safety class (not `[SafeTool]`), or a tray-only writer. Decide here.
+- Writer: tray-only (decided 2026-11-29). Sub-unit 1b builds the tray write path for the global and per-repo files. MCP clients cannot write.
+- Acceptance: schema test; global-plus-repo merge test; a repo override turns one intercept off without affecting another repo; a flag flip applies with no restart.
 - Toggle keys: `intercepts.contextClean`, `intercepts.draftGuidance`, `intercepts.debuggerTelemetry`, `skills.instructionStore`, one `skills.*` per moved group. Defaults: contextClean on, draftGuidance off, debuggerTelemetry on, skills on. A missing file means the defaults.
 - Repo-level intercept switches: each `intercepts.*` key must resolve per repo, so a repo's `.aidevhelpers/config.json` can set `intercepts.contextClean`, `intercepts.draftGuidance` or `intercepts.debuggerTelemetry` to `false` and that repo's calls skip the intercept while other repos keep it on. Acceptance test: disable in one repo, confirm the intercept is skipped there and still runs in a second repo, with no restart.
 - Writing the repo file: the tray-only writer (decided above) also writes the repo file for the repo it is opened on. Hand edits to the file also work. MCP clients cannot write it.
@@ -125,15 +126,20 @@ Other flags: stray copies of AiDevHelpers `ModelServerTools.cs` and `IdeToolsOpt
 ### 2. Move skills (per unit 0 table)
 - 2a: the instruction store group moves as a whole, including `InstructionOptimizerService` (the intercept's dependency, so this lands before unit 3). Tools keep their names, or the rename goes in the changelog.
 - 2b onward: one sub-unit per other tool class (move, merge or drop), each ending in a commit. Tests move with them; `HelpTools` and `mcp-tools.md` updated.
-- Each moved group gets its `skills.*` toggle; when off, the tools are not registered.
+- Move `build_adaptive_context` here (decided 2026-11-29; contextClean needs it).
+- Each moved group gets its `skills.*` toggle; when off, the tools are not registered. Registration reads the toggle at startup, so a change needs a restart unless hot registration is built; decide in unit 2.
+- Acceptance: each moved tool is callable here and absent from TokenSaver; a `skills.*` flag off hides its tools.
 - Two MCP servers may briefly expose the same tool name; delete in TokenSaver in the same release as the move.
 
+### Gate before unit 3: `ide_kill_instance` takes `instancePid` (user decision 2026-11-29)
+- Needed so `stop_ide` can target one of two instances on the same solution (tool-backlog row).
+
 ### 3. Intercepts in AiDevHelpers
-- Rebuild as a call-tool filter (`AddCallToolFilter`, `McpServiceCollectionExtensions.cs:88`) on AiDevHelpers' own tools, including the moved TokenSaver tools. Register after the existing gate filter, and per tool group, not for all tools. Each filter short-circuits on its `intercepts.*` flag.
+- Rebuild as a call-tool filter (`AddCallToolFilter`, `McpServiceCollectionExtensions.cs:86`) on AiDevHelpers' own tools, including the moved TokenSaver tools. Register after the existing gate filter, and per tool group, not for all tools. Each filter short-circuits on its `intercepts.*` flag.
 - **ContextIntercept**: read the tool name and `arguments["prompt"]` from `context.Params.Arguments` and mutate it. The raw body, the 25 MB bound and the `Request.Body` swap (`ContextInterceptMiddleware.cs:134,204`) no longer apply; drop them.
-- **Scope and agent detection (named sub-task, R6)**: the middleware takes the workspace root from `IOptions<TokenSaverConfig>` (`:192`) and relies on `WorkspaceScope` and `AgentDetection` middleware. The filter derives scope from the existing toolset/repo lock (`McpServiceCollectionExtensions.cs:117`) and agent identity from the `AddAgentHelpers` adapters (line 75).
+- **Scope and agent detection (named sub-task, R6)**: the middleware takes the workspace root from `IOptions<TokenSaverConfig>` (`:193-194`) and relies on `WorkspaceScope` and `AgentDetection` middleware. The filter derives scope from the existing toolset/repo lock (`McpServiceCollectionExtensions.cs:117`) and agent identity from the `AddAgentHelpers` adapters (line 75).
 - **SimpleModelServerInterceptor**: moves with the middleware; merge with `ModelServerTools` where it overlaps.
-- **Debugger telemetry (R5)**: not equivalent. The interceptor runs on every HTTP request and records `http-request` metrics and exceptions (`DebuggerContextInterceptor.cs:31,60,81`); a call-tool filter fires only on `tools/call`, so initialize, list-tools and SSE traffic drop out. Decision: per-tool-call timing, exceptions caught around `next(...)`; the contract doc records that the metric changes meaning. Move the capture pipeline (`DebuggerEventService`, writers, stream manager, endpoints, `DebuggerAnalysisTools` and tests) together, never the interceptor alone.
+- **Debugger telemetry (R5)**: not equivalent. The interceptor runs on every HTTP request and records `http-request` metrics and exceptions (`DebuggerContextInterceptor.cs:31,57,66`); a call-tool filter fires only on `tools/call`, so initialize, list-tools and SSE traffic drop out. Decision: per-tool-call timing, exceptions caught around `next(...)`; the contract doc records that the metric changes meaning. Move the capture pipeline (`DebuggerEventService`, writers, stream manager, endpoints, `DebuggerAnalysisTools` and tests) together, never the interceptor alone.
 - On and off tests per intercept.
 
 ### 4. Clean up TokenSaver
@@ -151,4 +157,4 @@ Verification: full gate here, build and tests in TokenSaver, then each toggle on
 ## Open items
 - Resolved (user, 2026-11-29): telemetry flow is per-call timing in the moved capture pipeline; `ide_kill_instance` gets `instancePid` before unit 3 maps `stop_ide` to it.
 - Resolved: toggle writer is tray-only (`config_set` not needed).
-- Not yet verified: whether `VsCodeExt/src/mcpServerProcess.ts` holds the retired keys (unit 4).
+- Verified: `VsCodeExt/src/mcpServerProcess.ts` sets `TOKENSAVER_TokenSaver__CodeHelper__AutoEnabled` (line 175) and has no `AutoIntercept`. It is a retire target in unit 4.
