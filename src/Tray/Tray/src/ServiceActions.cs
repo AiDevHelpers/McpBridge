@@ -74,16 +74,6 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
     }
 }
 
-/// <summary>
-/// Stands in until install and uninstall are wired to the elevation path. The Services page does not offer those actions yet, so this
-/// is never reached from the UI.
-/// </summary>
-public sealed class UnwiredElevatedRunner : IElevatedRunner
-{
-    public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct) =>
-        Task.FromResult(new ElevatedResult(1, "Install and uninstall are not wired to the elevation path yet."));
-}
-
 /// <summary>The real service controller. Start and stop use ServiceController; startup type uses sc.exe, which the granted rights allow.</summary>
 public sealed class WindowsServiceControl(string serviceName = "AiDevHelpers") : IServiceControl
 {

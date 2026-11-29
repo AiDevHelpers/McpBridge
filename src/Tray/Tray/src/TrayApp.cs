@@ -85,11 +85,16 @@ public sealed class TrayApp : IDisposable
         var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
         var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
         var serviceState = ServiceState.NotInstalled;
+        var packageFolder = AppContext.BaseDirectory;
         _services = new ServicesViewModel(
             () => serviceState,
-            new ServiceActions(new WindowsServiceControl(ServiceName), new UnwiredElevatedRunner(), string.Empty, string.Empty),
+            new ServiceActions(
+                new WindowsServiceControl(ServiceName),
+                new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
+                "scripts/service-install.ps1",
+                "scripts/service-uninstall.ps1"),
             new RunAtLogin(new RegistryRunKey(), trayExe),
-            AppContext.BaseDirectory);
+            packageFolder);
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {
             serviceState = s;
