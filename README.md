@@ -16,6 +16,12 @@ Standalone MCP server and IDE integrations for Visual Studio and VS Code. The se
 - `src/Helpers/TestingHelper` — hot-reload test failures, and code coverage.
 - `src/Helpers/BookmarkHelper` — bookmark model and service over the IDE bridge.
 - `src/Helpers/ModelServerHelper` — SimpleModelServer router address discovery, status and capacity client.
+- `src/Helpers/ContainerHelper` — Docker or Podman container logs, start, stop, restart and exec. Standalone toolset path only.
+- `src/Helpers/WslHelper` — WSL distro status and health, bash `run`, and debug launch config. Standalone toolset path only.
+- `src/Helpers/ProjectHelper` — project-level `dotnet` commands, each run through one injectable command delegate.
+- `src/Helpers/RoslynHelper` — Roslyn edit service (net10), one request line in and one reply line out over a named pipe.
+- `src/Helpers/RoslynHelper.Shared` — action registry and pipe routing shared by the Roslyn helpers.
+- `src/Helpers/RoslynHelper48` — the net48 Roslyn helper, for .NET Framework projects, with the same pipe protocol.
 - `src/Helpers/FileEditHelper` — validated, backed-up text edits confined to a workspace root.
 - `src/Helpers/LintHelper` — lint setup checks (editorconfig, NoWarn, tsconfig strict, ESLint, TSLint, dotnet format, duplicate resource names).
 - `src/Helpers/LocalizationHelper` — the hardcoded-string scanner and the resx key check.

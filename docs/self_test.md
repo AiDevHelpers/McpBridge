@@ -74,6 +74,16 @@ Run on a scratch repo with a `.aidevhelpers/settings.json` and a server that has
 6. `file_edit` apply on an IDE path runs as `replaceInFile` in the locked repo. `rename`, `rollback`, and regex `delete` are refused there.
 7. A call that names a second repo with `root` or `solutionPath` re-locks the session to that repo. A call with no repo argument keeps the lock.
 
+Results, 2026-11-29 (server on the merged tree, scratch repos under `build\selftest`; `container`, `wsl` and `model_server_*` take no `root`, so their path comes from the session lock):
+
+- 1: PARTIAL. The refused `Standalone` fell back to the server default (Standalone). The warning was not visible in the response.
+- 2: PASS. With `Standalone` in `AllowedToolsetPaths`, the same repo file was accepted and `wsl status` ran.
+- 3: PASS. With `preferredIde` set to `VsCode`, the session ran on the VsCode path.
+- 4: PASS. `wsl` refused on the VisualStudio path and named it.
+- 5: PASS. `model_server_status` ran on Standalone, VisualStudio and VsCode.
+- 6: PARTIAL. `apply` ran on the VisualStudio instance (dry run only). `rename` and regex `delete` were refused, but the refusal did not name the path. `rollback` was not run.
+- 7: PASS. A named repo re-locked the session, and a call with no repo argument kept that lock.
+
 ## Repo setup, script and install checks
 
 Run these on a scratch git repo, not on a user's active work. None of them installs software or starts an elevated process unless a step says so.
