@@ -7,7 +7,7 @@ Replaces three plans, archived under `docs/plans/archived/`:
 
 Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no PR is opened for it. Pull `wip` before the push, so the push is not rejected. Status as of 2026-11-27, after PR #129 (unit 6 first slice) merged as `f1e594e`.
 
-## Status at a glance
+## Status at a glance (updated 2026-11-29 from `wip`, 23d2518)
 
 | Unit | What | Status |
 |---|---|---|
@@ -19,15 +19,15 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 1b | Shared-state fixes | Done in part; session-bound tokens dropped (see below) |
 | 1c | Approval client | Superseded by wip's `ApprovalGate` (PR #109) |
 | 2 | Host supervisor | Done, PR #109; session logon, logoff and console-connect handling is assumed, not tested |
-| 3 | Service install and uninstall scripts | Done on `feature/tray-next`; real elevated install not run |
+| 3 | Service install and uninstall scripts | Done, on `wip`; real elevated install not run |
 | 4 | Tray client library (health, service status, approval pipe) | Done; pipe hosted by unit 5 (PR #123) |
 | 5 | MVVM shell and Status page | Done, PR #125; visual check and XAML localization open |
-| 6 | IDE Instances page | In progress: 6.1 to 6.5 and 6.7 library merged (PR #129); page not verified on screen; open-file column, 6.9, lite gate and manual checklist open |
-| 7 | Config page | Not started |
-| 8 | Services page | Not started |
-| 9 | Logs and log viewer | Not started |
-| 10a | Updater core | Not started |
-| 10b | Updater delivery | Not started; needs the user's signing key and protected environment |
+| 6 | IDE Instances page | In progress: 6.1 to 6.5 and 6.7 library and the 6.6 tab on `wip`, not verified on screen; open-file column, 6.9 close (not on `wip` or origin), lite gate and manual checklist open |
+| 7 | Config page | Not started (no Config tab on `wip`) |
+| 8 | Services page | Done in code, on `wip` (PR #148 and follow-ups); elevated install, uninstall and extension install not run |
+| 9 | Logs and log viewer | Not started (no Logs tab on `wip`) |
+| 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
+| 10b | Updater delivery | Partly on `wip`: downloader, stager, drain, installer and host wiring commits present; signing key, protected environment and release workflow not verified |
 | 11a | About page and per-client scoped tokens | Not started |
 | 11b | Packaging, end to end, full gate | Not started |
 
@@ -129,7 +129,7 @@ Remaining:
 4. Lite gate: its IDE steps need an open Visual Studio on `AiDevHelpers.slnx`. Run them before the unit's work is pushed to `wip`.
 5. Diagnostics bundle: add the instance list when unit 9 or the supportability work lands.
 
-### Units 7 to 11b (not started, unchanged from the phase plan)
+### Units 7 to 11b (status in the table above; descriptions unchanged from the phase plan)
 - **7 Config page:** file watcher over `ConfigHelper`; `IObservable<ConfigSnapshot>` for user settings, `RepoConfig.PathFor` per open solution, and `.aidevhelpers`; secrets masked.
 - **8 Services page:** install, reinstall, uninstall, start, stop, restart and startup type through the unit 3 scripts and UAC; VS and VS Code extension install through `update-vs-extension.ps1` (one installer run, all VS closed); run-at-login toggle (HKCU Run, no elevation). Update buttons come after unit 10b.
 - **9 Logs:** file sink to `%ProgramData%\AiDevHelpers\logs\{host,mcp,tray}-*.log` with bounded retention, plus the Event Log for the service; read through `LogHelper`. Channels: Host, MCP, Tray, Event Log, IDE `LogRoots` (allow-listed, reparse points rejected). Plain text, CR and LF neutralized, lines capped. Targets: 100k lines in under 1 s, under 200 MB.
