@@ -49,9 +49,14 @@ builder.Services.AddHostedService<McpSupervisor>();
 var trayExe = Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.Tray.exe");
 builder.Services.AddSingleton<ITrayProbe>(new ProcessTrayProbe(trayExe));
 builder.Services.AddSingleton<ITrayLauncher>(sp => new TrayLauncher(sp.GetRequiredService<ISessionLauncher>(), trayExe));
+// Quit records: the service writes them (SYSTEM-only folder); the tray reaches them over the pipe.
+var trayQuitDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "tray-quit");
+builder.Services.AddSingleton(new TrayQuitStore(trayQuitDir));
 builder.Services.AddSingleton(sp => new TrayWatchdogCore(
-    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(), () => false));
+    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<ITrayLauncher>(), () => false,
+    new StoreQuitGate(sp.GetRequiredService<TrayQuitStore>())));
 builder.Services.AddHostedService<TrayWatchdog>();
+builder.Services.AddHostedService<TrayPipeServer>();
 builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<IGitHubReleaseSource>(),
     sp.GetRequiredService<IUpdateDownloader>(),
