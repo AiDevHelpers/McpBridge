@@ -73,8 +73,10 @@ Do each unit to done, check it, and commit before the next. A unit marked GATE s
 - Each intercept short-circuits to pass-through when its flag is off. On and off tests in `ContextInterceptMiddlewareTests` and `ContextInterceptRoutingTests`.
 - Remove the replaced keys from every file listed under "Config keys to retire", including the VS extension and `mcpServerProcess.ts`, and update their tests. Update `TokenSaver.Host/docs/config-behavior-contract.md` and `ManageConfig` in the same change (public contract).
 
-### 4. Intercepts per unit 0 decision
-- Only the intercepts unit 0 marks "rebuild" or "move" are ported; keep the 25 MB body bound if the middleware is ported.
+### 4. Intercepts in AiDevHelpers (user decision 2026-11-29: they must run here)
+- Decision: option 2. Rebuild the three intercepts as a call-tool filter (`AddCallToolFilter`, `McpServiceCollectionExtensions.cs:88`) acting on AiDevHelpers' own tools, which includes the TokenSaver tools once they move (unit 5). Not option 1 or 4. TokenSaver's copies are deleted in unit 6.
+- Ordering: this unit now lands after unit 5, because the filter only sees tools hosted in this server (`build_adaptive_context`, the only target, and `InstructionOptimizerService` must move first). Swap units 4 and 5 when renumbering.
+- Port the cleaner, draft-model guidance and instruction injection; keep the 25 MB body bound if request bodies are inspected. Each filter short-circuits on its `intercepts.*` flag.
 - Telemetry (R5): either keep `DebuggerContextInterceptor` in TokenSaver behind its toggle, or move the whole debugger capture pipeline (`DebuggerEventService`, writers, stream manager, endpoints, `DebuggerAnalysisTools` and tests) together. Never delete the interceptor alone.
 - Cross-process boundary (R6) recorded in the contract doc: scope and agent detection are not visible across servers.
 
@@ -94,7 +96,8 @@ Do each unit to done, check it, and commit before the next. A unit marked GATE s
 - Intercepts may not be portable across servers (R7); unit 0 settles this before any move.
 - Two MCP servers may briefly expose the same tool name; delete in TokenSaver in the same release as the move.
 - Users of `AutoIntercept` and `AutoEnabled` lose those settings on the hard move; note it in both changelogs.
-- Unit order: instruction store (5) before any intercept that depends on `InstructionOptimizerService` (4).
+- Unit order: move skills (5) before intercepts (4); the filter cannot act on tools that still live in TokenSaver.
+- Scope and agent detection (`WorkspaceScope`, `AgentDetection`) stay in TokenSaver; the AiDevHelpers filter needs its own equivalents or must not depend on them (R6).
 
 ## Open items
 - Unit 0 gate: classification table, intercept decisions, telemetry flow.
