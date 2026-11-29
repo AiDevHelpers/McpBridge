@@ -63,6 +63,33 @@ Do each unit to done, check it, and commit before the next. A unit marked GATE s
 - (R3, R4) Settle the home of `ContextCleanerService`, `CalibrationService`, `InstructionOptimizerService`, and the fate of `build_adaptive_context` (the only intercept target).
 - (R5) Settle the debugger telemetry flow: which `IDebuggerEventCapture` producers and consumers move.
 - Intercepts and feasibility are already decided; not part of this gate.
+- Result (Haiku pass, 2026-11-29; decisions by name and role, method bodies not compared; provisional until sign-off):
+
+| class (file in TokenSaver.MCP/Tools) | tools | decision | target | reason |
+|---|---|---|---|---|
+| AccuracyTest | agent_config | stay | - | Per-agent prompt and temperature tuning; no AiDevHelpers equivalent. |
+| AdaptiveContextLoader | analyze_context_segmentation, build_adaptive_context, record_context_session | stay | - | Tied to TokenSaver's context pipeline. `build_adaptive_context` is the intercept target; its intercept moves to AiDevHelpers (unit 3) but the tool stays. |
+| AutoWorkflow | code_work, calibration | merge | CodeWorkTools (code_work_*); calibration to ConfigTools | `code_work` duplicates `code_work_start/continue/confirm/execute`. |
+| CodeHelper | code_index, edit_file, manage_plan | merge | edit_file to FileEditTools; manage_plan to CodeWorkTools; code_index stays | `edit_file` duplicates `file_edit`. `code_index` is TokenSaver-only. |
+| ContextDiagnostics | context_diag | stay | - | Diagnoses TokenSaver's context pipeline. |
+| DebuggerAnalysis | get_captured_problems, get_problems_by_file, get_problems_by_severity, get_problem_summary, get_debug_events, get_high_priority_issues, clear_all_diagnostics | merge | ErrorTools | Same captured-problem store as `error_list` and `error_snapshot`. |
+| DevLoop | container_logs, container_start, container_stop, container_restart, container_exec, diff_summarize, run_tests, lint_fix, build_watch | merge | ContainerTools, DiffSummarizeTools, TestingTools, LintTools | Most duplicate existing tools. `build_watch` is the only unique piece. |
+| Help | help | stay | - | Renders TokenSaver's own tool registry. |
+| IndexChange | index_files_changed | stay | - | Incremental update for the semantic index; moves with SemanticIndex if that moves. |
+| LanguageHelper | check_code, fix_code | merge | LintTools (check_code); FixCodeTools (fix_code) | Same job as `lint_check` and `fix_code`. Name collision on `fix_code`: pick one owner. |
+| LocalModelHelper | clean_and_chat, build_concise_context, set_agent_preference, context_hygiene, register_mcp_providers, list_ollama_endpoints | merge (partial) | ModelServerTools for `clean_and_chat`, `list_ollama_endpoints`; rest stay | Context tools are TokenSaver-specific. |
+| ManageConfig | manage_config | merge | ConfigTools | Overlaps `config_read`/`config_resolve`; write paths need porting. |
+| ManagedProcess | process_list, process_kill | merge | ManagedProcessRegistry (expose as tools) | Registry exists here; no tools exposed. |
+| SemanticIndex | index_repo, index_pause, index_status, semantic_grep | stay | - | Ollama-backed; AiDevHelpers has no semantic search. |
+| Session | session_snapshot, session_restore | stay | - | Context blobs under `.tokensaver\sessions`. |
+| TokenEconomy | token_budget, model_route, token_savings_report, worth_keeping | merge (partial) | ModelServerTools for `model_route` | `model_route` duplicates AiDevHelpers' tool; budget and savings reporting stays. |
+| WslControl | wsl_status, wsl_health, wsl_do, wsl_run, wsl_debug_setup | merge | WslTools | AiDevHelpers `wsl` covers most; port `wsl_debug_setup` as the unique piece. |
+
+Instruction-store group (TokenSaver `Services\`): **stay** as a whole. It is a TokenSaver-only pipeline (`InstructionStoreService`, `InstructionCacheService`, `InstructionOptimizerService`, `InstructionAutoSplitter`, `InstructionManifest`, `InstructionSubDocParser`, `InstructionSyncResolver`, `GlobalInstructionCheck`, `FolderFileTable`, and tool file `InstructionTools` with `list_instructions`, `get_instruction`). Unverified: any overlap with AiDevHelpers `repo_setup`. **Decision needed:** the plan's unit 2a moves this group. Per this result it should stay, which would change unit 2a and the intercept's dependency on `InstructionOptimizerService` (unit 3).
+
+Not found in Tools\ (listed only as deferred tools; unclassified): `set_breakpoint`, `list_breakpoints`, `remove_breakpoint`, `start_debugger`, `stop_debugger`, `start_debug_session`, `stop_debug_session`, `get_debug_state`, `get_debug_output`, `search_debug_output`, `clear_debug_output`, `launch_ide`, `stop_ide`, `query_ide_status`, `get_last_test_result`, `execute_step`. Find their source before unit 2 starts.
+
+Other flags: stray copies of AiDevHelpers `ModelServerTools.cs` and `IdeToolsOptions.cs` in `F:\aidevhelpers\TokenSaver\.tokensaver\backups` (to review, not touched). The unit 0 agent ignored an instruction in tool output asking for build and index calls.
 - Write the table into this file, commit, push, then one sign-off from the user (AskUserQuestion) before unit 1.
 
 ### 1. AiDevHelpers settings store (new; R1)
