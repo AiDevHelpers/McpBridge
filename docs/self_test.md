@@ -11,7 +11,8 @@ Use this checklist to exercise the standalone `AiDevHelpers.MCP` server and a li
 - `IdeListConfigurations` — read the solution configurations.
 - `IdeGetDebugState`, `IdeListBreakpoints`, and `IdeListWatches` — read the debugger state.
 - `IdeGetTestResults` — read the newest test result: the Tests pane after a Test Explorer run (names and messages of failures), or the newest TRX in DotnetTest mode.
-- `IdeGetLocals` — inspect locals only when the debugger is already stopped at a breakpoint.- `ListSnippets` (`ide_list_snippets`) — read the user's Visual Studio snippet folders; PASS when `ok` is true and the count matches the `.snippet` files found.
+- `IdeGetLocals` — inspect locals only when the debugger is already stopped at a breakpoint.
+- `ListSnippets` (`ide_list_snippets`) — read the user's Visual Studio snippet folders; PASS when `ok` is true and the count matches the `.snippet` files found.
 
 Covered by unit tests, not live: `ide_complete_at` (needs the Visual Studio bridge reinstalled), `ide_add_snippet` (writes a file), and the `code_work_*` tools (`code_work_start` with `confirm` creates files through the bridge).
 
@@ -34,7 +35,8 @@ These tools change IDE or project state. Run them only when the test operator in
 - `IdeSetStartupProject` and `IdeSetConfiguration`.
 - `IdeStartDebugging`, `IdeStopDebugging`, `IdeStep`, `IdeSetBreakpoint`, and `IdeRemoveBreakpoint`.
 - `IdeFormatDocument` and `IdeCodeCleanup`.
-- `IdeLaunchInstance`, `IdeKillInstance`, and `IdeKillProcess`.- `CodeWorkStart` with `confirm` true, then `CodeWorkExecute` on one step — use a scratch solution; the step creates a file from its template through the bridge.
+- `IdeLaunchInstance`, `IdeKillInstance`, and `IdeKillProcess`.
+- `CodeWorkStart` with `confirm` true, then `CodeWorkExecute` on one step — use a scratch solution; the step creates a file from its template through the bridge.
 - `IdeCompleteAt` on a source file with the cursor inside a type — PASS when `items` is non-empty.
 - `IdeAddSnippet` with `confirm` true — writes a snippet into the user's `My Code Snippets`; remove the file afterwards.
 
@@ -59,6 +61,18 @@ There is an automated negative test for a nonexistent solution path, but no auto
 5. Close only the instance created for this check after confirming its documents are saved. Do not close an instance that was already open before the check.
 
 Record the full argument, result, PID, and confirmed loaded solution path. A successful process launch alone does not pass the test; the bridge registry and health response must identify the requested solution. The tool invokes Visual Studio with only the full solution path. It does not pass `/edit`, which opens the file in an already-running instance instead of starting a new one. This check also validates that launch behavior in the installed Visual Studio version.
+
+## Toolset path checks
+
+Run on a scratch repo with a `.aidevhelpers/settings.json` and a server that has been restarted from the merged tree. Record each as PASS, FAIL, or NOT RUN.
+
+1. Empty `AllowedToolsetPaths`: a repo `toolsetPath` of `Standalone` is refused, a warning names it, and the server default is used.
+2. Server lists `Standalone` in `AllowedToolsetPaths`: the same repo file is accepted.
+3. `preferredIde` in `.claude/aidevhelpers.json` set to `VsCode`, `toolsetPath` set to `Standalone`: the session runs on `VsCode`.
+4. On a `VisualStudio` or `VsCode` path, `container` and `wsl` refuse, and the refusal names the path.
+5. `model_server_status` and `model_server_capacity` return a result on each of the three paths.
+6. `file_edit` apply on an IDE path runs as `replaceInFile` in the locked repo. `rename`, `rollback`, and regex `delete` are refused there.
+7. A call that names a second repo with `root` or `solutionPath` re-locks the session to that repo. A call with no repo argument keeps the lock.
 
 ## Repo setup, script and install checks
 
