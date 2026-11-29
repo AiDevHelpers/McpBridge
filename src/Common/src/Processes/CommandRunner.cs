@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using AiDevHelpers.Common.Progress;
 
 namespace AiDevHelpers.Common.Processes;
 
@@ -35,6 +36,21 @@ public sealed record CommandRequest
 
     /// <summary>Called with each chunk of text as it arrives, from a reader thread. Keep it quick.</summary>
     public Action<string>? OnOutput { get; init; }
+
+    /// <summary>
+    /// When set, a heartbeat goes to this sink every <see cref="ProgressInterval"/> while the process runs, so the caller
+    /// can tell a quiet step from a stuck one. Output and <see cref="OnOutput"/> chunks count as activity. Off by default.
+    /// </summary>
+    public IProgressSink? Progress { get; init; }
+
+    /// <summary>What the heartbeat says is running. Defaults to the file name.</summary>
+    public string? ProgressPhase { get; init; }
+
+    /// <summary>How often the heartbeat goes out. Default 15 seconds.</summary>
+    public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long without activity before a heartbeat reports the step as stalled. Default 60 seconds.</summary>
+    public TimeSpan StallAfter { get; init; } = TimeSpan.FromSeconds(60);
 }
 
 /// <summary>Outcome of a <see cref="CommandRunner.RunAsync" /> call. Ordinary failures are data, not exceptions.</summary>
@@ -144,10 +160,17 @@ public static class CommandRunner
             // The child already exited.
         }
 
+        // An explicit sink wins; otherwise the running tool call's sink, if any, gets the heartbeat.
+        IProgressSink? sink = request.Progress ?? ProgressContext.Current;
+        ProgressPulse? pulse = sink is null
+            ? null
+            : new ProgressPulse(sink, request.ProgressPhase ?? request.FileName, request.ProgressInterval, request.StallAfter);
+
         long lastOutput = Stopwatch.GetTimestamp();
         void Touch(string text)
         {
             Interlocked.Exchange(ref lastOutput, Stopwatch.GetTimestamp());
+            pulse?.Touch();
             request.OnOutput?.Invoke(text);
         }
 
@@ -155,6 +178,24 @@ public static class CommandRunner
         Capture stderr = new(request.MaxOutputChars, Touch);
         Task readOut = stdout.ReadAsync(process.StandardOutput);
         Task readErr = stderr.ReadAsync(process.StandardError);
+
+        // The heartbeat is best effort: a failing sink must never fail the command, so its errors are dropped here.
+        using CancellationTokenSource pulseStop = new();
+        Task pulseTask = Task.CompletedTask;
+        if (pulse is not null)
+        {
+            pulseTask = Task.Run(async () =>
+            {
+                try
+                {
+                    await pulse.RunAsync(pulseStop.Token).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // The step ended, or the sink failed; either way the command goes on.
+                }
+            }, CancellationToken.None);
+        }
 
         using CancellationTokenSource timeoutSource = new(request.Timeout);
         using CancellationTokenSource silenceSource = new();
@@ -203,6 +244,8 @@ public static class CommandRunner
 
         await linked.CancelAsync().ConfigureAwait(false);
         await watchdog.ConfigureAwait(false);
+        await pulseStop.CancelAsync().ConfigureAwait(false);
+        await pulseTask.ConfigureAwait(false);
 
         // Killing the tree closes the pipes, so the readers end; the guard keeps a grandchild that
         // inherited a pipe from holding the call open.

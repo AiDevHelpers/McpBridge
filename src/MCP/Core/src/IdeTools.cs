@@ -2,6 +2,7 @@ using AiDevHelpers.Bridge;
 using System.ComponentModel;
 using System.Text.Json;
 
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 using Microsoft.Extensions.Options;
@@ -123,14 +124,25 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         [Description("Optional: one test project (.csproj) to run instead of the whole solution. Uses dotnet test.")] string? project = null,
         [Description("Optional: seconds to wait for a Test Explorer run to finish (1 to 3600). Overrides eventFilter.waitSeconds for this call.")] int? waitSeconds = null,
-        CancellationToken ct = default)
+        [Description("Optional: seconds between progress notices while tests run (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
     {
+        if (ProgressReporter.Validate(progressIntervalSeconds, stallSeconds) is { } timingProblem)
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = timingProblem }));
+        }
+
+        Task<string> Timed(Func<Task<string>> work) =>
+            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds, stallSeconds, work);
+
         if (project is not null)
         {
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : IdeTestRunService.RunDotnetTestAsync(solution, ct, project);
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project));
         }
 
         if (EffectiveTestRunMode(solutionPath) == IdeTestRunService.DotnetTestMode)
@@ -138,10 +150,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : IdeTestRunService.RunDotnetTestAsync(solution, ct);
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct));
         }
 
-        return RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct);
+        return Timed(() => RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct));
     }
 
     [McpServerTool]
@@ -344,10 +356,19 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
-        CancellationToken ct = default)
+        [Description("Optional: seconds between progress notices while the build runs (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the build is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
     {
+        if (ProgressReporter.Validate(progressIntervalSeconds, stallSeconds) is { } timingProblem)
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = timingProblem });
+        }
+
         // The bridge build blocks until the build finishes. The reply is a summary: status, and on failure the errors (capped).
-        var raw = await IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds, stallSeconds,
+            () => IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid)).ConfigureAwait(false);
         using var reply = JsonDocument.Parse(raw);
         if (!reply.RootElement.TryGetProperty("ok", out var ok) || !ok.GetBoolean())
         {
