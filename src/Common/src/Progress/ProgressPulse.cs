@@ -15,6 +15,31 @@ public interface IProgressSink
 }
 
 /// <summary>
+/// The sink for the tool call that is running now. The MCP layer sets it for a call that carries a progress token; every
+/// helper that runs a command then reports through it without being passed a sink. Flows across awaits, ends with the scope.
+/// </summary>
+public static class ProgressContext
+{
+    private static readonly AsyncLocal<IProgressSink?> Current_ = new();
+
+    public static IProgressSink? Current => Current_.Value;
+
+    /// <summary>Sets <paramref name="sink"/> for this async flow until the returned scope is disposed.</summary>
+    public static IDisposable Use(IProgressSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        var previous = Current_.Value;
+        Current_.Value = sink;
+        return new Restore(previous);
+    }
+
+    private sealed class Restore(IProgressSink? previous) : IDisposable
+    {
+        public void Dispose() => Current_.Value = previous;
+    }
+}
+
+/// <summary>
 /// Keeps a caller informed that a long step is alive. Call <see cref="Touch"/> whenever the step produces output or an
 /// event; the pulse sends a <see cref="ProgressNote"/> every interval, and marks the step stalled when nothing has been
 /// touched for the stall threshold. It reports only; it never stops the step.

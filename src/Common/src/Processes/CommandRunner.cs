@@ -160,9 +160,11 @@ public static class CommandRunner
             // The child already exited.
         }
 
-        ProgressPulse? pulse = request.Progress is null
+        // An explicit sink wins; otherwise the running tool call's sink, if any, gets the heartbeat.
+        IProgressSink? sink = request.Progress ?? ProgressContext.Current;
+        ProgressPulse? pulse = sink is null
             ? null
-            : new ProgressPulse(request.Progress, request.ProgressPhase ?? request.FileName, request.ProgressInterval, request.StallAfter);
+            : new ProgressPulse(sink, request.ProgressPhase ?? request.FileName, request.ProgressInterval, request.StallAfter);
 
         long lastOutput = Stopwatch.GetTimestamp();
         void Touch(string text)

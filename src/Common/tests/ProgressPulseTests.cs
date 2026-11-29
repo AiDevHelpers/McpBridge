@@ -97,6 +97,27 @@ public sealed class ProgressPulseTests
         Assert.All(sink.Notes, note => Assert.Equal("silent", note.Phase));
     }
 
+    [Fact]
+    public async Task AmbientSinkReceivesHeartbeatsWithoutAnExplicitOne()
+    {
+        var sink = new ListSink();
+        using (ProgressContext.Use(sink))
+        {
+            var result = await CommandRunner.RunAsync(new CommandRequest
+            {
+                FileName = "cmd.exe",
+                Arguments = ["/c", "ping -n 2 127.0.0.1 >nul"],
+                ProgressInterval = TimeSpan.FromMilliseconds(100),
+                StallAfter = TimeSpan.FromSeconds(60),
+            });
+
+            Assert.True(result.Success);
+        }
+
+        Assert.NotEmpty(sink.Notes);
+        Assert.Null(ProgressContext.Current);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
