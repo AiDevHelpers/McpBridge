@@ -5,67 +5,93 @@ Branch from `wip`. Cross-repo: TokenSaver (`F:\aidevhelpers\TokenSaver`) is the 
 Decisions (user, 2026-11-29):
 - "Skills" = the instruction store plus a per-tool decision on TokenSaver MCP tools.
 - Intercepts in scope: `ContextInterceptMiddleware`, `SimpleModelServerInterceptorService`, `DebuggerContextInterceptor`.
-- Toggles live in the AiDevHelpers MCP config (`ConfigHelper` / `config_read` / `config_resolve`). TokenSaver reads them from there.
+- Toggles live in the AiDevHelpers MCP config; TokenSaver reads them from there.
 - Cutover is a hard move: delete from TokenSaver once it works here. No shims, no fallbacks.
+
+Revised 2026-11-29 after a read-only Sonnet review. Findings that changed the plan are marked (R#).
+
+## Ground facts
+
+- (R1) `src/Helpers/ConfigHelper` here is a path resolver and redacted reader for external files (`ConfigFileKind`: RemoteDebugger, LaunchSettings, AppSettings, UserSettings, SolutionSettings). `ConfigTools` has only `config_resolve` and `config_read` and is `[SafeTool]`. There is no AiDevHelpers settings store, merge, watcher or writer. It has to be built.
+- (R2) TokenSaver has no reference to AiDevHelpers config. Its only link is the NuGet package `AiDevHelpers.AgentHelpers` (`TokenSaver.MCP.csproj` ~line 29). AiDevHelpers must never reference TokenSaver packages (no cycle).
+- (R7) The intercepts are per-server HTTP middleware (`Program.cs` ~lines 100 to 114: EndpointAuth, DebuggerContext, FaultTracking, WorkspaceScope, AgentDetection, ContextIntercept). A middleware in the AiDevHelpers server cannot see calls made to TokenSaver's tools. Whether the intercepts can move at all is unproven.
+- (R6) `ContextInterceptMiddleware` relies on `WorkspaceScope` and `AgentDetection`, which stay in TokenSaver.
 
 ## Inventory (TokenSaver)
 
-Intercepts (`TokenSaver.Host/TokenSaver.MCP/Middleware`, `TokenSaver.Core/TokenSaver.CodeHelper/AutoWorkflow`):
-
 | Item | What it does | Current toggle |
 |---|---|---|
-| `ContextInterceptMiddleware` (330 lines) | For allowlisted tools (`build_adaptive_context` only) cleans the `prompt` arg; optional draft-model guidance prefix; instruction injection | `contextBehavior.autoIntercept` (default on) and `codeHelper.autoEnabled` (default off) in `TokenSaverBehaviorConfig` |
-| `SimpleModelServerInterceptorService` (504 lines) | Draft-model classification used by the middleware | `codeHelper.autoEnabled`, Calibration toggle |
-| `DebuggerContextInterceptor` (111 lines) | Times every HTTP request, records debugger telemetry through `IDebuggerEventCapture` | none (always on) |
+| `ContextInterceptMiddleware` (330 lines) | For allowlisted tools (`build_adaptive_context` only) cleans the `prompt` arg; optional draft-model guidance prefix; instruction injection | `ContextHelperConfig.AutoIntercept` (default on), `CodeHelperConfig.AutoEnabled` (default off), `CalibrationService.ResolveAutoEnabled` (own state) |
+| `SimpleModelServerInterceptorService` (504 lines) | Draft-model classification used by the middleware | `CodeHelperConfig.AutoEnabled`, Calibration toggle |
+| `DebuggerContextInterceptor` (111 lines) | Times every HTTP request, records telemetry through `IDebuggerEventCapture` | none |
 
-Skills / instruction store: `InstructionStoreService`, `InstructionCacheService`, `InstructionOptimizerService`, `InstructionAutoSplitter`, `InstructionManifest`, `InstructionSubDocParser`, `InstructionSyncResolver`, `GlobalInstructionCheck`, `FolderFileTable`, `InstructionTools` (`get_instruction`, `list_instructions`), plus their tests and `TokenSaver.Docs/docs/instruction-store-contract.md`.
+(R4) Middleware dependencies: `ContextCleanerService` (`TokenSaver.Common/TokenSaver.ContextHelper/Pipeline`, also used by `ContextPipelineService` in CodeHelper/Indexing, which stays), `InstructionOptimizerService` (instruction-store group), `CalibrationService`, `SimpleModelServerInterceptorService`.
 
-TokenSaver tool classes (`Tools/*.cs`) to classify: AccuracyTest, AdaptiveContextLoader, AutoWorkflow, CodeHelper, ContextDiagnostics, DebuggerAnalysis, DevLoop, Help, IndexChange, LanguageHelper, LocalModelHelper, ManageConfig, ManagedProcess, SemanticIndex, Session, TokenEconomy, WslControl.
+(R5) `IDebuggerEventCapture` (`Common.Core/Contracts/DebuggerDiagnosticsContracts.cs`) is also used by `DebuggerEventService`, `DebuggerEventLogWriter`, `DebuggerEventStreamManager`, `DebuggerStreamingEndpoints`, `DebuggerAnalysisTools`. The interceptor is only one producer.
 
-Target already has: `ConfigTools`, `FileEditTools`, `LintTools`, `ModelServerTools`, `ManagedProcessRegistry`, `ErrorTools`, `TerminalSessionTools`, `IdeTools` (debugger), `DebuggerControlService`. Overlaps are merge candidates, not copies.
+Config keys to retire or re-home (R4), beyond unit 6's earlier list: `BehaviorConfigOverlay.cs`, `ConfigSchemaTemplates.cs`, `ManageConfigTools.cs`, `McpRegistrationCheckService.cs`, `AutoWorkflowTools.cs`, `CalibrationWeights.cs`, VS extension `McpSettingsFile.cs` and `SettingsViewModel.cs`, `VsCodeExt/src/mcpServerProcess.ts`. Tests: `BehaviorConfigOverlayTests`, `ConfigUpgradeServiceTests`, `WorkspaceConfigDefaultsTests`, `McpRegistrationCheckServiceTests`, `ManageConfigToolsTests`.
+
+Skills: instruction store (`InstructionStoreService`, `InstructionCacheService`, `InstructionOptimizerService`, `InstructionAutoSplitter`, `InstructionManifest`, `InstructionSubDocParser`, `InstructionSyncResolver`, `GlobalInstructionCheck`, `FolderFileTable`, `InstructionTools`), the six `MCP.Tests/Instructions/*` files, `InstructionToolsTests`, and `TokenSaver.Docs/docs/instruction-store-contract.md`.
+
+TokenSaver tool classes to classify: AccuracyTest, AdaptiveContextLoader, AutoWorkflow, CodeHelper, ContextDiagnostics, DebuggerAnalysis, DevLoop, Help, IndexChange, LanguageHelper, LocalModelHelper, ManageConfig, ManagedProcess, SemanticIndex, Session, TokenEconomy, WslControl.
+
+Target already has: `ConfigTools`, `FileEditTools`, `LintTools`, `ModelServerTools`, `ManagedProcessRegistry`, `ErrorTools`, `TerminalSessionTools`, `IdeTools`, `DebuggerControlService`. Overlaps are merge candidates.
+
+Paths: TokenSaver's contract docs are in `TokenSaver.Host/docs/` (for example `config-behavior-contract.md`); AiDevHelpers docs are in `docs/Host-MCP/`.
 
 ## Units
 
-Do each unit to done, check it, and commit before the next. No question about continuing.
+Do each unit to done, check it, and commit before the next. A unit marked GATE stops for the user's answer.
 
-### 0. Classify (read-only, produces a table in this file)
-For every TokenSaver tool class and instruction-store type, mark: **move** (new home here), **merge** (target equivalent exists), **stay** (TokenSaver-specific: workspace index, context building, semantic grep, code index), or **drop**. Haiku subagents, read-only, one per area. Needs the user's sign-off on the table before unit 4.
+### 0. Classify and feasibility (read-only; writes results into this file) — GATE
+- Classify every TokenSaver tool class and instruction-store type: **move**, **merge**, **stay**, **drop**. Haiku subagents, read-only, one per area.
+- (R3, R4) Decide the home of `ContextCleanerService`, `CalibrationService`, `InstructionOptimizerService`, and the fate of `build_adaptive_context` (the only intercept target).
+- (R5) Decide the debugger telemetry flow: who produces `IDebuggerEventCapture` events once the interceptor is gone.
+- (R7) Feasibility spike: can a middleware or hook in the AiDevHelpers server affect calls to another MCP server? Expected answer: no. Then pick one per intercept:
+  1. **Keep in TokenSaver, toggle only**: the code stays; AiDevHelpers config owns the flag. Cheapest, and the only option for `ContextIntercept` if it stays with the cleaner and instruction injection.
+  2. **Rebuild as AiDevHelpers-side behavior**: apply to AiDevHelpers' own tools (for example a pre-call prompt cleaner in its server), not to TokenSaver calls.
+  3. **Drop** the intercept.
+- Output: the table, the per-intercept decision, and a revised unit list. The user signs off before unit 1.
 
-### 1. Toggle schema in AiDevHelpers config
-- Add an `intercepts` and `skills` section to the AiDevHelpers config (extend `ConfigHelper`; surface through `config_read` and `config_resolve`):
-  `intercepts.contextClean`, `intercepts.draftGuidance`, `intercepts.debuggerTelemetry`, `skills.instructionStore`, and one flag per moved skill group.
-- Resolution order: local repo config over global, per property (same rule as TokenSaver's `BehaviorConfigService`). Defaults: `contextClean` on, `draftGuidance` off, `debuggerTelemetry` on, `skills.*` on.
-- Live reload without restart; a tool call to set a flag (extend `ConfigTools` or add `config_set`; read `ConfigTools.cs` first).
-- Tests: resolution order, defaults, reload, invalid values. Docs: contract doc under `docs/Host-MCP`.
+### 1. AiDevHelpers settings store (new; R1)
+- Design and build the store: file location (`%ProgramData%\AiDevHelpers\config.json` global, `.aidevhelpers/config.json` local), JSON schema, per-property merge with local over global, `FileSystemWatcher` live reload, redaction, tests.
+- Writer: `config_set` as a new tool with its own safety class (not `[SafeTool]`), or a tray-only writer. Decide here.
+- Toggle keys: `intercepts.contextClean`, `intercepts.draftGuidance`, `intercepts.debuggerTelemetry`, `skills.instructionStore`, one `skills.*` per moved group. Defaults: contextClean on, draftGuidance off, debuggerTelemetry on, skills on.
+- Contract doc in `docs/Host-MCP/`. Surface through `config_read` and `config_resolve`.
 
-### 2. TokenSaver reads the toggles
-- TokenSaver resolves the three intercept flags from the AiDevHelpers config (file read through the shared config path, no network call), replacing `contextBehavior.autoIntercept` and `codeHelper.autoEnabled` on the intercept path.
-- Each intercept short-circuits to pass-through when its flag is off. Tests in `ContextInterceptMiddlewareTests` and `ContextInterceptRoutingTests` for on and off.
-- Update `docs/Host-MCP/config-behavior-contract.md` and `ManageConfig` in the same change (public contract). Remove the replaced TokenSaver properties (hard move, no legacy read).
+### 2. Shared reader contract (R2)
+- A small reader consumed by both repos: either a NuGet package published from this repo (reader only, no MCP or ASP.NET dependencies) or a documented JSON schema each repo parses. Decide in unit 0; the package is preferred because it keeps one merge implementation.
+- Dependency rule: this repo never references TokenSaver packages. Add a test or CI check that fails on that reference.
 
-### 3. Move intercepts
-- Port `ContextInterceptMiddleware` (with its `ContextCleanerService` dependency), the draft-model interceptor, and `DebuggerContextInterceptor` into `src/MCP` here, wired to the unit 1 toggles. Reuse `ModelServerHelper` for draft-model calls; reuse `DebuggerControlService` events instead of duplicating `IDebuggerEventCapture` where they overlap.
-- Register in the MCP pipeline in TokenSaver's order (`Program.cs` ~lines 108 to 114: debugger telemetry before context intercept).
-- Delete the three from TokenSaver and their registrations once target tests pass. Keep TokenSaver building.
+### 3. TokenSaver reads the toggles (merged with the old unit 2)
+- Replace `ContextHelperConfig.AutoIntercept`, `CodeHelperConfig.AutoEnabled` and the Calibration auto-enable path with the AiDevHelpers flags for whichever intercepts unit 0 keeps in TokenSaver.
+- Each intercept short-circuits to pass-through when its flag is off. On and off tests in `ContextInterceptMiddlewareTests` and `ContextInterceptRoutingTests`.
+- Remove the replaced keys from every file listed under "Config keys to retire", including the VS extension and `mcpServerProcess.ts`, and update their tests. Update `TokenSaver.Host/docs/config-behavior-contract.md` and `ManageConfig` in the same change (public contract).
 
-### 4. Move skills (per unit 0 table)
-- Instruction store: move services, `InstructionTools`, tests, and the contract doc; keep tool names stable for clients or record the rename in the changelog.
-- Moved tool classes: one sub-unit each (move, merge, or drop), tests moved with them, `HelpTools` and `mcp-tools.md` updated.
+### 4. Intercepts per unit 0 decision
+- Only the intercepts unit 0 marks "rebuild" or "move" are ported; keep the 25 MB body bound if the middleware is ported.
+- Telemetry (R5): either keep `DebuggerContextInterceptor` in TokenSaver behind its toggle, or move the whole debugger capture pipeline (`DebuggerEventService`, writers, stream manager, endpoints, `DebuggerAnalysisTools` and tests) together. Never delete the interceptor alone.
+- Cross-process boundary (R6) recorded in the contract doc: scope and agent detection are not visible across servers.
+
+### 5. Move skills (per unit 0 table)
+- Instruction store group moves as a whole, including `InstructionOptimizerService` (the middleware's dependency, so this unit lands before any intercept unit that depends on it, or the intercept stays in TokenSaver and keeps a reference). Tools keep their names or the rename goes in the changelog.
+- Other tool classes: one sub-unit each (move, merge, drop), tests move with them, `HelpTools` and `mcp-tools.md` updated.
 - Each moved group gets its `skills.*` toggle; when off, the tools are not registered.
 
-### 5. Clean up TokenSaver
-- Remove dead code, config schema entries (`ConfigSchemaTemplates`), docs, VS extension settings (`SettingsViewModel`), `McpRegistrationCheckService` references.
-- Update `TokenSaver/CLAUDE.md`, `AGENTS.md`, and global agent instructions that name moved tools.
+### 6. Clean up TokenSaver
+- Remove dead code, schema entries, docs, VS extension settings, `McpRegistrationCheckService` references; update `CLAUDE.md`, `AGENTS.md` and global agent instructions naming moved tools.
 
-### 6. Verify
+### 7. Verify
 - Full gate here; build and tests in TokenSaver. Exercise each toggle on and off from a real client (Claude Code over HTTP).
-- Record every AiDevHelpers tool used in the dogfood log; log gaps.
+- Record every AiDevHelpers tool used in the dogfood log; log gaps (see the "code migration" row).
 
 ## Risks
-- `ContextInterceptMiddleware` buffers request bodies (25 MB cap); keep that bound when porting.
-- Two MCP servers may briefly expose the same tool name to a client; delete in TokenSaver in the same release as the move.
-- Users of `contextBehavior.autoIntercept` lose that setting on the hard move; note it in both changelogs.
+- Intercepts may not be portable across servers (R7); unit 0 settles this before any move.
+- Two MCP servers may briefly expose the same tool name; delete in TokenSaver in the same release as the move.
+- Users of `AutoIntercept` and `AutoEnabled` lose those settings on the hard move; note it in both changelogs.
+- Unit order: instruction store (5) before any intercept that depends on `InstructionOptimizerService` (4).
 
 ## Open items
-- Unit 0 table needs the user's sign-off.
-- Whether `config_set` is a new tool or an extension of `ConfigTools` (decide in unit 1).
+- Unit 0 gate: classification table, intercept decisions, telemetry flow.
+- Shared reader: NuGet package or documented JSON (unit 0).
+- `config_set` safety class (unit 1).
