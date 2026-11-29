@@ -40,6 +40,20 @@
         <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="ServicesTab">
+      <StackPanel Margin="8" x:Name="ServicesPanel">
+        <TextBlock Text="{Binding State}" FontSize="14" FontWeight="SemiBold"/>
+        <WrapPanel Margin="0,8,0,0">
+          <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="RestartButton" Click="ServiceRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="AutoButton" Click="ServiceAuto_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ManualButton" Click="ServiceManual_Click" Padding="10,3" Margin="0,0,6,6"/>
+        </WrapPanel>
+        <CheckBox x:Name="RunAtLoginBox" Margin="0,8,0,0" Click="RunAtLogin_Click"/>
+        <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </TabItem>
   </TabControl>
     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,12">
       <TextBlock x:Name="StartupLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>

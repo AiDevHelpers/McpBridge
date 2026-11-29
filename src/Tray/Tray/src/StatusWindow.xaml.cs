@@ -33,6 +33,27 @@ public partial class StatusWindow : Window
     /// <summary>Lets the window close for real when the tray exits; closing it otherwise only hides it.</summary>
     public void AllowClose() => _allowClose = true;
 
+    private void RefreshServiceButtons()
+    {
+        StartButton.IsEnabled = _services.CanRun(ServiceAction.Start);
+        StopButton.IsEnabled = _services.CanRun(ServiceAction.Stop);
+        RestartButton.IsEnabled = _services.CanRun(ServiceAction.Restart);
+        AutoButton.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic);
+        ManualButton.IsEnabled = _services.CanRun(ServiceAction.StartupManual);
+    }
+
+    private void ServiceStart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Start);
+
+    private void ServiceStop_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Stop);
+
+    private void ServiceRestart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Restart);
+
+    private void ServiceAuto_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupAutomatic);
+
+    private void ServiceManual_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupManual);
+
+    private void RunAtLogin_Click(object sender, RoutedEventArgs e) => _services.SetRunAtLogin(RunAtLoginBox.IsChecked == true);
+
     private void CloseRow_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is InstanceRow row)
@@ -41,7 +62,9 @@ public partial class StatusWindow : Window
         }
     }
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances)
+    private readonly ServicesViewModel _services;
+
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services)
     {
         InitializeComponent();
         DataContext = status;
@@ -49,6 +72,18 @@ public partial class StatusWindow : Window
 
         StatusTab.Header = Strings.Get("TabStatus");
         InstancesTab.Header = Strings.Get("TabInstances");
+        ServicesTab.Header = Strings.Get("TabServices");
+        _services = services;
+        ServicesPanel.DataContext = services;
+        StartButton.Content = Strings.Get("ServiceStart");
+        StopButton.Content = Strings.Get("ServiceStop");
+        RestartButton.Content = Strings.Get("ServiceRestart");
+        AutoButton.Content = Strings.Get("ServiceStartAutomatic");
+        ManualButton.Content = Strings.Get("ServiceStartManual");
+        RunAtLoginBox.Content = Strings.Get("RunAtLoginLabel");
+        RunAtLoginBox.IsChecked = services.RunAtLoginEnabled;
+        services.PropertyChanged += (_, _) => RefreshServiceButtons();
+        RefreshServiceButtons();
         IdeColumn.Header = Strings.Get("ColIde");
         RepoColumn.Header = Strings.Get("ColRepo");
         BranchColumn.Header = Strings.Get("ColBranch");

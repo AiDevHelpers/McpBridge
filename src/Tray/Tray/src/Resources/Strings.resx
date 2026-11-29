@@ -55,6 +55,13 @@
   <data name="StateDegraded"><value>degraded</value></data>
   <data name="StateDisconnected"><value>disconnected</value></data>
   <data name="StateStopped"><value>stopped</value></data>
+  <data name="TabServices"><value>Services</value></data>
+  <data name="ServiceStart"><value>Start</value></data>
+  <data name="ServiceStop"><value>Stop</value></data>
+  <data name="ServiceRestart"><value>Restart</value></data>
+  <data name="ServiceStartAutomatic"><value>Start with Windows</value></data>
+  <data name="ServiceStartManual"><value>Start manually</value></data>
+  <data name="RunAtLoginLabel"><value>Open the tray when I sign in</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>
 </root>
 

@@ -28,6 +28,7 @@ public sealed class TrayApp : IDisposable
     private readonly OpenFileWatcher _openFiles;
     private readonly InstanceActions _actions;
     private readonly StatusWindow _window;
+    private readonly ServicesViewModel _services;
     private readonly Window _menuOwner;
     private TrayIconState? _previous;
 
@@ -81,7 +82,20 @@ public sealed class TrayApp : IDisposable
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
 
         // The main window: created once; closing it hides it, minimizing follows the start setting.
-        _window = new StatusWindow(_status, _instances);
+        var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
+        var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
+        var serviceState = ServiceState.NotInstalled;
+        _services = new ServicesViewModel(
+            () => serviceState,
+            new ServiceActions(new WindowsServiceControl(ServiceName), new UnwiredElevatedRunner(), string.Empty, string.Empty),
+            new RunAtLogin(new RegistryRunKey(), trayExe),
+            AppContext.BaseDirectory);
+        _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
+        {
+            serviceState = s;
+            _services.Refresh();
+        }));
+        _window = new StatusWindow(_status, _instances, _services);
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
