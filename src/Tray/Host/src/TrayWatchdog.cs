@@ -37,14 +37,28 @@ public sealed class TrayWatchdogCore
     private readonly Dictionary<uint, Slot> _slots = [];
 
     private readonly ITrayQuitGate _quits;
+    private readonly ITrayHeartbeat _heartbeat;
+    private readonly ITrayKiller _killer;
 
-    public TrayWatchdogCore(Func<IReadOnlyList<SessionEntry>> sessions, ITrayProbe probe, ITrayLauncher launcher, Func<bool> isHeld, ITrayQuitGate? quits = null)
+    /// <summary>A tray that has not reported within this long is hung and is killed.</summary>
+    public static readonly TimeSpan HungAfter = TimeSpan.FromSeconds(60);
+
+    public TrayWatchdogCore(
+        Func<IReadOnlyList<SessionEntry>> sessions,
+        ITrayProbe probe,
+        ITrayLauncher launcher,
+        Func<bool> isHeld,
+        ITrayQuitGate? quits = null,
+        ITrayHeartbeat? heartbeat = null,
+        ITrayKiller? killer = null)
     {
         _sessions = sessions;
         _probe = probe;
         _launcher = launcher;
         _isHeld = isHeld;
         _quits = quits ?? NoQuits.Instance;
+        _heartbeat = heartbeat ?? NoHeartbeat.Instance;
+        _killer = killer ?? NoKiller.Instance;
     }
 
     /// <summary>One pass over the logged-on sessions at <paramref name="now"/>.</summary>
@@ -66,6 +80,17 @@ public sealed class TrayWatchdogCore
                 slot.Handle = null;
                 slot.Failures = TrayBackoff.FailuresAfterRun(slot.Failures, now - slot.StartedAt);
                 Schedule(slot, now);
+            }
+
+            if (_probe.IsRunning(session) && _heartbeat.IsStale(session, now, HungAfter))
+            {
+                // A tray that stopped reporting is hung: stop it, and count the run as a failure unless it was healthy.
+                // Its handle is dropped so the exit is not counted twice; a repeat kill on a dying process is harmless.
+                _killer.Kill(session);
+                slot.Handle = null;
+                slot.Failures = TrayBackoff.FailuresAfterRun(slot.Failures, now - slot.StartedAt);
+                Schedule(slot, now);
+                continue;
             }
 
             if (slot.GaveUp || slot.Handle is not null || _probe.IsRunning(session) || _isHeld() || _quits.IsQuit(session) || now < slot.NextAt)
@@ -126,6 +151,24 @@ public interface ITrayQuitGate
     bool IsQuit(uint session);
 
     void ForgetSessionsNotIn(IEnumerable<uint> loggedOn);
+}
+
+/// <summary>No heartbeat reader wired: nothing is ever stale.</summary>
+internal sealed class NoHeartbeat : ITrayHeartbeat
+{
+    public static readonly NoHeartbeat Instance = new();
+
+    public bool IsStale(uint session, DateTime now, TimeSpan limit) => false;
+}
+
+/// <summary>No killer wired: nothing is stopped.</summary>
+internal sealed class NoKiller : ITrayKiller
+{
+    public static readonly NoKiller Instance = new();
+
+    public void Kill(uint session)
+    {
+    }
 }
 
 /// <summary>No quits recorded; the default when the quit store is not wired.</summary>

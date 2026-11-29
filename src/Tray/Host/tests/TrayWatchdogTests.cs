@@ -131,6 +131,52 @@ public sealed class TrayWatchdogTests
         Assert.Equal(TrayBackoff.MaxFailures, launcher.Starts.Count);
     }
 
+    private sealed class Heartbeat(bool stale) : ITrayHeartbeat
+    {
+        public bool IsStale(uint session, DateTime now, TimeSpan limit) => stale;
+    }
+
+    private sealed class Killer(Probe probe) : ITrayKiller
+    {
+        public List<uint> Kills { get; } = [];
+
+        public void Kill(uint session)
+        {
+            Kills.Add(session);
+            probe.Running.Remove(session);
+        }
+    }
+
+    [Fact]
+    public void AHungTrayIsKilledAndRelaunched()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var killer = new Killer(probe);
+        var core = new TrayWatchdogCore(() => [User1], probe, launcher, () => false, null, new Heartbeat(stale: true), killer);
+
+        core.Tick(T0);
+        Assert.Equal([1u], killer.Kills);
+        Assert.Empty(launcher.Starts);
+
+        core.Tick(T0 + TimeSpan.FromSeconds(10));
+        Assert.Single(launcher.Starts);
+    }
+
+    [Fact]
+    public void AFreshHeartbeatLeavesTheTrayAlone()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var killer = new Killer(probe);
+        var core = new TrayWatchdogCore(() => [User1], probe, launcher, () => false, null, new Heartbeat(stale: false), killer);
+
+        core.Tick(T0);
+
+        Assert.Empty(killer.Kills);
+        Assert.Empty(launcher.Starts);
+    }
+
     private sealed class Quits(params uint[] quit) : ITrayQuitGate
     {
         public HashSet<uint> Quit { get; } = [.. quit];
