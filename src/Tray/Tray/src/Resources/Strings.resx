@@ -86,5 +86,19 @@
   <data name="ScriptTimeout"><value>The script did not finish within the time limit.</value></data>
   <data name="ExtensionVsButton"><value>Install Visual Studio extension</value></data>
   <data name="ExtensionCodeButton"><value>Install VS Code extension</value></data>
+  <data name="TabSettings"><value>Settings</value></data>
+  <data name="SettingsScopeGlobal"><value>All repos (global)</value></data>
+  <data name="SettingsScopeRepo"><value>One repo</value></data>
+  <data name="SettingsRepoRootLabel"><value>Repo folder (the folder that holds .aidevhelpers)</value></data>
+  <data name="SettingsNeedRepo"><value>Enter a repo folder to edit its settings.</value></data>
+  <data name="SettingsEffective"><value>Effective: {0}</value></data>
+  <data name="SettingsSaveFailed"><value>Could not save the setting: {0}</value></data>
+  <data name="SettingInherit"><value>Inherit</value></data>
+  <data name="SettingOn"><value>On</value></data>
+  <data name="SettingOff"><value>Off</value></data>
+  <data name="SettingLabelContextClean"><value>Context clean intercept</value></data>
+  <data name="SettingLabelDraftGuidance"><value>Draft-model guidance</value></data>
+  <data name="SettingLabelDebuggerTelemetry"><value>Debugger telemetry</value></data>
+  <data name="SettingLabelInstructionStore"><value>Instruction store skill</value></data>
 </root>
 

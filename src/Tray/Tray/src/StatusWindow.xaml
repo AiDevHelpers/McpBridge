@@ -60,6 +60,15 @@
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>
     </TabItem>
+    <TabItem x:Name="SettingsTab">
+      <StackPanel Margin="8">
+        <StackPanel Orientation="Horizontal">
+          <ComboBox x:Name="ScopeBox" Width="160" Margin="0,0,8,0"/>
+          <TextBox x:Name="RepoRootBox" Width="300"/>
+        </StackPanel>
+        <StackPanel x:Name="SettingsPanel" Margin="0,8,0,0"/>
+      </StackPanel>
+    </TabItem>
   </TabControl>
     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,12">
       <TextBlock x:Name="StartupLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>

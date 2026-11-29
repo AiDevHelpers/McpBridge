@@ -1,0 +1,106 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
+
+namespace AiDevHelpers.Tray;
+
+/// <summary>The Settings tab: edits the global file or a repo's file, one toggle per key.</summary>
+public partial class StatusWindow
+{
+    private SettingsTabModel? _settingsModel;
+    private bool _loadingSettings;
+
+    private void InitializeSettingsTab()
+    {
+        SettingsTab.Header = Strings.Get("TabSettings");
+        ScopeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingsScopeGlobal"), Tag = false });
+        ScopeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingsScopeRepo"), Tag = true });
+        ScopeBox.SelectedIndex = 0;
+        ScopeBox.SelectionChanged += (_, _) => ReloadSettings();
+        RepoRootBox.TextChanged += (_, _) => ReloadSettings();
+        RepoRootBox.ToolTip = Strings.Get("SettingsRepoRootLabel");
+        ReloadSettings();
+    }
+
+    private void ReloadSettings()
+    {
+        var repoScope = ScopeBox.SelectedItem is ComboBoxItem { Tag: true };
+        var repoRoot = repoScope ? RepoRootBox.Text.Trim() : null;
+        RepoRootBox.IsEnabled = repoScope;
+
+        SettingsPanel.Children.Clear();
+        if (repoScope && string.IsNullOrEmpty(repoRoot))
+        {
+            SettingsPanel.Children.Add(new TextBlock { Text = Strings.Get("SettingsNeedRepo"), TextWrapping = TextWrapping.Wrap });
+            _settingsModel = null;
+            return;
+        }
+
+        _settingsModel = new SettingsTabModel(SettingsLocations.Global(), repoRoot);
+        _loadingSettings = true;
+        try
+        {
+            foreach (var row in _settingsModel.Rows())
+            {
+                SettingsPanel.Children.Add(BuildSettingRow(row));
+            }
+        }
+        finally
+        {
+            _loadingSettings = false;
+        }
+    }
+
+    private StackPanel BuildSettingRow(SettingRow row)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        line.Children.Add(new TextBlock
+        {
+            Text = Strings.Get(SettingsTabModel.LabelResource(row.Key)),
+            Width = 240,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var box = new ComboBox { Width = 110, Margin = new Thickness(0, 0, 8, 0) };
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingInherit"), Tag = ToggleState.Inherit });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOn"), Tag = ToggleState.On });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOff"), Tag = ToggleState.Off });
+        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (ToggleState)item.Tag! == row.State);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (!_loadingSettings && box.SelectedItem is ComboBoxItem { Tag: ToggleState state })
+            {
+                ApplySetting(row.Key, state);
+            }
+        };
+        line.Children.Add(box);
+
+        line.Children.Add(new TextBlock
+        {
+            Text = Strings.Format("SettingsEffective", Strings.Get(row.EffectiveValue ? "SettingOn" : "SettingOff")),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return line;
+    }
+
+    private void ApplySetting(string key, ToggleState state)
+    {
+        if (_settingsModel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _settingsModel.Apply(key, state);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            MessageBox.Show(Strings.Format("SettingsSaveFailed", ex.Message), Strings.Get("AppName"), MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        ReloadSettings();
+    }
+}
+
