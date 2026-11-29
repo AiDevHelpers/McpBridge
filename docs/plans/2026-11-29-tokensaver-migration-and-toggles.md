@@ -6,7 +6,7 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 
 | Unit | Status |
 |---|---|
-| 0 Classify (GATE) | Not started. Next step. |
+| 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
 | 1 AiDevHelpers settings store | Not started |
 | 2 Move skills | Not started |
 | 3 Intercepts in AiDevHelpers | Not started |
