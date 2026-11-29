@@ -22,12 +22,12 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 3 | Service install and uninstall scripts | Done, on `wip`; real elevated install not run |
 | 4 | Tray client library (health, service status, approval pipe) | Done; pipe hosted by unit 5 (PR #123) |
 | 5 | MVVM shell and Status page | Done, PR #125; visual check and XAML localization open |
-| 6 | IDE Instances page | In progress: 6.1 to 6.5 and 6.7 library and the 6.6 tab on `wip`, not verified on screen; open-file column, 6.9 close (not on `wip` or origin), lite gate and manual checklist open |
+| 6 | IDE Instances page | Code done on `wip`: 6.1 to 6.7, the 6.6 tab, the open-file column and the 6.9 close with confirm; not verified on screen; lite gate IDE steps and manual checklist open |
 | 7 | Config page | Not started (no Config tab on `wip`) |
 | 8 | Services page | Done in code, on `wip` (PR #148 and follow-ups); elevated install, uninstall and extension install not run |
 | 9 | Logs and log viewer | Not started (no Logs tab on `wip`) |
 | 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
-| 10b | Updater delivery | Partly on `wip`: downloader, stager, drain, installer and host wiring commits present; signing key, protected environment and release workflow not verified |
+| 10b | Updater delivery | Code done on `wip` (units 1 to 7); signing key, a run of `release-package.yml` in the `release` environment, and a real update on the service not verified |
 | 11a | About page and per-client scoped tokens | Not started |
 | 11b | Packaging, end to end, full gate | Not started |
 
