@@ -35,5 +35,5 @@ No other keys are valid. An unknown key or a non-boolean value is reported as a 
 
 ## Limits
 - Scope and agent detection are not visible across servers. The settings reach AiDevHelpers only; TokenSaver reads nothing from here.
-- The `skills.*` toggles are read when tools are registered. Turning one off or on needs a restart unless hot registration is added (decision open in unit 2).
+- The `skills.*` toggles are read when tools are registered. Turning one off or on needs a restart and no hot registration is built. Decided 2026-11-29: MCP clients do not reliably re-fetch tool lists on `notifications/tools/list_changed` (Claude Code support is recent and disputed; Cursor support is partial; Cowork and VS Code are unverified).
 
