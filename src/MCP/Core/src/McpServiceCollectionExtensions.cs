@@ -121,8 +121,11 @@ public static class McpServiceCollectionExtensions
                 // The path this call runs on: the locked one, or the server default while no repo is found.
                 var toolsetPath = AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone;
                 AiDevHelpers.MCP.Core.Services.ToolsetLock? toolsetLock = null;
+                // Warnings from the repo settings are shown on the call that takes the lock, and on no later call.
+                IReadOnlyList<string> lockWarnings = [];
                 if (toolsetLocks is not null && toolsetOptions is not null)
                 {
+                    var lockedBefore = toolsetLocks.Find(sessionId);
                     var locked = AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.LockFor(
                         toolsetLocks,
                         sessionId,
@@ -130,6 +133,11 @@ public static class McpServiceCollectionExtensions
                         AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.ExplicitRepoArgument(context.Params?.Arguments),
                         Directory.GetCurrentDirectory());
                     toolsetLock = locked;
+                    if (locked is not null && !ReferenceEquals(lockedBefore, locked) && locked.Warnings is { Count: > 0 } fresh)
+                    {
+                        lockWarnings = fresh;
+                    }
+
                     toolsetPath = locked?.Path ?? AiDevHelpers.MCP.Core.Services.ToolsetPaths.Normalize(toolsetOptions.Value.ToolsetPath);
                 }
 
@@ -165,7 +173,11 @@ public static class McpServiceCollectionExtensions
                     var reply = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
                     return new ModelContextProtocol.Protocol.CallToolResult
                     {
-                        Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = reply }],
+                        Content =
+                        [
+                            .. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }),
+                            new ModelContextProtocol.Protocol.TextContentBlock { Text = reply },
+                        ],
                     };
                 }
 
@@ -187,6 +199,11 @@ public static class McpServiceCollectionExtensions
                 }
 
                 var result = await next(context, ct);
+                if (lockWarnings.Count > 0)
+                {
+                    result.Content = [.. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }), .. result.Content];
+                }
+
                 foreach (var block in result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>())
                 {
                     PlanOwnership.RecordFrom(block.Text, sessionId);

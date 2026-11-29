@@ -61,8 +61,14 @@ public static class ToolsetRepoDiscovery
         // A preferredIde in the repo's .claude/aidevhelpers.json wins over toolsetPath, as decided.
         var probe = Path.Combine(repoRoot, "probe.sln");
         return locks.Lock(sessionId, repoRoot, () =>
-            RepoConfig.PreferredIde(probe) is { } ide && ToolsetPaths.IsKnown(ide)
-                ? ide
-                : RepoSettings.Resolve(options, probe).Options.ToolsetPath);
+        {
+            if (RepoConfig.PreferredIde(probe) is { } ide && ToolsetPaths.IsKnown(ide))
+            {
+                return (ide, (IReadOnlyList<string>)Array.Empty<string>());
+            }
+
+            var settings = RepoSettings.Resolve(options, probe);
+            return (settings.Options.ToolsetPath, settings.Warnings);
+        });
     }
 }

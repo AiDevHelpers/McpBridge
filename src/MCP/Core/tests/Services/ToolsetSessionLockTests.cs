@@ -58,6 +58,38 @@ public sealed class ToolsetSessionLockTests
     }
 
     [Fact]
+    public void LockKeepsTheWarningsItsResolverReturned()
+    {
+        var locks = new ToolsetSessionLock();
+
+        var entry = locks.Lock("chat-a", Repo, () => (ToolsetPaths.VsCode, (IReadOnlyList<string>)new[] { "note" }));
+
+        Assert.Equal(new[] { "note" }, entry.Warnings);
+    }
+
+    [Fact]
+    public void LockForKeepsARefusedRepoSettingWarning()
+    {
+        var top = Path.Combine(Path.GetTempPath(), "toolset-warn-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(top, ".git"));
+        Directory.CreateDirectory(Path.Combine(top, ".aidevhelpers"));
+        File.WriteAllText(Path.Combine(top, ".aidevhelpers", "settings.json"), "{ \"IdeTools\": { \"toolsetPath\": \"Standalone\" } }");
+        try
+        {
+            var locks = new ToolsetSessionLock();
+
+            var locked = ToolsetRepoDiscovery.LockFor(locks, "chat-a", new AiDevHelpers.MCP.Core.Services.IdeToolsOptions(), null, top);
+
+            Assert.NotNull(locked);
+            Assert.NotEmpty(locked!.Warnings ?? []);
+        }
+        finally
+        {
+            Directory.Delete(top, recursive: true);
+        }
+    }
+
+    [Fact]
     public void FindIsNullBeforeAnyLock()
     {
         var locks = new ToolsetSessionLock();
