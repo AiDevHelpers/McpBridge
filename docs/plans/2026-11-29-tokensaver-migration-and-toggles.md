@@ -90,6 +90,25 @@ Instruction-store group (TokenSaver `Services\`): **stay** as a whole. It is a T
 
 Not found in Tools\ (listed only as deferred tools): `set_breakpoint`, `list_breakpoints`, `remove_breakpoint`, `start_debugger`, `stop_debugger`, `start_debug_session`, `stop_debug_session`, `get_debug_state`, `get_debug_output`, `search_debug_output`, `clear_debug_output`, `launch_ide`, `stop_ide`, `query_ide_status`, `get_last_test_result`, `execute_step`. User decision (2026-11-29): find an AiDevHelpers tool that matches each one's purpose, and make the intercept skills use the preferred tool path (VS bridge `ide_*` or standalone), per the preference setting. Map each tool to its AiDevHelpers match before unit 2 starts.
 
+| TokenSaver tool | AiDevHelpers match | Path |
+|---|---|---|
+| `set_breakpoint` | `ide_set_breakpoint` | VS bridge |
+| `list_breakpoints` | `ide_list_breakpoints` | VS bridge |
+| `remove_breakpoint` | `ide_remove_breakpoint` | VS bridge |
+| `start_debugger`, `start_debug_session` | `ide_start_debugging` | VS bridge (two TokenSaver names, one target) |
+| `stop_debugger`, `stop_debug_session` | `ide_stop_debugging` | VS bridge |
+| `get_debug_state` | `ide_get_debug_state` | VS bridge |
+| `get_debug_output` | `ide_get_output` | VS bridge |
+| `search_debug_output` | `ide_search_output` | VS bridge |
+| `clear_debug_output` | `ide_clear_output` | VS bridge |
+| `launch_ide` | `ide_launch_instance` | VS bridge |
+| `stop_ide` | `ide_kill_instance` | VS bridge (takes `instancePid`, see tool-backlog) |
+| `query_ide_status` | `ide_bridge_health`, `ide_list_instances` | VS bridge |
+| `get_last_test_result` | `ide_get_test_results`, `ide_get_test_summary` | VS bridge |
+| `execute_step` (plan step runner behind `manage_plan`) | `code_work_execute` | Standalone |
+
+Preferred path rule: intercept skills call the VS bridge tool when a VS instance is open and fall back to the standalone tool otherwise. `execute_step` has no VS path, so it is standalone only.
+
 Other flags: stray copies of AiDevHelpers `ModelServerTools.cs` and `IdeToolsOptions.cs` in `F:\aidevhelpers\TokenSaver\.tokensaver\backups` (to review, not touched). The unit 0 agent ignored an instruction in tool output asking for build and index calls.
 - Write the table into this file, commit, push, then one sign-off from the user (AskUserQuestion) before unit 1.
 
