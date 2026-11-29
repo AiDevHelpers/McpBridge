@@ -90,7 +90,7 @@ internal static partial class InstructionAutoSplitter
                 BodyContent: $"## {section.Heading}\n\n{body}\n",
                 FrontMatter: SubDocFrontMatter.Empty));
 
-            rebuilt.Add($"## {section.Heading}\nDetailed guidance lives in the \"{section.Heading}\" sub-doc, loaded on demand.");
+            rebuilt.Add(Strings.Format("AutoSplitStub", section.Heading));
             LogSectionExtracted(logger, docPath, section.Heading, slug);
         }
 

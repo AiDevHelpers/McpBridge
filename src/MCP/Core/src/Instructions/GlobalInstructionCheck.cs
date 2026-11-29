@@ -20,11 +20,11 @@ internal static class GlobalInstructionCheck
                 string installed = Path.Combine(installedRoot, "rules", name);
                 if (!File.Exists(installed))
                 {
-                    problems.Add($"rules/{name} is missing from the installed layer; run install.ps1.");
+                    problems.Add(Strings.Format("RuleMissingInstalled", name));
                 }
                 else if (File.ReadAllText(src) != File.ReadAllText(installed))
                 {
-                    problems.Add($"rules/{name} differs from source; run install.ps1.");
+                    problems.Add(Strings.Format("RuleDiffersFromSource", name));
                 }
             }
         }
@@ -43,7 +43,7 @@ internal static class GlobalInstructionCheck
                 (string? name, _) = InstructionStoreService.ParseFrontmatter(File.ReadAllText(file));
                 if (name != folder)
                 {
-                    problems.Add($"store skill '{folder}' has frontmatter name '{name ?? "(none)"}'; name must match the folder.");
+                    problems.Add(Strings.Format("SkillNameMismatch", folder, name ?? Strings.Get("NoneLabel")));
                 }
             }
         }
@@ -57,7 +57,7 @@ internal static class GlobalInstructionCheck
                 string file = Path.Combine(dir, "SKILL.md");
                 if (File.Exists(file) && !File.ReadAllText(file).Contains("get_instruction", StringComparison.Ordinal))
                 {
-                    problems.Add($"installed skill stub '{folder}' does not point at get_instruction; reinstall the stub.");
+                    problems.Add(Strings.Format("SkillStubNotPointing", folder));
                 }
             }
         }

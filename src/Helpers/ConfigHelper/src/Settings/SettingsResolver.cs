@@ -68,7 +68,7 @@ public sealed class SettingsResolver
     {
         if (!SettingKeys.Defaults.ContainsKey(key))
         {
-            throw new ArgumentException($"Unknown setting '{key}'.", nameof(key));
+            throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
         }
 
         return Current().Values[key];

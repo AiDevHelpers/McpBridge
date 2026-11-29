@@ -21,8 +21,7 @@ internal sealed class InstructionTools(InstructionStoreService store)
         IReadOnlyList<InstructionInfo> items = store.List();
         if (items.Count == 0)
         {
-            return $"No instructions found in {InstructionStoreService.DefaultRoot}. " +
-                   $"Set {InstructionStoreService.EnvVarName} or run the installer to populate it.";
+            return Strings.Format("NoInstructionsFound", InstructionStoreService.DefaultRoot, InstructionStoreService.EnvVarName);
         }
 
         StringBuilder sb = new();
@@ -41,6 +40,6 @@ internal sealed class InstructionTools(InstructionStoreService store)
         [Description("Instruction name from list_instructions, e.g. 'tdd' or 'implement-plan'")] string name)
     {
         string? text = store.Get(name);
-        return text ?? $"No instruction named '{name}'. Call list_instructions to see available names.";
+        return text ?? Strings.Format("InstructionNotFound", name);
     }
 }

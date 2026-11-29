@@ -64,27 +64,22 @@ internal static class InstructionSyncResolver
 
         if (ClaudeCodeClientNames.Contains(clientName))
         {
-            return "Claude Code loads CLAUDE.md in full every session — keep it short and terse; " +
-                   "push conditional/bulky guidance into `.claude/rules/*.md` with `paths:` frontmatter " +
-                   "so it only loads when a matching file is read.";
+            return Strings.Get("ClientTipClaudeCode");
         }
 
         if (CursorClientNames.Contains(clientName))
         {
-            return "Cursor re-reads files independently and does a lossy summarization pass once its " +
-                   "context fills — prefer fewer, complete rule files over many shallow ones.";
+            return Strings.Get("ClientTipCursor");
         }
 
         if (CopilotClientNames.Contains(clientName))
         {
-            return "Copilot's `applyTo` glob frontmatter is the only lazy-load mechanism it has — " +
-                   "instructions without a matching `applyTo` scope load for every request.";
+            return Strings.Get("ClientTipCopilot");
         }
 
         if (ContinueClientNames.Contains(clientName))
         {
-            return "Continue.dev's `globs` frontmatter scopes a rule to matching files — leave it " +
-                   "unset only for guidance that truly applies repo-wide.";
+            return Strings.Get("ClientTipContinue");
         }
 
         return null;
@@ -131,7 +126,7 @@ internal static class InstructionSyncResolver
                 ShouldSync: true,
                 RelativeFilePath: Path.Combine(".cursor", "rules", "tokensaver-global.mdc"),
                 FrontMatter: "---\nalwaysApply: true\n---\n\n",
-                Reason: "Cursor: .cursor/rules/*.mdc (scoped rule file)");
+                Reason: Strings.Get("SyncReasonCursor"));
         }
 
         if (CopilotClientNames.Contains(clientName))
@@ -140,7 +135,7 @@ internal static class InstructionSyncResolver
                 ShouldSync: true,
                 RelativeFilePath: Path.Combine(".github", "instructions", "tokensaver-global.instructions.md"),
                 FrontMatter: "---\napplyTo: \"**\"\n---\n\n",
-                Reason: "GitHub Copilot: .github/instructions/*.instructions.md (applyTo-scoped)");
+                Reason: Strings.Get("SyncReasonCopilot"));
         }
 
         if (ContinueClientNames.Contains(clientName))
@@ -182,7 +177,7 @@ internal static class InstructionSyncResolver
                 : "---\nalwaysApply: false\n---\n\n";
             return new InstructionSyncTarget(
                 true, Path.Combine(dir!, $"tokensaver-{slug}.mdc"), frontMatter,
-                $"Cursor: .cursor/rules/{slug}.mdc (scoped rule file)");
+                Strings.Format("SyncReasonCursorSlug", slug));
         }
 
         if (CopilotClientNames.Contains(clientName!))
@@ -190,7 +185,7 @@ internal static class InstructionSyncResolver
             string applyTo = pathGlobs.Count > 0 ? string.Join(",", pathGlobs) : "**";
             return new InstructionSyncTarget(
                 true, Path.Combine(dir!, $"tokensaver-{slug}.instructions.md"), $"---\napplyTo: \"{applyTo}\"\n---\n\n",
-                $"GitHub Copilot: .github/instructions/{slug}.instructions.md (applyTo-scoped)");
+                Strings.Format("SyncReasonCopilotSlug", slug));
         }
 
         if (ContinueClientNames.Contains(clientName!))
@@ -222,7 +217,7 @@ internal sealed record InstructionSyncTarget(bool ShouldSync, string? RelativeFi
 {
     /// <summary>Claude Code already auto-loads the real global CLAUDE.md itself — nothing to copy.</summary>
     public static readonly InstructionSyncTarget NativelyLoaded =
-        new(false, null, null, "Claude Code already natively loads the global CLAUDE.md — skipping");
+        new(false, null, null, Strings.Get("SyncNativelyLoaded"));
 
     /// <summary>
     ///     No researched scoped mechanism for this client — fall back to the emerging cross-tool
@@ -230,5 +225,5 @@ internal sealed record InstructionSyncTarget(bool ShouldSync, string? RelativeFi
     ///     tool-specific path.
     /// </summary>
     public static readonly InstructionSyncTarget Unrecognized =
-        new(true, "AGENTS.md", null, "Unrecognized client — falling back to flat AGENTS.md");
+        new(true, "AGENTS.md", null, Strings.Get("SyncUnrecognized"));
 }

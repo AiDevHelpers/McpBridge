@@ -23,7 +23,7 @@ public static class SettingsFile
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                problems.Add($"{path}: root must be a JSON object; file ignored");
+                problems.Add(Strings.Format("SettingsRootNotObject", path));
                 values.Clear();
                 return new SettingsLayer(values, problems);
             }
@@ -32,7 +32,7 @@ public static class SettingsFile
             {
                 if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {
-                    problems.Add($"{path}: unknown key '{property.Name}' ignored");
+                    problems.Add(Strings.Format("SettingsUnknownKey", path, property.Name));
                 }
                 else if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
@@ -40,13 +40,13 @@ public static class SettingsFile
                 }
                 else
                 {
-                    problems.Add($"{path}: '{property.Name}' must be true or false; ignored");
+                    problems.Add(Strings.Format("SettingsNotBoolean", path, property.Name));
                 }
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            problems.Add($"{path}: could not read settings ({ex.GetType().Name}); file ignored");
+            problems.Add(Strings.Format("SettingsUnreadable", path, ex.GetType().Name));
             values.Clear();
         }
 

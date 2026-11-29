@@ -101,17 +101,17 @@ internal static class FolderFileTable
 
         if (!File.Exists(tablePath))
         {
-            problems.Add("docs/folder-index.md is missing; run code_index(action: 'table').");
+            problems.Add(Strings.Get("FolderIndexMissing"));
         }
         else if (File.ReadAllText(tablePath) != Render(Collect(root)))
         {
-            problems.Add("docs/folder-index.md is stale; run code_index(action: 'table').");
+            problems.Add(Strings.Get("FolderIndexStale"));
         }
 
         string claudePath = Path.Combine(root, "CLAUDE.md");
         if (File.Exists(claudePath) && !File.ReadAllText(claudePath).Contains(GeneratedPath, StringComparison.Ordinal))
         {
-            problems.Add("CLAUDE.md does not link to docs/folder-index.md; add the link.");
+            problems.Add(Strings.Get("FolderIndexNotLinked"));
         }
 
         return problems;
@@ -128,7 +128,7 @@ internal static class FolderFileTable
         }
 
         IReadOnlyList<string> problems = CheckSync(root);
-        return problems.Count == 0 ? "folder-index: in sync" : "folder-index: " + string.Join(" ", problems);
+        return problems.Count == 0 ? Strings.Get("FolderIndexInSync") : "folder-index: " + string.Join(" ", problems);
     }
 
     /// <summary>Writes <paramref name="content" /> to <paramref name="path" /> only when it differs. Returns true when written.</summary>
