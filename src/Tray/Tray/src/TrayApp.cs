@@ -184,6 +184,9 @@ public sealed class TrayApp : IDisposable
         var exit = new MenuItem { Header = Strings.Get("ExitTray") };
         exit.Click += (_, _) =>
         {
+            // Tell the service this quit is deliberate, so the watchdog does not relaunch the tray. If the service cannot be
+            // reached the tray still exits; the next logon starts it again.
+            QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Quit);
             _window.AllowClose();
             Application.Current.Shutdown();
         };

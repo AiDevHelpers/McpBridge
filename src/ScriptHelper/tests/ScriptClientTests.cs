@@ -68,7 +68,8 @@ public sealed class ScriptClientTests : IDisposable
             }
         });
 
-        var r = await client.VerifyAsync(@"C:\repo", TimeSpan.FromSeconds(5));
+        // The broker answers on a 20 ms poll. The timeout is generous so a loaded CI runner does not turn a slow answer into a failure.
+        var r = await client.VerifyAsync(@"C:\repo", TimeSpan.FromSeconds(30));
         await broker;
 
         Assert.True(r.Ok);

@@ -54,6 +54,9 @@ foreach ($sid in @('S-1-5-32-544', 'S-1-5-18')) {
 $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-545'), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
 Set-Acl -LiteralPath $target -AclObject $acl -ErrorAction Stop
 
+# A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
+Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
+
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
 $hostExe = Join-Path $target 'AiDevHelpers.Host.exe'
 
@@ -62,6 +65,18 @@ if ($LASTEXITCODE -ne 0) { Write-Error "sc.exe create failed with $LASTEXITCODE.
 
 # Restart on failure: after 5, 10 and 30 seconds; the failure count resets after a day.
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
+# Let the installing user start, stop, reconfigure and query the service without UAC (unit 8.3). The grant is that user's SID only,
+# added to the service's DACL before the existing entries' SACL part. Uninstall removes the service, and the grant goes with it.
+$installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$grant = "(A;;RPWPDCLCCCLORC;;;$installer)"
+$sddl = (& sc.exe sdshow $serviceName | Where-Object { $_ -match '^D:' } | Select-Object -First 1)
+if (-not $sddl) { Write-Error 'sc.exe sdshow returned no security descriptor.'; exit 5 }
+$sddl = $sddl.Trim()
+$sacl = $sddl.IndexOf('S:(')
+$newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
+& sc.exe sdset $serviceName $newSddl | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
+
 & sc.exe start $serviceName | Out-Null
 Write-Output "installed $serviceName at $target"
 exit 0
