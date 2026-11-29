@@ -21,6 +21,7 @@ Nothing is implemented. Plan reviewed twice by read-only Sonnet agents; findings
 - The intercepts must run in AiDevHelpers: rebuilt as a call-tool filter on its own tools, after the TokenSaver tools move here. TokenSaver's copies are deleted.
 - Toggles live in the AiDevHelpers MCP config and are read in-process by AiDevHelpers. TokenSaver does not read them, so there is no shared reader package.
 - Hard move: delete from TokenSaver once it works here. No shims, no fallbacks.
+- Repo-level off switch (user, 2026-11-29): intercepts are on by default for every project, and a repo can turn any of them off in its own `.aidevhelpers/config.json` if issues arise. The repo file overrides the global value per key.
 - Tool use: TokenSaver `edit_file` for code edits; AiDevHelpers `git_plan` then `git_confirm` for git writes. `manage_plan create` returned 0 steps for this task; do not rely on it. Dogfood gap row "code migration" is in `~/.claude/docs/dogfood.md` and `tool-backlog.md`.
 - Continue unit by unit without asking whether to continue; finish, check and commit each before the next.
 
@@ -96,6 +97,8 @@ Other flags: stray copies of AiDevHelpers `ModelServerTools.cs` and `IdeToolsOpt
 - Design and build the store: file location (`%ProgramData%\AiDevHelpers\config.json` global, `.aidevhelpers/config.json` local), JSON schema, per-property merge with local over global, `FileSystemWatcher` live reload, redaction, tests. Read in-process.
 - Writer: `config_set` as a new tool with its own safety class (not `[SafeTool]`), or a tray-only writer. Decide here.
 - Toggle keys: `intercepts.contextClean`, `intercepts.draftGuidance`, `intercepts.debuggerTelemetry`, `skills.instructionStore`, one `skills.*` per moved group. Defaults: contextClean on, draftGuidance off, debuggerTelemetry on, skills on. A missing file means the defaults.
+- Repo-level intercept switches: each `intercepts.*` key must resolve per repo, so a repo's `.aidevhelpers/config.json` can set `intercepts.contextClean`, `intercepts.draftGuidance` or `intercepts.debuggerTelemetry` to `false` and that repo's calls skip the intercept while other repos keep it on. Acceptance test: disable in one repo, confirm the intercept is skipped there and still runs in a second repo, with no restart.
+- Writing the repo file: the tray-only writer (decided above) also writes the repo file for the repo it is opened on. Hand edits to the file also work. MCP clients cannot write it.
 - Calibration is per-workspace today; the global plus local file replaces it explicitly. State how in the contract doc.
 - Contract doc in `docs/Host-MCP/`. Surface through `config_read` and `config_resolve`.
 - Acceptance test: flip a flag while the server runs and see the behavior change without restart.
