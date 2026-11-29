@@ -27,6 +27,8 @@ While `ide_build` or `ide_run_tests` runs, the calling AI sees each project's st
 
 ### Unit 1: per-project build events (VS bridge)
 
+Status: done. Live check on a two-project solution (2026-11-29): projectBuildBegin and projectBuildDone for each project, between buildBegin and buildDone, with Ok true on done. Keys are camelCase on the wire (checked by unit test; the installed build predates that fix, so reinstall before the next live check).
+
 - Add `BuildEventPayloads` (pure mapper, net48, in `src/Installers/Vs2026/Core/src`) with `Begin(project, projectConfig, platform)` and `Done(project, projectConfig, platform, success)`. It returns the anonymous payload. The mapper keeps the field mapping testable; the EnvDTE handlers stay in `BridgeHost`.
 - In `BridgeHost.cs`, add named handlers `OnProjectBuildBegin` and `OnProjectBuildDone` (the file's comment at `:106` forbids lambdas, since they cannot be unhooked). Subscribe in the block at `:222-227`, unhook in `Dispose` at `:78-83`. Publish `projectBuildBegin` and `projectBuildDone`.
 - `IdeTools.cs`: add both names to `DefaultEventNames` (`:21-24`) and to the `ide_read_events` description (`:1761`). Without this, the default read hides them.

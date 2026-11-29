@@ -29,6 +29,16 @@ public sealed class BuildEventPayloadsTests
     }
 
     [Fact]
+    public void Serialized_payload_uses_camel_case_keys_and_omits_ok_on_begin()
+    {
+        var begin = System.Text.Json.JsonSerializer.Serialize(BuildEventPayloads.Begin("P.csproj", "Debug", "Any CPU"));
+        var done = System.Text.Json.JsonSerializer.Serialize(BuildEventPayloads.Done("P.csproj", "Debug", "Any CPU", true));
+
+        Assert.Equal("{\"project\":\"P.csproj\",\"configuration\":\"Debug\",\"platform\":\"Any CPU\"}", begin);
+        Assert.Equal("{\"project\":\"P.csproj\",\"configuration\":\"Debug\",\"platform\":\"Any CPU\",\"ok\":true}", done);
+    }
+
+    [Fact]
     public void Empty_names_pass_through_unchanged()
     {
         var payload = BuildEventPayloads.Begin(string.Empty, string.Empty, string.Empty);
