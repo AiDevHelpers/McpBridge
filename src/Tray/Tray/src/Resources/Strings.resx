@@ -47,6 +47,9 @@
   <data name="ApprovalDetail"><value>Only allow it if you started this request. The arguments are not shown; the request is refused if you do not answer in time.</value></data>
   <data name="Deny"><value>Deny</value></data>
   <data name="AllowOnce"><value>Allow once</value></data>
+  <data name="AlwaysAllow"><value>Always allow</value></data>
+  <data name="ClearAlwaysAllow"><value>Clear always-allowed tools</value></data>
+  <data name="AlwaysAllowCleared"><value>Always-allowed tools were cleared. Each one asks again.</value></data>
   <data name="EndpointLine"><value>MCP endpoint: {0}</value></data>
   <data name="SessionsLine"><value>Active sessions: {0}</value></data>
   <data name="SessionsUnknown"><value>not reported</value></data>

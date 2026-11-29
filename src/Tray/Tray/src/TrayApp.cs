@@ -23,6 +23,7 @@ public sealed class TrayApp : IDisposable
     private readonly StatusViewModel _status;
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
+    private readonly AlwaysAllowStore _alwaysAllow = new(AlwaysAllowStore.DefaultPath());
     private readonly Dictionary<TrayIconState, System.Drawing.Icon> _icons;
     private readonly InstancesViewModel _instances;
     private readonly OpenFileWatcher _openFiles;
@@ -154,8 +155,29 @@ public sealed class TrayApp : IDisposable
             })
             .ToList();
 
-    private Task<bool> AskAsync(ApprovalRequest request) =>
-        Application.Current.Dispatcher.InvokeAsync(() => ApprovalWindow.Ask(request)).Task.Unwrap();
+    private async Task<bool> AskAsync(ApprovalRequest request)
+    {
+        if (_alwaysAllow.Contains(request.ToolName))
+        {
+            return true;
+        }
+
+        var answer = await Application.Current.Dispatcher.InvokeAsync(() => ApprovalWindow.Ask(request)).Task.Unwrap();
+        if (answer == ApprovalAnswer.AllowAlways)
+        {
+            try
+            {
+                _alwaysAllow.Add(request.ToolName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The call still runs this once; the choice just is not kept.
+                System.Diagnostics.Trace.TraceWarning($"Always-allow for {request.ToolName} not saved: {ex.Message}");
+            }
+        }
+
+        return answer is ApprovalAnswer.AllowOnce or ApprovalAnswer.AllowAlways;
+    }
 
     private void OnIconChanged()
     {
@@ -190,7 +212,14 @@ public sealed class TrayApp : IDisposable
             _window.AllowClose();
             Application.Current.Shutdown();
         };
+        var clearAlways = new MenuItem { Header = Strings.Get("ClearAlwaysAllow") };
+        clearAlways.Click += (_, _) =>
+        {
+            _alwaysAllow.Clear();
+            _icon.ShowNotification("AiDevHelpers", Strings.Get("AlwaysAllowCleared"));
+        };
         menu.Items.Add(open);
+        menu.Items.Add(clearAlways);
         menu.Items.Add(exit);
         return menu;
     }
