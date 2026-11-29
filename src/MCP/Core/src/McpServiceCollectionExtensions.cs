@@ -37,6 +37,7 @@ public static class McpServiceCollectionExtensions
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
 
         // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
+        services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.IInstructionOptionsSource, AiDevHelpers.MCP.Core.Instructions.DefaultInstructionOptionsSource>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.InstructionCacheService>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.InstructionOptimizerService>();
@@ -241,6 +242,8 @@ public static class McpServiceCollectionExtensions
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
             .WithTools<DotnetDiagTools>();
+
+        mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
 
         if (instructionSkillEnabled)
         {
