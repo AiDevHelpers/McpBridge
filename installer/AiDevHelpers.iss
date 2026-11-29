@@ -1,6 +1,6 @@
 ; AiDevHelpers installer (Inno Setup 6). Built by scripts/build-installer.ps1 from artifacts/package.
 ; The setup copies the package to a temp folder and runs the pinned service-install.ps1 from there, which installs to
-; %ProgramFiles%\AiDevHelpers and starts the Host service. The tray starts at logon from the per-user Run value.
+; %ProgramFiles%\AiDevHelpers and starts the Host service. The Host service's watchdog starts the tray in each user's session.
 
 #ifndef AppVersion
 #define AppVersion "0.1.0-dev"
@@ -34,5 +34,5 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
 
 [Registry]
-; The tray starts at logon for this user. The value is removed on uninstall.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AiDevHelpers"; ValueData: """{commonpf}\AiDevHelpers\AiDevHelpers.Tray.exe"""; Flags: uninsdeletevalue
+; The watchdog is the only logon starter. Older builds wrote a Run entry; remove it for the installing user.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue
