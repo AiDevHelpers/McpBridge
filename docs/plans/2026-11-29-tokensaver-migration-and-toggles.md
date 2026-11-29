@@ -149,5 +149,6 @@ Verification: full gate here, build and tests in TokenSaver, then each toggle on
 - The debugger metric changes meaning (per call, not per HTTP request).
 
 ## Open items
-- Unit 0 gate: classification table and telemetry flow.
-- `config_set` safety class (unit 1).
+- Resolved (user, 2026-11-29): telemetry flow is per-call timing in the moved capture pipeline; `ide_kill_instance` gets `instancePid` before unit 3 maps `stop_ide` to it.
+- Resolved: toggle writer is tray-only (`config_set` not needed).
+- Not yet verified: whether `VsCodeExt/src/mcpServerProcess.ts` holds the retired keys (unit 4).
