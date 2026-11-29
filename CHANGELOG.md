@@ -1,5 +1,13 @@
 # Changelog
 
+## Tray watchdog (unreleased)
+
+- The Host service keeps one tray running in each logged-on session. A tray that dies is relaunched with backoff (5 s, 15 s, 60 s, then 5 min) and the watchdog gives up after five failed starts until the next logon.
+- Tray Quit tells the service, so the tray stays closed until the user's next logon. A tray the user starts by hand clears the quit.
+- A tray that stops writing its heartbeat for 60 seconds is treated as hung and restarted.
+- The tray no longer starts from an HKCU Run value. The installer deletes a stale one for the installing user.
+- `Tray:Exe` in the Host settings overrides where the tray is found (default: beside the Host exe).
+
 ## Files, model server, container and WSL tools (unreleased)
 
 - New `file_edit`: apply, insert, delete, rename and rollback text edits in a workspace root, with a byte-exact backup before every write, an atomic write and the BOM kept. Standalone path only for rename and rollback.
