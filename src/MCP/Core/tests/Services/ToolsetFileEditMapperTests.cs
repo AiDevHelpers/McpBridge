@@ -25,7 +25,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void ApplyMapsToOneReplaceInFileEdit()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "src/a.cs", oldText = "x", newText = "y" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "src/a.cs", oldText = "x", newText = "y" }), "VisualStudio");
 
         Assert.Null(m.Refusal);
         Assert.Equal("replaceInFile", m.Action);
@@ -38,7 +38,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void ApplyPassesTheOccurrenceThrough()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "a.cs", oldText = "x", newText = "y", occurrence = 2 }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "a.cs", oldText = "x", newText = "y", occurrence = 2 }), "VisualStudio");
 
         Assert.Equal(2, Edits(m)[0]["occurrence"]);
     }
@@ -46,7 +46,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void InsertAfterAnAnchorAppendsTheContent()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "insert", filePath = "a.cs", anchor = "X", content = "Y", position = "after" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "insert", filePath = "a.cs", anchor = "X", content = "Y", position = "after" }), "VisualStudio");
 
         Assert.Equal("X", Edits(m)[0]["oldText"]);
         Assert.Equal("XY", Edits(m)[0]["newText"]);
@@ -55,7 +55,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void InsertBeforeAnAnchorPrependsTheContent()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "insert", filePath = "a.cs", anchor = "X", content = "Y", position = "before" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "insert", filePath = "a.cs", anchor = "X", content = "Y", position = "before" }), "VisualStudio");
 
         Assert.Equal("YX", Edits(m)[0]["newText"]);
     }
@@ -63,7 +63,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void DeleteLiteralReplacesWithNothing()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "delete", filePath = "a.cs", pattern = "gone" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "delete", filePath = "a.cs", pattern = "gone" }), "VisualStudio");
 
         Assert.Equal("gone", Edits(m)[0]["oldText"]);
         Assert.Equal("", Edits(m)[0]["newText"]);
@@ -72,9 +72,10 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void DeleteRegexIsRefusedBecauseTheBridgeMatchesLiterally()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "delete", filePath = "a.cs", pattern = "g.*", isRegex = true }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "delete", filePath = "a.cs", pattern = "g.*", isRegex = true }), "VisualStudio");
 
         Assert.NotNull(m.Refusal);
+        Assert.Contains("VisualStudio", m.Refusal);
     }
 
     [Theory]
@@ -82,16 +83,17 @@ public sealed class ToolsetFileEditMapperTests
     [InlineData("rollback")]
     public void RenameAndRollbackAreRefusedOnTheIdePaths(string action)
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action, filePath = "a.cs", oldName = "A", newName = "B", backupPath = "b" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action, filePath = "a.cs", oldName = "A", newName = "B", backupPath = "b" }), "VsCode");
 
         Assert.NotNull(m.Refusal);
         Assert.Contains(action, m.Refusal);
+        Assert.Contains("VsCode", m.Refusal);
     }
 
     [Fact]
     public void DryRunMapsToAPlanOnly()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "a.cs", oldText = "x", newText = "y", dryRun = true }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "apply", filePath = "a.cs", oldText = "x", newText = "y", dryRun = true }), "VisualStudio");
 
         Assert.Equal(false, m.Args["confirm"]);
     }
@@ -99,7 +101,7 @@ public sealed class ToolsetFileEditMapperTests
     [Fact]
     public void UnknownActionIsRefused()
     {
-        var m = ToolsetFileEditMapper.Map(Args(new { action = "explode", filePath = "a.cs" }));
+        var m = ToolsetFileEditMapper.Map(Args(new { action = "explode", filePath = "a.cs" }), "VisualStudio");
 
         Assert.NotNull(m.Refusal);
     }

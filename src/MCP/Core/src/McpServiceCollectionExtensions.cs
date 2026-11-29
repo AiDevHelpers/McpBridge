@@ -147,7 +147,7 @@ public static class McpServiceCollectionExtensions
                 if (context.Params?.Name == "file_edit" && toolsetPath != AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone)
                 {
                     var editArguments = context.Params?.Arguments ?? new Dictionary<string, System.Text.Json.JsonElement>();
-                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments);
+                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments, toolsetPath);
                     if (mapping.Refusal is not null)
                     {
                         return new ModelContextProtocol.Protocol.CallToolResult

@@ -81,7 +81,7 @@ Results, 2026-11-29 (server on the merged tree, scratch repos under `build\selft
 - 3: PASS. With `preferredIde` set to `VsCode`, the session ran on the VsCode path.
 - 4: PASS. `wsl` refused on the VisualStudio path and named it.
 - 5: PASS. `model_server_status` ran on Standalone, VisualStudio and VsCode.
-- 6: PARTIAL. `apply` ran on the VisualStudio instance (dry run only). `rename` and regex `delete` were refused, but the refusal did not name the path. `rollback` was not run.
+- 6: PASS. A real `apply` ran through the VisualStudio instance and wrote a backup. `rename`, regex `delete` and `rollback` were refused, and each refusal names the VisualStudio path. The refusal wording was changed to name the path, with tests; the service was rebuilt and restarted before this run.
 - 7: PASS. A named repo re-locked the session, and a call with no repo argument kept that lock.
 
 ## Repo setup, script and install checks
