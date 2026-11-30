@@ -179,3 +179,7 @@ MCP.Core|<!-- tokensaver:global-instructions:start (auto-synced from %USERPROFIL
 MCP.Core|Lowercasing here produces a conventional lowercase slug for the cached
 # Instruction store: client name matched against the caller, not user-facing text.
 MCP.Core|github copilot
+# WSL: apt commands run inside the distro. Shell syntax, not user-facing text.
+MCP.Core|sudo apt-get install -y
+MCP.Core|sudo apt-get update
+MCP.Core|sudo apt-get upgrade -y
