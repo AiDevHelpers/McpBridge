@@ -120,9 +120,9 @@ internal static class IdeInstanceLifecycle
     /// Saves all documents in the target instance, then kills it. Refuses, and kills nothing, if any document is
     /// still unsaved. The process must be devenv, so the kill can't reach an unrelated process.
     /// </summary>
-    public static async Task<string> KillAsync(string? solutionPath, CancellationToken ct)
+    public static async Task<string> KillAsync(string? solutionPath, CancellationToken ct, int? instancePid = null)
     {
-        var reply = await IdeInstanceRouter.CallAsync("prepareKill", new { }, solutionPath, ct);
+        var reply = await IdeInstanceRouter.CallAsync("prepareKill", new { }, solutionPath, ct, null, instancePid);
         using var doc = JsonDocument.Parse(reply);
         var root = doc.RootElement;
 
