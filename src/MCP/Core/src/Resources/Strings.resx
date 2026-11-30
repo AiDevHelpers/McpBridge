@@ -188,6 +188,7 @@
   <data name="ProgressItem" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="ProgressLine" xml:space="preserve"><value>{0}, {1} s elapsed</value></data>
   <data name="ProgressStalledLine" xml:space="preserve"><value>{0}; no activity for {1} s (stalled)</value></data>
+  <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
   <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
   <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
   <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>

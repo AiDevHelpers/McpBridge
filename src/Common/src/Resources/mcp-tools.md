@@ -19,7 +19,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_add_watch` | Add a watch expression to an IDE instance's watch list. Watches are kept by the extension, not the Watch window. |
 | `ide_attach_process` | Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_bridge_health` | Check the bridge health of an IDE instance: whether its listener is running, when it started, when it last handled a request, how many requests it has handled, and its solution. Answered even while the IDE is busy. |
-| `ide_build` | Build the solution in an IDE instance and report whether it succeeded. Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors. |
+| `ide_build` | Optional `progressIntervalSeconds`, `stallSeconds` and `progressEvents` (projectBuildBegin, projectBuildDone) set the progress notices and the progress log; see the changelog. Build the solution in an IDE instance and report whether it succeeded. Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors. |
 | `ide_clean` | Clean the solution in an IDE instance using the active configuration. |
 | `ide_clear_output` | Clear an output pane in an IDE instance. |
 | `ide_clear_tasks` | Remove every task this bridge added to the Task List. Tasks from other tools are not touched. Without confirm it only reports the count. Show the plan to the user and get their yes before setting confirm to true. |
@@ -68,7 +68,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_open_solution` | Open a solution in Visual Studio by launching devenv with the .sln path. Works even when the IDE bridge is not answering. |
 | `ide_project_properties` | Read named properties of a project (for example TargetFramework, OutputType). Unknown names return null. Read-only. |
 | `ide_publish` | Publish the startup project of an IDE instance with the IDE's publish command, using the active configuration. |
-| `ide_read_events` | Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, projectBuildBegin, projectBuildDone (per project; Visual Studio only), enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Read-only. |
+| `ide_read_events` | Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, projectBuildBegin, projectBuildDone (per project; Visual Studio only), enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Also returns progress from long calls (heartbeats, project status) in `progress`, read with progressSinceSeq. Read-only. |
 | `ide_remove_breakpoint` | Remove breakpoints at a file and line in an IDE instance. |
 | `ide_remove_project_item` | Remove a file from a project. The file stays on disk. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_remove_watch` | Remove a watch expression from an IDE instance's watch list. |
