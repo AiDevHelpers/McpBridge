@@ -121,5 +121,6 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit A: closed from spec and docs (see Unit A notes above).
 - Unit B: done (ClientTokenStore, 26388b2). 22/22 tests.
 - Unit C: done (AuthCodeStore, 8 tests; red run was a missing-type build failure, green 30/30).
-- Next: unit D (metadata documents).
+- Unit D: done (AuthMetadata: protected-resource and authorization-server documents, origin check; 13 new tests, 43/43 green). Endpoints not wired yet.
+- Next: unit E (/mcp bearer check).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
