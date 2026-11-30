@@ -39,6 +39,8 @@ Done when: tests pass and `ide_read_events` shows one begin and one done per pro
 
 ### Unit 2: heartbeat and stalled flag (MCP)
 
+Status: code done, live check open. Decided 2026-11-29: MCP-side heartbeat and stalled entries go in a separate `progress` array on `ide_read_events`, with their own `progressSinceSeq` argument and `last_progress_seq` reply field. Bridge event seq and paging stay as they are (no shared sequence). Project status from the bridge's per-project events is copied into the same array during the call. Live check still open: a client that asks for progress, and the extension reinstall for the camelCase keys.
+
 - In `IdeTools.IdeBuild` and `RunTestsAndSummarizeAsync`, when the caller gives a `progressToken`, start a timer that sends a progress notice every 15 s until the call returns.
 - Each notice carries `phase`, `project` (last begun project), `elapsedSeconds`, `lastEventSeconds`, and `stalled`.
 - Project begin and end events are sent at once, as they arrive, not only on the timer.
@@ -70,7 +72,7 @@ Done when: tests pass and a live build shows heartbeats in an MCP client that as
 
 ## Open items
 
-- Does the calling client (Claude Code, desktop app) show progress notices? Check before Unit 2 is built.
+- Does the calling client (Claude Code, desktop app) show progress notices? Answered 2026-11-29: no / not sure. Unit 2 still builds the progress notices (clients that ask for them get them), and the heartbeat and stalled state also go to ide_read_events (the "Both" delivery), which is the path that works without notice support. Live check of notices is still open.
 - Per-project test events in VS: research needed (Unit 3).
 - Stalled threshold of 60 s and heartbeat of 15 s are defaults. A long link step can exceed 60 s without a new event, so it may flag a healthy build. Confirm the threshold.
 - Plan is untracked in this checkout (`feat/tray-unit8-services`). Move it to its own branch before committing.
