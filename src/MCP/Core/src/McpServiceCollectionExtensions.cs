@@ -241,7 +241,8 @@ public static class McpServiceCollectionExtensions
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
-            .WithTools<DotnetDiagTools>();
+            .WithTools<DotnetDiagTools>()
+            .WithTools<ManagedProcessTools>();
 
         mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
 
