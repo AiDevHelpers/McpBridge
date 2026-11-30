@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Bridge;
+using AiDevHelpers.Common.Processes;
+using AiDevHelpers.Helpers.ModelServerHelper;
 using AiDevHelpers.Helpers.SourceControlHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -96,6 +99,43 @@ internal sealed class SourceControlTools
     {
         var result = await Service.DiffAsync(repoPath, staged, path);
         return Json(new { ok = result.Ok, output = result.Output });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Summarize a git diff as a commit message (one summary line and up to 4 bullets) instead of the raw diff. " +
+                 "Uses the local model; when no model answers, returns the raw diff, capped.")]
+    public static async Task<string> DiffSummarize(
+        [Description("Repo folder")] string repoPath,
+        [Description("Summarize staged changes only")] bool staged = false,
+        CancellationToken ct = default)
+    {
+        if (!Directory.Exists(repoPath))
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", repoPath) });
+        }
+
+        var result = await CommandRunner.RunAsync(new CommandRequest
+        {
+            FileName = "git",
+            Arguments = staged ? ["diff", "--staged"] : ["diff"],
+            WorkingDirectory = repoPath,
+        }, ct);
+        if (!result.Launched || result.ExitCode != 0)
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopDiffNotRepo", repoPath) });
+        }
+
+        var diff = result.StdOut;
+        if (string.IsNullOrWhiteSpace(diff))
+        {
+            return Json(new { ok = true, summarized = false, summary = Strings.Get("DevLoopDiffNoChanges") });
+        }
+
+        var summary = await DevLoopDistiller.SummarizeAsync(DevLoopDistiller.Client.Value, Strings.Get("DevLoopDiffInstruction"), diff, ct);
+        return summary is null
+            ? Json(new { ok = true, summarized = false, summary = DevLoopDistiller.Capped(diff), note = Strings.Get("DevLoopModelUnavailable") })
+            : Json(new { ok = true, summarized = true, summary });
     }
 
     [McpServerTool]
