@@ -56,6 +56,14 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Throwaway logger (scratchpad only, not in the repo). Returns 401 with `resource_metadata` and minimal metadata. Run `claude mcp list` against it (it shows "needs authentication" and makes the discovery requests without the Anthropic login), then an interactive `/mcp` sign-in if one is available. Record: which registration it uses (DCR, CIMD or none), the redirect URI and port it uses, whether it sends `resource`, the token request shape, and whether it accepts an `http` issuer.
 - Done-state: observed requests written into this plan. No production code.
 
+**Observed 2026-11-29 (`claude mcp list` against the logger, Claude Code 2.1.236):**
+1. `POST /mcp` with no Authorization, a JSON-RPC `server/discover` probe, protocol `2026-07-28`. The logger answered 401 with `WWW-Authenticate: Bearer resource_metadata=...`. The probe ID was `server-discover-probe-1`.
+2. `GET /.well-known/oauth-protected-resource`, then `GET /.well-known/oauth-authorization-server`.
+3. `POST /register` (DCR, used), body: `client_name` "Claude Code (authspike)", `redirect_uris` `["http://localhost:3118/callback"]`, `token_endpoint_auth_method` `none`, `application_type` `native`. Port 3118 was fixed in this run; whether it varies is not yet known.
+4. Nothing after `/register`: `mcp list` does not open a browser, so `/authorize`, `resource` and the token request are still unobserved. They need an interactive `/mcp` sign-in.
+- Answers so far: DCR is used (decision 5 holds, no CIMD fallback seen). The `http` issuer was accepted up to registration. Client uses the 2026-07-28 protocol version, newer than the 2025-11-25 spec cited in this plan; check the spec for what changed.
+- Still open: `resource` on authorize and token; the redirect port and whether it varies; the token request shape; how Claude Code handles a 401 from `/mcp` after sign-in.
+
 ### Unit B: token store
 - `ClientTokenStore`: issue, verify (hash compare), refresh with rotation and reuse detection, revoke, expiry. DPAPI round trip.
 - Tests: `IssuedTokenVerifies`, `TokenStoredAsHashOnly`, `ExpiredAccessRejected`, `RefreshRotatesAndOldRefreshFails`, `ReplayedRefreshRevokesGrant`, `RevokeRemovesTokens`, `StoreFileIsDpapiProtected`, `StoreFileHasNoPlaintextSecret`.
