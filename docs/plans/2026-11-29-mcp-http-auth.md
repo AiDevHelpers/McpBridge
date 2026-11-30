@@ -123,5 +123,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit C: done (AuthCodeStore, 8 tests; red run was a missing-type build failure, green 30/30).
 - Unit D: done (AuthMetadata: protected-resource and authorization-server documents, origin check; 13 new tests, 43/43 green). Endpoints not wired yet.
 - Unit E: done (McpGate: Host, then Origin, then bearer on /mcp; 11 new tests, 54/54 green). Wired in Program.cs: /mcp now returns 401 with the resource_metadata challenge until a token can be issued (unit endpoints). Live check on :5099: /healthz 200, /mcp 401 with challenge, well-known 404 (endpoints not yet wired).
-- Next: unit F (approval over the pipe).
+- Unit F: server side done (ClientConnectApproval: client-connect wire v2, approver with 30 s limit, one prompt at a time, 5 pending, 20 registered, nonce and digest echo, reply consumed once; 12 new tests, 66/66 green). Wire version is on ClientConnectWire; ApprovalWire is unchanged.
+- Unit F, not done: the tray prompt for client-connect. Until it lands the tray sends no reply to a client-connect line, so every connect is denied (fail closed).
+- Next: unit endpoints (/authorize, /token, /register).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
