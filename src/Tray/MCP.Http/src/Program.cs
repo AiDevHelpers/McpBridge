@@ -1,5 +1,5 @@
 // The streamable-HTTP MCP server (unit 1a of docs/plans/2026-11-26-tray-service.md). Loopback only. Host and Origin are checked.
-// The tools are the same as the stdio server's. No token: the listener is bound to 127.0.0.1 only.
+// The tools are the same as the stdio server's. /mcp needs a bearer token (McpGate); the listener is bound to 127.0.0.1 only.
 using System.Reflection;
 using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
@@ -59,17 +59,31 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
 builder.Services.AddSingleton<IApprovalChannel>(new ApprovalPipeChannel(ApprovalWire.PipeNameForCurrentUser()));
 var app = builder.Build();
 
+// Approved clients' tokens, DPAPI-protected for this Windows user. The gate refuses /mcp without a valid one (fail closed).
+var tokenStore = new ClientTokenStore(
+    Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "AiDevHelpers", "mcp-http", "clients.json"),
+    new DpapiStoreProtector(),
+    () => DateTimeOffset.UtcNow);
+
+// Host and Origin checks run first, then the bearer check on /mcp (McpGate runs them in that order).
 app.Use(async (context, next) =>
 {
-    if (!HttpGuard.HostAllowed(context.Request.Host.Host))
-    {
-        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
-        return;
-    }
+    var origin = context.Request.Headers.Origin.ToString();
+    var decision = McpGate.Check(new GateRequest(
+        context.Request.Scheme,
+        context.Request.Host.ToString(),
+        context.Request.Path.Value ?? "/",
+        origin.Length > 0 ? origin : null,
+        context.Request.Headers.Authorization.ToString()), tokenStore);
 
-    if (context.Request.Headers.TryGetValue("Origin", out var origin) && !HttpGuard.OriginAllowed(origin.ToString()))
+    if (decision.Status is { } status)
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.StatusCode = status;
+        if (decision.WwwAuthenticate is { } challenge)
+        {
+            context.Response.Headers.WWWAuthenticate = challenge;
+        }
+
         return;
     }
 

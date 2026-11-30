@@ -122,5 +122,6 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit B: done (ClientTokenStore, 26388b2). 22/22 tests.
 - Unit C: done (AuthCodeStore, 8 tests; red run was a missing-type build failure, green 30/30).
 - Unit D: done (AuthMetadata: protected-resource and authorization-server documents, origin check; 13 new tests, 43/43 green). Endpoints not wired yet.
-- Next: unit E (/mcp bearer check).
+- Unit E: done (McpGate: Host, then Origin, then bearer on /mcp; 11 new tests, 54/54 green). Wired in Program.cs: /mcp now returns 401 with the resource_metadata challenge until a token can be issued (unit endpoints). Live check on :5099: /healthz 200, /mcp 401 with challenge, well-known 404 (endpoints not yet wired).
+- Next: unit F (approval over the pipe).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
