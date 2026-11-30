@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="FileNotFound" xml:space="preserve"><value>File not found: {0}</value></data>
+  <data name="CouldNotReadFile" xml:space="preserve"><value>Could not read file: {0}</value></data>
+  <data name="UnknownOperationType" xml:space="preserve"><value>Unknown operation type: {0}</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>Backup failed: {0}</value></data>
+  <data name="WriteFailed" xml:space="preserve"><value>Write failed: {0}</value></data>
+  <data name="OldTextEmpty" xml:space="preserve"><value>OldText must not be empty.</value></data>
+  <data name="AnchorNotFound" xml:space="preserve"><value>Anchor not found in {0}: '{1}'</value></data>
+  <data name="OccurrenceNotFound" xml:space="preserve"><value>Occurrence {0} of anchor not found in {1}.</value></data>
+  <data name="AnchorEmpty" xml:space="preserve"><value>Anchor must not be empty.</value></data>
+  <data name="PatternEmpty" xml:space="preserve"><value>Pattern must not be empty.</value></data>
+  <data name="InvalidRegex" xml:space="preserve"><value>Invalid regex: {0}</value></data>
+  <data name="PatternNotFound" xml:space="preserve"><value>Pattern not found in {0}: '{1}'</value></data>
+  <data name="RenameNamesEmpty" xml:space="preserve"><value>OldName and NewName must not be empty.</value></data>
+  <data name="IdentifierNotFound" xml:space="preserve"><value>'{0}' not found in {1}.</value></data>
+  <data name="StepNotFoundDescription" xml:space="preserve"><value>Step not found</value></data>
+  <data name="StepDoesNotExist" xml:space="preserve"><value>Step {0} does not exist in plan {1}.</value></data>
+  <data name="StepNeedsInput" xml:space="preserve"><value>Step {0} ({1}) requires your input. Please provide the exact change needed for {2}, then call ExecutePlanStep again with resolvedContent.</value></data>
+  <data name="TheFile" xml:space="preserve"><value>the file</value></data>
+  <data name="StepHasNoOperation" xml:space="preserve"><value>Step {0} has no operation and no resolved content was provided.</value></data>
+  <data name="PlanSummary" xml:space="preserve"><value>{0} plan: {1} step(s) generated.</value></data>
+  <data name="DefaultStepDescription" xml:space="preserve"><value>Step {0}</value></data>
+  <data name="NoSymbolContext" xml:space="preserve"><value>No symbol context available.</value></data>
+  <data name="HandoffHeader" xml:space="preserve"><value>Step {0}/{1} requires your input: {2}</value></data>
+  <data name="HandoffFile" xml:space="preserve"><value>File: {0}</value></data>
+  <data name="HandoffUnknownFile" xml:space="preserve"><value>unknown</value></data>
+  <data name="HandoffLowConfidence" xml:space="preserve"><value>Confidence is low ({0:P0}). Please confirm or provide the exact change.</value></data>
+  <data name="HandoffDecision" xml:space="preserve"><value>This step is marked as requiring your decision.</value></data>
+  <data name="HandoffNotes" xml:space="preserve"><value>Notes: {0}</value></data>
+  <data name="HandoffFooter" xml:space="preserve"><value>Please provide the replacement content or instructions, then call ExecutePlanStep again.</value></data>
+</root>

@@ -183,3 +183,39 @@ MCP.Core|github copilot
 MCP.Core|sudo apt-get install -y
 MCP.Core|sudo apt-get update
 MCP.Core|sudo apt-get upgrade -y
+
+# CodeWorkHelper: LLM prompts and the research context block sent to the model, the TaskClassifier keyword tables, and the IndexStats log summary. Model-facing or developer-facing, not UI text.
+CodeWorkHelper|clean up
+CodeWorkHelper|new feature
+CodeWorkHelper|unit test
+CodeWorkHelper|change name
+CodeWorkHelper|pull out
+CodeWorkHelper|move to
+CodeWorkHelper|dead code
+CodeWorkHelper|clean dead
+CodeWorkHelper|move files
+CodeWorkHelper|restructure folders
+CodeWorkHelper|project layout
+CodeWorkHelper|find out
+CodeWorkHelper|look into
+CodeWorkHelper|what is
+CodeWorkHelper|how does
+CodeWorkHelper|why does
+CodeWorkHelper|how should
+CodeWorkHelper|what should
+CodeWorkHelper|Classify this coding task into exactly one category.\n
+CodeWorkHelper|Reply with exactly one word from the list above.
+CodeWorkHelper|Rate relevance of this file to the task (0.0–1.0) and give a one-sentence summary.\n
+CodeWorkHelper|Content preview:\n{preview}\n\n
+CodeWorkHelper|Reply with exactly two lines:\n
+CodeWorkHelper|SUMMARY: <one sentence>
+CodeWorkHelper|Research Context
+CodeWorkHelper|Highly Relevant Files
+CodeWorkHelper|  _To read: request the full content of `{f.RelPath}`_
+CodeWorkHelper|Potentially Relevant Files
+CodeWorkHelper|Research Context
+CodeWorkHelper|Highly Relevant Files
+CodeWorkHelper|[... {f.Content.Length - perFileLimit} chars omitted ...]
+CodeWorkHelper|Additional Relevant Files (summaries)
+CodeWorkHelper|{FilesIndexed} files indexed, {SymbolsIndexed} symbols found,
+CodeWorkHelper|{FilesSkipped} skipped in {Elapsed.TotalSeconds:F1}s{prunedSuffix}

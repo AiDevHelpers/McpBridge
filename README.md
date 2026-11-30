@@ -15,6 +15,7 @@ Standalone MCP server and IDE integrations for Visual Studio and VS Code. The se
 - `src/Helpers/ExtensionsHelper` — list, describe and add VS Code and Visual Studio extensions; workspace recommendations; the Visual Studio installs with their MSBuild and VSSDK targets.
 - `src/Helpers/TestingHelper` — hot-reload test failures, and code coverage.
 - `src/Helpers/BookmarkHelper` — bookmark model and service over the IDE bridge.
+- `src/Helpers/CodeWorkHelper` — patch engine, planner and research-context library behind the planned code_work tool; the symbol index is not wired yet.
 - `src/Helpers/ModelServerHelper` — SimpleModelServer router address discovery, status and capacity client.
 - `src/Helpers/FileEditHelper` — validated, backed-up text edits confined to a workspace root.
 - `src/Helpers/LintHelper` — lint setup checks (editorconfig, NoWarn, tsconfig strict, ESLint, TSLint, dotnet format, duplicate resource names).
