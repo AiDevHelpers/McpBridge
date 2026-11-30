@@ -268,13 +268,34 @@ public sealed class ApprovalPipeChannel(string pipeName) : IApprovalChannel
 /// the request's nonce and hash. A request it cannot read gets no reply.</summary>
 public static class ApprovalPipeServer
 {
-    public static async Task ServeOnceAsync(System.IO.Pipes.NamedPipeServerStream pipe, Func<ApprovalRequest, Task<bool>> decide, CancellationToken ct)
+    public static Task ServeOnceAsync(System.IO.Pipes.NamedPipeServerStream pipe, Func<ApprovalRequest, Task<bool>> decide, CancellationToken ct) =>
+        ServeOnceAsync(pipe, decide, _ => Task.FromResult(false), ct);
+
+    /// <summary>
+    /// Serves one line. A client-connect line is answered by <paramref name="decideConnect"/>, echoing its nonce and digest. A tool line is
+    /// answered by <paramref name="decide"/>. Any other line gets no reply, which the client reads as a refusal.
+    /// </summary>
+    public static async Task ServeOnceAsync(System.IO.Pipes.NamedPipeServerStream pipe, Func<ApprovalRequest, Task<bool>> decide,
+        Func<ClientConnectRequest, Task<bool>> decideConnect, CancellationToken ct)
     {
         await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
         using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
         var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
-        var request = line is null ? null : ApprovalWire.DecodeRequest(line);
+        if (line is null)
+        {
+            return;
+        }
+
+        var connect = ClientConnectWire.DecodeRequest(line);
+        if (connect is not null)
+        {
+            var allowed = await decideConnect(connect).ConfigureAwait(false);
+            await writer.WriteLineAsync(ClientConnectWire.Encode(new ClientConnectReply(connect.Nonce, connect.Digest, allowed))).ConfigureAwait(false);
+            return;
+        }
+
+        var request = ApprovalWire.DecodeRequest(line);
         if (request is null)
         {
             return;

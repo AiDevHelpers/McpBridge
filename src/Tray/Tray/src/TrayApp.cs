@@ -147,7 +147,7 @@ public sealed class TrayApp : IDisposable
 
     /// <summary>Serves approval requests from the MCP server until the tray exits.</summary>
     public Task RunApprovalsAsync() =>
-        ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token);
+        ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
 
     public void Dispose()
     {
@@ -185,6 +185,21 @@ public sealed class TrayApp : IDisposable
                 return problem is null;
             })
             .ToList();
+
+    /// <summary>A client's request to connect. Only Allow once says yes; there is no "always" for connections.</summary>
+    private async Task<bool> AskConnectAsync(ClientConnectRequest request)
+    {
+        try
+        {
+            return await Application.Current.Dispatcher.InvokeAsync(() => ClientConnectWindow.Ask(request)).Task.Unwrap();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The prompt could not be shown: refuse (fail closed).
+            System.Diagnostics.Trace.TraceWarning($"Client connection prompt failed: {ex.Message}");
+            return false;
+        }
+    }
 
     private async Task<bool> AskAsync(ApprovalRequest request)
     {
