@@ -49,6 +49,8 @@
   <data name="NoTrxResults" xml:space="preserve"><value>No TRX test results found.</value></data>
   <data name="TrxFileNotFound" xml:space="preserve"><value>TRX file not found.</value></data>
   <data name="ProcessNotStartedByServer" xml:space="preserve"><value>Process {0} was not started by the MCP server; refusing to kill it.</value></data>
+  <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
+  <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
   <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
   <data name="ProcessKilled" xml:space="preserve"><value>Killed process {0} ({1}) and its child processes.</value></data>
   <data name="EmbeddedResourceNotFound" xml:space="preserve"><value>Embedded resource '{0}' not found. Available: </value></data>
