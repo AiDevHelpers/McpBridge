@@ -78,6 +78,19 @@ public sealed class PatchOperationTests : IDisposable
     }
 
     [Fact]
+    public async Task Insert_MissingAnchorWithRequireAnchorMatchOff_AppendsForAfter_WithoutThrowing()
+    {
+        // Regression: the After branch used to slice past the end when the anchor was missing.
+        string file = Write("mb.txt", "abc");
+        PatchEngine lenient = new(Options.Create(new CodeWorkOptions { RequireAnchorMatch = false }), new NoOpFileReindexer(), NullLogger<PatchEngine>.Instance);
+
+        PatchResult r = await lenient.ApplyAsync(new InsertOperation { FilePath = file, Anchor = "nope", Content = "END", Position = InsertPosition.After }, _root);
+
+        Assert.True(r.Success, r.Error);
+        Assert.Equal("abcEND", Read(file));
+    }
+
+    [Fact]
     public async Task Delete_Literal_RemovesOnlyTheMatchedText()
     {
         string file = Write("d.txt", "keep DROP keep");

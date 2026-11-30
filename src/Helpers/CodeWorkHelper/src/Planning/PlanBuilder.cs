@@ -277,7 +277,7 @@ public sealed partial class PlanBuilder
         public string? Anchor { get; set; }
         public string? OldText { get; set; }
         public string? NewText { get; set; }
-        public double Confidence { get; } = 0.5;
+        public double Confidence { get; set; } = 0.5;
         public string[]? Notes { get; set; }
     }
 }

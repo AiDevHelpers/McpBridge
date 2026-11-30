@@ -130,17 +130,16 @@ public sealed class PlanBuilderTests : IDisposable
     }
 
     [Fact]
-    public async Task ParsedConfidence_IsAlways05_SoEveryStepNeedsAi()
+    public async Task ParsedConfidence_IsReadFromJson_AndStepDoesNotNeedAi()
     {
-        // Characterization of finding 5: RawStep.Confidence is get-only, so System.Text.Json never sets it.
-        // The JSON says 0.9, but the parsed step keeps 0.5 and falls below the 0.65 threshold.
+        // Regression for finding 5: RawStep.Confidence is now settable, so the JSON value (0.9) is kept.
         FakeCodeWorkModel model = new(OneStepJson);
         PlanBuilder builder = Create(model);
 
         CodePlan plan = await builder.BuildPlanAsync(RenamePrompt, "s1", _root);
 
         PlanStep step = Assert.Single(plan.Steps);
-        Assert.Equal(0.5, step.Confidence);
-        Assert.True(step.RequiresAIHelp);
+        Assert.Equal(0.9, step.Confidence);
+        Assert.False(step.RequiresAIHelp);
     }
 }
