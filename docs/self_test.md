@@ -76,7 +76,7 @@ Run on a scratch repo with a `.aidevhelpers/settings.json` and a server that has
 
 Results, 2026-11-29 (server on the merged tree, scratch repos under `build\selftest`; `container`, `wsl` and `model_server_*` take no `root`, so their path comes from the session lock):
 
-- 1: PARTIAL. The refused `Standalone` fell back to the server default (Standalone). The warning was not visible in the response.
+- 1: PASS. The repo file set `toolsetPath` to `Standalone`, which the server allowlist refused. The first lock call returned the warning ("the repo file set toolsetPath 'Standalone' ... The server default is used.") with the dry-run result.
 - 2: PASS. With `Standalone` in `AllowedToolsetPaths`, the same repo file was accepted and `wsl status` ran.
 - 3: PASS. With `preferredIde` set to `VsCode`, the session ran on the VsCode path.
 - 4: PASS. `wsl` refused on the VisualStudio path and named it.
