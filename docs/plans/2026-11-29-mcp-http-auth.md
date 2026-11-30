@@ -117,5 +117,9 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 
 ## Status
 
-- Plan written 2026-11-29; updated the same day with the Sonnet review findings. Not started. Unit A is next, after the go-ahead.
+- Plan written 2026-11-29; updated the same day with the Sonnet review findings.
+- Unit A: closed from spec and docs (see Unit A notes above).
+- Unit B: done (ClientTokenStore, 26388b2). 22/22 tests.
+- Unit C: done (AuthCodeStore, 8 tests; red run was a missing-type build failure, green 30/30).
+- Next: unit D (metadata documents).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
