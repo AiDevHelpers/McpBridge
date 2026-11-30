@@ -49,6 +49,27 @@
   <data name="NoTrxResults" xml:space="preserve"><value>No TRX test results found.</value></data>
   <data name="TrxFileNotFound" xml:space="preserve"><value>TRX file not found.</value></data>
   <data name="ProcessNotStartedByServer" xml:space="preserve"><value>Process {0} was not started by the MCP server; refusing to kill it.</value></data>
+  <data name="WslPlanNoModel" xml:space="preserve"><value>No local model is available to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnreachable" xml:space="preserve"><value>The local model could not be reached to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnparseable" xml:space="preserve"><value>The local model did not return a usable plan. Rephrase the request or run an explicit command with action run.</value></data>
+  <data name="WslPlanCannotTranslate" xml:space="preserve"><value>The request could not be translated into a command.</value></data>
+  <data name="WslPlanNoExplanation" xml:space="preserve"><value>(no explanation provided)</value></data>
+  <data name="WslPlanModifiesWarning" xml:space="preserve"><value>The command looks like it modifies the system, although the model marked it safe. Review it before running.</value></data>
+  <data name="WslDoRequestRequired" xml:space="preserve"><value>request is required for action do.</value></data>
+  <data name="WslDoConfirmNeeded" xml:space="preserve"><value>This action changes the system. Show the plan to the user; if they approve, call again with the same request and confirm true.</value></data>
+  <data name="WslPackageNameInvalid" xml:space="preserve"><value>Package name is not valid: {0}</value></data>
+  <data name="WslPlannerSystemPrompt" xml:space="preserve"><value>You translate a natural-language request into ONE Linux shell command to run inside a Windows Subsystem for Linux (WSL) distribution[OS].
+
+Respond with ONLY a single minified JSON object, no prose, no markdown fences:
+{"action":"&lt;action&gt;","command":"&lt;bash&gt;","packages":["&lt;pkg&gt;"],"explanation":"&lt;short&gt;","needsConfirmation":&lt;bool&gt;}
+
+Rules:
+- "action" is one of: run, apt-install, apt-update, apt-upgrade, build, unknown.
+- "command" is the exact bash command line. Do NOT include a leading "sudo" for apt actions; the caller adds privilege handling. For "run" and "build", include what is needed.
+- "packages" lists apt package names for apt-install (else []).
+- "needsConfirmation" is true if the command installs or removes software, uses sudo, writes or deletes files, or changes system state. Read-only inspection is false.
+- If you cannot confidently produce a command, use action "unknown" with an empty command.
+- Never invent destructive commands. Prefer the simplest command that satisfies the request.</value></data>
   <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
   <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
   <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
