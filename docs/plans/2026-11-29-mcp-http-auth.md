@@ -66,6 +66,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 5. Discovery: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-authorization-server`, each twice.
 6. `POST /register` (DCR, used), body: `client_name` "Claude Code (authspike)", `redirect_uris` `["claude://claude.ai/mcp-auth-callback/sdk"]`, `grant_types` `["authorization_code","refresh_token"]`, `response_types` `["code"]`, `token_endpoint_auth_method` `none`, `application_type` `native`.
 7. Nothing after `/register`: no `/authorize`, `/token`, or `resource` seen. The desktop app did not reach the authorize step in this run.
+8. The sign-in URL on `http://127.0.0.1:5100/authorize` was refused by Claude's desktop app: "Refused to open sign-in URL for authspike: must be https" (observed 2026-11-30). The authorization server must serve https. Decided 2026-11-30: use a local https certificate trusted by Windows (CurrentUser Root store) on `127.0.0.1` and `localhost`, not a public tunnel. This replaces the earlier `http` issuer assumption (decision 7): the issuer and all endpoints are `https://127.0.0.1:<port>`.
 - Answers so far: DCR is used (decision 5 holds, no CIMD fallback seen). The `http` issuer was accepted up to registration. Client uses the 2026-07-28 protocol version, newer than the 2025-11-25 spec cited in this plan; check the spec for what changed.
 - Still open: `resource` on authorize and token; the redirect port and whether it varies; the token request shape; how Claude Code handles a 401 from `/mcp` after sign-in.
 
