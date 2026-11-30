@@ -126,17 +126,22 @@ internal static class ProgressReporter
     private static async Task WatchProjectsAsync(int pid, ProgressPulse pulse, IReadOnlyCollection<string> names, CancellationToken ct)
     {
         long seen = EventSubscriptions.LastSeq(pid);
-        while (!ct.IsCancellationRequested)
+        while (true)
         {
-            try
+            var stopping = ct.IsCancellationRequested;
+            if (!stopping)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    stopping = true;
+                }
             }
 
+            // Once the call has ended, one more read copies the events that arrived after the last poll.
             IReadOnlyList<(long Seq, string Name, string Json)> fresh;
             try
             {
@@ -162,6 +167,11 @@ internal static class ProgressReporter
                 {
                     pulse.Touch();
                 }
+            }
+
+            if (stopping)
+            {
+                return;
             }
         }
     }
