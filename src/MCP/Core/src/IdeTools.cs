@@ -530,8 +530,9 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
     public Task<string> IdeKillInstance(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.KillAsync(solutionPath, ct);
+        IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
 
     [McpServerTool]
     [SafeTool]
