@@ -4,4 +4,18 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="FileNotFound" xml:space="preserve"><value>File not found: {0}</value></data>
+  <data name="CouldNotReadFile" xml:space="preserve"><value>Could not read file: {0}</value></data>
+  <data name="UnknownOperationType" xml:space="preserve"><value>Unknown operation type: {0}</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>Backup failed: {0}</value></data>
+  <data name="WriteFailed" xml:space="preserve"><value>Write failed: {0}</value></data>
+  <data name="OldTextEmpty" xml:space="preserve"><value>OldText must not be empty.</value></data>
+  <data name="AnchorNotFound" xml:space="preserve"><value>Anchor not found in {0}: '{1}'</value></data>
+  <data name="OccurrenceNotFound" xml:space="preserve"><value>Occurrence {0} of anchor not found in {1}.</value></data>
+  <data name="AnchorEmpty" xml:space="preserve"><value>Anchor must not be empty.</value></data>
+  <data name="PatternEmpty" xml:space="preserve"><value>Pattern must not be empty.</value></data>
+  <data name="InvalidRegex" xml:space="preserve"><value>Invalid regex: {0}</value></data>
+  <data name="PatternNotFound" xml:space="preserve"><value>Pattern not found in {0}: '{1}'</value></data>
+  <data name="RenameNamesEmpty" xml:space="preserve"><value>OldName and NewName must not be empty.</value></data>
+  <data name="IdentifierNotFound" xml:space="preserve"><value>'{0}' not found in {1}.</value></data>
 </root>
