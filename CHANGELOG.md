@@ -1,5 +1,11 @@
 # Changelog
 
+## IDE progress events (unreleased)
+
+- Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
+- `ide_build` and `ide_run_tests` take `progressIntervalSeconds` (5 to 300, default 15), `stallSeconds` (10 to 3600, default 60) and `progressEvents` (`projectBuildBegin`, `projectBuildDone`; default both). Heartbeats are MCP progress notices when the caller asks for them.
+- Heartbeats and project status are also kept per instance. `ide_read_events` returns them in `progress`, paged with `progressSinceSeq` (reply `last_progress_seq`). Bridge event paging is unchanged.
+
 ## Git write route (unreleased)
 
 - `git_plan` `push` takes `pushRef`: `dst` pushes HEAD to a destination, `src:dst` pushes a source to a destination. The rules check the destination.
