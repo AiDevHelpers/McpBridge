@@ -2,6 +2,7 @@ using AiDevHelpers.Bridge;
 using System.ComponentModel;
 using System.Text.Json;
 
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 using Microsoft.Extensions.Options;
@@ -19,7 +20,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     /// <summary>Events read by default (plan 4.3): run results, status and errors. Build and break errors come through here.</summary>
     private static readonly string[] DefaultEventNames =
     {
-        "buildDone", "enterBreakMode", "enterRunMode", "solutionOpened", "solutionClosing", "dropped",
+        "buildDone", "projectBuildBegin", "projectBuildDone", "enterBreakMode", "enterRunMode", "solutionOpened", "solutionClosing", "dropped",
     };
 
     private readonly IdeSolutionOpener _opener = new(
@@ -123,14 +124,32 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         [Description("Optional: one test project (.csproj) to run instead of the whole solution. Uses dotnet test.")] string? project = null,
         [Description("Optional: seconds to wait for a Test Explorer run to finish (1 to 3600). Overrides eventFilter.waitSeconds for this call.")] int? waitSeconds = null,
-        CancellationToken ct = default)
+        [Description("Optional: seconds between progress notices while tests run (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        [Description("Optional: project events to report while the run goes: projectBuildBegin, projectBuildDone. Default both.")] string[]? progressEvents = null,
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
     {
+        if (ProgressReporter.Validate(progressIntervalSeconds, stallSeconds) is { } timingProblem)
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = timingProblem }));
+        }
+
+        if (ProgressReporter.ValidateEvents(progressEvents) is { } eventProblem)
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = eventProblem }));
+        }
+
+        Task<string> Timed(Func<Task<string>> work) =>
+            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds, stallSeconds, work,
+                instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents);
+
         if (project is not null)
         {
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : IdeTestRunService.RunDotnetTestAsync(solution, ct, project);
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project));
         }
 
         if (EffectiveTestRunMode(solutionPath) == IdeTestRunService.DotnetTestMode)
@@ -138,10 +157,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : IdeTestRunService.RunDotnetTestAsync(solution, ct);
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct));
         }
 
-        return RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct);
+        return Timed(() => RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct));
     }
 
     [McpServerTool]
@@ -344,10 +363,26 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
-        CancellationToken ct = default)
+        [Description("Optional: seconds between progress notices while the build runs (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the build is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        [Description("Optional: project events to report while the build runs: projectBuildBegin, projectBuildDone. Default both.")] string[]? progressEvents = null,
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
     {
+        if (ProgressReporter.Validate(progressIntervalSeconds, stallSeconds) is { } timingProblem)
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = timingProblem });
+        }
+
+        if (ProgressReporter.ValidateEvents(progressEvents) is { } eventProblem)
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = eventProblem });
+        }
+
         // The bridge build blocks until the build finishes. The reply is a summary: status, and on failure the errors (capped).
-        var raw = await IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds, stallSeconds,
+            () => IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid),
+            instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents).ConfigureAwait(false);
         using var reply = JsonDocument.Parse(raw);
         if (!reply.RootElement.TryGetProperty("ok", out var ok) || !ok.GetBoolean())
         {
@@ -495,8 +530,9 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
     public Task<string> IdeKillInstance(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.KillAsync(solutionPath, ct);
+        IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1737,10 +1773,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [McpServerTool]
     [SafeTool]
-    [Description("Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Read-only.")]
+    [Description("Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, projectBuildBegin, projectBuildDone, enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Also returns progress from long calls (heartbeats, project status) in progress, read with progressSinceSeq. Read-only.")]
     public string IdeReadEvents(
         [Description("Optional: process id of the instance. Needed when more than one instance is subscribed.")] int? instancePid = null,
         [Description("Return events with a sequence number greater than this. Default 0.")] long sinceSeq = 0,
+        [Description("Return progress entries (heartbeats, project status from long calls) with a sequence number greater than this. Default 0. The reply's last_progress_seq is the next value.")] long progressSinceSeq = 0,
         [Description("Optional: only these event names. Omit for all.")] string[]? events = null,
         [Description("Optional: info, warning or error. Events below this are left out. Default info.")] string? minSeverity = null,
         [Description("Optional: most events to return (1 to 200). Default 20. The reply counts the rest in omitted; pass next_seq as sinceSeq to continue.")] int? limit = null,
@@ -1761,7 +1798,17 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             MinSeverity: severity,
             Limit: limit ?? settings.MaxEvents,
             MaxTextChars: maxTextChars ?? settings.MaxEventTextChars);
-        return WithWarnings(JsonSerializer.Serialize(EventSubscriptions.Read(pid, sinceSeq, names, options)), warnings);
+        var merged = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(EventSubscriptions.Read(pid, sinceSeq, names, options)))!.AsObject();
+        // Progress from long calls (heartbeats, project status) has its own sequence, read with progressSinceSeq.
+        var progress = ProgressLog.Read(pid, progressSinceSeq);
+        merged["progress"] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(progress.Select(e => new
+        {
+            seq = e.Seq,
+            name = e.Name,
+            data = System.Text.Json.Nodes.JsonNode.Parse(e.Json),
+        }))) ;
+        merged["last_progress_seq"] = ProgressLog.LastSeq(pid);
+        return WithWarnings(merged.ToJsonString(), warnings);
     }
 
     [McpServerTool]

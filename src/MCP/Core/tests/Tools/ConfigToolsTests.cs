@@ -16,6 +16,40 @@ public sealed class ConfigToolsTests
     }
 
     [Fact]
+    public void ConfigResolve_Settings_ReturnsEveryToggleWithItsSource()
+    {
+        using var doc = JsonDocument.Parse(ConfigTools.ConfigResolve("Settings"));
+
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("Settings", doc.RootElement.GetProperty("kind").GetString());
+        var settings = doc.RootElement.GetProperty("settings").EnumerateArray().ToList();
+        Assert.Equal(4, settings.Count);
+        foreach (var setting in settings)
+        {
+            Assert.Contains(setting.GetProperty("source").GetString(), new[] { "default", "global", "repo" });
+            _ = setting.GetProperty("value").GetBoolean();
+        }
+    }
+
+    [Fact]
+    public void ConfigRead_WithoutPathOrSettings_ReportsError()
+    {
+        using var doc = JsonDocument.Parse(ConfigTools.ConfigRead(path: null));
+
+        Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void ConfigRead_Settings_ReturnsTheSnapshotWithProblems()
+    {
+        using var doc = JsonDocument.Parse(ConfigTools.ConfigRead(path: null, settings: true));
+
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(4, doc.RootElement.GetProperty("settings").GetArrayLength());
+        _ = doc.RootElement.GetProperty("problems").GetArrayLength();
+    }
+
+    [Fact]
     public void ConfigResolve_SolutionSettingsWithoutSolution_ReportsError()
     {
         using var doc = JsonDocument.Parse(ConfigTools.ConfigResolve("SolutionSettings"));

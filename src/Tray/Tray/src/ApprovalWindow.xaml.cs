@@ -6,10 +6,11 @@ namespace AiDevHelpers.Tray;
 
 /// <summary>
 /// One approval dialog. Only an explicit Allow runs the call. Deny, closing the window, and the request's expiry all refuse it.
+/// "Always allow" runs it and lets the tray allow that tool without a dialog until the person clears the choice.
 /// </summary>
 public partial class ApprovalWindow : Window
 {
-    private readonly TaskCompletionSource<bool> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<ApprovalAnswer> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DispatcherTimer _expiry;
 
     private ApprovalWindow(ApprovalRequest request)
@@ -19,19 +20,21 @@ public partial class ApprovalWindow : Window
         PromptText.Text = Strings.Get("ApprovalPrompt");
         DetailText.Text = Strings.Get("ApprovalDetail");
         DenyButton.Content = Strings.Get("Deny");
+        AlwaysButton.Content = Strings.Get("AlwaysAllow");
         AllowButton.Content = Strings.Get("AllowOnce");
         ToolText.Text = request.ToolName;
-        AllowButton.Click += (_, _) => Finish(true);
-        DenyButton.Click += (_, _) => Finish(false);
-        Closed += (_, _) => _answer.TrySetResult(false);
+        AllowButton.Click += (_, _) => Finish(ApprovalAnswer.AllowOnce);
+        AlwaysButton.Click += (_, _) => Finish(ApprovalAnswer.AllowAlways);
+        DenyButton.Click += (_, _) => Finish(ApprovalAnswer.Deny);
+        Closed += (_, _) => _answer.TrySetResult(ApprovalAnswer.Deny);
 
         var remaining = request.ExpiresUtc - DateTime.UtcNow;
         _expiry = new DispatcherTimer { Interval = remaining > TimeSpan.Zero ? remaining : TimeSpan.FromMilliseconds(1) };
-        _expiry.Tick += (_, _) => Finish(false);
+        _expiry.Tick += (_, _) => Finish(ApprovalAnswer.Deny);
     }
 
     /// <summary>Shows the dialog and completes with the person's answer. Call on the UI thread.</summary>
-    public static Task<bool> Ask(ApprovalRequest request)
+    public static Task<ApprovalAnswer> Ask(ApprovalRequest request)
     {
         var window = new ApprovalWindow(request);
         window.Show();
@@ -40,10 +43,10 @@ public partial class ApprovalWindow : Window
         return window._answer.Task;
     }
 
-    private void Finish(bool allowed)
+    private void Finish(ApprovalAnswer answer)
     {
         _expiry.Stop();
-        _answer.TrySetResult(allowed);
+        _answer.TrySetResult(answer);
         Close();
     }
 }

@@ -1,5 +1,28 @@
 # Changelog
 
+## IDE progress events (unreleased)
+
+- Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
+- `ide_build` and `ide_run_tests` take `progressIntervalSeconds` (5 to 300, default 15), `stallSeconds` (10 to 3600, default 60) and `progressEvents` (`projectBuildBegin`, `projectBuildDone`; default both). Heartbeats are MCP progress notices when the caller asks for them.
+- Heartbeats and project status are also kept per instance. `ide_read_events` returns them in `progress`, paged with `progressSinceSeq` (reply `last_progress_seq`). Bridge event paging is unchanged.
+
+## Git write route (unreleased)
+
+- `git_plan` `push` takes `pushRef`: `dst` pushes HEAD to a destination, `src:dst` pushes a source to a destination. The rules check the destination.
+- New `merge` (`--no-ff --no-edit`) and `merge_abort` (only while a merge is in progress; not in a sequence). A conflicted merge lists the unmerged paths. Merging into a protected branch, or from an unknown branch, is refused.
+- New `worktree_add` (new branch at a folder) and `worktree_remove` (linked worktrees only). The main worktree and the planning folder are refused.
+- `delete_branch` with `mergedInto` force-deletes after an ancestor check at plan and at confirm. It stays on git.exe in the VS Code route.
+- Commit, push, pull, merge and delete refuse at confirm when HEAD or the branch changed since planning. Sequences check once, before the first step.
+- Git calls run with `GIT_TERMINAL_PROMPT=0` and a 5-minute no-output timeout.
+
+## Tray watchdog (unreleased)
+
+- The Host service keeps one tray running in each logged-on session. A tray that dies is relaunched with backoff (5 s, 15 s, 60 s, then 5 min) and the watchdog gives up after five failed starts until the next logon.
+- Tray Quit tells the service, so the tray stays closed until the user's next logon. A tray the user starts by hand clears the quit.
+- A tray that stops writing its heartbeat for 60 seconds is treated as hung and restarted.
+- The tray no longer starts from an HKCU Run value. The installer deletes a stale one for the installing user.
+- `Tray:Exe` in the Host settings overrides where the tray is found (default: beside the Host exe).
+>
 ## Files, model server, container and WSL tools (unreleased)
 
 - New `file_edit`: apply, insert, delete, rename and rollback text edits in a workspace root, with a byte-exact backup before every write, an atomic write and the BOM kept. Standalone path only for rename and rollback.

@@ -95,9 +95,10 @@ public sealed class RuleEnforcementTests : IDisposable
     }
 
     [Fact]
-    public async Task WhenGitCannotNameTheBranch_ACommitIsNotRefused()
+    public async Task WhenGitCannotNameTheBranch_ACommitIsRefused()
     {
-        Assert.NotNull(await Service(new Runner(string.Empty), Rules(["main"])).PlanAsync(_root, "commit", message: "m"));
+        // An unknown branch is refused, not waved through (plan item: refuse commit on an unknown branch).
+        await Assert.ThrowsAsync<RuleRefusedException>(() => Service(new Runner(string.Empty), Rules(["main"])).PlanAsync(_root, "commit", message: "m"));
     }
 
     [Fact]

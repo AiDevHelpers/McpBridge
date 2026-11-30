@@ -237,4 +237,40 @@ public sealed class ProjectRegistryTests : IDisposable
 
         Assert.Equal(Path.GetDirectoryName(RegistryPath), ensured);
     }
+
+    [Fact]
+    public void Unregister_removes_the_entry_and_its_files_while_the_folder_still_exists()
+    {
+        var registry = Registry();
+        var root = NewRoot("repo");
+        var other = NewRoot("other");
+        var id = registry.Register(root).ProjectId!;
+        registry.Register(other);
+        var data = Path.GetDirectoryName(RegistryPath)!;
+        Directory.CreateDirectory(Path.Combine(data, "approvals"));
+        var approval = Path.Combine(data, "approvals", $"{id}.json");
+        File.WriteAllText(approval, "{}");
+
+        var r = registry.Unregister(root);
+
+        Assert.True(r.Ok);
+        Assert.Null(registry.Find(root));
+        Assert.NotNull(registry.Find(other));
+        Assert.False(File.Exists(approval));
+        Assert.True(Directory.Exists(root));
+    }
+
+    [Fact]
+    public void Unregister_refuses_without_elevation_and_for_an_unknown_project()
+    {
+        var registry = Registry();
+        var root = NewRoot("repo");
+
+        Assert.False(registry.Unregister(root).Ok);
+
+        registry.Register(root);
+        _elevation.Elevated = false;
+        Assert.False(registry.Unregister(root).Ok);
+        Assert.NotNull(Registry().Find(root));
+    }
 }

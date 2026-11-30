@@ -26,5 +26,7 @@ public sealed class RegistrationCommands(SetupDeps deps) : SetupStepBase(deps)
     /// Puts the installer script (<see cref="InstallToolFiles"/>) in the admin-only install folder, registers that folder as a project and
     /// approves the script. Approval shows the script and its fingerprint and writes nothing until the person confirms.
     public SetupResult PruneStale(string root) => _registry.Prune(root);
+
+    public SetupResult Unregister(string root) => _registry.Unregister(root);
 }
 

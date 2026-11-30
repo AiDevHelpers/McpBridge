@@ -14,7 +14,11 @@ public interface IGitRunner
 /// <summary>Result of one git call: exit code and combined stdout and stderr.</summary>
 public sealed record GitResult(bool Ok, int ExitCode, string Output);
 
+/// <summary>HEAD commit and branch name of a repo at one moment. Null when git cannot say (for example an unborn HEAD).</summary>
+public sealed record RepoState(string? Head, string? Branch);
+
 /// <summary>A write waiting for approval. Nothing runs until <see cref="SourceControlService.ConfirmAsync"/> is called with its token.</summary>
+/// <param name="PlannedState">The repo state at plan time, for HEAD-sensitive actions. Null when the write is not guarded.</param>
 public sealed record PendingWrite(
     string Token,
     string Action,
@@ -22,10 +26,13 @@ public sealed record PendingWrite(
     IReadOnlyList<string> Arguments,
     string RepoPath,
     string? Branch = null,
-    bool Overridden = false);
+    bool Overridden = false,
+    RepoState? PlannedState = null,
+    string? MergedInto = null);
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
-public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description);
+/// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
+public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null);
 
 /// <summary>
 /// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
@@ -47,7 +54,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
 
     public static readonly IReadOnlyList<string> WriteActions =
-        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply"];
+        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove"];
 
     public async Task<GitStatusResult> StatusAsync(string repoPath, CancellationToken ct = default)
     {
@@ -137,11 +144,71 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         IReadOnlyList<string>? paths = null,
         string? message = null,
         string? branch = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? pushRef = null,
+        string? path = null,
+        string? mergedInto = null)
     {
-        var overridden = await CheckRulesAsync(repoPath, action, branch, ct);
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden));
+        if (pushRef is not null && action != "push")
+        {
+            throw new ArgumentException(Strings.Get("PushRefNeedsPush"), nameof(pushRef));
+        }
+
+        if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
+        {
+            throw new ArgumentException(Strings.Get("MergeAbortNotMerging"), nameof(action));
+        }
+
+        var overridden = await CheckRulesAsync(repoPath, action, pushRef is null ? branch : DestinationOf(pushRef), ct);
+        if (action == "worktree_remove")
+        {
+            await CheckWorktreeRemoveAsync(repoPath, path, ct);
+        }
+
+        if (action == "delete_branch" && mergedInto is not null && branch is not null && !await IsAncestorAsync(repoPath, branch, mergedInto, ct))
+        {
+            throw new ArgumentException(Strings.Format("BranchNotMerged", branch, mergedInto), nameof(branch));
+        }
+
+        var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
+        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned });
     }
+
+    // The path must be a linked worktree of this repo: listed by git, not the main worktree, and not the folder planned from.
+    private async Task CheckWorktreeRemoveAsync(string repoPath, string? path, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException(Strings.Get("WorktreePathNeeded"), nameof(path));
+        }
+
+        var list = await git.RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct);
+        var listed = list.Output.Split('\n')
+            .Where(line => line.StartsWith("worktree ", StringComparison.Ordinal))
+            .Select(line => NormalizePath(line["worktree ".Length..]))
+            .ToList();
+        var target = NormalizePath(Path.Combine(repoPath, path));
+        if (!listed.Contains(target, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(Strings.Get("WorktreeNotListed"), nameof(path));
+        }
+
+        if (listed.Count > 0 && string.Equals(listed[0], target, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(Strings.Get("WorktreeIsMain"), nameof(path));
+        }
+
+        if (string.Equals(NormalizePath(repoPath), target, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(Strings.Get("WorktreeIsCurrent"), nameof(path));
+        }
+    }
+
+    private static string NormalizePath(string path) => Path.GetFullPath(path).TrimEnd('\\', '/');
+
+    // True when ancestor is reachable from descendant. Used before any force delete, at plan time and again at confirm.
+    private async Task<bool> IsAncestorAsync(string repoPath, string ancestor, string descendant, CancellationToken ct) =>
+        (await git.RunAsync(repoPath, ["merge-base", "--is-ancestor", ancestor, descendant], ct)).Ok;
 
     /// <summary>
     /// Plans several writes under one token. Each action is checked against the rules at plan time. paths, message and branch
@@ -153,8 +220,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         IReadOnlyList<string>? paths = null,
         string? message = null,
         string? branch = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? pushRef = null)
     {
+        if (actions.Contains("merge_abort"))
+        {
+            // Abort is a recovery step for a merge that stopped; it cannot wait behind earlier steps in a sequence.
+            throw new ArgumentException(Strings.Get("MergeAbortNotInSequence"), nameof(actions));
+        }
+
         if (actions.Count == 0)
         {
             throw new ArgumentException(Strings.Get("SequenceNeedsSteps"), nameof(actions));
@@ -163,14 +237,19 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         var steps = new List<PendingWrite>();
         foreach (var action in actions)
         {
-            var overridden = await CheckRulesAsync(repoPath, action, branch, ct);
-            steps.Add(BuildPending(repoPath, action, paths, message, branch, overridden));
+            // pushRef goes only to push steps; other steps keep the plain branch.
+            var stepPushRef = action == "push" ? pushRef : null;
+            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? branch : DestinationOf(stepPushRef), ct);
+            steps.Add(BuildPending(repoPath, action, paths, message, branch, overridden, stepPushRef));
         }
 
+        // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
+        var planned = actions.Any(HeadSensitive.Contains) ? await ReadStateAsync(repoPath, ct) : null;
         var sequence = new PendingSequence(
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
-            Description: string.Join(" && ", steps.Select(s => s.Description)));
+            Description: string.Join(" && ", steps.Select(s => s.Description)),
+            PlannedState: planned);
         _sequences[sequence.Token] = sequence;
         return sequence;
     }
@@ -206,22 +285,50 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return pending;
     }
 
-    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden)
+    // The destination branch of a push-to-ref: "dst" pushes HEAD to dst, "src:dst" pushes src to dst. Rules check the destination.
+    internal static string DestinationOf(string pushRef) => pushRef.Split(':')[^1];
+
+    // "dst" -> "HEAD:refs/heads/dst"; "src:dst" -> "src:refs/heads/dst". Anything else is refused.
+    private static string PushRefspec(string pushRef)
+    {
+        var parts = pushRef.Split(':');
+        if (parts.Length > 2)
+        {
+            throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
+        }
+
+        var source = parts.Length == 2 ? parts[0] : "HEAD";
+        var destination = parts[^1];
+        if (!IsValidRefName(source) || !IsValidRefName(destination))
+        {
+            throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
+        }
+
+        return source + ":refs/heads/" + destination;
+    }
+
+    // A conservative branch-name check: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.
+    private static bool IsValidRefName(string name) =>
+        name.Length > 0 && !name.StartsWith('-') && !name.Contains("..", StringComparison.Ordinal)
+        && name.All(c => char.IsLetterOrDigit(c) || c is '/' or '.' or '_' or '-');
+
+    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null)
     {
         if (!WriteActions.Contains(action))
         {
             throw new ArgumentException(Strings.Format("UnknownWriteAction", action, string.Join(", ", WriteActions)), nameof(action));
         }
 
-        var args = BuildArguments(action, paths, message, branch);
+        var args = BuildArguments(action, paths, message, branch, pushRef, path, mergedInto);
         return new PendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: action,
             Description: "git " + string.Join(" ", args.Select(Quote)),
             Arguments: args,
             RepoPath: repoPath,
-            Branch: branch,
-            Overridden: overridden);
+            Branch: pushRef is null ? branch : DestinationOf(pushRef),
+            Overridden: overridden,
+            MergedInto: mergedInto);
     }
 
     /// <summary>
@@ -245,7 +352,29 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Format("RulesChangedBeforeConfirm", refusal));
         }
 
+        if (pending.PlannedState is { } planned && await ReadStateAsync(pending.RepoPath, ct) != planned)
+        {
+            return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
+        }
+
+        // A force delete is only safe while the branch is still merged; the branch may have moved since planning.
+        if (pending.MergedInto is { } into && pending.Branch is { } deleted && !await IsAncestorAsync(pending.RepoPath, deleted, into, ct))
+        {
+            return new GitResult(false, -1, Strings.Format("BranchNotMergedBeforeConfirm", deleted, into));
+        }
+
         return await RunWriteAsync(pending, ct);
+    }
+
+    // Actions whose result depends on which commit or branch is checked out. Only these take a plan-time state.
+    private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge"];
+
+    // HEAD and branch now. A failed rev-parse (an unborn HEAD, or no repo) reads as null, which still compares as a value.
+    private async Task<RepoState> ReadStateAsync(string repoPath, CancellationToken ct)
+    {
+        var head = await git.RunAsync(repoPath, ["rev-parse", "HEAD"], ct);
+        var branch = await git.RunAsync(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"], ct);
+        return new RepoState(head.Ok ? head.Output.Trim() : null, branch.Ok ? branch.Output.Trim() : null);
     }
 
     // Runs one approved write. The VS Code route takes it when a window has the folder open and VS Code does exactly what the
@@ -260,7 +389,18 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 : new GitResult(false, -1, Strings.Format("VsCodeRouteFailed", route.Action));
         }
 
-        return await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        if (pending.Action == "merge" && !result.Ok)
+        {
+            // git prints CONFLICT lines only; the unmerged paths need their own call.
+            var unmerged = await git.RunAsync(pending.RepoPath, ["diff", "--name-only", "--diff-filter=U"], ct);
+            if (unmerged.Ok && unmerged.Output.Trim().Length > 0)
+            {
+                return new GitResult(false, result.ExitCode, result.Output + Strings.Get("MergeConflictedPaths") + unmerged.Output);
+            }
+        }
+
+        return result;
     }
 
     // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).
@@ -268,6 +408,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private static (string Action, IReadOnlyDictionary<string, object?> Arguments)? VsCodeRoute(PendingWrite pending)
     {
         var args = pending.Arguments;
+        if (pending.Action == "delete_branch" && args.Count > 1 && args[1] == "-D")
+        {
+            return null; // The VS Code delete is non-force only, so a force delete stays on git.exe.
+        }
+
         return pending.Action switch
         {
             "stage" => ("gitStage", new Dictionary<string, object?> { ["paths"] = args.Skip(2).ToArray() }),        // add -- <paths>
@@ -285,6 +430,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct)
     {
         var log = new StringBuilder();
+        if (sequence.PlannedState is { } planned && await ReadStateAsync(sequence.Steps[0].RepoPath, ct) != planned)
+        {
+            return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
+        }
+
         foreach (var step in sequence.Steps)
         {
             log.Append("$ ").Append(step.Description).Append('\n');
@@ -330,7 +480,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return result.Ok && text.Length > 0 && !text.Contains('\n') ? text : null;
     }
 
-    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch)
+    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch, string? pushRef = null, string? path = null, string? mergedInto = null)
     {
         switch (action)
         {
@@ -347,13 +497,31 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             case "pull":
                 return ["pull"];
             case "push":
+                if (pushRef is not null)
+                {
+                    if (!string.IsNullOrWhiteSpace(branch))
+                    {
+                        throw new ArgumentException(Strings.Get("PushRefWithBranch"), nameof(pushRef));
+                    }
+
+                    return ["push", "origin", PushRefspec(pushRef)];
+                }
+
                 return string.IsNullOrWhiteSpace(branch) ? ["push"] : ["push", "origin", branch!];
             case "create_branch":
                 RequireText(branch, Strings.Get("CreateBranchNeedsName"));
                 return ["switch", "-c", branch!];
             case "delete_branch":
                 RequireText(branch, Strings.Get("DeleteBranchNeedsName"));
-                return ["branch", "-d", branch!];
+                // -D only with mergedInto, after the ancestor check in PlanAsync and ConfirmAsync.
+                return mergedInto is null ? ["branch", "-d", branch!] : ["branch", "-D", branch!];
+            case "worktree_add":
+                RequireText(branch, Strings.Get("WorktreeAddNeedsBranch"));
+                RequireText(path, Strings.Get("WorktreePathNeeded"));
+                return ["worktree", "add", "-b", branch!, path!];
+            case "worktree_remove":
+                RequireText(path, Strings.Get("WorktreePathNeeded"));
+                return ["worktree", "remove", path!];
             case "switch":
                 RequireText(branch, Strings.Get("SwitchNeedsName"));
                 return ["switch", branch!];
@@ -363,6 +531,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 return ["stash", "pop"];
             case "stash_apply":
                 return ["stash", "apply"];
+            case "merge":
+                // branch is the ref to merge in. The rule checks the current branch, which is the merge target.
+                RequireText(branch, Strings.Get("MergeNeedsSource"));
+                return ["merge", "--no-ff", "--no-edit", branch!];
+            case "merge_abort":
+                return ["merge", "--abort"];
             default:
                 throw new ArgumentException(Strings.Format("UnknownWriteActionName", action), nameof(action));
         }
@@ -391,10 +565,25 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 /// <summary>Runs git.exe with an argument list (no shell), capturing stdout and stderr through the shared Common runner.</summary>
 public sealed class ProcessGitRunner : IGitRunner
 {
+    // Commands that talk to a remote or run hooks get a longer ceiling; reads and local index changes get a short one.
+    private static readonly HashSet<string> LongCommands = ["push", "pull", "fetch", "clone", "commit", "merge"];
+
+    public static TimeSpan TimeoutFor(IReadOnlyList<string> arguments) =>
+        arguments.Count > 0 && LongCommands.Contains(arguments[0]) ? TimeSpan.FromMinutes(10) : TimeSpan.FromMinutes(2);
+
     public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
     {
         var result = await CommandRunner.RunAsync(
-            new CommandRequest { FileName = "git", Arguments = arguments, WorkingDirectory = workingDirectory }, ct);
+            new CommandRequest
+            {
+                FileName = "git",
+                Arguments = arguments,
+                WorkingDirectory = workingDirectory,
+                // Never wait on a credential prompt, and stop a call that goes silent (no tty to answer it).
+                Environment = new Dictionary<string, string?> { ["GIT_TERMINAL_PROMPT"] = "0" },
+                NoOutputTimeout = TimeSpan.FromMinutes(5),
+                Timeout = TimeoutFor(arguments),
+            }, ct);
         if (!result.Launched)
         {
             throw new InvalidOperationException(Strings.Get("CouldNotStartGit"));

@@ -11,15 +11,22 @@ New-Item -ItemType Directory -Path $out | Out-Null
 $projects = @(
     'src\Tray\Host\src\AiDevHelpers.Host.csproj',
     'src\Tray\MCP.Http\src\AiDevHelpers.MCP.Http.csproj',
-    'src\Tray\Tray\src\AiDevHelpers.Tray.csproj'
+    'src\Tray\Tray\src\AiDevHelpers.Tray.csproj',
+    'src\ScriptHelper\client\AiDevHelpers.ScriptHelper.Client.csproj'
 )
 foreach ($p in $projects) {
     dotnet publish (Join-Path $repo $p) -c Release -o $out
     if ($LASTEXITCODE -ne 0) { throw "publish failed: $p" }
 }
 
+# The broker goes in its own folder: the setup script copies it to the admin-only ProgramData bin that elev trusts.
+$broker = Join-Path $out 'broker'
+dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c Release -o $broker
+if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
+if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
+
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
-foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe') {
+foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'elev.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $exe))) { throw "missing $exe in the package" }
 }
 Write-Output "package $Version in $out"

@@ -67,6 +67,61 @@ internal sealed class TestingTools
         }
     }
 
+    [McpServerTool]
+    [DangerousTool]
+    [Description("Run 'dotnet test' in a folder. Returns PASS, or on failure a model summary of the failing tests together with " +
+                 "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
+    public static async Task<string> RunTests(
+        [Description("Folder with the solution or project to test")] string root,
+        [Description("Return only the raw output on failure, without a model summary")] bool verbose = false,
+        CancellationToken ct = default)
+    {
+        if (!Directory.Exists(root))
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", root) });
+        }
+
+        var run = await CommandRunner.RunAsync(new CommandRequest
+        {
+            FileName = "dotnet",
+            Arguments = ["test"],
+            WorkingDirectory = root,
+            Timeout = TimeSpan.FromMinutes(10),
+        }, ct);
+
+        if (!run.Launched)
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopTestsNotRun", root, run.LaunchError) });
+        }
+
+        if (run.TimedOut)
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopTestsTimedOut", root) });
+        }
+
+        if (run.ExitCode == 0)
+        {
+            return Json(new { ok = true, passed = true, summary = Strings.Get("DevLoopTestsPass") });
+        }
+
+        var raw = string.IsNullOrWhiteSpace(run.StdOut) ? run.StdErr : run.StdOut;
+        if (verbose)
+        {
+            return Json(new { ok = true, passed = false, raw = DevLoopDistiller.Capped(raw) });
+        }
+
+        var summary = await DevLoopDistiller.SummarizeAsync(DevLoopDistiller.Client.Value, Strings.Get("DevLoopTestInstruction"), raw, ct);
+        return Json(new
+        {
+            ok = true,
+            passed = false,
+            summary,
+            summarized = summary is not null,
+            note = summary is null ? Strings.Get("DevLoopModelUnavailable") : null,
+            raw = DevLoopDistiller.Capped(raw),
+        });
+    }
+
     private static async Task<IReadOnlyList<string>> GitChangedFilesAsync(string root)
     {
         var tracked = await GitOutputAsync(root, ["diff", "--name-only", "HEAD"]);

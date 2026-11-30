@@ -44,4 +44,7 @@ public interface ISetupCommands
 
     /// <summary>Removes the registry entry and approvals for a project whose folder is gone. Needs an elevated shell.</summary>
     SetupResult PruneStale(string root);
+
+    /// <summary>Removes the registry entry and approvals for a project even while its folder exists (an uninstall). Needs an elevated shell.</summary>
+    SetupResult Unregister(string root);
 }

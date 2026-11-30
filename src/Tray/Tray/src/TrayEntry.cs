@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using AiDevHelpers.Tray;
+using AiDevHelpers.Tray.Contracts;
 
 namespace AiDevHelpers.Tray;
 
@@ -27,7 +28,7 @@ public static class TrayEntry
                 "AiDevHelpers",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
-            return 1;
+            return TrayExitCodes.CrashGuardTripped;
         }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -43,9 +44,39 @@ public static class TrayEntry
         {
             tray = new TrayApp();
             _ = tray.RunApprovalsAsync();
+            StartHeartbeat();
+            // A tray the user starts after Quit re-arms the watchdog for this session.
+            QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Started);
         };
         app.Exit += (_, _) => tray?.Dispose();
         return app.Run();
+    }
+
+    // Beats every 15 seconds on the UI thread, so a wedged UI stops the beat and the service sees a hung tray.
+    private static void StartHeartbeat()
+    {
+        var sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+        if (sid is null)
+        {
+            return;
+        }
+
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "tray");
+        var writer = new HeartbeatWriter(root, sid);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        timer.Tick += (_, _) =>
+        {
+            try
+            {
+                writer.Beat();
+            }
+            catch (IOException)
+            {
+                // The next beat tries again; a missed beat only matters if it keeps failing, which the service sees as a hang.
+            }
+        };
+        writer.Beat();
+        timer.Start();
     }
 
     private static string CrashFile()

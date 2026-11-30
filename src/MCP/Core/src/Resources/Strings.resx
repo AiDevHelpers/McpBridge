@@ -49,6 +49,29 @@
   <data name="NoTrxResults" xml:space="preserve"><value>No TRX test results found.</value></data>
   <data name="TrxFileNotFound" xml:space="preserve"><value>TRX file not found.</value></data>
   <data name="ProcessNotStartedByServer" xml:space="preserve"><value>Process {0} was not started by the MCP server; refusing to kill it.</value></data>
+  <data name="WslPlanNoModel" xml:space="preserve"><value>No local model is available to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnreachable" xml:space="preserve"><value>The local model could not be reached to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnparseable" xml:space="preserve"><value>The local model did not return a usable plan. Rephrase the request or run an explicit command with action run.</value></data>
+  <data name="WslPlanCannotTranslate" xml:space="preserve"><value>The request could not be translated into a command.</value></data>
+  <data name="WslPlanNoExplanation" xml:space="preserve"><value>(no explanation provided)</value></data>
+  <data name="WslPlanModifiesWarning" xml:space="preserve"><value>The command looks like it modifies the system, although the model marked it safe. Review it before running.</value></data>
+  <data name="WslDoRequestRequired" xml:space="preserve"><value>request is required for action do.</value></data>
+  <data name="WslDoConfirmNeeded" xml:space="preserve"><value>This action changes the system. Show the plan to the user; if they approve, call again with the same request and confirm true.</value></data>
+  <data name="WslPackageNameInvalid" xml:space="preserve"><value>Package name is not valid: {0}</value></data>
+  <data name="WslPlannerSystemPrompt" xml:space="preserve"><value>You translate a natural-language request into ONE Linux shell command to run inside a Windows Subsystem for Linux (WSL) distribution[OS].
+
+Respond with ONLY a single minified JSON object, no prose, no markdown fences:
+{"action":"&lt;action&gt;","command":"&lt;bash&gt;","packages":["&lt;pkg&gt;"],"explanation":"&lt;short&gt;","needsConfirmation":&lt;bool&gt;}
+
+Rules:
+- "action" is one of: run, apt-install, apt-update, apt-upgrade, build, unknown.
+- "command" is the exact bash command line. Do NOT include a leading "sudo" for apt actions; the caller adds privilege handling. For "run" and "build", include what is needed.
+- "packages" lists apt package names for apt-install (else []).
+- "needsConfirmation" is true if the command installs or removes software, uses sudo, writes or deletes files, or changes system state. Read-only inspection is false.
+- If you cannot confidently produce a command, use action "unknown" with an empty command.
+- Never invent destructive commands. Prefer the simplest command that satisfies the request.</value></data>
+  <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
+  <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
   <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
   <data name="ProcessKilled" xml:space="preserve"><value>Killed process {0} ({1}) and its child processes.</value></data>
   <data name="EmbeddedResourceNotFound" xml:space="preserve"><value>Embedded resource '{0}' not found. Available: </value></data>
@@ -183,6 +206,12 @@
   <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
   <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
   <data name="ApprovalRefused" xml:space="preserve"><value>refused: this dangerous tool needs the person's yes on the tray for this call. Nothing ran.</value></data>
+  <data name="ProgressIntervalRange" xml:space="preserve"><value>progressIntervalSeconds must be {0} to {1}.</value></data>
+  <data name="ProgressStallRange" xml:space="preserve"><value>stallSeconds must be {0} to {1}.</value></data>
+  <data name="ProgressItem" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ProgressLine" xml:space="preserve"><value>{0}, {1} s elapsed</value></data>
+  <data name="ProgressStalledLine" xml:space="preserve"><value>{0}; no activity for {1} s (stalled)</value></data>
+  <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
   <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
   <data name="ModelSelectorInvalid" xml:space="preserve"><value>Give either modelType or model, not both and not neither.</value></data>
   <data name="HandoffPrompt" xml:space="preserve"><value>Use the model '{0}' for this request:
@@ -231,4 +260,49 @@ Write the complete contents of the file {1}, created from the item template {2}.
   <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
   <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
   <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
+  <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
+  <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
+  <data name="FolderIndexStale" xml:space="preserve"><value>docs/folder-index.md is stale; run code_index(action: 'table').</value></data>
+  <data name="FolderIndexNotLinked" xml:space="preserve"><value>CLAUDE.md does not link to docs/folder-index.md; add the link.</value></data>
+  <data name="FolderIndexInSync" xml:space="preserve"><value>folder-index: in sync</value></data>
+  <data name="RuleMissingInstalled" xml:space="preserve"><value>rules/{0} is missing from the installed layer; run install.ps1.</value></data>
+  <data name="RuleDiffersFromSource" xml:space="preserve"><value>rules/{0} differs from source; run install.ps1.</value></data>
+  <data name="SkillNameMismatch" xml:space="preserve"><value>store skill '{0}' has frontmatter name '{1}'; name must match the folder.</value></data>
+  <data name="NoneLabel" xml:space="preserve"><value>(none)</value></data>
+  <data name="SkillStubNotPointing" xml:space="preserve"><value>installed skill stub '{0}' does not point at get_instruction; reinstall the stub.</value></data>
+  <data name="NoInstructionsFound" xml:space="preserve"><value>No instructions found in {0}. Set {1} or run the installer to populate it.</value></data>
+  <data name="InstructionNotFound" xml:space="preserve"><value>No instruction named '{0}'. Call list_instructions to see available names.</value></data>
+  <data name="AutoSplitStub" xml:space="preserve"><value>## {0}
+Detailed guidance lives in the "{0}" sub-doc, loaded on demand.</value></data>
+  <data name="StarterClaudeMd" xml:space="preserve"><value># CLAUDE.md
+
+Project-specific instructions for Claude Code and other AI agents working in this repository.
+
+This file was auto-generated by TokenSaver because no CLAUDE.md existed yet for this project (repoHelper.optimizeInstructions is on by default). Edit it freely — add build/test commands, architecture notes, or conventions specific to this codebase; TokenSaver only creates this file once and never overwrites it afterward.
+</value></data>
+  <data name="ClientTipClaudeCode" xml:space="preserve"><value>Claude Code loads CLAUDE.md in full every session — keep it short and terse; push conditional/bulky guidance into `.claude/rules/*.md` with `paths:` frontmatter so it only loads when a matching file is read.</value></data>
+  <data name="ClientTipCursor" xml:space="preserve"><value>Cursor re-reads files independently and does a lossy summarization pass once its context fills — prefer fewer, complete rule files over many shallow ones.</value></data>
+  <data name="ClientTipCopilot" xml:space="preserve"><value>Copilot's `applyTo` glob frontmatter is the only lazy-load mechanism it has — instructions without a matching `applyTo` scope load for every request.</value></data>
+  <data name="ClientTipContinue" xml:space="preserve"><value>Continue.dev's `globs` frontmatter scopes a rule to matching files — leave it unset only for guidance that truly applies repo-wide.</value></data>
+  <data name="SyncReasonCursor" xml:space="preserve"><value>Cursor: .cursor/rules/*.mdc (scoped rule file)</value></data>
+  <data name="SyncReasonCopilot" xml:space="preserve"><value>GitHub Copilot: .github/instructions/*.instructions.md (applyTo-scoped)</value></data>
+  <data name="SyncReasonCursorSlug" xml:space="preserve"><value>Cursor: .cursor/rules/{0}.mdc (scoped rule file)</value></data>
+  <data name="SyncReasonCopilotSlug" xml:space="preserve"><value>GitHub Copilot: .github/instructions/{0}.instructions.md (applyTo-scoped)</value></data>
+  <data name="SyncNativelyLoaded" xml:space="preserve"><value>Claude Code already natively loads the global CLAUDE.md — skipping</value></data>
+  <data name="SyncUnrecognized" xml:space="preserve"><value>Unrecognized client — falling back to flat AGENTS.md</value></data>
+  <data name="AdaptiveContextUnavailable" xml:space="preserve"><value>build_adaptive_context needs the segment index, which is not yet ported to AiDevHelpers. Use the TokenSaver server for adaptive context until it is.</value></data>
+  <data name="AdaptiveContextEmpty" xml:space="preserve"><value>No context segments matched this prompt.</value></data>
+  <data name="DevLoopDiffInstruction" xml:space="preserve"><value>Summarize this git diff as a commit message: one summary line, then up to 4 bullets. Plain text, no preamble.</value></data>
+  <data name="DevLoopDiffNoChanges" xml:space="preserve"><value>No changes.</value></data>
+  <data name="DevLoopDiffNotRepo" xml:space="preserve"><value>'{0}' is not a git repository, or git is not available.</value></data>
+  <data name="DevLoopTestInstruction" xml:space="preserve"><value>List the failing tests: one line per test with its name, a one-line reason and the most likely fix location. Plain text.</value></data>
+  <data name="DevLoopTestsPass" xml:space="preserve"><value>PASS (all tests)</value></data>
+  <data name="DevLoopTestsNotRun" xml:space="preserve"><value>Could not run dotnet test in '{0}': {1}</value></data>
+  <data name="DevLoopLintInstruction" xml:space="preserve"><value>Group these lint findings by rule: rule, count, one representative file:line. Plain text.</value></data>
+  <data name="DevLoopLintClean" xml:space="preserve"><value>Clean - no remaining lint issues.</value></data>
+  <data name="DevLoopLintNotRun" xml:space="preserve"><value>Could not run dotnet format in '{0}': {1}</value></data>
+  <data name="DevLoopFolderMissing" xml:space="preserve"><value>Folder not found: {0}</value></data>
+  <data name="DevLoopModelUnavailable" xml:space="preserve"><value>The local model did not answer, so the raw output is shown.</value></data>
+  <data name="DevLoopTruncated" xml:space="preserve"><value>[truncated: {0} more characters]</value></data>
+  <data name="DevLoopTestsTimedOut" xml:space="preserve"><value>dotnet test in '{0}' did not finish and was killed.</value></data>
 </root>

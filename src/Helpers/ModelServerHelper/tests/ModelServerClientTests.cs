@@ -31,6 +31,33 @@ public sealed class ModelServerClientTests
     }
 
     [Fact]
+    public async Task Generate_posts_prompt_and_returns_response_text()
+    {
+        string? sentBody = null;
+        var h = new FakeHandler(async r =>
+        {
+            if (r.RequestUri!.AbsolutePath != "/api/generate") return await Route(r);
+            sentBody = await r.Content!.ReadAsStringAsync();
+            return FakeHandler.Json("{\"response\":\"ls -la\"}");
+        });
+
+        string text = await Make(h).GenerateAsync("qwen", "sys", "list files");
+
+        Assert.Equal("ls -la", text);
+        Assert.Contains("\"stream\":false", sentBody);
+        Assert.Contains("\"model\":\"qwen\"", sentBody);
+    }
+
+    [Fact]
+    public async Task Generate_throws_when_router_errors()
+    {
+        var h = new FakeHandler(r => r.RequestUri!.AbsolutePath == "/api/generate"
+            ? Task.FromResult(FakeHandler.Json("{}", HttpStatusCode.InternalServerError)) : Route(r));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => Make(h).GenerateAsync("qwen", "s", "p"));
+    }
+
+    [Fact]
     public async Task Status_idle_is_still_healthy()
     {
         var h = new FakeHandler(r => r.RequestUri!.AbsolutePath == "/api/ps"

@@ -37,6 +37,16 @@ public static class McpServiceCollectionExtensions
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
         services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
         services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
+
+        // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
+        services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.IInstructionOptionsSource, AiDevHelpers.MCP.Core.Instructions.DefaultInstructionOptionsSource>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.InstructionCacheService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Instructions.InstructionOptimizerService>();
+        services.AddSingleton(_ => new AiDevHelpers.MCP.Core.Instructions.InstructionStoreService(AiDevHelpers.MCP.Core.Instructions.InstructionStoreService.DefaultRoot));
+        bool instructionSkillEnabled = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)
+            .IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.InstructionStore);
         services.AddSingleton<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>();
         services.Configure<ScriptWatchOptions>(configuration.GetSection("ScriptWatch"));
         services.AddSingleton<ScriptRunTracker>(_ => new ScriptRunTracker());
@@ -83,7 +93,7 @@ public static class McpServiceCollectionExtensions
             .AddAdapter<CursorClientAdapter>()
             .AddAdapter<ContinueClientAdapter>();
 
-        return services
+        var mcpBuilder = services
             .AddMcpServer()
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
@@ -255,7 +265,17 @@ public static class McpServiceCollectionExtensions
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
-            .WithTools<DotnetDiagTools>();
+            .WithTools<DotnetDiagTools>()
+            .WithTools<ManagedProcessTools>();
+
+        mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
+
+        if (instructionSkillEnabled)
+        {
+            mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Instructions.InstructionTools>();
+        }
+
+        return mcpBuilder;
     }
 }
 
