@@ -243,7 +243,8 @@ public sealed partial class PatchEngine
 
         if (idx < 0)
         {
-            idx = content.Length; // fallback: append
+            // Lenient mode with no anchor: append, for either position.
+            return (content + op.Content, CountLines(op.Content), null);
         }
 
         string result = op.Position == InsertPosition.Before
