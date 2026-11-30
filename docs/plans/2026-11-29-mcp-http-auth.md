@@ -1,6 +1,6 @@
 # HTTP MCP auth: OAuth with tray approval
 
-Parent: `docs/plans/2026-11-27-tray-consolidated.md` (spike B, decision 8). Decision 8 says there is no bearer token and the listener is loopback only. This plan adds OAuth so Claude Code (and other HTTP clients) can connect, and keeps loopback binding. It changes decision 8: record that in the consolidated plan when this lands.
+Parent: `docs/plans/2026-11-27-tray-consolidated.md` (spike B, decision 8). Decision 8 says there is no bearer token and the listener is loopback only. This plan adds OAuth so Claude Code (and other HTTP clients) can connect, and keeps loopback binding. It changes decision 8: record that in the consolidated plan when this lands (see "Consolidated plan edits").
 
 ## Why
 
@@ -13,68 +13,101 @@ Parent: `docs/plans/2026-11-27-tray-consolidated.md` (spike B, decision 8). Deci
 The MCP.Http process (user session) becomes its own authorization server on loopback. The tray is the approver.
 
 - `GET /.well-known/oauth-protected-resource` (RFC 9728): `resource` = `http://127.0.0.1:<port>/mcp` exactly as the client enters it; `authorization_servers` = `["http://127.0.0.1:<port>"]`; `bearer_methods_supported` = `["header"]`.
-- `GET /.well-known/oauth-authorization-server` (RFC 8414): issuer, `authorization_endpoint`, `token_endpoint`, `registration_endpoint` (if DCR is used), `code_challenge_methods_supported` = `["S256"]`.
-- `POST /register` (dynamic client registration) only if the spike shows Claude Code needs it. Store the client's name and redirect URIs.
-- `GET /authorize`: validate client, redirect URI, PKCE `S256`, `state`. Send an approval request to the tray over the existing approval pipe (new request kind `client-connect`, showing client name and redirect URI). Tray answers Allow or Deny. Allow → one-time code (60 s, single use) → redirect to the client's `redirect_uri` with `code` and `state`. Deny or no tray → error redirect (fail closed).
-- `POST /token`: `authorization_code` (verify PKCE verifier) and `refresh_token` grants. Access token: 32 random bytes, base64url, stored only as a SHA-256 hash. Access lifetime 1 hour; refresh token 30 days, rotated on every refresh.
-- `/mcp`: no valid bearer → 401 with `WWW-Authenticate: Bearer resource_metadata="<url>"`. `/healthz` stays open (loopback, no secret). Host and Origin checks stay. No CORS.
-- Storage: `%LOCALAPPDATA%\AiDevHelpers\mcp-http\clients.json`, written with DPAPI (CurrentUser). Holds client records and hashed tokens. Revoke removes a client's tokens.
+- `GET /.well-known/oauth-authorization-server` (RFC 8414): issuer, `authorization_endpoint`, `token_endpoint`, `registration_endpoint` (DCR only, see decision 5), `code_challenge_methods_supported` = `["S256"]`, `client_id_metadata_document_supported` = `false`.
+- `POST /register` (DCR): only if unit A shows Claude Code needs it. Store the client's name, redirect URIs and registration time. Cap registered clients (see Limits).
+- `GET /authorize`: validate client, redirect URI (exact match, see Redirect rules), PKCE `S256`, `state`, and `resource` (must equal the `/mcp` URL). Create a pending approval bound to (client, redirect URI, code challenge, state hash, resource) with a nonce, expiring after 30 s, single use. Send it to the tray over the approval pipe (new request kind `client-connect`). Tray answers Allow or Deny. Allow → one-time code (60 s, single use) → redirect to the client's `redirect_uri` with `code` and `state`. Deny, timeout or no tray → error redirect (fail closed).
+- `POST /token`: `authorization_code` (verify PKCE verifier, `resource` must match the one bound at authorize) and `refresh_token` grants. Access token: 32 random bytes, base64url, stored only as a SHA-256 hash. Access lifetime 1 hour; refresh token 30 days, rotated on every refresh. Responses carry `Cache-Control: no-store`.
+- `/mcp`: no valid bearer → 401 with `WWW-Authenticate: Bearer resource_metadata="<url>", scope="mcp"`. The bearer check checks the token's grant on every request, not only at initialize. `/healthz`, `/.well-known/*`, `/register`, `/authorize` and `/token` are exempt from the bearer check. Host and Origin checks stay, and run before the bearer check. No CORS.
+- Storage: `%LOCALAPPDATA%\AiDevHelpers\mcp-http\clients.json`, written with DPAPI (CurrentUser). Holds client records, and hashes of codes, access tokens and refresh tokens. No plaintext secret is written. DPAPI protects against other users only, not against other processes running as the same user; the plan does not claim more.
 - Dangerous tools keep the per-call tray confirmation (decision 7). Auth does not replace it.
 - Stdio is unchanged.
 
+### Redirect rules
+- Allowed: `http` on `127.0.0.1` or `localhost` only, with an exact path. Scheme and path match exactly. The port may vary only for loopback, and the port is recorded at registration or first use (exact value to be confirmed by unit A).
+- Any other host, scheme or path is rejected before the approval prompt is shown.
+
+### Limits
+- One pending approval at a time; further requests queue or get a 429 (decide in unit F).
+- Maximum registered clients: 20. Maximum pending approvals: 5. Both are checked before the prompt.
+
+### Reuse and revoke
+- A rotated refresh token that is presented again revokes the whole grant (reuse detection).
+- Revoke removes the client's tokens and closes its live MCP sessions at once. `Mcp-Session-Id` is tied to the token's grant, and the grant is checked on every request.
+
 Tray:
-- Approval window (existing `ApprovalWindow`) shows the client name, redirect host and "Allow once" / "Deny" (no "always" for connections).
+- Approval window (existing `ApprovalWindow`) shows: client name, redirect URI with host and port, registration time, the request start time, and a flag "unverified name" (the name is not an identity). Buttons: "Allow once" / "Deny" (no "always" for connections).
 - New "Clients" list on the Status window: name, approved date, last used, Revoke. Strings in `Strings.resx`.
 
 ## Decisions (recommended, change if you disagree)
 
 1. Approval is per connection grant: each new authorization asks once. Refresh does not ask again. Revoke asks again on the next connect.
 2. Storage is DPAPI CurrentUser, not ProgramData: the token belongs to the logged-on user, and the process runs in that session.
-3. Access 1 hour, refresh 30 days with rotation.
+3. Access 1 hour, refresh 30 days with rotation and reuse detection.
 4. Scope: one scope, `mcp`.
-5. Client registration: dynamic registration only if the spike shows Claude Code needs it; otherwise accept client ID metadata documents as its client identifier (the spike decides).
+5. Client registration: DCR only, with no outbound fetch from the loopback server. Client ID metadata documents (CIMD) are not supported, because they would make the server fetch a client-supplied HTTPS URL (outbound SSRF risk). Whether Claude Code falls back to DCR when CIMD is not offered is unverified; unit A must confirm it. If it does not, stop and ask before going further.
+6. `resource` (RFC 8707, per the 2025-11-25 spec as summarised in the search, unverified against the spec text): accepted on authorize and token, must equal the `/mcp` URL, and is stored with the code and token.
+7. Issuer and `resource` must match the Host the client used, byte for byte. Support `127.0.0.1` and `localhost` both, and test both. Whether Claude Code accepts an `http` issuer is unverified; unit A must confirm it.
 
 ## Units (each: failing test first, red run recorded, then the code)
 
+Order: A, B, C, D, E, F, endpoints, G, H.
+
 ### Unit A: spike against Claude Code (before code)
-- Add a throwaway endpoint that returns 401 with `resource_metadata`, plus minimal metadata. Confirm with `claude mcp add --transport http` and `/mcp` in a Claude Code session: which registration it uses (DCR, client ID metadata document or none), the redirect URI and port it uses, and the token request shape.
-- Done-state: a written note in this plan with the observed requests. No production code.
+- Throwaway logger (scratchpad only, not in the repo). Returns 401 with `resource_metadata` and minimal metadata. Run `claude mcp list` against it (it shows "needs authentication" and makes the discovery requests without the Anthropic login), then an interactive `/mcp` sign-in if one is available. Record: which registration it uses (DCR, CIMD or none), the redirect URI and port it uses, whether it sends `resource`, the token request shape, and whether it accepts an `http` issuer.
+- Done-state: observed requests written into this plan. No production code.
 
 ### Unit B: token store
-- `ClientTokenStore`: issue, verify (hash compare), refresh with rotation, revoke, expiry. DPAPI round trip.
-- Tests: `IssuedTokenVerifies`, `TokenStoredAsHashOnly`, `ExpiredAccessRejected`, `RefreshRotatesAndOldRefreshFails`, `RevokeRemovesTokens`, `StoreFileIsDpapiProtected`.
+- `ClientTokenStore`: issue, verify (hash compare), refresh with rotation and reuse detection, revoke, expiry. DPAPI round trip.
+- Tests: `IssuedTokenVerifies`, `TokenStoredAsHashOnly`, `ExpiredAccessRejected`, `RefreshRotatesAndOldRefreshFails`, `ReplayedRefreshRevokesGrant`, `RevokeRemovesTokens`, `StoreFileIsDpapiProtected`, `StoreFileHasNoPlaintextSecret`.
 
 ### Unit C: PKCE and code store
-- `AuthCodeStore`: single-use codes, 60 s expiry, S256 verifier check.
-- Tests: `WrongVerifierRejected`, `CodeUsableOnce`, `CodeExpiresAfter60s`, `PlainMethodRejected`.
+- `AuthCodeStore`: single-use codes, 60 s expiry, S256 verifier check, `resource` bound to the code.
+- Tests: `WrongVerifierRejected`, `CodeUsableOnce`, `CodeExpiresAfter60s`, `PlainMethodRejected`, `ResourceMismatchRejected`.
 
 ### Unit D: metadata documents
-- Protected resource and authorization server metadata JSON, built from the configured port.
-- Tests: `ResourceMatchesMcpUrlExactly`, `AuthorizationServerAdvertisesS256`, `ProtectedResourceListsAuthServer`.
+- Protected resource and authorization server metadata JSON, built from the request Host (allowed hosts only).
+- Tests: `ResourceMatchesMcpUrlExactly`, `AuthorizationServerAdvertisesS256`, `ProtectedResourceListsAuthServer`, `NoCimdAdvertised`, `LocalhostAndLoopbackBothWork`.
 
 ### Unit E: /mcp bearer check
-- Middleware: missing or bad token → 401 with `WWW-Authenticate` and `resource_metadata`; good token → pass through.
-- Tests: `NoTokenGets401WithMetadataPointer`, `BadTokenGets401`, `ValidTokenReachesMcp`, `HealthzOpenWithoutToken`, `HostAndOriginStillChecked`.
+- Middleware: missing or bad token → 401 with `WWW-Authenticate` (with `resource_metadata` and `scope="mcp"`); good token → pass through. Grant checked on every request.
+- Tests: `NoTokenGets401WithMetadataPointer`, `BadTokenGets401`, `ValidTokenReachesMcp`, `RevokedGrantGets401OnNextRequest`, `HealthzOpenWithoutToken`, `WellKnownOpenWithoutToken`, `HostAndOriginCheckedBeforeBearer`.
 
 ### Unit F: approval over the pipe
-- New `client-connect` request in the approval protocol (nonce and hash of client name and redirect URI, like tool approval). Tray prompt, deny on timeout (30 s), on a missing tray, or on any error.
-- Tests: `DenyWhenTrayMissing`, `DenyOnTimeout`, `AllowIssuesCode`, `DenyRedirectsWithError`, `NonceMustMatch`.
+- New `client-connect` request in the approval protocol: nonce, and hash of client name, redirect URI, challenge, state hash and resource. Protocol version bumped, and the tray handles unknown kinds by denying. Tray prompt; deny on timeout (30 s), on a missing tray, or on any error. One prompt at a time; caps from Limits.
+- Tests: `DenyWhenTrayMissing`, `DenyOnTimeout`, `AllowIssuesCode`, `DenyRedirectsWithError`, `NonceMustMatch`, `ReplayedApprovalRejected`, `PendingExpiresAfter30s`, `CapsEnforced`, `UnknownKindDenied`.
+
+### Unit endpoints: /authorize, /token, /register
+- Wires units B–F into the HTTP endpoints.
+- Tests (in-process client, real PKCE flow end to end): `FullFlowIssuesWorkingToken`, `DenyFlowRedirectsWithError`, `RegisterValidatesRedirects`, `TokenResponseHasNoStore`, `BodySizeAndContentTypeChecked` on `/token` and `/register`.
 
 ### Unit G: tray Clients list
 - Clients list with Revoke, last-used time, strings in `Strings.resx`. `string_scan`, `resx_check`, `localization_sync_check`.
-- Tests: `RevokeRemovesClient`, `ListShowsLastUsed` (view model).
+- Tests: `RevokeRemovesClient`, `RevokeClosesSessions`, `ListShowsLastUsed` (view model).
 
 ### Unit H: end-to-end (manual, recorded in the plan)
-- `claude mcp remove spikeb-http`; `claude mcp add --transport http <name> http://127.0.0.1:5058/mcp`; `/mcp` in Claude Code → browser sign-in → tray prompt → Allow → tools list shows `ide_list_instances`. Revoke in tray → next call asks again.
+- `claude mcp remove spikeb-http`; `claude mcp add --transport http <name> http://127.0.0.1:5058/mcp`; `/mcp` in Claude Code → browser sign-in → tray prompt → Allow → tools list shows `ide_list_instances`.
+- Pass criteria, each recorded with the observed result: Allow works; Deny gives a client error; no tray gives a client error; Revoke makes the next call ask again and closes the open session; refresh works without a prompt.
 - Screenshots in `docs/` only if the user asks.
+
+## Consolidated plan edits (land with the unit that causes them)
+- Decision 8: replace "no bearer token" with the OAuth model and link this plan (unit endpoints).
+- Decision 7: the per-call confirmation stays the real control for dangerous tools; note that connection approval is separate.
+- "No CORS" design line: unchanged, but state that the Origin check runs before the bearer check.
+- Open item 2 (HTTP opt-in per client): update once unit H passes.
+- `ApprovalWire` protocol: version bump and the new request kind, noted in unit F.
 
 ## Risks
 
-- Claude Code's registration method and callback port are not yet confirmed (unit A decides).
-- A loopback authorization server with a tray prompt means any local process can ask for approval. The prompt shows the client name and must be read. This is the same trust level as the existing approval pipe.
-- Clock and DPAPI failures: if `clients.json` cannot be read, all clients are signed out (fail closed).
+- Claude Code's registration method, callback port and issuer handling are not yet confirmed (unit A decides).
+- A loopback authorization server with a tray prompt means any local process can ask for approval. The prompt shows the redirect URI and flags the name as unverified. This is the same trust level as the existing approval pipe, with the extra checks above.
+- DPAPI does not protect against other processes running as the same user.
+- If `clients.json` cannot be read, all clients are signed out (fail closed).
+
+## Process notes
+- Test the real sign-in path (`/mcp` in an interactive Claude Code session, or the discovery logger), not the headless `claude -p` path, which fails at Claude Code's own login.
+- Record unit A and unit H observations in this plan as they happen.
 
 ## Status
 
-- Plan written 2026-11-29. Not started. Waiting on the go-ahead to start unit A.
+- Plan written 2026-11-29; updated the same day with the Sonnet review findings. Not started. Unit A is next, after the go-ahead.
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
