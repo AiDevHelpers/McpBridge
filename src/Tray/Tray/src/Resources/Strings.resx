@@ -66,7 +66,11 @@
   <data name="ServiceStartManual"><value>Start manually</value></data>
   <data name="ServiceInstall"><value>Install service</value></data>
   <data name="ServiceUninstall"><value>Uninstall service</value></data>
-  <data name="RunAtLoginLabel"><value>Open the tray when I sign in</value></data>
+  <data name="ServicesSection"><value>Services</value></data>
+  <data name="McpServiceSection"><value>MCP service</value></data>
+  <data name="ExtensionsSection"><value>Extensions</value></data>
+  <data name="RepairSection"><value>Repair services</value></data>
+  <data name="TrayServiceSection"><value>Tray Service</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>
   <data name="ActionNotAllowed"><value>{0} is not allowed while the service is {1}.</value></data>
   <data name="ActionDone"><value>{0} done.</value></data>

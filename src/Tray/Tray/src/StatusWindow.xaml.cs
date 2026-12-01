@@ -47,8 +47,7 @@ public partial class StatusWindow : Window
         StartButton.IsEnabled = _services.CanRun(ServiceAction.Start);
         StopButton.IsEnabled = _services.CanRun(ServiceAction.Stop);
         RestartButton.IsEnabled = _services.CanRun(ServiceAction.Restart);
-        AutoButton.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic);
-        ManualButton.IsEnabled = _services.CanRun(ServiceAction.StartupManual);
+        StartModeBox.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic) || _services.CanRun(ServiceAction.StartupManual);
         InstallButton.IsEnabled = _services.CanRun(ServiceAction.Install);
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
@@ -61,9 +60,14 @@ public partial class StatusWindow : Window
 
     private void ServiceRestart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Restart);
 
-    private void ServiceAuto_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupAutomatic);
-
-    private void ServiceManual_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupManual);
+    /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
+    private void StartMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (StartModeBox.SelectedItem is ComboBoxItem { Tag: ServiceAction action })
+        {
+            _ = _services.RunAsync(action);
+        }
+    }
 
     private void ServiceInstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Install);
 
@@ -72,8 +76,6 @@ public partial class StatusWindow : Window
     private void ExtensionVs_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
 
     private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
-
-    private void RunAtLogin_Click(object sender, RoutedEventArgs e) => _services.SetRunAtLogin(RunAtLoginBox.IsChecked == true);
 
     private void CloseRow_Click(object sender, RoutedEventArgs e)
     {
@@ -111,14 +113,17 @@ public partial class StatusWindow : Window
         StartButton.Content = Strings.Get("ServiceStart");
         StopButton.Content = Strings.Get("ServiceStop");
         RestartButton.Content = Strings.Get("ServiceRestart");
-        AutoButton.Content = Strings.Get("ServiceStartAutomatic");
-        ManualButton.Content = Strings.Get("ServiceStartManual");
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
+        ServicesSectionLabel.Text = Strings.Get("ServicesSection");
+        McpSectionLabel.Text = Strings.Get("McpServiceSection");
+        ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
+        RepairSectionLabel.Text = Strings.Get("RepairSection");
+        TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
         InstallButton.Content = Strings.Get("ServiceInstall");
         UninstallButton.Content = Strings.Get("ServiceUninstall");
         ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
         ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
-        RunAtLoginBox.Content = Strings.Get("RunAtLoginLabel");
-        RunAtLoginBox.IsChecked = services.RunAtLoginEnabled;
         services.PropertyChanged += (_, _) => RefreshServiceButtons();
         RefreshServiceButtons();
         IdeColumn.Header = Strings.Get("ColIde");
