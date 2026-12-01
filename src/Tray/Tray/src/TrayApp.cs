@@ -118,6 +118,8 @@ public sealed class TrayApp : IDisposable
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        _window.RefreshClientsRequested += () => _ = RefreshClientsAsync();
+        _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
         switch (settings.Startup)
         {
             case StartupMode.Open:
@@ -185,6 +187,32 @@ public sealed class TrayApp : IDisposable
                 return problem is null;
             })
             .ToList();
+
+    /// <summary>Asks the MCP server for the client list and shows it in the Clients tab.</summary>
+    private async Task RefreshClientsAsync()
+    {
+        var clients = await ClientAdminPipe.ListAsync(ClientAdminWire.PipeNameForCurrentUser(), CancellationToken.None);
+        if (clients is null)
+        {
+            _window.SetClients(Array.Empty<ClientRow>(), Strings.Get("ClientsUnavailable"));
+            return;
+        }
+
+        var rows = ClientRows.From(clients, Strings.Get("ClientsNever"), Strings.Get("ClientsRevokeButton"));
+        _window.SetClients(rows, rows.Count == 0 ? Strings.Get("ClientsEmpty") : null);
+    }
+
+    /// <summary>Revokes one client after the person confirms, then refreshes the list.</summary>
+    private async Task RevokeClientAsync(ClientRow row)
+    {
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeTitle"), Strings.Format("ClientsRevokeText", row.Name));
+        if (confirmed)
+        {
+            await ClientAdminPipe.RevokeAsync(ClientAdminWire.PipeNameForCurrentUser(), row.ClientId, CancellationToken.None);
+        }
+
+        await RefreshClientsAsync();
+    }
 
     /// <summary>A client's request to connect. Only Allow once says yes; there is no "always" for connections.</summary>
     private async Task<bool> AskConnectAsync(ClientConnectRequest request)

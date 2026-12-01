@@ -60,6 +60,31 @@
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>
     </TabItem>
+    <TabItem x:Name="ClientsTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Button Grid.Row="0" x:Name="ClientsRefreshButton" Click="ClientsRefresh_Click" Padding="10,3" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="ClientsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="200" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="ClientsNameColumn" Binding="{Binding Name}"/>
+            <DataGridTextColumn x:Name="ClientsRegisteredColumn" Binding="{Binding RegisteredText}"/>
+            <DataGridTextColumn x:Name="ClientsLastUsedColumn" Binding="{Binding LastUsedText}"/>
+            <DataGridTemplateColumn x:Name="ClientsRevokeColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding RevokeText}" Click="ClientRevoke_Click" Padding="8,2"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="SettingsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal">

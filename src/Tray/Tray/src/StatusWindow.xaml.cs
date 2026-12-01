@@ -9,6 +9,12 @@ public partial class StatusWindow : Window
     /// <summary>The person asked to close the instance on this row. The tray decides, asks, and runs it.</summary>
     public event Action<InstanceRow>? CloseRequested;
 
+    /// <summary>The person asked to revoke this client. The tray confirms, revokes and refreshes the list.</summary>
+    public event Action<ClientRow>? RevokeClientRequested;
+
+    /// <summary>The Clients tab was opened or Refresh was pressed. The tray asks the MCP server for the list.</summary>
+    public event Action? RefreshClientsRequested;
+
     /// <summary>The person changed the start setting in the window.</summary>
     public event Action<StartupMode>? StartupChanged;
 
@@ -74,6 +80,23 @@ public partial class StatusWindow : Window
         }
     }
 
+    /// <summary>Shows the client rows, or a message when there are none or the server cannot be reached.</summary>
+    public void SetClients(IReadOnlyList<ClientRow> rows, string? message)
+    {
+        ClientsGrid.ItemsSource = rows;
+        ClientsMessage.Text = message ?? "";
+    }
+
+    private void ClientsRefresh_Click(object sender, RoutedEventArgs e) => RefreshClientsRequested?.Invoke();
+
+    private void ClientRevoke_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is ClientRow row)
+        {
+            RevokeClientRequested?.Invoke(row);
+        }
+    }
+
     private readonly ServicesViewModel _services;
 
     public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services)
@@ -132,6 +155,21 @@ public partial class StatusWindow : Window
             {
                 Mode = mode;
                 StartupChanged?.Invoke(mode);
+            }
+        };
+
+        ClientsTab.Header = Strings.Get("ClientsTab");
+        ClientsRefreshButton.Content = Strings.Get("ClientsRefresh");
+        ClientsNameColumn.Header = Strings.Get("ClientsColName");
+        ClientsRegisteredColumn.Header = Strings.Get("ClientsColRegistered");
+        ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
+        ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
+        // Refresh while the Clients tab is the one showing; a repeat refresh is harmless.
+        Tabs.SelectionChanged += (_, _) =>
+        {
+            if (ClientsTab.IsSelected)
+            {
+                RefreshClientsRequested?.Invoke();
             }
         };
 

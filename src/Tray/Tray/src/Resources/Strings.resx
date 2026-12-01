@@ -106,5 +106,17 @@
   <data name="ClientConnectRequested"><value>Requested: {0}</value></data>
   <data name="ClientConnectUnverified"><value>The name is what the program says about itself. It is not verified.</value></data>
   <data name="ClientConnectDetail"><value>Allow only if you started this connection. It is refused if you do not answer in time.</value></data>
+  <data name="ClientsTab"><value>Clients</value></data>
+  <data name="ClientsRefresh"><value>Refresh</value></data>
+  <data name="ClientsColName"><value>Program</value></data>
+  <data name="ClientsColRegistered"><value>Registered</value></data>
+  <data name="ClientsColLastUsed"><value>Last used</value></data>
+  <data name="ClientsColRevoke"><value>Revoke</value></data>
+  <data name="ClientsRevokeButton"><value>Revoke</value></data>
+  <data name="ClientsNever"><value>Never</value></data>
+  <data name="ClientsEmpty"><value>No program has signed in yet.</value></data>
+  <data name="ClientsUnavailable"><value>The MCP server is not running, so the list is unavailable.</value></data>
+  <data name="ClientsRevokeTitle"><value>Revoke this program?</value></data>
+  <data name="ClientsRevokeText"><value>{0} will have to sign in again before it can use the server.</value></data>
 </root>
 

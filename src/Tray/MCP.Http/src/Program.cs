@@ -79,8 +79,9 @@ var tokenStore = new ClientTokenStore(
 
 // The sign-in endpoints. Approval goes through the tray over the approval pipe; the registry and codes are in-process, the registry on disk.
 var mcpFolder = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "AiDevHelpers", "mcp-http");
+var clientRegistry = new ClientRegistry(Path.Combine(mcpFolder, "registered-clients.json"), new DpapiStoreProtector(), () => DateTime.UtcNow);
 var oauth = new OAuthEndpoints(
-    new ClientRegistry(Path.Combine(mcpFolder, "registered-clients.json"), new DpapiStoreProtector(), () => DateTime.UtcNow),
+    clientRegistry,
     new AuthCodeStore(() => DateTimeOffset.UtcNow),
     tokenStore,
     new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
@@ -105,6 +106,11 @@ app.Use(async (context, next) =>
         }
 
         return;
+    }
+
+    if (decision.Grant is { } used)
+    {
+        clientRegistry.RecordUse(used.ClientId, DateTime.UtcNow);
     }
 
     await next();
@@ -145,6 +151,8 @@ app.MapPost("/register", async (HttpContext c, CancellationToken ct) =>
 app.MapMcp("/mcp");
 try
 {
+    // The tray's client list and revoke. Fire-and-forget: if the pipe cannot be served, the tray shows the list as unavailable.
+    _ = new ClientAdmin(clientRegistry, tokenStore).RunAsync(ClientAdminWire.PipeNameForCurrentUser(), app.Lifetime.ApplicationStopping);
     await app.RunAsync();
 }
 catch (IOException ex)
