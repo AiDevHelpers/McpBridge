@@ -256,6 +256,8 @@ public sealed class McpSupervisor(
             await Task.WhenAny(exit, hold.WhenChangedFrom(false));
         }
 
+        // A cancelled wait completes too; it must not read as an exit (the process is still running).
+        ct.ThrowIfCancellationRequested();
         return false;
     }
 
