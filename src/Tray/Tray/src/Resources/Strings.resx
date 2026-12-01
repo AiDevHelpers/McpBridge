@@ -53,6 +53,7 @@
   <data name="EndpointLine"><value>Endpoint: {0}</value></data>
   <data name="SessionsLine"><value>Active Sessions: {0}</value></data>
   <data name="ServiceLine"><value>Service: {0}</value></data>
+  <data name="InstallServices"><value>Install Services</value></data>
   <data name="McpServerTitle"><value>MCP Server</value></data>
   <data name="SessionsUnknown"><value>not reported</value></data>
   <data name="TrayStateLine"><value>Tray state: {0}</value></data>

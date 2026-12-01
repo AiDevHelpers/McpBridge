@@ -59,8 +59,15 @@ public partial class StatusWindow : Window
     private void ServiceRestart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Restart);
 
     /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
+    private bool _startModeLoading;
+
     private void StartMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_startModeLoading)
+        {
+            return;
+        }
+
         if (StartModeBox.SelectedItem is ComboBoxItem { Tag: ServiceAction action })
         {
             _ = _services.RunAsync(action);
@@ -112,6 +119,10 @@ public partial class StatusWindow : Window
         RestartButton.Content = Strings.Get("ServiceRestart");
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
+        // Show the default (start with Windows) without applying it: the selection handler ignores this one change.
+        _startModeLoading = true;
+        StartModeBox.SelectedIndex = 0;
+        _startModeLoading = false;
         ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
         RepairServicesTitle.Text = Strings.Get("RepairSection");
         TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
