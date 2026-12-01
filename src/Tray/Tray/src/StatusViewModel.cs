@@ -1,6 +1,7 @@
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -47,6 +48,7 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _icon, value))
             {
                 OnPropertyChanged(nameof(IconText));
+                OnPropertyChanged(nameof(StatusBrush));
             }
         }
     }
@@ -108,6 +110,15 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
 
     /// <summary>The tray state line, localized.</summary>
     public string IconText => Strings.Format("TrayStateLine", Strings.Get(IconStateKey(Icon)));
+
+    /// <summary>The status ball's color for the current state.</summary>
+    public Brush StatusBrush => Icon switch
+    {
+        TrayIconState.Running => Brushes.SeaGreen,
+        TrayIconState.Degraded => Brushes.Goldenrod,
+        TrayIconState.Disconnected => Brushes.Gray,
+        _ => Brushes.Firebrick,
+    };
 
     private static string IconStateKey(TrayIconState state) => state switch
     {

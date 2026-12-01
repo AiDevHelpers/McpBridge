@@ -350,25 +350,8 @@ public sealed class TrayApp : IDisposable
         return menu;
     }
 
-    private static System.Drawing.Icon MakeIcon(TrayIconState state)
-    {
-        var color = state switch
-        {
-            TrayIconState.Running => Color.SeaGreen,
-            TrayIconState.Degraded => Color.Goldenrod,
-            TrayIconState.Disconnected => Color.Gray,
-            _ => Color.Firebrick,
-        };
-        using var bitmap = new Bitmap(16, 16);
-        using (var graphics = Graphics.FromImage(bitmap))
-        using (var brush = new SolidBrush(color))
-        {
-            graphics.Clear(Color.Transparent);
-            graphics.FillEllipse(brush, 1, 1, 14, 14);
-        }
-
-        // Made once per state at startup (four icons), so the native icon handle is not released per change.
-        return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(bitmap.GetHicon()).Clone();
-    }
+    /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>
+    private static System.Drawing.Icon MakeIcon(TrayIconState state) =>
+        System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
 }
 

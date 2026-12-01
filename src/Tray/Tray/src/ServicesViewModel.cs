@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -76,6 +77,18 @@ public sealed class ServicesViewModel : ObservableObject
 
     public ServiceState State => _state();
 
+    /// <summary>The service state's color, for the status ball beside the state.</summary>
+    public Brush StateBrush => State switch
+    {
+        ServiceState.Running => Brushes.SeaGreen,
+        ServiceState.Transitioning => Brushes.Goldenrod,
+        ServiceState.Stopped => Brushes.Firebrick,
+        _ => Brushes.Gray,
+    };
+
+    /// <summary>The "Service:" label beside the state, localized.</summary>
+    public string ServiceLabelText => Strings.Get("ServiceLabel") + " ";
+
     /// <summary>
     /// The service's start type as Windows Services shows it (Automatic, Manual, Disabled), null when the service is not installed.
     /// The start-mode dropdown shows this.
@@ -132,6 +145,7 @@ public sealed class ServicesViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateBrush));
             OnPropertyChanged(nameof(StartType));
         }
     }
@@ -140,6 +154,7 @@ public sealed class ServicesViewModel : ObservableObject
     public void Refresh()
     {
         OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateBrush));
         OnPropertyChanged(nameof(StartType));
         OnPropertyChanged(nameof(RunAtLoginEnabled));
     }
