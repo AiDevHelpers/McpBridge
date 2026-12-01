@@ -90,6 +90,9 @@ public sealed class ServicesViewModel : ObservableObject
     /// <summary>Shows a result an earlier run left behind, such as an install that stopped the tray before it could report.</summary>
     public void ShowEarlierResult(string line) => StatusLine = line;
 
+    /// <summary>The MCP service's label on the Services page.</summary>
+    public string Title => Strings.Get("McpServiceSection");
+
     /// <summary>True when the action is allowed now: no other action is running and the state rules offer it.</summary>
     public bool CanRun(ServiceAction action) => !IsBusy && ServiceActionRules.Allowed(State).Contains(action);
 

@@ -66,8 +66,7 @@
   <data name="ServiceStartManual"><value>Start manually</value></data>
   <data name="ServiceInstall"><value>Install service</value></data>
   <data name="ServiceUninstall"><value>Uninstall service</value></data>
-  <data name="ServicesSection"><value>Services</value></data>
-  <data name="McpServiceSection"><value>MCP service</value></data>
+  <data name="McpServiceSection"><value>MCP Service</value></data>
   <data name="ExtensionsSection"><value>Extensions</value></data>
   <data name="RepairSection"><value>Repair services</value></data>
   <data name="TrayServiceSection"><value>Tray Service</value></data>

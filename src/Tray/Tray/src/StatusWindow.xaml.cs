@@ -112,8 +112,6 @@ public partial class StatusWindow : Window
         RestartButton.Content = Strings.Get("ServiceRestart");
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
-        ServicesSectionLabel.Text = Strings.Get("ServicesSection");
-        McpSectionLabel.Text = Strings.Get("McpServiceSection");
         ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
         RepairSectionLabel.Text = Strings.Get("RepairSection");
         TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
