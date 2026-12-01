@@ -1,0 +1,292 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Web;
+
+namespace AiDevHelpers.MCP.Shim;
+
+/// <summary>The tokens the shim keeps for its approved client.</summary>
+public sealed record StoredTokens(string ClientId, string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresUtc);
+
+/// <summary>Encrypts the vault file at rest. The real one is DPAPI for this Windows user.</summary>
+public interface IVaultProtector
+{
+    byte[] Protect(byte[] data);
+
+    byte[] Unprotect(byte[] data);
+}
+
+public static class Pkce
+{
+    public static string NewVerifier() => Base64Url(RandomNumberGenerator.GetBytes(48));
+
+    public static string Challenge(string verifier) => Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+
+    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}
+
+/// <summary>The shim's token file. A missing or unreadable file loads as nothing (the shim signs in again).</summary>
+public sealed class TokenVault(string path, IVaultProtector protector)
+{
+    public StoredTokens? Load()
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(protector.Unprotect(File.ReadAllBytes(path)));
+            var root = doc.RootElement;
+            return new StoredTokens(
+                root.GetProperty("clientId").GetString()!,
+                root.GetProperty("accessToken").GetString()!,
+                root.GetProperty("refreshToken").GetString()!,
+                DateTimeOffset.Parse(root.GetProperty("accessExpiresUtc").GetString()!, null, System.Globalization.DateTimeStyles.RoundtripKind));
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException or CryptographicException or UnauthorizedAccessException or NullReferenceException)
+        {
+            return null;
+        }
+    }
+
+    public void Save(StoredTokens tokens)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            clientId = tokens.ClientId,
+            accessToken = tokens.AccessToken,
+            refreshToken = tokens.RefreshToken,
+            accessExpiresUtc = tokens.AccessExpiresUtc.UtcDateTime,
+        });
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        File.WriteAllBytes(temp, protector.Protect(json));
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+/// <summary>
+/// Signs the shim in to the AiDevHelpers server the way a client does: register, then PKCE with the approval in the tray. The redirect is a
+/// loopback listener on <see cref="CallbackPort"/>; the browser opens the server's authorize page. Refresh tokens are used before a new sign-in.
+/// Diagnostics go to stderr: stdout carries the MCP messages.
+/// </summary>
+public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault, Func<Uri, bool>? openBrowser = null) : ITokenSource
+{
+    public const int CallbackPort = 48717;
+    private const string ClientName = "AiDevHelpers shim";
+    private static readonly TimeSpan SignInLimit = TimeSpan.FromMinutes(2);
+
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly Func<Uri, bool> _openBrowser = openBrowser ?? OpenInBrowser;
+    private StoredTokens? _tokens = vault.Load();
+
+    private Uri RedirectUri => new($"http://127.0.0.1:{CallbackPort}/callback");
+
+    public async Task<string?> AccessTokenAsync(CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            if (_tokens is not null && DateTimeOffset.UtcNow < _tokens.AccessExpiresUtc - TimeSpan.FromMinutes(1))
+            {
+                return _tokens.AccessToken;
+            }
+
+            return _tokens is not null && await RefreshAsync(ct) ? _tokens.AccessToken : null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<bool> ReauthorizeAsync(CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            if (_tokens is not null && await RefreshAsync(ct))
+            {
+                return true;
+            }
+
+            var previous = _tokens?.ClientId;
+            var clientId = previous ?? await RegisterAsync(ct);
+            var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
+            if (fresh is null && previous is not null)
+            {
+                // The stored client is gone (revoked or removed): register again and sign in once more.
+                clientId = await RegisterAsync(ct);
+                fresh = clientId is null ? null : await SignInAsync(clientId, ct);
+            }
+
+            if (fresh is null)
+            {
+                return false;
+            }
+
+            _tokens = fresh;
+            vault.Save(fresh);
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task<string?> RegisterAsync(CancellationToken ct)
+    {
+        var body = JsonSerializer.Serialize(new { client_name = ClientName, redirect_uris = new[] { RedirectUri.AbsoluteUri } });
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        using var response = await http.PostAsync(new Uri(server, "/register"), content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            Console.Error.WriteLine($"AiDevHelpers shim: registration refused ({(int)response.StatusCode}).");
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.GetProperty("client_id").GetString();
+    }
+
+    private async Task<StoredTokens?> SignInAsync(string clientId, CancellationToken ct)
+    {
+        var verifier = Pkce.NewVerifier();
+        var state = Pkce.NewVerifier();
+        var authorize = new UriBuilder(new Uri(server, "/authorize"));
+        authorize.Query = string.Join("&",
+            "response_type=code",
+            "client_id=" + Uri.EscapeDataString(clientId),
+            "redirect_uri=" + Uri.EscapeDataString(RedirectUri.AbsoluteUri),
+            "state=" + Uri.EscapeDataString(state),
+            "code_challenge=" + Uri.EscapeDataString(Pkce.Challenge(verifier)),
+            "code_challenge_method=S256",
+            "resource=" + Uri.EscapeDataString(new Uri(server, "/mcp").AbsoluteUri));
+
+        var listener = new TcpListener(IPAddress.Loopback, CallbackPort);
+        listener.Start();
+        try
+        {
+            if (!_openBrowser(authorize.Uri))
+            {
+                Console.Error.WriteLine("AiDevHelpers shim: could not open the browser for the sign-in.");
+                return null;
+            }
+
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(SignInLimit);
+            var query = await ReadCallbackAsync(listener, limit.Token);
+            if (query is null || query["state"] != state || query["code"] is not { } code)
+            {
+                Console.Error.WriteLine("AiDevHelpers shim: the sign-in was not approved.");
+                return null;
+            }
+
+            return await ExchangeCodeAsync(clientId, code, verifier, ct);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            Console.Error.WriteLine("AiDevHelpers shim: the sign-in timed out; allow it in the tray and try again.");
+            return null;
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    /// <summary>Waits for the browser's redirect to the loopback port, answers it, and returns its query string.</summary>
+    private static async Task<System.Collections.Specialized.NameValueCollection?> ReadCallbackAsync(TcpListener listener, CancellationToken ct)
+    {
+        using var client = await listener.AcceptTcpClientAsync(ct);
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+        var requestLine = await reader.ReadLineAsync(ct) ?? "";
+        var target = requestLine.Split(' ').ElementAtOrDefault(1) ?? "";
+        var body = "<html><body><p>You can close this window.</p></body></html>";
+        var reply = $"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}";
+        var bytes = Encoding.UTF8.GetBytes(reply);
+        await stream.WriteAsync(bytes, ct);
+        if (!target.StartsWith("/callback?", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return HttpUtility.ParseQueryString(target["/callback?".Length..]);
+    }
+
+    private async Task<StoredTokens?> ExchangeCodeAsync(string clientId, string code, string verifier, CancellationToken ct)
+    {
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["code_verifier"] = verifier,
+            ["client_id"] = clientId,
+            ["redirect_uri"] = RedirectUri.AbsoluteUri,
+            ["resource"] = new Uri(server, "/mcp").AbsoluteUri,
+        });
+        using var response = await http.PostAsync(new Uri(server, "/token"), content, ct);
+        return response.IsSuccessStatusCode ? ParseTokens(clientId, await response.Content.ReadAsStringAsync(ct)) : null;
+    }
+
+    private async Task<bool> RefreshAsync(CancellationToken ct)
+    {
+        if (_tokens is null)
+        {
+            return false;
+        }
+
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = _tokens.RefreshToken,
+        });
+        using var response = await http.PostAsync(new Uri(server, "/token"), content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            return false;
+        }
+
+        var fresh = ParseTokens(_tokens.ClientId, await response.Content.ReadAsStringAsync(ct));
+        if (fresh is null)
+        {
+            return false;
+        }
+
+        _tokens = fresh;
+        vault.Save(fresh);
+        return true;
+    }
+
+    private static StoredTokens? ParseTokens(string clientId, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var expiresIn = root.TryGetProperty("expires_in", out var e) ? e.GetInt32() : 3600;
+        return new StoredTokens(
+            clientId,
+            root.GetProperty("access_token").GetString()!,
+            root.GetProperty("refresh_token").GetString()!,
+            DateTimeOffset.UtcNow.AddSeconds(expiresIn));
+    }
+
+    private static bool OpenInBrowser(Uri url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+}

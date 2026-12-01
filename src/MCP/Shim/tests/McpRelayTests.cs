@@ -1,0 +1,189 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Xunit;
+
+namespace AiDevHelpers.MCP.Shim.Tests;
+
+// The stdio shim relays one JSON-RPC line at a time to the single HTTP MCP server and writes the reply lines back.
+public sealed class McpRelayTests
+{
+    private static readonly Uri Endpoint = new("http://127.0.0.1:5058/mcp");
+    private const string Initialize = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
+    private const string ListTools = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}";
+    private const string Notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+    /// <summary>A handler that answers from a function and records what was sent.</summary>
+    private sealed class FakeServer(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Seen { get; } = new();
+        public List<string> SeenBodies { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Seen.Add(request);
+            SeenBodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+            return answer(request);
+        }
+    }
+
+    /// <summary>Hands out a fixed token; a re-authorization swaps in the one it is given.</summary>
+    private sealed class FakeTokens(string? token, string? afterReauth = null, bool reauthOk = true) : ITokenSource
+    {
+        public string? Current { get; private set; } = token;
+        public int Reauthorizations { get; private set; }
+
+        public Task<string?> AccessTokenAsync(CancellationToken ct) => Task.FromResult(Current);
+
+        public Task<bool> ReauthorizeAsync(CancellationToken ct)
+        {
+            Reauthorizations++;
+            if (reauthOk)
+            {
+                Current = afterReauth;
+            }
+
+            return Task.FromResult(reauthOk);
+        }
+    }
+
+    private static McpRelay Relay(FakeServer server, ITokenSource? tokens = null) =>
+        new(new HttpClient(server), Endpoint, tokens ?? new FakeTokens(null));
+
+    [Fact]
+    public async Task TheBearerTokenIsSent()
+    {
+        var server = new FakeServer(_ => Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
+
+        await Relay(server, new FakeTokens("tok-1")).ForwardAsync(Initialize, CancellationToken.None);
+
+        Assert.Equal("Bearer tok-1", server.Seen.Single().Headers.Authorization?.ToString());
+    }
+
+    [Fact]
+    public async Task A401ReauthorizesAndRetriesOnce()
+    {
+        var server = new FakeServer(request => request.Headers.Authorization?.Parameter == "new"
+            ? Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}")
+            : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var tokens = new FakeTokens("old", afterReauth: "new");
+
+        var outputs = await Relay(server, tokens).ForwardAsync(ListTools, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
+        Assert.Equal(1, tokens.Reauthorizations);
+        Assert.Equal(2, server.Seen.Count);
+    }
+
+    [Fact]
+    public async Task AnUnapprovedCallerGetsAnErrorReply()
+    {
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var tokens = new FakeTokens("old", reauthOk: false);
+
+        var outputs = await Relay(server, tokens).ForwardAsync(ListTools, CancellationToken.None);
+
+        var reply = Assert.Single(outputs);
+        using var doc = JsonDocument.Parse(reply);
+        Assert.Equal(7, doc.RootElement.GetProperty("id").GetInt32());
+        Assert.True(doc.RootElement.TryGetProperty("error", out _));
+    }
+
+    private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
+    {
+        var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        return response;
+    }
+
+    [Fact]
+    public async Task AJsonReplyIsForwardedAsOneLine()
+    {
+        var server = new FakeServer(_ => Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
+
+        var outputs = await Relay(server).ForwardAsync(Initialize, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}" }, outputs);
+    }
+
+    [Fact]
+    public async Task AnEventStreamReplyIsUnwrappedToItsJson()
+    {
+        var body = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"tools\":[]}}\n\n";
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "text/event-stream"),
+        });
+
+        var outputs = await Relay(server).ForwardAsync(ListTools, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"tools\":[]}}" }, outputs);
+    }
+
+    [Fact]
+    public async Task TheSessionIdFromInitializeIsSentOnLaterRequests()
+    {
+        var server = new FakeServer(request =>
+        {
+            var response = Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
+            if (request.Headers.Contains("Mcp-Session-Id"))
+            {
+                return Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}");
+            }
+
+            response.Headers.Add("Mcp-Session-Id", "session-abc");
+            return response;
+        });
+        var relay = Relay(server);
+
+        await relay.ForwardAsync(Initialize, CancellationToken.None);
+        await relay.ForwardAsync(ListTools, CancellationToken.None);
+
+        Assert.Equal("session-abc", relay.SessionId);
+        Assert.Equal("session-abc", server.Seen[1].Headers.GetValues("Mcp-Session-Id").Single());
+    }
+
+    [Fact]
+    public async Task ANotificationGetsNoOutput()
+    {
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Accepted));
+
+        var outputs = await Relay(server).ForwardAsync(Notification, CancellationToken.None);
+
+        Assert.Empty(outputs);
+    }
+
+    [Fact]
+    public async Task ARequestIsAnsweredWithAnErrorWhenTheServerIsDown()
+    {
+        var server = new FakeServer(_ => throw new HttpRequestException("connection refused"));
+
+        var outputs = await Relay(server).ForwardAsync(ListTools, CancellationToken.None);
+
+        var reply = Assert.Single(outputs);
+        using var doc = JsonDocument.Parse(reply);
+        Assert.Equal(7, doc.RootElement.GetProperty("id").GetInt32());
+        Assert.True(doc.RootElement.TryGetProperty("error", out _));
+    }
+
+    [Fact]
+    public async Task ANotificationIsSilentWhenTheServerIsDown()
+    {
+        var server = new FakeServer(_ => throw new HttpRequestException("connection refused"));
+
+        var outputs = await Relay(server).ForwardAsync(Notification, CancellationToken.None);
+
+        Assert.Empty(outputs);
+    }
+
+    [Fact]
+    public async Task TheLineIsSentAsIs()
+    {
+        var server = new FakeServer(_ => Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
+
+        await Relay(server).ForwardAsync(Initialize, CancellationToken.None);
+
+        Assert.Equal(Initialize, server.SeenBodies.Single());
+        Assert.Contains("application/json", server.Seen.Single().Headers.Accept.ToString());
+    }
+}
