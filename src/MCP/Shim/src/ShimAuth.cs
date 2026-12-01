@@ -91,6 +91,7 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         await _lock.WaitAsync(ct);
         try
         {
+            AdoptNewerVaultTokens();
             if (_tokens is not null && DateTimeOffset.UtcNow < _tokens.AccessExpiresUtc - TimeSpan.FromMinutes(1))
             {
                 return _tokens.AccessToken;
@@ -101,6 +102,19 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         finally
         {
             _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Another shim process may have refreshed the shared token file since this one loaded it. The refresh token is single-use, so this
+    /// shim adopts the file's tokens when they differ from its own, rather than presenting a spent refresh token.
+    /// </summary>
+    private void AdoptNewerVaultTokens()
+    {
+        var stored = vault.Load();
+        if (stored is not null && (_tokens is null || stored.RefreshToken != _tokens.RefreshToken))
+        {
+            _tokens = stored;
         }
     }
 
@@ -117,6 +131,7 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         await _lock.WaitAsync(ct);
         try
         {
+            AdoptNewerVaultTokens();
             if (_tokens is not null && await RefreshAsync(ct))
             {
                 return true;
