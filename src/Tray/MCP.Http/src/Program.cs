@@ -18,7 +18,19 @@ var builder = WebApplication.CreateBuilder(ServeSwitch.Without(args));
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();
-builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+var pfxPath = builder.Configuration["Http:PfxPath"];
+if (string.IsNullOrEmpty(pfxPath))
+{
+    builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+}
+else
+{
+    // Sign-in needs https: Claude refuses an http authorization URL. The certificate and its password file come from config.
+    var passFile = builder.Configuration["Http:PfxPassFile"] ?? throw new InvalidOperationException("Http:PfxPassFile is required with Http:PfxPath.");
+    var password = File.ReadAllText(passFile).Trim();
+    builder.WebHost.ConfigureKestrel(kestrel =>
+        kestrel.Listen(System.Net.IPAddress.Loopback, port, listen => listen.UseHttps(pfxPath, password)));
+}
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).

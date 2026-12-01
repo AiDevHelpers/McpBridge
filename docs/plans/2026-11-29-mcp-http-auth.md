@@ -128,5 +128,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit endpoints: done. OAuthEndpoints (register, authorize, token) and HttpAdapter wired in Program.cs, plus the two discovery documents. 6 new tests; MCP.Http 72/72 green. Smoke on :5099: well-known 200, register 201, authorize denied with no tray (302 error=access_denied), token error 400 with no-store.
 - Deviations to review: client records are in registered-clients.json (DPAPI), not clients.json, which keeps the grants. Redirect port must match exactly (no port variance yet). /authorize requires a non-empty state.
 - Not verified: an approved sign-in end to end, which needs the tray to answer; and Claude Code against the endpoints (unit H).
-- Next: unit G (tray Clients list) or unit H (end-to-end with the tray running).
+- Unit H, sign-in attempt 2026-12-01: Claude refused the http authorization URL ("must be https"). Server gained an opt-in https listener (Http:PfxPath, Http:PfxPassFile). With the self-signed localhost cert, https discovery works from curl, but Claude fails to connect: UNABLE_TO_VERIFY_LEAF_SIGNATURE. Sign-in is blocked until the https endpoint has a publicly trusted cert (needs a domain from the user).
+- Test entry AiDevHelpers-authtest is left pointing at https://127.0.0.1:5099/mcp (failing). Remove it when H is done.
+- Next: unit G (tray Clients list), or H again once a publicly trusted cert exists.
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
