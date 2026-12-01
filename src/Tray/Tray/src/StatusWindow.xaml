@@ -49,6 +49,8 @@
     </TabItem>
     <TabItem x:Name="ServicesTab">
       <StackPanel Margin="8" x:Name="ServicesPanel">
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+        <StackPanel>
         <TextBlock x:Name="RepairServicesTitle" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
         <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
           <local:ServicePage.Details>
@@ -67,11 +69,18 @@
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
+        </StackPanel>
+        </Border>
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+        <StackPanel>
         <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
+        </StackPanel>
+        </Border>
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
         <local:ServicePage Title="{Binding InstallTitle}" HeadingLevel="1">
           <local:ServicePage.Details>
             <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
@@ -84,6 +93,7 @@
             </local:ServicePage>
           </local:ServicePage.Details>
         </local:ServicePage>
+        </Border>
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>
     </TabItem>
