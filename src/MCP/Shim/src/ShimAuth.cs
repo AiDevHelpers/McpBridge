@@ -31,6 +31,9 @@ public static class Pkce
 /// <summary>The shim's token file. A missing or unreadable file loads as nothing (the shim signs in again).</summary>
 public sealed class TokenVault(string path, IVaultProtector protector)
 {
+    /// <summary>The lock file that serializes token use across shim processes.</summary>
+    public string LockPath => path + ".lock";
+
     public StoredTokens? Load()
     {
         try
@@ -91,6 +94,7 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         await _lock.WaitAsync(ct);
         try
         {
+            await using var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct);
             AdoptNewerVaultTokens();
             if (_tokens is not null && DateTimeOffset.UtcNow < _tokens.AccessExpiresUtc - TimeSpan.FromMinutes(1))
             {
@@ -102,6 +106,26 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         finally
         {
             _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Takes the vault's lock file. Only one shim process holds it at a time (the file is opened with no sharing); the others wait and
+    /// then read the tokens the holder saved. Disposing releases it.
+    /// </summary>
+    private static async Task<FileStream> AcquireVaultLockAsync(string lockPath, CancellationToken ct)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
+        while (true)
+        {
+            try
+            {
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(25, ct);
+            }
         }
     }
 
@@ -131,6 +155,7 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         await _lock.WaitAsync(ct);
         try
         {
+            await using var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct);
             AdoptNewerVaultTokens();
             if (_tokens is not null && await RefreshAsync(ct))
             {

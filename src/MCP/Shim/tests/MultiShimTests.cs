@@ -43,6 +43,8 @@ public sealed class MultiShimTests : IDisposable
 
             if (path == "/token")
             {
+                // A short pause, so two refreshes sent at once are both in flight before either is answered.
+                await Task.Delay(50, ct);
                 var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
                 if (Revoked || form["refresh_token"] != CurrentRefresh)
                 {
@@ -91,5 +93,25 @@ public sealed class MultiShimTests : IDisposable
         Assert.NotNull(secondToken);
         Assert.False(server.Revoked);
         Assert.Equal(0, server.Registrations);
+    }
+
+    [Fact]
+    public async Task TwoShimsRefreshingAtOnceDoNotRevokeEachOther()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        new TokenVault(path, new IdentityProtector()).Save(
+            new StoredTokens("client-1", "access-0", "refresh-1", DateTimeOffset.UtcNow.AddHours(-1)));
+        var server = new RotatingServer();
+        var http = new HttpClient(server);
+        var first = new ShimAuthorizer(http, Server, new TokenVault(path, new IdentityProtector()), _ => true);
+        var second = new ShimAuthorizer(http, Server, new TokenVault(path, new IdentityProtector()), _ => true);
+
+        // Both start a refresh with the same refresh token at the same moment, as two stdio processes can.
+        var tokens = await Task.WhenAll(
+            first.AccessTokenAsync(CancellationToken.None),
+            second.AccessTokenAsync(CancellationToken.None));
+
+        Assert.All(tokens, token => Assert.NotNull(token));
+        Assert.False(server.Revoked);
     }
 }
