@@ -95,6 +95,86 @@ public sealed class MultiShimTests : IDisposable
         Assert.Equal(0, server.Registrations);
     }
 
+    /// <summary>Registers, and signs in by code: the browser is simulated by sending the callback the server would redirect to.</summary>
+    private sealed class FirstSignInServer : HttpMessageHandler
+    {
+        private int _issued;
+
+        public int Registrations { get; private set; }
+
+        public string CurrentRefresh { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/register")
+            {
+                Registrations++;
+                return Json(HttpStatusCode.Created, "{\"client_id\":\"client-1\"}");
+            }
+
+            if (path == "/token")
+            {
+                await Task.Delay(50, ct);
+                var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
+                if (form["grant_type"] == "authorization_code" && form["code"] == "code-1")
+                {
+                    return Issue();
+                }
+
+                if (form["grant_type"] == "refresh_token" && form["refresh_token"] == CurrentRefresh)
+                {
+                    return Issue();
+                }
+
+                return Json(HttpStatusCode.BadRequest, "{\"error\":\"invalid_grant\"}");
+            }
+
+            return Json(HttpStatusCode.NotFound, "{}");
+        }
+
+        private HttpResponseMessage Issue()
+        {
+            _issued++;
+            CurrentRefresh = "refresh-" + _issued;
+            return Json(HttpStatusCode.OK,
+                "{\"access_token\":\"access-" + _issued + "\",\"refresh_token\":\"" + CurrentRefresh + "\",\"expires_in\":3600}");
+        }
+
+        private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
+            new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    }
+
+    /// <summary>Plays the browser: reads the authorize request and sends the code back to the shim's loopback listener.</summary>
+    private static bool SimulatedBrowser(Uri authorize)
+    {
+        var state = HttpUtility.ParseQueryString(authorize.Query)["state"];
+        _ = Task.Run(async () =>
+        {
+            using var client = new HttpClient();
+            await client.GetAsync("http://127.0.0.1:48717/callback?code=code-1&state=" + Uri.EscapeDataString(state!));
+        });
+        return true;
+    }
+
+    [Fact]
+    public async Task TwoShimsWithNoApprovedClientRegisterOnce()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        var server = new FirstSignInServer();
+        var http = new HttpClient(server);
+        var first = new ShimAuthorizer(http, Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+        var second = new ShimAuthorizer(http, Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+
+        // Both are asked for a token at once, with no approved client yet, as two stdio shims starting together would be.
+        var results = await Task.WhenAll(
+            first.ReauthorizeAsync("Claude Code", CancellationToken.None),
+            second.ReauthorizeAsync("Claude Code", CancellationToken.None));
+
+        Assert.All(results, Assert.True);
+        Assert.Equal(1, server.Registrations);
+    }
+
     [Fact]
     public async Task TwoShimsRefreshingAtOnceDoNotRevokeEachOther()
     {
