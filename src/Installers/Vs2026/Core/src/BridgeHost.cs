@@ -79,6 +79,8 @@ public sealed class BridgeHost : IDisposable
         {
             _buildEvents.OnBuildBegin -= OnBuildBegin;
             _buildEvents.OnBuildDone -= OnBuildDone;
+            _buildEvents.OnBuildProjConfigBegin -= OnProjectBuildBegin;
+            _buildEvents.OnBuildProjConfigDone -= OnProjectBuildDone;
             _buildEvents = null;
         }
 
@@ -122,6 +124,13 @@ public sealed class BridgeHost : IDisposable
 
     private void OnBuildDone(vsBuildScope scope, vsBuildAction action) =>
         _events.Publish("buildDone", new { scope = scope.ToString(), action = action.ToString() });
+
+    // Per-project events. Named, not lambdas, so Dispose can unhook them.
+    private void OnProjectBuildBegin(string project, string projectConfig, string platform, string solutionConfig) =>
+        _events.Publish("projectBuildBegin", BuildEventPayloads.Begin(project, projectConfig, platform));
+
+    private void OnProjectBuildDone(string project, string projectConfig, string platform, string solutionConfig, bool success) =>
+        _events.Publish("projectBuildDone", BuildEventPayloads.Done(project, projectConfig, platform, success));
 
     private void OnEnterBreakMode(dbgEventReason reason, ref dbgExecutionAction executionAction) =>
         _events.Publish("enterBreakMode", new { reason = reason.ToString() });
@@ -169,6 +178,7 @@ public sealed class BridgeHost : IDisposable
             && args.TryGetProperty("actionTimeoutSeconds", out var seconds)
             && seconds.TryGetInt32(out var limitSeconds)
             && limitSeconds > 0
+            && _server is not null
             && _server.ActionLimit != TimeSpan.FromSeconds(limitSeconds))
         {
             _server.ActionLimit = TimeSpan.FromSeconds(limitSeconds);
@@ -225,6 +235,8 @@ public sealed class BridgeHost : IDisposable
 #pragma warning disable VSTHRD010 // DTE events are raised on the UI thread.
         _buildEvents.OnBuildBegin += OnBuildBegin;
         _buildEvents.OnBuildDone += OnBuildDone;
+        _buildEvents.OnBuildProjConfigBegin += OnProjectBuildBegin;
+        _buildEvents.OnBuildProjConfigDone += OnProjectBuildDone;
         _debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
         _debuggerEvents.OnEnterRunMode += OnEnterRunMode;
         _debuggerEvents.OnContextChanged += OnContextChanged;

@@ -42,6 +42,8 @@ public sealed class SetupCommands : ISetupCommands, IVerifyCommands, IToolComman
 
     public SetupResult PruneStale(string root) => _registration.PruneStale(root);
 
+    public SetupResult Unregister(string root) => _registration.Unregister(root);
+
     public SetupResult InstallTools() => _tools.InstallTools();
 
     public SetupResult AllowScript(string root, string relativeScript, IReadOnlyList<string> args) => _allow.AllowScript(root, relativeScript, args);
@@ -66,4 +68,6 @@ public sealed class SetupCommands : ISetupCommands, IVerifyCommands, IToolComman
 
     public SetupResult ConfirmApproval(string root, string relativeScript, string fingerprint, string allowlistHash) =>
         _approval.ConfirmApproval(root, relativeScript, fingerprint, allowlistHash);
+
+    public SetupResult ApproveInChat(string root, string relativeScript) => _approval.ApproveInChat(root, relativeScript);
 }

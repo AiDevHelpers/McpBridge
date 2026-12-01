@@ -1,3 +1,5 @@
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace AiDevHelpers.Helpers.ModelServerHelper;
@@ -98,6 +100,30 @@ public sealed class ModelServerClient(HttpClient http, Uri baseUrl, TimeProvider
 
     // Returns null on a non-success status. Throws TimeoutException when the per-call timeout passes;
     // the caller's own cancellation propagates as OperationCanceledException.
+    /// <summary>
+    /// Runs one non-streaming completion (<c>POST /api/generate</c>) and returns the model's text.
+    /// Throws <see cref="HttpRequestException"/> when the router answers with an error status.
+    /// </summary>
+    public async Task<string> GenerateAsync(string model, string system, string prompt, CancellationToken ct = default)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout);
+        var body = new { model, system, prompt, stream = false };
+        using var response = await http.PostAsJsonAsync(new Uri(baseUrl, "/api/generate"), body, cts.Token);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
+        return doc.RootElement.TryGetProperty("response", out var text) ? text.GetString() ?? "" : "";
+    }
+
+    /// <summary>The model to use for a completion: the one already loaded, else the first installed one, or null.</summary>
+    public async Task<string?> PickModelAsync(CancellationToken ct = default)
+    {
+        ModelServerStatus status = await GetStatusAsync(ct);
+        return status.Loaded.FirstOrDefault() ?? status.Models.FirstOrDefault();
+    }
+
     private async Task<JsonDocument?> GetJsonAsync(string path, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

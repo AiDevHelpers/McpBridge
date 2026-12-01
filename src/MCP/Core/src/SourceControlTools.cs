@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Bridge;
+using AiDevHelpers.Common.Processes;
+using AiDevHelpers.Helpers.ModelServerHelper;
 using AiDevHelpers.Helpers.SourceControlHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -100,8 +103,45 @@ internal sealed class SourceControlTools
 
     [McpServerTool]
     [SafeTool]
+    [Description("Summarize a git diff as a commit message (one summary line and up to 4 bullets) instead of the raw diff. " +
+                 "Uses the local model; when no model answers, returns the raw diff, capped.")]
+    public static async Task<string> DiffSummarize(
+        [Description("Repo folder")] string repoPath,
+        [Description("Summarize staged changes only")] bool staged = false,
+        CancellationToken ct = default)
+    {
+        if (!Directory.Exists(repoPath))
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", repoPath) });
+        }
+
+        var result = await CommandRunner.RunAsync(new CommandRequest
+        {
+            FileName = "git",
+            Arguments = staged ? ["diff", "--staged"] : ["diff"],
+            WorkingDirectory = repoPath,
+        }, ct);
+        if (!result.Launched || result.ExitCode != 0)
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopDiffNotRepo", repoPath) });
+        }
+
+        var diff = result.StdOut;
+        if (string.IsNullOrWhiteSpace(diff))
+        {
+            return Json(new { ok = true, summarized = false, summary = Strings.Get("DevLoopDiffNoChanges") });
+        }
+
+        var summary = await DevLoopDistiller.SummarizeAsync(DevLoopDistiller.Client.Value, Strings.Get("DevLoopDiffInstruction"), diff, ct);
+        return summary is null
+            ? Json(new { ok = true, summarized = false, summary = DevLoopDistiller.Capped(diff), note = Strings.Get("DevLoopModelUnavailable") })
+            : Json(new { ok = true, summarized = true, summary });
+    }
+
+    [McpServerTool]
+    [SafeTool]
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
-                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply. " +
+                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
                  "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them.")]
     public static async Task<string> GitPlan(
@@ -109,8 +149,11 @@ internal sealed class SourceControlTools
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
         [Description("Paths, for stage")] string[]? paths = null,
         [Description("Commit message, for commit")] string? message = null,
-        [Description("Branch name, for push, create_branch, delete_branch and switch")] string? branch = null,
+        [Description("Branch name, for push, create_branch, delete_branch and switch; the ref to merge in, for merge")] string? branch = null,
         [Description("Write actions to run in order under one token, e.g. stage, commit, push")] string[]? sequence = null,
+        [Description("Destination for push: a branch name (pushes HEAD there) or source:destination. Not with branch.")] string? pushRef = null,
+        [Description("Folder, for worktree_add and worktree_remove (a linked worktree of this repo)")] string? path = null,
+        [Description("Branch that must already be merged into this ref, for delete_branch. Makes the delete a force delete (-D) after an ancestor check.")] string? mergedInto = null,
         CancellationToken ct = default)
     {
         var hasSequence = sequence is { Length: > 0 };
@@ -124,11 +167,11 @@ internal sealed class SourceControlTools
         {
             if (hasSequence)
             {
-                var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct);
+                var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef);
                 return Json(new { ok = true, token = planned.Token, sequence = sequence, command = planned.Description });
             }
 
-            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct);
+            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto);
             return Json(new { ok = true, token = pending.Token, action = pending.Action, command = pending.Description });
         }
         catch (ArgumentException ex)

@@ -110,6 +110,43 @@ public static class EventSubscriptions
         }
     }
 
+    /// <summary>Bridge events for one instance after a sequence number, named ones only. Throws when not subscribed.</summary>
+    internal static IReadOnlyList<(long Seq, string Name, string Json)> Since(int pid, long sinceSeq, IReadOnlyCollection<string> names)
+    {
+        var subscription = Find(pid);
+        lock (subscription.Gate)
+        {
+            return subscription.Buffer
+                .Where(e => e.Seq > sinceSeq && names.Contains(e.Name))
+                .ToList();
+        }
+    }
+
+    /// <summary>The latest bridge sequence number for an instance, or 0 when not subscribed or nothing is buffered.</summary>
+    internal static long LastSeq(int pid)
+    {
+        Subscription subscription;
+        lock (Lock)
+        {
+            if (!ByPid.TryGetValue(pid, out subscription!))
+            {
+                return 0;
+            }
+        }
+
+        lock (subscription.Gate)
+        {
+            return subscription.Buffer.Count == 0 ? 0 : subscription.Buffer[^1].Seq;
+        }
+    }
+
+    /// <summary>The one subscribed instance's pid, or null when none or several are subscribed.</summary>
+    public static int? TryOnlySubscribedPid()
+    {
+        var pids = ActivePids();
+        return pids.Count == 1 ? pids[0] : null;
+    }
+
     public static void Unsubscribe(int pid)
     {
         Subscription? subscription;

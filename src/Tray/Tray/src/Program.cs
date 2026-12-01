@@ -7,9 +7,9 @@ namespace AiDevHelpers.Tray;
 
 internal static class Program
 {
-    // Entry point. The tray shell arrives in unit 5 of docs/plans/2026-11-26-tray-service.md.
+    // Entry point: one tray per user, then the WPF shell (unit 5 of docs/plans/2026-11-26-tray-service.md).
     [STAThread]
-    private static int Main() => 0;
+    private static int Main() => TrayEntry.Run();
 }
 
 /// <summary>What the tray shows for the MCP server: reachable, unreachable, or refused by a port conflict.</summary>
@@ -21,7 +21,7 @@ public enum TrayConnection
 }
 
 /// <summary>One reading of the MCP server's state.</summary>
-public sealed record HealthSnapshot(TrayConnection State, string Detail);
+public sealed record HealthSnapshot(TrayConnection State, string Detail, int? Sessions = null);
 
 /// <summary>
 /// Reads the MCP server's state once: a healthy /healthz reply is Connected; a port conflict the server wrote to its status file is
@@ -29,21 +29,73 @@ public sealed record HealthSnapshot(TrayConnection State, string Detail);
 /// </summary>
 public static class HealthPoller
 {
-    public static async Task<HealthSnapshot> ReadOnceAsync(HttpMessageHandler handler, Uri healthz, Func<string?> readStatusFile, CancellationToken ct)
+    /// <summary>The session count from a /healthz body, or null when the body has none or is not JSON.</summary>
+    public static int? SessionsIn(string body)
     {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(body);
+            return document.RootElement.TryGetProperty("sessions", out var sessions) && sessions.TryGetInt32(out var count)
+                ? count
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A live /healthz reply wins. Otherwise a port-conflict status counts only while something still holds the port; a status left
+    /// by an earlier run is ignored once the port is free.
+    /// </summary>
+    public static async Task<HealthSnapshot> ReadOnceAsync(HttpMessageHandler handler, Uri healthz, Func<string?> readStatusFile, CancellationToken ct, Func<int, bool>? portInUse = null)
+    {
+        var reading = await ProbeAsync(handler, healthz, ct).ConfigureAwait(false);
+        if (reading.State == TrayConnection.Connected)
+        {
+            return reading;
+        }
+
         var status = readStatusFile();
-        if (status is not null && status.Contains("\"state\":\"portConflict\"", StringComparison.Ordinal))
+        if (status is not null && status.Contains("\"state\":\"portConflict\"", StringComparison.Ordinal)
+            && (portInUse ?? IsPortInUse)(healthz.Port))
         {
             return new HealthSnapshot(TrayConnection.PortConflict, status);
         }
 
+        return reading;
+    }
+
+    /// <summary>True when another socket already listens on 127.0.0.1 at that port.</summary>
+    public static bool IsPortInUse(int port)
+    {
+        try
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return false;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return true;
+        }
+    }
+
+    private static async Task<HealthSnapshot> ProbeAsync(HttpMessageHandler handler, Uri healthz, CancellationToken ct)
+    {
         try
         {
             using var client = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(3) };
             using var response = await client.GetAsync(healthz, ct).ConfigureAwait(false);
-            return response.IsSuccessStatusCode
-                ? new HealthSnapshot(TrayConnection.Connected, "healthz ok")
-                : new HealthSnapshot(TrayConnection.Disconnected, $"healthz {(int)response.StatusCode}");
+            if (!response.IsSuccessStatusCode)
+            {
+                return new HealthSnapshot(TrayConnection.Disconnected, $"healthz {(int)response.StatusCode}");
+            }
+
+            var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return new HealthSnapshot(TrayConnection.Connected, "healthz ok", SessionsIn(body));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
@@ -85,6 +137,26 @@ public static class ServiceStatus
         ServiceControllerStatus.Stopped => ServiceState.Stopped,
         _ => ServiceState.Transitioning,
     };
+
+    /// <summary>The service's start type as Windows Services shows it; null when the service is not installed or has another start type.</summary>
+    public static ServiceStartType? StartType(string serviceName)
+    {
+        try
+        {
+            using var controller = new ServiceController(serviceName);
+            return controller.StartType switch
+            {
+                ServiceStartMode.Automatic => ServiceStartType.Automatic,
+                ServiceStartMode.Manual => ServiceStartType.Manual,
+                ServiceStartMode.Disabled => ServiceStartType.Disabled,
+                _ => null,
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     public static ServiceState Read(string serviceName)
     {

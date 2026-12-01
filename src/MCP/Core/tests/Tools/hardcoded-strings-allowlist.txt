@@ -17,6 +17,16 @@ RoslynHelper|Project did not load and MSBuild reported no diagnostic.
 ConfigHelper|Remote Debugger
 ExtensionsHelper|Microsoft Visual Studio
 
+# WSL health probe: a bash script run inside the distro, not UI text.
+WslHelper|printf 'KERNEL=%s\\n' "$(uname -sr)"; 
+WslHelper|printf 'USER=%s\\n' "$(id -un)"; 
+WslHelper|( . /etc/os-release 2>/dev/null; printf 'OS=%s\\n' "$PRETTY_NAME" ); 
+WslHelper|if command -v apt-get >/dev/null 2>&1; then printf 'APT=1\\n'; else printf 'APT=0\\n'; fi; 
+WslHelper|if sudo -n true >/dev/null 2>&1; then printf 'SUDO=1\\n'; else printf 'SUDO=0\\n'; fi
+WslHelper|test -x \"$HOME/.vsdbg/vsdbg\" && echo READY || echo MISSING
+WslHelper|python3 -c 'import debugpy' >/dev/null 2>&1 && echo READY || echo MISSING
+WslHelper|command -v node >/dev/null 2>&1 && echo READY || echo MISSING
+
 # Step labels for the gate. They name the command that runs, so they stay in code with it.
 GateHelper|dotnet outdated
 GateHelper|dotnet clean
@@ -160,3 +170,57 @@ Vs2026.Core|public interface I
 Vs2026.Core| == null) throw new System.ArgumentNullException(nameof(
 # ide_list_item_templates looks for the per-user Visual Studio documents folders by this folder-name pattern; it is a path, not a user-facing message.
 Vs2026.Core|Visual Studio*
+MCP.Core|Visual Studio *
+MCP.Core|Code Snippets
+MCP.Core|My Code Snippets
+MCP.Core|# BEGIN AiDevHelpers managed analysis
+MCP.Core|# END AiDevHelpers managed analysis
+# Instruction store: LoggerMessage templates must be compile-time constants, so they cannot come from Strings.resx. Developer logs, not UI text.
+MCP.Core|Auto-split {DocPath} for caching: extracted section \"{Heading}\" as sub-doc {Slug}
+MCP.Core|CLAUDE.md at {Path} was hand-edited outside TokenSaver — skipping this regeneration cycle to avoid clobbering it
+# Instruction store: machine marker that must match exactly in user files (read back by the sync code), so it stays a literal.
+MCP.Core|<!-- tokensaver:global-instructions:start (auto-synced from %USERPROFILE%\\.claude\\CLAUDE.md — edit the source there, not here) -->
+# Instruction store: CA1308 justification text on an attribute, not user-facing text.
+MCP.Core|Lowercasing here produces a conventional lowercase slug for the cached
+# Instruction store: client name matched against the caller, not user-facing text.
+MCP.Core|github copilot
+# WSL: apt commands run inside the distro. Shell syntax, not user-facing text.
+MCP.Core|sudo apt-get install -y
+MCP.Core|sudo apt-get update
+MCP.Core|sudo apt-get upgrade -y
+
+# CodeWorkHelper: LLM prompts and the research context block sent to the model, the TaskClassifier keyword tables, and the IndexStats log summary. Model-facing or developer-facing, not UI text.
+CodeWorkHelper|clean up
+CodeWorkHelper|new feature
+CodeWorkHelper|unit test
+CodeWorkHelper|change name
+CodeWorkHelper|pull out
+CodeWorkHelper|move to
+CodeWorkHelper|dead code
+CodeWorkHelper|clean dead
+CodeWorkHelper|move files
+CodeWorkHelper|restructure folders
+CodeWorkHelper|project layout
+CodeWorkHelper|find out
+CodeWorkHelper|look into
+CodeWorkHelper|what is
+CodeWorkHelper|how does
+CodeWorkHelper|why does
+CodeWorkHelper|how should
+CodeWorkHelper|what should
+CodeWorkHelper|Classify this coding task into exactly one category.\n
+CodeWorkHelper|Reply with exactly one word from the list above.
+CodeWorkHelper|Rate relevance of this file to the task (0.0–1.0) and give a one-sentence summary.\n
+CodeWorkHelper|Content preview:\n{preview}\n\n
+CodeWorkHelper|Reply with exactly two lines:\n
+CodeWorkHelper|SUMMARY: <one sentence>
+CodeWorkHelper|Research Context
+CodeWorkHelper|Highly Relevant Files
+CodeWorkHelper|  _To read: request the full content of `{f.RelPath}`_
+CodeWorkHelper|Potentially Relevant Files
+CodeWorkHelper|Research Context
+CodeWorkHelper|Highly Relevant Files
+CodeWorkHelper|[... {f.Content.Length - perFileLimit} chars omitted ...]
+CodeWorkHelper|Additional Relevant Files (summaries)
+CodeWorkHelper|{FilesIndexed} files indexed, {SymbolsIndexed} symbols found,
+CodeWorkHelper|{FilesSkipped} skipped in {Elapsed.TotalSeconds:F1}s{prunedSuffix}

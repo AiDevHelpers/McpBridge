@@ -8,7 +8,9 @@ param(
     [string]$Message = 'updating aidevtools',
     [string]$UpdateCommand = 'dotnet build src/MCP/Server/src/AiDevHelpers.MCP.csproj -c Release',
     [int]$PauseSeconds = 10,
-    [int]$CloseTimeoutSeconds = 60
+    [int]$CloseTimeoutSeconds = 60,
+    # Skip the wait on error (for unattended runs).
+    [switch]$NoPause
 )
 
 $statePath = Join-Path ($env:ProgramData ?? 'C:\ProgramData') 'AiDevHelpers\control\state.json'
@@ -46,6 +48,16 @@ try {
     finally {
         Pop-Location
     }
+}
+catch {
+    # Keep the window open on error so the message can be read.
+    Write-Host ''
+    Write-Host "Update failed: $($_.Exception.Message)" -ForegroundColor Red
+    $global:LASTEXITCODE = 1
+    if (-not $NoPause) {
+        Read-Host 'Press Enter to close'
+    }
+    exit 1
 }
 finally {
     Set-ControlState 'running' $null

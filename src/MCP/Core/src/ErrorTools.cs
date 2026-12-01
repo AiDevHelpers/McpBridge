@@ -18,6 +18,38 @@ internal sealed class ErrorTools
 
     [McpServerTool]
     [SafeTool]
+    [Description(
+        "Reads lines appended to a build log since sinceLine and returns them as new_lines, with last_line to pass back " +
+        "as sinceLine on the next call. Returns the raw lines; no model summary. Only the lines after sinceLine are read.")]
+    public static string BuildWatch(
+        [Description("Absolute path to the build log file")] string logPath,
+        [Description("Only return lines after this line number (0 = whole file)")] int sinceLine = 0)
+    {
+        string full;
+        try
+        {
+            full = Path.GetFullPath(logPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return Json(new { ok = false, error = Strings.Get("BuildLogPathInvalid") });
+        }
+
+        if (!File.Exists(full))
+        {
+            return Json(new { ok = false, error = Strings.Format("BuildLogNotFound", full) });
+        }
+
+        string[] lines = File.ReadAllText(full).Split('\n');
+        string newLines = sinceLine > 0 && sinceLine < lines.Length
+            ? string.Join('\n', lines[sinceLine..])
+            : sinceLine <= 0 ? string.Join('\n', lines) : string.Empty;
+
+        return Json(new { ok = true, new_lines = newLines, last_line = lines.Length });
+    }
+
+    [McpServerTool]
+    [SafeTool]
     [Description("Store build output (dotnet build or MSBuild text) so error_list and error_changes can answer from it. Replaces the previous output for the same solution.")]
     public static string ErrorIngest(
         [Description("Raw build output text")] string output,

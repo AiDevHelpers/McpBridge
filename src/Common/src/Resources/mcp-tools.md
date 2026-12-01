@@ -19,7 +19,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_add_watch` | Add a watch expression to an IDE instance's watch list. Watches are kept by the extension, not the Watch window. |
 | `ide_attach_process` | Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_bridge_health` | Check the bridge health of an IDE instance: whether its listener is running, when it started, when it last handled a request, how many requests it has handled, and its solution. Answered even while the IDE is busy. |
-| `ide_build` | Build the solution in an IDE instance and report whether it succeeded. Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors. |
+| `ide_build` | Optional `progressIntervalSeconds`, `stallSeconds` and `progressEvents` (projectBuildBegin, projectBuildDone) set the progress notices and the progress log; see the changelog. Build the solution in an IDE instance and report whether it succeeded. Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors. |
 | `ide_clean` | Clean the solution in an IDE instance using the active configuration. |
 | `ide_clear_output` | Clear an output pane in an IDE instance. |
 | `ide_clear_tasks` | Remove every task this bridge added to the Task List. Tasks from other tools are not touched. Without confirm it only reports the count. Show the plan to the user and get their yes before setting confirm to true. |
@@ -47,7 +47,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_get_test_results` | Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, which also covers TRX files written by other test runs in the solution's TestResults folder. |
 | `ide_get_test_summary` | Get the counts of the newest finished Test Explorer run, read from the Visual Studio Tests output pane. Works in TestExplorer mode, where no TRX is written. failures lists the tests the runner marked [FAIL] in that run; it is empty when the pane has no such lines. |
 | `ide_go_to_definition` | Go to the definition of the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. Moves the IDE's active document and caret. Returns the IDE state, not the target location. Visual Studio only. |
-| `ide_kill_instance` | Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved. |
+| `ide_kill_instance` | Save all documents and then kill a Visual Studio instance. Takes `instancePid` to pick one of several instances on the same solution. Refuses, killing nothing, if any document is still unsaved. |
 | `ide_kill_process` | Kill a process that an IDE instance started for clean or publish. Refuses any other process id. |
 | `ide_launch_instance` | Launch a Visual Studio instance with a solution open. Reuses an instance that already has it open. Waits for the instance's bridge to come up. Launches elevated (UAC prompt) only for a solution with a project the repo lists as needing administrator rights, or when this user's mode for the repo is always; a running non-elevated instance of such a solution is not reused unless relaunchElevated is true. |
 | `ide_list_breakpoints` | List breakpoints set in an IDE instance. |
@@ -68,7 +68,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_open_solution` | Open a solution in Visual Studio by launching devenv with the .sln path. Works even when the IDE bridge is not answering. |
 | `ide_project_properties` | Read named properties of a project (for example TargetFramework, OutputType). Unknown names return null. Read-only. |
 | `ide_publish` | Publish the startup project of an IDE instance with the IDE's publish command, using the active configuration. |
-| `ide_read_events` | Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Read-only. |
+| `ide_read_events` | Read events from a Visual Studio instance, after a sequence number (0 for everything kept). Events are kept for the last 500 per instance from the time this server started. Events: solutionOpened, solutionClosing, buildBegin, buildDone, projectBuildBegin, projectBuildDone (per project; Visual Studio only), enterBreakMode, enterRunMode, contextChanged, documentSaved, documentOpened, documentClosing. Also returns progress from long calls (heartbeats, project status) in `progress`, read with progressSinceSeq. Read-only. |
 | `ide_remove_breakpoint` | Remove breakpoints at a file and line in an IDE instance. |
 | `ide_remove_project_item` | Remove a file from a project. The file stays on disk. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_remove_watch` | Remove a watch expression from an IDE instance's watch list. |
@@ -76,7 +76,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_rename_namespace` | Rename a namespace across the solution, using Roslyn, with checks. The namespace and every namespace under it change: each declaration, using, qualified name, alias and cref that spells it out. It is refused if the name is not a valid dotted name, if no source file declares the namespace, if it is also declared in a referenced assembly, if a type in it would collide with a type already in the new namespace, if a declaration is a block nested inside another namespace block, or if code names it relative to an enclosing namespace (those references need callerEdits entries with file, line, column and newText). Strings that still mention the old name are listed in string_mentions and not changed. A new compile error refuses the change; new warnings and notices are returned. When the project's folders follow its namespaces, files that no longer match are warned about, or moved when moveFiles is true (SDK-style projects only; ask the user first). Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the affected test projects. Visual Studio only. |
 | `ide_replace_in_files` | Replace text in files (solution, project, or open documents). Without confirm it only counts matches per file and writes nothing. Open documents with unsaved changes are skipped. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_reset_instance` | Reset a Visual Studio instance whose UI thread has stopped answering (health ui_responsive false, or no answer at all). Without confirm it changes nothing and reports what a reset does: ask the user first, then call again with confirm true. A reset closes the instance without saving, so unsaved edits can be lost. Relaunch afterwards with ide_open_solution. |
-| `ide_run_tests` | Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' (default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. Pass solutionPath when several instances are open. Use IdeGetTestResults for the outcome. Pass project (a .csproj path, relative to the solution or absolute) to run only that project; it always uses dotnet test, so it can run while a whole-solution Test Explorer run is going. |
+| `ide_run_tests` | Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' (default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file and its reply has `projects`: passed, failed and skipped per test project. TestExplorer replies have no per-project counts. Pass solutionPath when several instances are open. Use IdeGetTestResults for the outcome. Pass project (a .csproj path, relative to the solution or absolute) to run only that project; it always uses dotnet test, so it can run while a whole-solution Test Explorer run is going. |
 | `ide_save_document` | Save an open document. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_search_output` | Search the lines of an IDE output pane for a regex pattern. Returns the matching lines. |
 | `ide_semantic_definition` | Find where the symbol at a file position is declared in source, using Roslyn. Sees unsaved editor edits. Read-only. |
@@ -105,7 +105,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | --- | --- |
 | `git_confirm` | Run a write planned by git_plan, once. The token is single use. |
 | `git_diff` | Diff of the working tree (or the staged changes when staged is true), optionally for one path. |
-| `git_plan` | Plan a git write and return its exact command and a token. Nothing runs until git_confirm. action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply. sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. |
+| `git_plan` | Plan a git write and return its exact command and a token. Nothing runs until git_confirm. action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. pushRef: a push destination (`dst` pushes HEAD there, `src:dst` pushes src). path: the worktree folder for worktree_add and worktree_remove. mergedInto: for delete_branch, force-deletes only when the branch is already merged into that ref. Commit, push, pull, merge and delete refuse at confirm when HEAD or the branch changed since planning. |
 | `git_status` | Branch, upstream, ahead and behind counts, and changed paths for a git repo folder. |
 
 ## Gate
@@ -154,7 +154,14 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 
 | Tool | Purpose |
 | --- | --- |
-| `file_edit` | Apply, insert, delete, rename, or roll back a text edit in a file inside the workspace root. A byte-exact backup is written to .aidevhelpers/backups before every write; dryRun=true validates without writing. The file's encoding (BOM) is kept. root defaults to the git repo of the server's current folder. |
+| `file_edit` | Apply, insert, delete, rename, or roll back a text edit in a file inside the workspace root. A byte-exact backup is written to .aidevhelpers/backups before every write; dryRun=true validates without writing. The file's encoding (BOM) is kept. root defaults to the git repo of the server's current folder. On a VisualStudio or VsCode toolset path the edit runs in the IDE bridge (apply, insert and delete only); rename, rollback and regex delete are refused there. |
+
+## WSL and containers
+
+| Tool | Purpose |
+| --- | --- |
+| `wsl` | WSL distributions: status (distros, default, state), health (OS, kernel, user, apt and sudo usable), run (one bash command line in the distro, timeoutSeconds 1-600; runs arbitrary commands), debug_setup (dotnet, python or node launch configuration; write=true creates .vscode/launch.json only when absent). |
+| `container` | Docker or Podman: status, logs (tailLines, errorLinesOnly), start, stop, restart, exec (one shell command in the container; runs arbitrary commands). runtime picks docker or podman; omitted, docker is tried first. |
 
 ## Model server
 
@@ -227,6 +234,8 @@ Standards come from `.aidevhelpers/project-standards.json` (base framework, allo
 | `project_audit` | Check projects against the standards: framework (exceptions are info), properties, analyzers, test SDK, differing package versions. Read only; `ok` is false on any error. |
 | `project_fix_plan` / `project_fix_confirm` | Plan, then apply, the edits that bring projects to the standards. Confirm re-audits and builds; any failure restores every file. |
 | `project_add_plan` / `project_add_confirm` | Plan, then add a project from a template to a `.slnx`, set up to the standards. A failed build removes it and restores the solution. |
+| `list_instructions` | List the editable instruction store: the name and one-line description of each skill. Call `get_instruction` with a name to read the full text. Off when `skills.instructionStore` is off (restart applies). |
+| `get_instruction` | Return the full `SKILL.md` text of one instruction, by name from `list_instructions`. An unknown name returns a message; it never reads outside the store. |
 | `project_add_test_plan` / `project_add_test_confirm` | Plan, then add `<Source>.Tests` beside a source project, referencing it, with the repo's test runner. `seedTest` adds one failing test. The Test SDK and runner versions come from existing projects in the repo; if none pins one, the plan stops and asks the user in chat for the version. |
 
 Tokens from the plan tools are single use and expire after 15 minutes. Plan tools write nothing.

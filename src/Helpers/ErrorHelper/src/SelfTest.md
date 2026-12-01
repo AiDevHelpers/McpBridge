@@ -1,6 +1,6 @@
 # ErrorHelper self test
 
-Tools: `ErrorIngest`, `ErrorList`, `ErrorSnapshot`, `ErrorChanges`.
+Tools: `ErrorIngest`, `ErrorList`, `ErrorSnapshot`, `ErrorChanges`, `BuildWatch`.
 
 ## Full self test
 
@@ -12,5 +12,7 @@ Fixture: build output text with one error (`CS1002`) and one warning (`CA1822`).
 - `ErrorList` (kind = unknown): PASS when `ok` is false.
 - `ErrorSnapshot`: PASS when `ok` is true and `snapshotId` is returned.
 - `ErrorIngest` (output = the fixture text plus one new warning), then `ErrorChanges` (snapshotId from ErrorSnapshot): PASS when `items` holds only the new warning. `ErrorChanges` lists additions, not removals.
+
+- `BuildWatch` (logPath = a temp file with two lines, sinceLine = 1): PASS when `ok` is true and `new_lines` is the second line.
 
 Record each as PASS or FAIL with the exact arguments and reply.

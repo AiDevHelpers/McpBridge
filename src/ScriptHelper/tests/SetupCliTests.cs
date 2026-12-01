@@ -38,6 +38,12 @@ public sealed class SetupCliTests
 
         public SetupResult PruneStale(string root) => throw new NotSupportedException();
 
+        public SetupResult Unregister(string root)
+        {
+            Calls.Add($"unregister {root}");
+            return new SetupResult(true, "unregistered");
+        }
+
         public SetupResult AllowAllApproved(string root, string approvedHash)
         {
             Calls.Add($"allow-all-approved {root} {approvedHash}");
@@ -48,6 +54,13 @@ public sealed class SetupCliTests
         {
             Calls.Add($"prepare {root} {relativeScript}");
             return PreviewResult;
+        }
+
+        public SetupResult ApproveInChat(string root, string relativeScript)
+        {
+            // (fake; see PwshInterpreterInfoTests for the interpreter description)
+            Calls.Add($"approve-in-chat {root} {relativeScript}");
+            return ConfirmResult;
         }
 
         public SetupResult ConfirmApproval(string root, string relativeScript, string fingerprint, string allowlistHash)
@@ -65,6 +78,15 @@ public sealed class SetupCliTests
         Assert.Equal(0, code);
         Assert.Equal([@"allow-all C:\repo"], setup.Calls);
         Assert.Contains("allow-all approved", output);
+    }
+
+    [Fact]
+    public void Unregister_CallsTheSetupAndExitsZero()
+    {
+        var (code, _, setup) = Run(null, "unregister", @"C:\repo");
+
+        Assert.Equal(0, code);
+        Assert.Equal([@"unregister C:\repo"], setup.Calls);
     }
 
     [Fact]

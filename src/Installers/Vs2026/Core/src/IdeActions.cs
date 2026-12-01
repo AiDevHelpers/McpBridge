@@ -88,9 +88,9 @@ public sealed class IdeActions(DTE2 dte)
         File.WriteAllText(path, normalized, new UTF8Encoding(encoderShouldEmitUTF8Identifier: hasBom));
     }
 
-    private object InvokeOnUiThread(string action, JsonElement args) => action switch
+    private object InvokeOnUiThread(string action, JsonElement args) => (action switch
     {
-        "status" => new { solution_path = NullIfEmpty(dte.Solution?.FullName) },
+        "status" => new { solution_path = NullIfEmpty(dte.Solution?.FullName ?? "") },
         "setStartupProject" => SetStartupProject(RequireString(args, "project")),
         "startDebugging" => StartDebugging(),
         "stopDebugging" => StopDebugging(),
@@ -142,6 +142,7 @@ public sealed class IdeActions(DTE2 dte)
             OptionalBool(args, "useRegex") == true,
             OptionalString(args, "scope") ?? "solution",
             OptionalString(args, "project")),
+        "replaceInFile" => ReplaceInFile(args),
         "replaceInFiles" => ReplaceInFiles(
             RequireString(args, "pattern"),
             RequireString(args, "replacement"),
@@ -156,6 +157,7 @@ public sealed class IdeActions(DTE2 dte)
         "undoGroup" => UndoGroup(RequireString(args, "name"), args, OptionalBool(args, "confirm") == true),
         "listCodeElements" => CodeModelActions.ListCodeElements(RequireString(args, "file")),
         "semanticReferences" => CodeModelActions.SemanticReferences(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
+        "completeAt" => CodeModelActions.CompleteAt(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1, OptionalInt(args, "limit") ?? 50),
         "semanticDefinition" => CodeModelActions.SemanticDefinition(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
         "renameSymbol" => CodeModelActions.RenameSymbol(
             RequireString(args, "file"),
@@ -434,7 +436,7 @@ public sealed class IdeActions(DTE2 dte)
             OptionalBool(args, "breakWhenUserUnhandled"),
             OptionalBool(args, "confirm") == true),
         _ => throw new NotSupportedException(Strings.Format("UnknownAction", action)),
-    };
+    })!;
 
     // Clean and publish run through the IDE's build, not a child process this bridge starts, so no process is
     // tracked here. Every pid is refused; only processes the bridge started may be killed.
@@ -737,7 +739,7 @@ public sealed class IdeActions(DTE2 dte)
                 instanceId = Path.GetFileName(dir);
             }
 
-            if (string.IsNullOrEmpty(instanceId) || instanceId.Length < 8)
+            if (instanceId is not { Length: >= 8 })
             {
                 continue;
             }
@@ -1460,6 +1462,37 @@ public sealed class IdeActions(DTE2 dte)
 
     // Counts matches per file without writing. Applied: writes the replacement to each file that has matches, except files open
     // with unsaved changes, which are reported as skipped. Per-file write errors are reported in failed, not thrown.
+    // One file, through FileEditEngine (backup, BOM, atomic write). Without confirm it only plans.
+    private object ReplaceInFile(JsonElement args)
+    {
+        var file = RequireString(args, "file");
+        if (!args.TryGetProperty("edits", out var editsJson) || editsJson.ValueKind != JsonValueKind.Array || editsJson.GetArrayLength() == 0)
+        {
+            throw new ArgumentException(Strings.Get("FileEditMissingEdits"));
+        }
+
+        var edits = new List<FileEditEngine.Edit>();
+        foreach (var edit in editsJson.EnumerateArray())
+        {
+            var occurrence = edit.TryGetProperty("occurrence", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetInt32() : 0;
+            edits.Add(new FileEditEngine.Edit(
+                edit.GetProperty("oldText").GetString() ?? string.Empty,
+                edit.GetProperty("newText").GetString() ?? string.Empty,
+                occurrence));
+        }
+
+        var root = OptionalString(args, "root") ?? Path.GetDirectoryName(dte.Solution.FullName);
+        if (string.IsNullOrEmpty(root))
+        {
+            throw new InvalidOperationException(Strings.Get("FileEditNoSolution"));
+        }
+
+        var result = FileEditEngine.Replace(root, file, edits, OptionalBool(args, "confirm") == true);
+        return result.Applied
+            ? new { planned = false, file = result.File, linesChanged = result.LinesChanged, backupPath = result.BackupPath }
+            : (object)new { planned = true, file = result.File, matches = result.Matches, wouldWrite = true };
+    }
+
     private object ReplaceInFiles(string pattern, string replacement, bool matchCase, bool useRegex, string scope, string? projectName, bool confirm)
     {
         var regex = BuildSearchPattern(pattern, matchCase, useRegex);

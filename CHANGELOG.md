@@ -1,8 +1,42 @@
 # Changelog
 
+## IDE progress events (unreleased)
+
+- Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
+- `ide_build` and `ide_run_tests` take `progressIntervalSeconds` (5 to 300, default 15), `stallSeconds` (10 to 3600, default 60) and `progressEvents` (`projectBuildBegin`, `projectBuildDone`; default both). Heartbeats are MCP progress notices when the caller asks for them.
+- Heartbeats and project status are also kept per instance. `ide_read_events` returns them in `progress`, paged with `progressSinceSeq` (reply `last_progress_seq`). Bridge event paging is unchanged.
+
+## Git write route (unreleased)
+
+- `git_plan` `push` takes `pushRef`: `dst` pushes HEAD to a destination, `src:dst` pushes a source to a destination. The rules check the destination.
+- New `merge` (`--no-ff --no-edit`) and `merge_abort` (only while a merge is in progress; not in a sequence). A conflicted merge lists the unmerged paths. Merging into a protected branch, or from an unknown branch, is refused.
+- New `worktree_add` (new branch at a folder) and `worktree_remove` (linked worktrees only). The main worktree and the planning folder are refused.
+- `delete_branch` with `mergedInto` force-deletes after an ancestor check at plan and at confirm. It stays on git.exe in the VS Code route.
+- Commit, push, pull, merge and delete refuse at confirm when HEAD or the branch changed since planning. Sequences check once, before the first step.
+- Git calls run with `GIT_TERMINAL_PROMPT=0` and a 5-minute no-output timeout.
+
+## Tray watchdog (unreleased)
+
+- The Host service keeps one tray running in each logged-on session. A tray that dies is relaunched with backoff (5 s, 15 s, 60 s, then 5 min) and the watchdog gives up after five failed starts until the next logon.
+- Tray Quit tells the service, so the tray stays closed until the user's next logon. A tray the user starts by hand clears the quit.
+- A tray that stops writing its heartbeat for 60 seconds is treated as hung and restarted.
+- The tray no longer starts from an HKCU Run value. The installer deletes a stale one for the installing user.
+- `Tray:Exe` in the Host settings overrides where the tray is found (default: beside the Host exe).
+>
+## Files, model server, container and WSL tools (unreleased)
+
+- New `file_edit`: apply, insert, delete, rename and rollback text edits in a workspace root, with a byte-exact backup before every write, an atomic write and the BOM kept. Standalone path only for rename and rollback.
+- New `model_server_status` and `model_server_capacity`: read the SimpleModelServer router over HTTP, loopback only.
+- New `container` (logs, start, stop, restart, exec) for Docker or Podman, with JSON results and a 20,000-character output cap.
+- New `wsl` (status, health, run, debug_setup) for WSL distributions. `debug_setup` writes `.vscode/launch.json` only when it does not exist.
+- Toolset paths: each repo picks `VisualStudio`, `VsCode` or `Standalone` with `toolsetPath` in `.aidevhelpers/settings.json`. The server default is `IdeTools:ToolsetPath`, and `IdeTools:AllowedToolsetPaths` caps what a repo may choose. A session locks to its repo and path at its first call that finds a repo.
+- On the VisualStudio and VsCode paths, `file_edit` apply, insert and delete run as the new `replaceInFile` bridge action in both IDE bridges. `container`, `wsl` and `model_server_*` run only on Standalone; on an IDE path they refuse with the path name.
+- Tools that run commands (`container`, `wsl`) are marked dangerous and need the tray's yes over HTTP.
+
 ## Tray (unreleased)
 
 - The tray reads the HTTP MCP's state (`HealthFeed`: Connected, Disconnected or PortConflict) and the `AiDevHelpers` service state (`ServiceStatus`) without needing administrator rights.
+- The tray's IDE Instances tab lists the running Visual Studio and VS Code instances: IDE, repo, branch, solution or workspace path, start time and user. Rows come from the manifests the bridge already writes, after the tray checks each one (a refused manifest is traced with its reason). The open file is read from each instance's events pipe (`documentOpened`/`documentClosing`); the page's file column is not wired yet.
 - The tray hosts the approval pipe (`ApprovalPipeHost`): first instance, current user only. A dangerous tool call over HTTP runs only on an exact yes; no, no tray, or a timeout refuses it. The approval dialog arrives with the tray shell.
 
 ## MCP over HTTP (unreleased)

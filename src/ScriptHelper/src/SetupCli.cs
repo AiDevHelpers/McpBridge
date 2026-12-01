@@ -17,6 +17,7 @@ public static class SetupCli
         "  setup approve <projectRoot> <relativeScript>\n" +
         "  setup approve <projectRoot> <relativeScript> --prepare\n" +
         "  setup approve <projectRoot> <relativeScript> --confirm <fingerprint> <allowlistHash>\n" +
+        "  setup unregister <projectRoot>\n" +
         "  setup tools\n" +
         "  setup allow-script <projectRoot> <relativeScript> [args...]\n" +
         "  setup allow-folder <glob>\n" +
@@ -62,6 +63,11 @@ public static class SetupCli
         if (args.Length == 2 && args[0] == "prune-stale")
         {
             return Report(commands.PruneStale(args[1]), output);
+        }
+
+        if (args.Length == 2 && args[0] == "unregister")
+        {
+            return Report(commands.Unregister(args[1]), output);
         }
 
         if (args.Length == 3 && args[0] == "allow-all-approved")
@@ -175,6 +181,11 @@ public static class SetupCli
             output.WriteLine(preview.Prompt);
             output.WriteLine($"To approve, run: approve {root} {script} --confirm {preview.Fingerprint} {preview.AllowlistHash}");
             return 0;
+        }
+
+        if (args.Length == 4 && args[3] == "--approved-in-chat")
+        {
+            return Report(commands.ApproveInChat(root, script), output);
         }
 
         if (args.Length == 6 && args[3] == "--confirm")

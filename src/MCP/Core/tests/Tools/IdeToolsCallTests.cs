@@ -162,6 +162,13 @@ public sealed class IdeToolsCallTests
     }
 
     [Fact]
+    public async Task IdeKillInstance_UnknownInstancePid_ReportsErrorAndKillsNothing()
+    {
+        // An explicit instancePid that no running instance has must fail, not fall back to any instance on the solution.
+        AssertNotOk(await Tools.IdeKillInstance(MissingSolution, instancePid: int.MaxValue));
+    }
+
+    [Fact]
     public async Task IdeSetBreakpoint_NoInstance_ReportsError()
     {
         AssertNotOk(await Tools.IdeSetBreakpoint(@"C:\__tokensaver_no_such_dir__\File.cs", 1, MissingSolution));

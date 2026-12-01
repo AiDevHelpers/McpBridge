@@ -10,12 +10,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AiDevHelpers.Tray</RootNamespace>
     <AssemblyName>AiDevHelpers.Tray</AssemblyName>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <IsPackable>false</IsPackable>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\MCP\Core\src\AiDevHelpers.MCP.Core.csproj" />
+    <ProjectReference Include="..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" />
+    <ProjectReference Include="..\..\Contracts\AiDevHelpers.Tray.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Helpers\ConfigHelper\src\AiDevHelpers.Helpers.ConfigHelper.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +27,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.9" />
+    <PackageReference Include="System.Management" Version="10.0.9" />
   </ItemGroup>
 
 </Project>

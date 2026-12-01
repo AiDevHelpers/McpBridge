@@ -15,8 +15,18 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 
 ## Files and model server (no IDE needed)
 
-- `file_edit`: apply, insert, delete, rename and rollback text edits inside a workspace root, with a byte-exact backup before every write, an atomic write and the file's BOM kept. See [Host-MCP/file-edit-contract.md](Host-MCP/file-edit-contract.md).
-- `model_server_status`, `model_server_capacity`: read the SimpleModelServer router over HTTP (loopback only). See [Host-MCP/model-server-contract.md](Host-MCP/model-server-contract.md).
+- `file_edit`: apply, insert, delete, rename and rollback text edits inside a workspace root, with a byte-exact backup before every write, an atomic write and the file's BOM kept. On a VisualStudio or VsCode toolset path, apply, insert and delete run through the IDE bridge. See [Host-MCP/file-edit-contract.md](Host-MCP/file-edit-contract.md).
+- Toolset paths: a repo runs on `VisualStudio`, `VsCode` or `Standalone`. `preferredIde` in `.claude/aidevhelpers.json` wins over `toolsetPath` in `.aidevhelpers/settings.json`. The server's `AllowedToolsetPaths` is the ceiling; when empty, only the IDE paths are allowed. A session locks to the repo of its first call that finds one, and a call that names a different repo (`root` or `solutionPath`) re-locks it. See [Host-MCP/toolset-path-contract.md](Host-MCP/toolset-path-contract.md).
+- `model_server_status`, `model_server_capacity`: read the SimpleModelServer router over HTTP (loopback only), on every toolset path. See [Host-MCP/model-server-contract.md](Host-MCP/model-server-contract.md).
+- `container`: logs, start, stop, restart and exec on a Docker or Podman container, with JSON results and a 20,000-character output cap. See [Host-MCP/container-contract.md](Host-MCP/container-contract.md).
+- `model_generate`, `model_chat`, `clean_and_chat`, `model_route`: generate and chat on the router. A model type (`ModelServer:ModelTypes`) picks a router model or hands the request back to chat (`handoff`). See [Host-MCP/model-generate-contract.md](Host-MCP/model-generate-contract.md).
+- `diff_summarize`: per-file added and deleted lines and totals for a git diff. With a model type it adds a summary; without one, stats only.
+- `fix_code`: `enable-analysis` writes a managed IDE0005 block into the repo's `.editorconfig` (backed up, plan unless confirmed). `format` formats the document Visual Studio has active. Other fixes name their existing tools.
+- `code_work_start`, `code_work_continue`, `code_work_confirm`, `code_work_execute`: a plan of files, created from Visual Studio item templates, then drafted by the local model (or handed to chat for a difficult step) and written only after confirm. Off unless `CodeWork:Enabled` is set. Sessions live in `.aidevhelpers/code-work`.
+- `ide_list_snippets`, `ide_add_snippet`: list Visual Studio code snippets, and add one the calling AI drafted (confirm writes it; it never overwrites).
+- `ide_complete_at`: completion candidates at a file position from Visual Studio's open workspace (Visual Studio only; VS Code has no handler yet).
+
+- `wsl`: WSL distro status and health, `run` a bash command line in a distro, and `debug_setup` for a debug launch config (writes `.vscode/launch.json` only when absent). See [Host-MCP/wsl-contract.md](Host-MCP/wsl-contract.md).
 
 ## Terminal sessions
 
@@ -60,6 +70,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `server_control_set` and `server_control_status` pause, close and resume every server for an update.
 - `self_test_list` and `self_test_read` expose each helper's self-test. See [self_test.md](self_test.md).
 - `AiDevHelpers.MCP.Http` serves the same tools over streamable HTTP on `127.0.0.1` for several clients at once: bearer token, Host and Origin checks, stateful sessions, `/healthz`. See [mcp-http.md](mcp-http.md).
+- The tray's IDE Instances tab lists running Visual Studio and VS Code instances with their repo, branch, path, start time and user. It is read-only.
 - The tray reports the HTTP MCP's connection state (Connected, Reconnecting, Disconnected, with a reason) and the `AiDevHelpers` service state. It only sends the token to the process that owns the MCP port. See [mcp-http.md](mcp-http.md#the-trays-view-of-the-server).
 
 ## Packaging and CI

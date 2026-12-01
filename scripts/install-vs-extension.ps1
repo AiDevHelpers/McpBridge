@@ -1,0 +1,47 @@
+#Requires -Version 7
+<#
+Installs the prebuilt AiDevHelpers IDE Bridge VSIX into every Visual Studio 18 instance. This is the packaged counterpart of
+update-vs-extension.ps1, which builds from the repo; this one ships next to the VSIX and builds nothing. The tray runs it with
+pwsh -File as the signed-in user (not through elev). Visual Studio must be closed: refuse rather than stop it.
+#>
+[CmdletBinding()]
+param(
+    [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\AiDevHelpers.Installers.Vs2026.Installer.vsix')
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path -LiteralPath $Vsix)) { throw "VSIX not found at $Vsix." }
+if (-not (Test-Path -LiteralPath $vswhere)) { throw "vswhere.exe not found at $vswhere." }
+
+$running = @(Get-Process -Name devenv -ErrorAction SilentlyContinue)
+if ($running.Count -gt 0) { throw "Visual Studio is running (pid $($running.Id -join ', ')). Close it first." }
+
+$instances = @(& $vswhere -all -prerelease -format json | ConvertFrom-Json | Where-Object {
+    [version]($_.installationVersion -replace '-.*$') -ge [version]'18.0'
+})
+if ($instances.Count -eq 0) { throw 'No Visual Studio 18 instances were found.' }
+
+$installer = $instances |
+    ForEach-Object { Join-Path $_.installationPath 'Common7\IDE\VsixInstaller.exe' } |
+    Where-Object { Test-Path -LiteralPath $_ } |
+    Select-Object -First 1
+if (-not $installer) { throw 'VsixInstaller.exe was not found in any Visual Studio 18 instance.' }
+
+# The installer refuses a VSIX whose version is already installed (exit 1001), so remove the old copy first. An instance without the
+# extension returns a non-zero code here, which is fine.
+$extensionId = 'AiDevHelpers.Installers.Vs2026.Installer.A2CE85F0-DEB4-4524-93AE-7854F1FC31FB'
+foreach ($instance in $instances) {
+    $remover = Join-Path $instance.installationPath 'Common7\IDE\VsixInstaller.exe'
+    if (Test-Path -LiteralPath $remover) {
+        Start-Process -FilePath $remover -ArgumentList @('/quiet', "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -Wait | Out-Null
+    }
+}
+
+$ids = ($instances | ForEach-Object { $_.instanceId }) -join ','
+$process = Start-Process -FilePath $installer -ArgumentList @('/quiet', "/instanceIds:$ids", "`"$Vsix`"") -Wait -PassThru
+if ($process.ExitCode -ne 0) { throw "VsixInstaller exited with code $($process.ExitCode)." }
+Write-Output "Installed the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s)."
+
