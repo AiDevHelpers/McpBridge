@@ -97,6 +97,13 @@ public sealed class SettingsResolver
         return repo ?? SettingsFile.LoadEndpoints(_globalPath).Endpoints ?? [];
     }
 
+    /// <summary>The Ollama strategy text: the repo file's value, else the global value, else "failover".</summary>
+    public string OllamaStrategy()
+    {
+        var repo = _repoPath is null ? null : SettingsFile.LoadStrategy(_repoPath);
+        return repo ?? SettingsFile.LoadStrategy(_globalPath) ?? "failover";
+    }
+
     private static DateTime Stamp(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
 
     private static SettingsSnapshot Merge(SettingsLayer global, SettingsLayer repo)

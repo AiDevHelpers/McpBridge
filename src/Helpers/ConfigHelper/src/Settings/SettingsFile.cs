@@ -36,9 +36,9 @@ public static class SettingsFile
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (property.Name == SettingKeys.OllamaEndpoints)
+                if (property.Name is SettingKeys.OllamaEndpoints or SettingKeys.OllamaStrategy)
                 {
-                    // Read by LoadEndpoints.
+                    // Read by LoadEndpoints or LoadStrategy.
                 }
                 else if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {
@@ -106,6 +106,29 @@ public static class SettingsFile
         {
             problems.Add(Strings.Format("SettingsUnreadable", path, ex.GetType().Name));
             return new EndpointsLayer(null, problems);
+        }
+    }
+
+    /// <summary>Reads the ollama.strategy text from one file. Null when the key is absent or not a string.</summary>
+    public static string? LoadStrategy(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(SettingKeys.OllamaStrategy, out var value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
