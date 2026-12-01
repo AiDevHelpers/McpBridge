@@ -12,9 +12,9 @@
       <local:ServicePage Title="{Binding Title}">
         <local:ServicePage.Details>
           <StackPanel>
-            <TextBlock TextWrapping="Wrap"><Run FontWeight="Bold" Text="{Binding ServiceLabel}"/><Run Text="{Binding ServiceValue}"/></TextBlock>
-            <TextBlock Margin="0,4,0,0"><Run FontWeight="Bold" Text="{Binding SessionsLabel}"/><Run Text="{Binding SessionsValue}"/></TextBlock>
-            <TextBlock Margin="0,4,0,0"><Run FontWeight="Bold" Text="{Binding EndpointLabel}"/><Run Text="{Binding EndpointValue}"/></TextBlock>
+            <TextBlock TextWrapping="Wrap"><Run FontWeight="Bold" Text="{Binding ServiceLabel, Mode=OneWay}"/><Run Text="{Binding ServiceValue, Mode=OneWay}"/></TextBlock>
+            <TextBlock Margin="0,4,0,0"><Run FontWeight="Bold" Text="{Binding SessionsLabel, Mode=OneWay}"/><Run Text="{Binding SessionsValue, Mode=OneWay}"/></TextBlock>
+            <TextBlock Margin="0,4,0,0"><Run FontWeight="Bold" Text="{Binding EndpointLabel, Mode=OneWay}"/><Run Text="{Binding EndpointValue, Mode=OneWay}"/></TextBlock>
           </StackPanel>
         </local:ServicePage.Details>
       </local:ServicePage>
