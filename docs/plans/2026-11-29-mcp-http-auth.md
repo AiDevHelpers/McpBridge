@@ -139,7 +139,9 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit H, sign-in attempt 2026-12-01: Claude refused the http authorization URL ("must be https"). Server gained an opt-in https listener (Http:PfxPath, Http:PfxPassFile). With the self-signed localhost cert, https discovery works from curl, but Claude fails to connect: UNABLE_TO_VERIFY_LEAF_SIGNATURE. Sign-in is blocked until the https endpoint has a publicly trusted cert (needs a domain from the user).
 - Unit H parked 2026-12-01 (user decision): no publicly trusted cert yet. Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
 - Unit G: done. Client admin pipe (AiDevHelpers.ClientAdmin.<sid>, ClientAdminWire v1) served by the MCP server: list, and revoke that removes the client record and its tokens (the gate refuses the next request). Tray: Clients tab in the main window with Revoke per row and Revoke all (each confirmed); the list refreshes every 5 seconds (the Refresh button was removed). Last-used is kept in memory, so it resets on restart. Tests: Core 605/605, MCP.Http 76/76, tray 129 pass with the same environmental QuitClient failure. Not seen live: the tab, and the list against a running new server (the installed server is the old build, so the tab shows unavailable until it is installed).
-- Next: unit H again once a publicly trusted cert exists.
+- Shim shipped (2026-12-01): `AiDevHelpers.MCP.Shim.exe` is in the package and installs to `C:\Program Files\AiDevHelpers`. Claude's AiDevHelpers entry now runs the installed shim (stdio); it connects.
+- Decision (2026-12-01): the stdio shim is the auth path for Claude. The shim signs in as an approved client (tray approval) and relays to the HTTP server on loopback, so Claude never runs an HTTP sign-in and no https or public certificate is needed. Unit H (Claude's own HTTP sign-in) is superseded and the certificate work is on hold.
+- Next: verify the shim path end to end (Claude session calls a tool through the shim); unit H is not needed for that.
 
 ### Changes since the plan was written (2026-12-01)
 - **Always allow (reverses the plan's "no always for connections"):** the connection prompt has an "Always allow" choice that applies to that one registered client only. Revoking the client clears it. Recorded on the client, persisted, and the `/authorize` step skips the prompt for it.
@@ -151,7 +153,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 
 ### Still open
 - Unit H (end-to-end sign-in): blocked until a publicly trusted certificate exists.
-- Consolidated plan edits (decision 8, decision 7, open item 2, ApprovalWire note) are not landed in `2026-11-27-tray-consolidated.md`.
+- Consolidated plan edits: decisions 7, 8 and 13 and open item 2 are landed in `2026-11-27-tray-consolidated.md` (2026-12-01).
 - Not verified live: the prompt window, the Clients tab, and the Services and Status layouts.
 - Deviations to review: client records are in `registered-clients.json` (DPAPI); redirect port must match exactly; `/authorize` requires `state`.
 - Test gaps: `ProjectTests.APortConflictIsVisibleEvenWhenNothingAnswers` is skipped (CI-only); `AlwaysAllowStoreTests.ClearRemovesEveryTool` failed once and passed on rerun (flaky).

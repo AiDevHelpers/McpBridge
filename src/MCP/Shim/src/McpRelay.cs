@@ -27,13 +27,23 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
     /// <summary>The calling client's name, from the initialize request it sent (clientInfo.name).</summary>
     public string? CallerName { get; private set; }
 
+    private string? _initializeLine;
+    private string? _initializedLine;
+
     public async Task<IReadOnlyList<string>> ForwardAsync(string line, CancellationToken ct)
     {
         var id = RequestId(line);
         CallerName ??= ReadCallerName(line);
+        RememberHandshake(line);
         try
         {
             using var first = await SendAsync(line, ct);
+            if (first.StatusCode == HttpStatusCode.NotFound && SessionId is not null && await ReopenSessionAsync(ct))
+            {
+                using var again = await SendAsync(line, ct);
+                return await ReadAsync(again, id, ct);
+            }
+
             if (first.StatusCode != HttpStatusCode.Unauthorized)
             {
                 return await ReadAsync(first, id, ct);
@@ -52,6 +62,65 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
         catch (HttpRequestException)
         {
             return ErrorFor(id, "The AiDevHelpers server is not running.");
+        }
+    }
+
+    /// <summary>Keeps the client's initialize and initialized lines, so a new upstream session can be opened after a server restart.</summary>
+    private void RememberHandshake(string line)
+    {
+        switch (ReadMethod(line))
+        {
+            case "initialize":
+                _initializeLine = line;
+                break;
+            case "notifications/initialized":
+                _initializedLine = line;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Opens a new upstream session after the server forgot the old one: replays the client's initialize and initialized lines and
+    /// keeps the new session id. Returns false when the initialize is not answered with a session.
+    /// </summary>
+    private async Task<bool> ReopenSessionAsync(CancellationToken ct)
+    {
+        if (_initializeLine is null)
+        {
+            return false;
+        }
+
+        SessionId = null;
+        using (var initialize = await SendAsync(_initializeLine, ct))
+        {
+            if (!initialize.IsSuccessStatusCode || !initialize.Headers.TryGetValues("Mcp-Session-Id", out var ids))
+            {
+                return false;
+            }
+
+            SessionId = ids.First();
+        }
+
+        if (_initializedLine is not null)
+        {
+            using (await SendAsync(_initializedLine, ct))
+            {
+            }
+        }
+
+        return true;
+    }
+
+    private static string? ReadMethod(string line)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            return doc.RootElement.TryGetProperty("method", out var method) ? method.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
