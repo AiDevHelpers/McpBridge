@@ -18,6 +18,8 @@ var builder = WebApplication.CreateBuilder(ServeSwitch.Without(args));
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();
+// Enforced bearer auth on /mcp is the default. Http:RequireAuth=false turns it off (localhost only; Host and Origin still apply).
+var requireAuth = builder.Configuration.GetValue("Http:RequireAuth", true);
 var pfxPath = builder.Configuration["Http:PfxPath"];
 if (string.IsNullOrEmpty(pfxPath))
 {
@@ -95,7 +97,7 @@ app.Use(async (context, next) =>
         context.Request.Host.ToString(),
         context.Request.Path.Value ?? "/",
         origin.Length > 0 ? origin : null,
-        context.Request.Headers.Authorization.ToString()), tokenStore);
+        context.Request.Headers.Authorization.ToString()), tokenStore, requireBearer: requireAuth);
 
     if (decision.Status is { } status)
     {

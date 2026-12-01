@@ -90,6 +90,17 @@ public sealed class McpGateTests : IDisposable
     }
 
     [Fact]
+    public void NoTokenNeededWhenBearerNotRequired()
+    {
+        var store = Store();
+
+        Assert.Null(McpGate.Check(Req("/mcp"), store, requireBearer: false).Status);
+        // Host and Origin still apply when the bearer check is off.
+        Assert.Equal(421, McpGate.Check(Req("/mcp", null, "evil.com:5058"), store, requireBearer: false).Status);
+        Assert.Equal(403, McpGate.Check(Req("/mcp", null, Host, "http://evil.com"), store, requireBearer: false).Status);
+    }
+
+    [Fact]
     public void McpSubpathIsGatedToo()
     {
         Assert.Equal(401, McpGate.Check(Req("/mcp/session"), Store()).Status);
