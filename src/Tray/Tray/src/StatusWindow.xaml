@@ -42,21 +42,21 @@
     </TabItem>
     <TabItem x:Name="ServicesTab">
       <StackPanel Margin="8" x:Name="ServicesPanel">
-        <TextBlock Text="{Binding State}" FontSize="14" FontWeight="SemiBold"/>
-        <TextBlock x:Name="ServicesSectionLabel" Margin="0,12,0,0" FontWeight="SemiBold"/>
-        <TextBlock x:Name="McpSectionLabel" Margin="0,4,0,2" FontStyle="Italic"/>
+        <TextBlock x:Name="ServicesSectionLabel" Margin="0,0,0,0" FontSize="14" FontWeight="SemiBold"/>
+        <TextBlock x:Name="McpSectionLabel" Margin="0,8,0,2" FontStyle="Italic"/>
+        <TextBlock Text="{Binding State}" Margin="0,0,0,4"/>
         <WrapPanel>
           <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="RestartButton" Click="ServiceRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
           <ComboBox x:Name="StartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="StartMode_SelectionChanged"/>
         </WrapPanel>
-        <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,8,0,2" FontStyle="Italic"/>
+        <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,12,0,2" FontSize="14" FontWeight="SemiBold"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
-        <TextBlock x:Name="RepairSectionLabel" Margin="0,8,0,2" FontStyle="Italic"/>
+        <TextBlock x:Name="RepairSectionLabel" Margin="0,12,0,2" FontSize="14" FontWeight="SemiBold"/>
         <WrapPanel>
           <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
