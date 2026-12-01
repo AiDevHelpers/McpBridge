@@ -5,7 +5,7 @@ using AiDevHelpers.MCP.Core.Services;
 namespace AiDevHelpers.MCP.Http;
 
 /// <summary>A client registered through /register (dynamic client registration). The name is what the client said; it is not an identity.</summary>
-public sealed record RegisteredClient(string ClientId, string ClientName, string[] RedirectUris, DateTime RegisteredUtc);
+public sealed record RegisteredClient(string ClientId, string ClientName, string[] RedirectUris, DateTime RegisteredUtc, bool AlwaysAllowed = false);
 
 /// <summary>
 /// The registered clients, kept in a protected file for this Windows user. Capped at <see cref="MaxClients"/>. An unreadable file
@@ -63,6 +63,22 @@ public sealed class ClientRegistry
             _clients.Add(client);
             Save();
             return client;
+        }
+    }
+
+    /// <summary>Sets whether this client connects without asking. Saved with the record; revoking the client removes it.</summary>
+    public void SetAlwaysAllowed(string clientId, bool alwaysAllowed)
+    {
+        lock (_lock)
+        {
+            var index = _clients.FindIndex(c => c.ClientId == clientId);
+            if (index < 0)
+            {
+                return;
+            }
+
+            _clients[index] = _clients[index] with { AlwaysAllowed = alwaysAllowed };
+            Save();
         }
     }
 

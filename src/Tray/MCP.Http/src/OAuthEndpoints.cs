@@ -147,8 +147,16 @@ public sealed class OAuthEndpoints(ClientRegistry registry, AuthCodeStore codes,
         }
 
         var digest = ClientConnectWire.Digest(client.ClientName, redirect, challenge, state, resource);
-        var approved = await approver.ApproveAsync(client.ClientName, redirect, digest, registry.Count, ct);
-        if (!approved)
+        // A client marked "always allow" connects without asking; any other client is asked, and may be marked from the answer.
+        var decision = client.AlwaysAllowed
+            ? new ClientConnectDecision(true)
+            : await approver.ApproveDecisionAsync(client.ClientName, redirect, digest, registry.Count, ct);
+        if (decision.AlwaysAllow)
+        {
+            registry.SetAlwaysAllowed(client.ClientId, true);
+        }
+
+        if (!decision.Approved)
         {
             return new EndpointResult(302, Location: OAuthRedirects.Denied(redirect, state));
         }

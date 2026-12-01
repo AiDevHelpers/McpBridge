@@ -105,6 +105,7 @@
   <data name="ClientConnectRedirect"><value>Sends its sign-in to: {0}</value></data>
   <data name="ClientConnectRequested"><value>Requested: {0}</value></data>
   <data name="ClientConnectUnverified"><value>The name is what the program says about itself. It is not verified.</value></data>
+  <data name="ClientConnectAlways"><value>Always allow</value></data>
   <data name="ClientConnectDetail"><value>Allow only if you started this connection. It is refused if you do not answer in time.</value></data>
   <data name="ClientsTab"><value>Clients</value></data>
   <data name="ClientsRefresh"><value>Refresh</value></data>

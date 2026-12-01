@@ -215,7 +215,7 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>A client's request to connect. Only Allow once says yes; there is no "always" for connections.</summary>
-    private async Task<bool> AskConnectAsync(ClientConnectRequest request)
+    private async Task<ClientConnectDecision> AskConnectAsync(ClientConnectRequest request)
     {
         try
         {
@@ -225,7 +225,7 @@ public sealed class TrayApp : IDisposable
         {
             // The prompt could not be shown: refuse (fail closed).
             System.Diagnostics.Trace.TraceWarning($"Client connection prompt failed: {ex.Message}");
-            return false;
+            return new ClientConnectDecision(false);
         }
     }
 

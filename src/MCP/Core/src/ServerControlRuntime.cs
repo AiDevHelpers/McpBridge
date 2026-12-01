@@ -269,14 +269,14 @@ public sealed class ApprovalPipeChannel(string pipeName) : IApprovalChannel
 public static class ApprovalPipeServer
 {
     public static Task ServeOnceAsync(System.IO.Pipes.NamedPipeServerStream pipe, Func<ApprovalRequest, Task<bool>> decide, CancellationToken ct) =>
-        ServeOnceAsync(pipe, decide, _ => Task.FromResult(false), ct);
+        ServeOnceAsync(pipe, decide, _ => Task.FromResult(new ClientConnectDecision(false)), ct);
 
     /// <summary>
     /// Serves one line. A client-connect line is answered by <paramref name="decideConnect"/>, echoing its nonce and digest. A tool line is
     /// answered by <paramref name="decide"/>. Any other line gets no reply, which the client reads as a refusal.
     /// </summary>
     public static async Task ServeOnceAsync(System.IO.Pipes.NamedPipeServerStream pipe, Func<ApprovalRequest, Task<bool>> decide,
-        Func<ClientConnectRequest, Task<bool>> decideConnect, CancellationToken ct)
+        Func<ClientConnectRequest, Task<ClientConnectDecision>> decideConnect, CancellationToken ct)
     {
         await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
         using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
@@ -290,8 +290,8 @@ public static class ApprovalPipeServer
         var connect = ClientConnectWire.DecodeRequest(line);
         if (connect is not null)
         {
-            var allowed = await decideConnect(connect).ConfigureAwait(false);
-            await writer.WriteLineAsync(ClientConnectWire.Encode(new ClientConnectReply(connect.Nonce, connect.Digest, allowed))).ConfigureAwait(false);
+            var decision = await decideConnect(connect).ConfigureAwait(false);
+            await writer.WriteLineAsync(ClientConnectWire.Encode(new ClientConnectReply(connect.Nonce, connect.Digest, decision.Approved, decision.AlwaysAllow))).ConfigureAwait(false);
             return;
         }
 

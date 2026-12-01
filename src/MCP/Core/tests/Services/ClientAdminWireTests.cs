@@ -38,6 +38,17 @@ public sealed class ClientAdminWireTests
     }
 
     [Fact]
+    public void ConnectReplyCarriesAlwaysAllow()
+    {
+        var always = ClientConnectWire.DecodeReply(ClientConnectWire.Encode(new ClientConnectReply("n", "d", true, AlwaysAllow: true)));
+        var once = ClientConnectWire.DecodeReply(ClientConnectWire.Encode(new ClientConnectReply("n", "d", true)));
+
+        Assert.NotNull(always);
+        Assert.True(always!.AlwaysAllow);
+        Assert.False(once!.AlwaysAllow);
+    }
+
+    [Fact]
     public void ListRequestIsRecognised()
     {
         Assert.Equal(ClientAdminWire.ListKind, ClientAdminWire.KindOf(ClientAdminWire.EncodeListRequest()));
