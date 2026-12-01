@@ -35,6 +35,8 @@ public static class McpServiceCollectionExtensions
     public static IMcpServerBuilder AddAiDevHelpersMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
+        services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
+        services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
 
         // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
         services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
@@ -129,8 +131,11 @@ public static class McpServiceCollectionExtensions
                 // The path this call runs on: the locked one, or the server default while no repo is found.
                 var toolsetPath = AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone;
                 AiDevHelpers.MCP.Core.Services.ToolsetLock? toolsetLock = null;
+                // Warnings from the repo settings are shown on the call that takes the lock, and on no later call.
+                IReadOnlyList<string> lockWarnings = [];
                 if (toolsetLocks is not null && toolsetOptions is not null)
                 {
+                    var lockedBefore = toolsetLocks.Find(sessionId);
                     var locked = AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.LockFor(
                         toolsetLocks,
                         sessionId,
@@ -138,6 +143,11 @@ public static class McpServiceCollectionExtensions
                         AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.ExplicitRepoArgument(context.Params?.Arguments),
                         Directory.GetCurrentDirectory());
                     toolsetLock = locked;
+                    if (locked is not null && !ReferenceEquals(lockedBefore, locked) && locked.Warnings is { Count: > 0 } fresh)
+                    {
+                        lockWarnings = fresh;
+                    }
+
                     toolsetPath = locked?.Path ?? AiDevHelpers.MCP.Core.Services.ToolsetPaths.Normalize(toolsetOptions.Value.ToolsetPath);
                 }
 
@@ -155,7 +165,7 @@ public static class McpServiceCollectionExtensions
                 if (context.Params?.Name == "file_edit" && toolsetPath != AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone)
                 {
                     var editArguments = context.Params?.Arguments ?? new Dictionary<string, System.Text.Json.JsonElement>();
-                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments);
+                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments, toolsetPath);
                     if (mapping.Refusal is not null)
                     {
                         return new ModelContextProtocol.Protocol.CallToolResult
@@ -173,7 +183,11 @@ public static class McpServiceCollectionExtensions
                     var reply = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
                     return new ModelContextProtocol.Protocol.CallToolResult
                     {
-                        Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = reply }],
+                        Content =
+                        [
+                            .. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }),
+                            new ModelContextProtocol.Protocol.TextContentBlock { Text = reply },
+                        ],
                     };
                 }
 
@@ -195,6 +209,11 @@ public static class McpServiceCollectionExtensions
                 }
 
                 var result = await next(context, ct);
+                if (lockWarnings.Count > 0)
+                {
+                    result.Content = [.. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }), .. result.Content];
+                }
+
                 foreach (var block in result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>())
                 {
                     PlanOwnership.RecordFrom(block.Text, sessionId);
@@ -223,6 +242,11 @@ public static class McpServiceCollectionExtensions
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
             .WithTools<ModelServerTools>()
+            .WithTools<DiffSummarizeTools>()
+            .WithTools<CodeWorkTools>()
+            .WithTools<SnippetTools>()
+            .WithTools<CompletionTools>()
+            .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
             .WithTools<ContainerTools>()
             .WithTools<WslTools>()
@@ -241,7 +265,8 @@ public static class McpServiceCollectionExtensions
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
-            .WithTools<DotnetDiagTools>();
+            .WithTools<DotnetDiagTools>()
+            .WithTools<ManagedProcessTools>();
 
         mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
 

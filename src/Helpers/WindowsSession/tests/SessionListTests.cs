@@ -1,8 +1,10 @@
+using System.Runtime.Versioning;
 using AiDevHelpers.Helpers.WindowsSession;
 using Xunit;
 
 namespace AiDevHelpers.Helpers.WindowsSession.Tests;
 
+[SupportedOSPlatform("windows")]
 public sealed class SessionListTests
 {
     private const int Active = 0;

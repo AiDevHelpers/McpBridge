@@ -22,16 +22,14 @@ Close the gaps in the two-step git write route (`git_plan` then `git_confirm`) s
 2. Guard is HEAD **and** branch name, recorded at plan time for HEAD-sensitive actions only: commit, push, pull, merge, delete_branch. Stage and stash skip it, so the existing VS Code route tests keep their exact call counts.
 3. Only step 1 of a sequence can be checked against plan time. Later steps cannot be known at plan time, and re-reading HEAD after each step checks nothing. So a sequence is checked once, before step 1, against `HeadAtPlan`. Document this.
 4. Plan-time capture with no repo or an unborn HEAD gives `null` ("unknown"). `null` is compared as a value. Catch `InvalidOperationException` at the tool layer as well as `ArgumentException`.
-5. Timeouts are not a flat 60 s (a flat limit breaks pull, push with hooks, and commit with hooks). Built in Unit 1: the existing 10-minute ceiling stays, plus a 5-minute no-output timeout for the silent-hang case, and `GIT_TERMINAL_PROMPT=0` so git never waits for a credential prompt. Follow-up (item 4): the ceiling now depends on the command. push, pull, fetch, clone, commit and merge get 10 minutes (they reach a remote or run hooks); everything else gets 2 minutes. `ProcessGitRunner.TimeoutFor` picks it, so the runner interface is unchanged.
+5. Timeouts are per action, not a flat 60 s (a flat limit breaks pull, push with hooks, and commit with hooks). Keep the 10-minute ceiling for the long actions. Add a no-output timeout for the silent-hang case. Set `GIT_TERMINAL_PROMPT=0` through `CommandRequest.Environment` so git never waits for a credential prompt.
 6. Non-interactive argv everywhere: `merge --no-ff --no-edit <from>`.
 7. Rules: `WriteActions` must include the new actions, because `CheckRulesAsync` is gated on it. `RuleGuard.Check` gets a merge case and the target is the current branch. Merge into a protected current branch is refused. Null current branch (detached HEAD, unreadable): refuse merge and commit, and say so in the tool text. Do not fail open.
 8. `delete_branch` force, and the VS Code route: a force delete returns null from `VsCodeRoute` and stays on git.exe, because the route would otherwise run non-force `-d`. Covered by a test.
 
 ## Units
 
-### Unit 1: HEAD and branch guard, per-action timeouts — DONE (red then green)
-
-Status: red run 4 of 7 `HeadGuardTests` failing; green: SourceControlHelper 52/52, MCP Core 454/454. Route tests count writes only (`rev-parse` reads excluded in `FakeGit`). Guard reads run through git.exe, including on the VS Code route. Uncommitted-state note: the `.tokensaver/backups` folder appears in the repo and must not be committed.
+### Unit 1: HEAD and branch guard, per-action timeouts
 
 - Add `HeadAtPlan` and `BranchAtPlan` to `PendingWrite`, and `HeadAtPlan` to `PendingSequence`. Capture them in `PlanAsync` and `PlanSequenceAsync` only for the HEAD-sensitive actions (decision 2).
 - In `ConfirmAsync` and `RunSequenceAsync`, before step 1 only (decision 3), compare current HEAD and branch with the planned values. Refuse with new string `HeadMovedBeforeConfirm` when either differs.
@@ -40,9 +38,7 @@ Status: red run 4 of 7 `HeadGuardTests` failing; green: SourceControlHelper 52/5
 
 Done when: tests pass and a live scratch-repo check shows a branch switch between plan and confirm is refused.
 
-### Unit 2: push to another ref — DONE
-
-Status: tests in `PushRefTests.cs` (10 cases; the first red run was a compile failure because `pushRef` did not exist yet). Green: SourceControlHelper 62/62, MCP Core 454/454. `pushRef` is passed to push steps only in a sequence; a non-push action with pushRef is refused.
+### Unit 2: push to another ref
 
 - `pushRef` parameter on `git_plan`, after `sequence` and before `ct`, optional. Accept `dst` or `src:dst`. Build `push origin <src>:refs/heads/<dst>`. Reject empty names and names starting with `-`. Refuse a call that gives both `branch` and `pushRef`.
 - Set `PendingWrite.Branch` to the destination, so `RefusalAsync` at confirm checks the right branch.
@@ -50,11 +46,7 @@ Status: tests in `PushRefTests.cs` (10 cases; the first red run was a compile fa
 
 Done when: `push origin HEAD:wip` is a plan, not a raw command (dogfood row 46).
 
-### Unit 3: merge — DONE
-
-Status: `MergeTests.cs` (9 cases; 6 red before the change, 3 passed because the old code refused unknown actions). Green: SourceControlHelper 71/71, MCP Core 454/454. Deviations: the source ref uses the existing `branch` parameter (no new `from` parameter); merge is HEAD-sensitive; merge into an unknown branch (detached or unborn) is refused. Commit on an unknown branch is refused too (added in item 4, with `RuleEnforcementTests` updated: it used to assert the old fail-open behaviour). A real-git conflict and abort run is not done yet.
-
-Original text:
+### Unit 3: merge
 
 - Action `merge` with optional `from` parameter. Argv `merge --no-ff --no-edit <from>`.
 - Action `merge_abort`: precondition `MERGE_HEAD` exists, else refuse. Not allowed inside a sequence.
@@ -64,13 +56,7 @@ Original text:
 
 Done when: merging `origin/wip` into a feature branch needs no raw git (dogfood row 46).
 
-### Unit 4: worktree add, remove, and branch force-delete — DONE
-
-Status: `WorktreeTests.cs` (10 cases, compile-red first). Green: SourceControlHelper 81/81, MCP Core 454/454. Deviations: new optional `path` (the worktree folder) and `mergedInto` (the force-delete ref) parameters, since `paths` and `branch` could not carry them cleanly. `worktree_add` always creates a new branch (`-b`); no base or existing-branch option. `worktree_remove` has no force: a dirty worktree is refused by git, and a locked one is refused. The current-worktree check compares the planning folder with the removed path, not `rev-parse --show-toplevel`. Sequences do not carry `path` or `mergedInto`. Force delete stays on git.exe in the VS Code route.
-
-Original text:
-
-### Unit 4 (original)
+### Unit 4: worktree add, remove, and branch force-delete
 
 - `worktree_add` (`path`, `branch`, `base`, `newBranch` default true). `newBranch` true uses `-b`, so `create_branch` name rules apply. False checks out an existing branch.
 - `worktree_remove` (`path`, `force` default false). Resolve `path` relative to `repoPath`. Refuse paths starting with `-`. Normalise slashes and case against `git worktree list --porcelain`. Refuse the main worktree and the current one. Locked worktrees need `force` twice. Git already refuses dirty trees, so test that rather than writing a separate check.
@@ -79,13 +65,7 @@ Original text:
 
 Done when: the verification worktree and its merged branch can be removed through the tool (dogfood rows 39, 48).
 
-### Unit 5: compatibility, strings, docs, dogfood log — DONE
-
-Status: `resx_check` 0 (one unused key found and fixed), `localization_sync_check` 0, `lint_check` 0, `string_scan` 0 on the changed files. Docs updated: `mcp-tools.md`, `SelfTest.md`, `CHANGELOG.md`. Dogfood log rows updated in `~/.claude/docs/dogfood.md`. Tests: all 13 affected projects from `test_affected` run with `dotnet test`. Not run: the IDE steps of the lite gate (no Visual Studio instance on this worktree), `project_audit`, and the full gate.
-
-Original text:
-
-### Unit 5 (original)
+### Unit 5: compatibility, strings, docs, dogfood log
 
 - New `GitPlan` parameters are optional and come after `sequence`, so existing named and positional callers still work.
 - Add new `Strings.resx` keys (`HeadMovedBeforeConfirm` and others). Run `localization_sync_check` and `resx_check`.

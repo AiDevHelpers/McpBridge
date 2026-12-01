@@ -12,7 +12,7 @@ public sealed record FileEditMapping(string? Refusal, string Action, Dictionary<
 /// </summary>
 public static class ToolsetFileEditMapper
 {
-    public static FileEditMapping Map(IDictionary<string, JsonElement> args)
+    public static FileEditMapping Map(IDictionary<string, JsonElement> args, string path)
     {
         var action = Text(args, "action") ?? "";
         var file = Text(args, "filePath") ?? "";
@@ -37,7 +37,7 @@ public static class ToolsetFileEditMapper
             case "delete":
                 if (Flag(args, "isRegex"))
                 {
-                    return Refused(action, Strings.Get("FileEditReasonRegex"));
+                    return Refused(action, Strings.Get("FileEditReasonRegex"), path);
                 }
 
                 edit["oldText"] = Text(args, "pattern") ?? "";
@@ -46,9 +46,9 @@ public static class ToolsetFileEditMapper
                 break;
             case "rename":
             case "rollback":
-                return Refused(action, Strings.Get("FileEditReasonIde"));
+                return Refused(action, Strings.Get("FileEditReasonIde"), path);
             default:
-                return Refused(action, Strings.Get("FileEditReasonUnknown"));
+                return Refused(action, Strings.Get("FileEditReasonUnknown"), path);
         }
 
         var mapped = new Dictionary<string, object?>
@@ -60,8 +60,8 @@ public static class ToolsetFileEditMapper
         return new FileEditMapping(null, "replaceInFile", mapped);
     }
 
-    private static FileEditMapping Refused(string action, string why) =>
-        new(Strings.Format("FileEditIdeRefused", action, why), "", new Dictionary<string, object?>());
+    private static FileEditMapping Refused(string action, string why, string path) =>
+        new(Strings.Format("FileEditIdeRefused", action, why, path), "", new Dictionary<string, object?>());
 
     private static string? Text(IDictionary<string, JsonElement> args, string name) =>
         args.TryGetValue(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

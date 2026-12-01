@@ -19,10 +19,10 @@ public static class ToolsetPaths
     /// <summary>The path to use for a configured value: the value when known, otherwise <see cref="Standalone" />.</summary>
     public static string Normalize(string? value) => IsKnown(value) ? value! : Standalone;
 
-    /// <summary>The paths the server allows a repo to choose. An empty allow list means all three.</summary>
+    /// <summary>The paths the server allows a repo to choose. An empty allow list means the IDE paths only; Standalone must be listed.</summary>
     public static IReadOnlyList<string> Allowed(IEnumerable<string>? allowList)
     {
         var list = allowList?.Where(IsKnown).ToList() ?? [];
-        return list.Count == 0 ? All : list;
+        return list.Count == 0 ? [VisualStudio, VsCode] : list;
     }
 }

@@ -33,6 +33,7 @@ The router exposes a single virtual model in `/api/tags`; concrete model names a
 - Explicit `HttpClient` timeout of 5 seconds per call. Cancellation is honored.
 
 ## Tools
+- Both tools run on every toolset path (`VisualStudio`, `VsCode`, `Standalone`); see [toolset-path-contract.md](toolset-path-contract.md).
 - `model_server_status` → `{ ok, url, running, models[], loaded[], vramState, healthy, message }`.
 - `model_server_capacity(refresh?)` → `{ ok, url, cpuThreads, gpuLayers, gpuDetected, maxConcurrentSummaryRequests, fromFallback }`.
 - Errors: `{ ok:false, error }`. An unreachable router is `ok:true, running:false`, not an error.
