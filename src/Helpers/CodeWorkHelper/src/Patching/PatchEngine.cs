@@ -1,5 +1,5 @@
-using WorkspacePathGuard = AiDevHelpers.Helpers.FileEditHelper.WorkspacePathGuard;
-using PathCheck = AiDevHelpers.Helpers.FileEditHelper.PathCheck;
+using WorkspacePathGuard = AiDevHelpers.Common.WorkspacePathGuard;
+using PathCheck = AiDevHelpers.Common.PathCheck;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

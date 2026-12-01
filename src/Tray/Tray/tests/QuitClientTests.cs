@@ -16,8 +16,9 @@ public sealed class QuitClientTests
     [Fact]
     public void SendReturnsFalseWhenNoServiceListens()
     {
-        // No service runs in the test session, so the pipe does not exist. The send gives up instead of hanging.
-        var sent = QuitClient.Send(TrayVerb.Started, timeout: TimeSpan.FromMilliseconds(200));
+        // A pipe name no service uses, so a running tray on this machine cannot answer. The send gives up instead of hanging.
+        var pipe = $"AiDevHelpers.Tray.Test.{Guid.NewGuid():N}";
+        var sent = QuitClient.Send(TrayVerb.Started, timeout: TimeSpan.FromMilliseconds(200), pipeName: pipe);
 
         Assert.False(sent);
     }
