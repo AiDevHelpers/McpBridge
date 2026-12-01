@@ -44,15 +44,6 @@ public interface IVsCodeWriteRouter
 }
 
 /// <summary>
-/// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
-/// runs through git.exe. Once a window has taken the write, its result is final: the caller never falls back to git.exe.
-/// </summary>
-public interface IVsCodeWriteRouter
-{
-    Task<GitResult?> TryRunAsync(string repoPath, string vsCodeAction, IReadOnlyDictionary<string, object?> arguments, CancellationToken ct);
-}
-
-/// <summary>
 /// Git status and diff run at once. Every write (stage, commit, pull, push, branch, switch, stash) is two-step:
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
@@ -422,24 +413,6 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return null; // The VS Code delete is non-force only, so a force delete stays on git.exe.
         }
 
-        return pending.Action switch
-        {
-            "stage" => ("gitStage", new Dictionary<string, object?> { ["paths"] = args.Skip(2).ToArray() }),        // add -- <paths>
-            "commit" => ("gitCommit", new Dictionary<string, object?> { ["message"] = args[2] }),                   // commit -m <message>
-            "switch" => ("gitSwitch", new Dictionary<string, object?> { ["branch"] = args[1] }),                    // switch <branch>
-            "delete_branch" => ("gitDeleteBranch", new Dictionary<string, object?> { ["branch"] = args[2] }),       // branch -d <branch>
-            "stash_push" => ("gitStashPush", new Dictionary<string, object?>()),                                    // stash push
-            "stash_pop" => ("gitStashPop", new Dictionary<string, object?>()),                                      // stash pop
-            "stash_apply" => ("gitStashApply", new Dictionary<string, object?>()),                                  // stash apply
-            _ => null,
-        };
-    }
-
-    // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).
-    // Each argument comes from the approved git arguments, so VS Code runs the same paths, message and branch.
-    private static (string Action, IReadOnlyDictionary<string, object?> Arguments)? VsCodeRoute(PendingWrite pending)
-    {
-        var args = pending.Arguments;
         return pending.Action switch
         {
             "stage" => ("gitStage", new Dictionary<string, object?> { ["paths"] = args.Skip(2).ToArray() }),        // add -- <paths>
