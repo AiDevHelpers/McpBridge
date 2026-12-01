@@ -187,22 +187,22 @@ public sealed class OAuthEndpoints(ClientRegistry registry, AuthCodeStore codes,
         switch (Get(form, "grant_type"))
         {
             case "authorization_code":
-            {
-                var grant = codes.Redeem(Get(form, "code"), Get(form, "code_verifier"), Get(form, "client_id"), Get(form, "redirect_uri"), Get(form, "resource"));
-                if (grant is null)
                 {
-                    return NoStore(Error(400, "invalid_grant"));
+                    var grant = codes.Redeem(Get(form, "code"), Get(form, "code_verifier"), Get(form, "client_id"), Get(form, "redirect_uri"), Get(form, "resource"));
+                    if (grant is null)
+                    {
+                        return NoStore(Error(400, "invalid_grant"));
+                    }
+
+                    var issued = tokens.Issue(grant.ClientId, grant.Resource);
+                    return NoStore(TokenBody(issued));
                 }
 
-                var issued = tokens.Issue(grant.ClientId, grant.Resource);
-                return NoStore(TokenBody(issued));
-            }
-
             case "refresh_token":
-            {
-                var issued = tokens.Refresh(Get(form, "refresh_token"));
-                return issued is null ? NoStore(Error(400, "invalid_grant")) : NoStore(TokenBody(issued));
-            }
+                {
+                    var issued = tokens.Refresh(Get(form, "refresh_token"));
+                    return issued is null ? NoStore(Error(400, "invalid_grant")) : NoStore(TokenBody(issued));
+                }
 
             default:
                 return NoStore(Error(400, "unsupported_grant_type"));
