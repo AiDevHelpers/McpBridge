@@ -138,6 +138,20 @@ public static class ServiceStatus
         _ => ServiceState.Transitioning,
     };
 
+    /// <summary>True when the service starts with Windows; false when manual or disabled; null when it is not installed.</summary>
+    public static bool? StartsAutomatically(string serviceName)
+    {
+        try
+        {
+            using var controller = new ServiceController(serviceName);
+            return controller.StartType == ServiceStartMode.Automatic;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static ServiceState Read(string serviceName)
     {
         try

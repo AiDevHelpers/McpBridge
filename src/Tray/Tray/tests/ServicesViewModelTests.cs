@@ -33,6 +33,25 @@ public sealed class ServicesViewModelTests
         public void Delete() => Value = null;
     }
 
+    [Fact]
+    public void StartsAutomaticallyFollowsTheServiceSetting()
+    {
+        var automatic = true;
+        var vm = new ServicesViewModel(
+            () => ServiceState.Running,
+            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1"),
+            new RunAtLogin(new FakeRunKey(), TrayPath),
+            @"C:\pkg",
+            startsAutomatically: () => automatic);
+
+        Assert.True(vm.StartsAutomatically);
+
+        automatic = false;
+        vm.Refresh();
+
+        Assert.False(vm.StartsAutomatically);
+    }
+
     private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner, FakeRunKey key) =>
         new(
             () => state,

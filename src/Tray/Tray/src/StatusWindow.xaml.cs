@@ -61,6 +61,20 @@ public partial class StatusWindow : Window
     /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
     private bool _startModeLoading;
 
+    /// <summary>Shows the service's actual start setting in the dropdown. Changing the selection is not triggered by this.</summary>
+    private void SyncStartMode()
+    {
+        var automatic = _services.StartsAutomatically;
+        if (automatic is null)
+        {
+            return;
+        }
+
+        _startModeLoading = true;
+        StartModeBox.SelectedIndex = automatic == true ? 0 : 1;
+        _startModeLoading = false;
+    }
+
     private void StartMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_startModeLoading)
@@ -119,10 +133,7 @@ public partial class StatusWindow : Window
         RestartButton.Content = Strings.Get("ServiceRestart");
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
-        // Show the default (start with Windows) without applying it: the selection handler ignores this one change.
-        _startModeLoading = true;
-        StartModeBox.SelectedIndex = 0;
-        _startModeLoading = false;
+        SyncStartMode();
         ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
         RepairServicesTitle.Text = Strings.Get("RepairSection");
         TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
@@ -130,7 +141,11 @@ public partial class StatusWindow : Window
         UninstallButton.Content = Strings.Get("ServiceUninstall");
         ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
         ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
-        services.PropertyChanged += (_, _) => RefreshServiceButtons();
+        services.PropertyChanged += (_, _) =>
+        {
+            RefreshServiceButtons();
+            SyncStartMode();
+        };
         RefreshServiceButtons();
         IdeColumn.Header = Strings.Get("ColIde");
         RepoColumn.Header = Strings.Get("ColRepo");

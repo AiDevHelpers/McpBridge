@@ -65,8 +65,8 @@
   <data name="ServiceStart"><value>Start</value></data>
   <data name="ServiceStop"><value>Stop</value></data>
   <data name="ServiceRestart"><value>Restart</value></data>
-  <data name="ServiceStartAutomatic"><value>Start with Windows</value></data>
-  <data name="ServiceStartManual"><value>Start manually</value></data>
+  <data name="ServiceStartAutomatic"><value>Automatic</value></data>
+  <data name="ServiceStartManual"><value>Manual</value></data>
   <data name="ServiceInstall"><value>Install MCP service</value></data>
   <data name="ServiceUninstall"><value>Uninstall MCP service</value></data>
   <data name="McpServiceSection"><value>MCP Service</value></data>
