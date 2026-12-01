@@ -54,8 +54,20 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
     public string Headline
     {
         get => _headline;
-        private set => SetProperty(ref _headline, value);
+        private set
+        {
+            if (SetProperty(ref _headline, value))
+            {
+                OnPropertyChanged(nameof(ServiceLine));
+            }
+        }
     }
+
+    /// <summary>The page's title, localized.</summary>
+    public string Title => Strings.Get("McpServerTitle");
+
+    /// <summary>The service line: the service's state, localized.</summary>
+    public string ServiceLine => Strings.Format("ServiceLine", Headline);
 
     public int? Sessions
     {

@@ -50,8 +50,10 @@
   <data name="AlwaysAllow"><value>Always allow</value></data>
   <data name="ClearAlwaysAllow"><value>Clear always-allowed tools</value></data>
   <data name="AlwaysAllowCleared"><value>Always-allowed tools were cleared. Each one asks again.</value></data>
-  <data name="EndpointLine"><value>MCP endpoint: {0}</value></data>
-  <data name="SessionsLine"><value>Active sessions: {0}</value></data>
+  <data name="EndpointLine"><value>Endpoint: {0}</value></data>
+  <data name="SessionsLine"><value>Active Sessions: {0}</value></data>
+  <data name="ServiceLine"><value>Service: {0}</value></data>
+  <data name="McpServerTitle"><value>MCP Server</value></data>
   <data name="SessionsUnknown"><value>not reported</value></data>
   <data name="TrayStateLine"><value>Tray state: {0}</value></data>
   <data name="StateRunning"><value>running</value></data>

@@ -9,12 +9,15 @@
     </Grid.RowDefinitions>
   <TabControl Grid.Row="0" x:Name="Tabs" Margin="8">
     <TabItem x:Name="StatusTab">
-      <StackPanel Margin="8">
-        <TextBlock Text="{Binding Headline}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        <TextBlock Margin="0,12,0,0" Text="{Binding EndpointText}"/>
-        <TextBlock Margin="0,4,0,0" Text="{Binding SessionsText}"/>
-        <TextBlock Margin="0,4,0,0" Text="{Binding IconText}"/>
-      </StackPanel>
+      <local:ServicePage Title="{Binding Title}">
+        <local:ServicePage.Details>
+          <StackPanel>
+            <TextBlock Text="{Binding ServiceLine}" TextWrapping="Wrap"/>
+            <TextBlock Margin="0,4,0,0" Text="{Binding SessionsText}"/>
+            <TextBlock Margin="0,4,0,0" Text="{Binding EndpointText}"/>
+          </StackPanel>
+        </local:ServicePage.Details>
+      </local:ServicePage>
     </TabItem>
     <TabItem x:Name="InstancesTab">
       <Grid Margin="8">
