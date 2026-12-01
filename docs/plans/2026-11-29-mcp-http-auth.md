@@ -129,6 +129,6 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Deviations to review: client records are in registered-clients.json (DPAPI), not clients.json, which keeps the grants. Redirect port must match exactly (no port variance yet). /authorize requires a non-empty state.
 - Not verified: an approved sign-in end to end, which needs the tray to answer; and Claude Code against the endpoints (unit H).
 - Unit H, sign-in attempt 2026-12-01: Claude refused the http authorization URL ("must be https"). Server gained an opt-in https listener (Http:PfxPath, Http:PfxPassFile). With the self-signed localhost cert, https discovery works from curl, but Claude fails to connect: UNABLE_TO_VERIFY_LEAF_SIGNATURE. Sign-in is blocked until the https endpoint has a publicly trusted cert (needs a domain from the user).
-- Test entry AiDevHelpers-authtest is left pointing at https://127.0.0.1:5099/mcp (failing). Remove it when H is done.
+- Unit H parked 2026-12-01 (user decision): no publicly trusted cert yet. Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
 - Next: unit G (tray Clients list), or H again once a publicly trusted cert exists.
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
