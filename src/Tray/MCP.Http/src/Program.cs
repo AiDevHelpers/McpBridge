@@ -1,5 +1,5 @@
 // The streamable-HTTP MCP server (unit 1a of docs/plans/2026-11-26-tray-service.md). Loopback only. Host and Origin are checked.
-// The tools are the same as the stdio server's. No token: the listener is bound to 127.0.0.1 only.
+// The tools are the same as the stdio server's. /mcp needs a bearer token (McpGate); the listener is bound to 127.0.0.1 only.
 using System.Reflection;
 using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
@@ -61,17 +61,39 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
 builder.Services.AddSingleton<IApprovalChannel>(new ApprovalPipeChannel(ApprovalWire.PipeNameForCurrentUser()));
 var app = builder.Build();
 
+// Approved clients' tokens, DPAPI-protected for this Windows user. The gate refuses /mcp without a valid one (fail closed).
+var tokenStore = new ClientTokenStore(
+    Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "AiDevHelpers", "mcp-http", "clients.json"),
+    new DpapiStoreProtector(),
+    () => DateTimeOffset.UtcNow);
+
+// The sign-in endpoints. Approval goes through the tray over the approval pipe; the registry and codes are in-process, the registry on disk.
+var mcpFolder = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "AiDevHelpers", "mcp-http");
+var oauth = new OAuthEndpoints(
+    new ClientRegistry(Path.Combine(mcpFolder, "registered-clients.json"), new DpapiStoreProtector(), () => DateTime.UtcNow),
+    new AuthCodeStore(() => DateTimeOffset.UtcNow),
+    tokenStore,
+    new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
+
+// Host and Origin checks run first, then the bearer check on /mcp (McpGate runs them in that order).
 app.Use(async (context, next) =>
 {
-    if (!HttpGuard.HostAllowed(context.Request.Host.Host))
-    {
-        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
-        return;
-    }
+    var origin = context.Request.Headers.Origin.ToString();
+    var decision = McpGate.Check(new GateRequest(
+        context.Request.Scheme,
+        context.Request.Host.ToString(),
+        context.Request.Path.Value ?? "/",
+        origin.Length > 0 ? origin : null,
+        context.Request.Headers.Authorization.ToString()), tokenStore);
 
-    if (context.Request.Headers.TryGetValue("Origin", out var origin) && !HttpGuard.OriginAllowed(origin.ToString()))
+    if (decision.Status is { } status)
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.StatusCode = status;
+        if (decision.WwwAuthenticate is { } challenge)
+        {
+            context.Response.Headers.WWWAuthenticate = challenge;
+        }
+
         return;
     }
 
@@ -85,6 +107,31 @@ app.MapGet("/healthz", () => Results.Json(new
     version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
     sessions = sessions.Count,
 }));
+// Discovery and sign-in. These are open by design (McpGate exempts them); the Host and Origin checks above still run first.
+app.MapGet("/.well-known/oauth-protected-resource", (HttpContext c) =>
+    HttpAdapter.BaseUrl(c) is { } protectedBase ? Results.Json(AuthMetadata.ProtectedResource(protectedBase)) : Results.StatusCode(421));
+app.MapGet("/.well-known/oauth-authorization-server", (HttpContext c) =>
+    HttpAdapter.BaseUrl(c) is { } serverBase ? Results.Json(AuthMetadata.AuthorizationServer(serverBase)) : Results.StatusCode(421));
+app.MapGet("/authorize", async (HttpContext c, CancellationToken ct) =>
+{
+    if (HttpAdapter.BaseUrl(c) is not { } authBase)
+    {
+        return Results.StatusCode(421);
+    }
+
+    var query = c.Request.Query.ToDictionary(q => q.Key, q => q.Value.ToString());
+    return HttpAdapter.ToResult(c, await oauth.AuthorizeAsync(query, authBase, ct));
+});
+app.MapPost("/token", async (HttpContext c, CancellationToken ct) =>
+{
+    var body = await OAuthEndpoints.ReadLimitedAsync(c.Request.Body, OAuthEndpoints.MaxBodyBytes, ct);
+    return body is null ? HttpAdapter.TooLarge() : HttpAdapter.ToResult(c, oauth.Token(c.Request.ContentType, body));
+});
+app.MapPost("/register", async (HttpContext c, CancellationToken ct) =>
+{
+    var body = await OAuthEndpoints.ReadLimitedAsync(c.Request.Body, OAuthEndpoints.MaxBodyBytes, ct);
+    return body is null ? HttpAdapter.TooLarge() : HttpAdapter.ToResult(c, await oauth.RegisterAsync(c.Request.ContentType, body));
+});
 app.MapMcp("/mcp");
 try
 {
@@ -123,6 +170,30 @@ public static class ServeSwitch
 
     /// <summary>The arguments without the switch, so configuration does not read it as the start of a key and value pair.</summary>
     public static string[] Without(string[] args) => args.Where(a => !string.Equals(a, Name, StringComparison.Ordinal)).ToArray();
+}
+
+/// <summary>Maps the endpoint results to HTTP: the status, the JSON body, the redirect and the no-store headers on token answers.</summary>
+public static class HttpAdapter
+{
+    /// <summary>The origin the client used (scheme and Host header), or null when it is not an allowed loopback origin.</summary>
+    public static string? BaseUrl(HttpContext context) =>
+        AuthMetadata.TryBuildBaseUrl(context.Request.Scheme, context.Request.Host.ToString(), out var baseUrl) ? baseUrl : null;
+
+    public static IResult ToResult(HttpContext context, EndpointResult result)
+    {
+        if (result.NoStore)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers.Pragma = "no-cache";
+        }
+
+        return result.Location is { } location
+            ? Results.Redirect(location)
+            : Results.Content(result.Body ?? "", "application/json", statusCode: result.Status);
+    }
+
+    public static IResult TooLarge() =>
+        Results.Content("{\"error\":\"payload_too_large\"}", "application/json", statusCode: 413);
 }
 
 /// <summary>The request checks. Pure, so the tests run them without a server.</summary>

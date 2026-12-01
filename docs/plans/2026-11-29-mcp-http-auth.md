@@ -125,5 +125,16 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 
 ## Status
 
-- Plan written 2026-11-29; updated the same day with the Sonnet review findings. Not started. Unit A is next, after the go-ahead.
+- Plan written 2026-11-29; updated the same day with the Sonnet review findings.
+- Unit A: closed from spec and docs (see Unit A notes above).
+- Unit B: done (ClientTokenStore, 26388b2). 22/22 tests.
+- Unit C: done (AuthCodeStore, 8 tests; red run was a missing-type build failure, green 30/30).
+- Unit D: done (AuthMetadata: protected-resource and authorization-server documents, origin check; 13 new tests, 43/43 green). Endpoints not wired yet.
+- Unit E: done (McpGate: Host, then Origin, then bearer on /mcp; 11 new tests, 54/54 green). Wired in Program.cs: /mcp now returns 401 with the resource_metadata challenge until a token can be issued (unit endpoints). Live check on :5099: /healthz 200, /mcp 401 with challenge, well-known 404 (endpoints not yet wired).
+- Unit F: server side done (ClientConnectApproval: client-connect wire v2, approver with 30 s limit, one prompt at a time, 5 pending, 20 registered, nonce and digest echo, reply consumed once; 12 new tests, 66/66 green). Wire version is on ClientConnectWire; ApprovalWire is unchanged.
+- Unit F tray prompt: done. ClientConnectWire moved to MCP.Core (shared with the tray). The pipe host answers client-connect lines through decideConnect; unknown kinds get no reply (deny). ClientConnectWindow: client name flagged unverified, redirect host and port, requested time, Allow once or Deny, 30 s expiry denies. Tests: 4 new tray pipe tests; Core 601/601, MCP.Http 66/66. Tray: 125 pass, 1 environmental failure (QuitClientTests expects no service; the AiDevHelpers service is running here). Prompt window not yet seen live.
+- Unit endpoints: done. OAuthEndpoints (register, authorize, token) and HttpAdapter wired in Program.cs, plus the two discovery documents. 6 new tests; MCP.Http 72/72 green. Smoke on :5099: well-known 200, register 201, authorize denied with no tray (302 error=access_denied), token error 400 with no-store.
+- Deviations to review: client records are in registered-clients.json (DPAPI), not clients.json, which keeps the grants. Redirect port must match exactly (no port variance yet). /authorize requires a non-empty state.
+- Not verified: an approved sign-in end to end, which needs the tray to answer; and Claude Code against the endpoints (unit H).
+- Next: unit G (tray Clients list) or unit H (end-to-end with the tray running).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
