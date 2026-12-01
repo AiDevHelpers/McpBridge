@@ -145,7 +145,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 
 ### Still open
 - Unit H (end-to-end sign-in): blocked until a publicly trusted certificate exists.
-- Consolidated plan edits (decision 8, decision 7, open item 2, ApprovalWire note) are not landed in `2026-11-27-tray-consolidated.md`.
+- Consolidated plan edits: decisions 7, 8 and 13 and open item 2 are landed in `2026-11-27-tray-consolidated.md` (2026-12-01).
 - Not verified live: the prompt window, the Clients tab, and the Services and Status layouts.
 - Deviations to review: client records are in `registered-clients.json` (DPAPI); redirect port must match exactly; `/authorize` requires `state`.
 - Test gaps: `ProjectTests.APortConflictIsVisibleEvenWhenNothingAnswers` is skipped (CI-only); `AlwaysAllowStoreTests.ClearRemovesEveryTool` failed once and passed on rerun (flaky).

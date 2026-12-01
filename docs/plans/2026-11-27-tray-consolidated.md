@@ -35,7 +35,7 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 
 From the tray work:
 1. Unit 5: visual check of the tray icon and windows. XAML text is localized (`XamlLocalizationTests`), in branch `fix/tray-unit5`.
-2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart). Per-client HTTP opt-in stays until unit H of `2026-11-29-mcp-http-auth.md` passes (blocked on a publicly trusted certificate).
+2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart). Claude uses the stdio shim (`2026-11-29-mcp-http-auth.md`), so it needs no HTTP sign-in. Per-client HTTP opt-in for the other clients stays until unit H passes (blocked on a publicly trusted certificate).
 3. Unit 3: a real elevated install and uninstall of the service scripts.
 4. Assumed, not tested: logoff, logon, and `terminal_session` from the service. Re-check before unit 2 ships.
 5. Port: decided (2026-11-27) that the port comes from `%ProgramData%\AiDevHelpers\mcp-http\settings.json` (`{"port": N}`, default 5058). MCP.Http and the tray both read it through `McpPortSettings`. Done in `fix/tray-unit5`. An explicit `Http:Port` still overrides it on MCP.Http. Writing the file is an admin task; the Host does not write it.
