@@ -132,7 +132,8 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit H parked 2026-12-01 (user decision): no publicly trusted cert yet. Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
 - Unit G: done. Client admin pipe (AiDevHelpers.ClientAdmin.<sid>, ClientAdminWire v1) served by the MCP server: list, and revoke that removes the client record and its tokens (the gate refuses the next request). Tray: Clients tab in the main window with Revoke per row and Revoke all (each confirmed); the list refreshes every 5 seconds (the Refresh button was removed). Last-used is kept in memory, so it resets on restart. Tests: Core 605/605, MCP.Http 76/76, tray 129 pass with the same environmental QuitClient failure. Not seen live: the tab, and the list against a running new server (the installed server is the old build, so the tab shows unavailable until it is installed).
 - Shim shipped (2026-12-01): `AiDevHelpers.MCP.Shim.exe` is in the package and installs to `C:\Program Files\AiDevHelpers`. Claude's AiDevHelpers entry now runs the installed shim (stdio); it connects.
-- Next: unit H again once a publicly trusted cert exists.
+- Decision (2026-12-01): the stdio shim is the auth path for Claude. The shim signs in as an approved client (tray approval) and relays to the HTTP server on loopback, so Claude never runs an HTTP sign-in and no https or public certificate is needed. Unit H (Claude's own HTTP sign-in) is superseded and the certificate work is on hold.
+- Next: verify the shim path end to end (Claude session calls a tool through the shim); unit H is not needed for that.
 
 ### Changes since the plan was written (2026-12-01)
 - **Always allow (reverses the plan's "no always for connections"):** the connection prompt has an "Always allow" choice that applies to that one registered client only. Revoking the client clears it. Recorded on the client, persisted, and the `/authorize` step skips the prompt for it.
