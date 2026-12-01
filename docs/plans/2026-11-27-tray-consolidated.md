@@ -35,7 +35,7 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 
 From the tray work:
 1. Unit 5: visual check of the tray icon and windows. XAML text is localized (`XamlLocalizationTests`), in branch `fix/tray-unit5`.
-2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart).
+2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart). Per-client HTTP opt-in stays until unit H of `2026-11-29-mcp-http-auth.md` passes (blocked on a publicly trusted certificate).
 3. Unit 3: a real elevated install and uninstall of the service scripts.
 4. Assumed, not tested: logoff, logon, and `terminal_session` from the service. Re-check before unit 2 ships.
 5. Port: decided (2026-11-27) that the port comes from `%ProgramData%\AiDevHelpers\mcp-http\settings.json` (`{"port": N}`, default 5058). MCP.Http and the tray both read it through `McpPortSettings`. Done in `fix/tray-unit5`. An explicit `Http:Port` still overrides it on MCP.Http. Writing the file is an admin task; the Host does not write it.
@@ -55,12 +55,13 @@ Carried from `remaining-work-2026-11-19.md` (its other items are done):
 4. MVVM with System.Reactive and CommunityToolkit.Mvvm. Every page binds to view-model properties fed by `IObservable<T>`.
 5. Pages: Status, IDE Instances, Config, Services, Logs, About.
 6. The updater is ported from VideoForensics: one staging folder; sources are a debug stage script and a GitHub release package.
-7. Dangerous tools over HTTP (`terminal_session`, `script_run`, `run_elevated_script`, `ide_kill_*`, process kill) need a tray confirmation per call. Stdio is unchanged.
-8. No Host pipe. The tray reads service state from SCM, and MCP health from `/healthz` and the status file. There is no bearer token (2026-11-27): the listener is loopback only.
+7. Dangerous tools over HTTP (`terminal_session`, `script_run`, `run_elevated_script`, `ide_kill_*`, process kill) need a tray confirmation per call. Stdio is unchanged. Connection approval (who may connect) is separate from this: a client's first sign-in is approved in the tray, and it can be marked always allowed (revocable in the Clients list).
+8. No Host pipe. The tray reads service state from SCM, and MCP health from `/healthz` and the status file. The listener is loopback only. Changed 2026-11-29: `/mcp` needs a bearer token from an OAuth-shaped sign-in (PKCE, dynamic client registration) that the tray approves, per `docs/plans/2026-11-29-mcp-http-auth.md`. `Http:RequireAuth=false` turns the bearer check off for localhost; the Host and Origin checks still apply.
 9. Instances and config are read in the tray, in user context, never by the SYSTEM service. Manifests are untrusted input (see unit 6).
 10. The service does two things only: launch and supervise MCP.Http in the console user's session (or the first logged-on session), and apply signed updates.
 11. Unit 6: reuse `Bridge`'s instance registry and `GitWorktree`; no second manifest reader.
 12. Unit 6: the page is read-only for now; close and reset (6.9) are allowed, pending a safety review.
+13. Approval pipe (2026-11-29): connection requests use `ClientConnectWire` v2 in `MCP.Core`; the tool-call `ApprovalWire` is unchanged. Unknown request kinds get no reply, which counts as a refusal.
 
 ## Design constraints (kept from the phase plan)
 
