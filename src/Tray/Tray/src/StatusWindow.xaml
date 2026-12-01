@@ -6,7 +6,6 @@
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
   <TabControl Grid.Row="0" x:Name="Tabs" Margin="8">
     <TabItem x:Name="StatusTab">
@@ -100,15 +99,15 @@
           <TextBox x:Name="RepoRootBox" Width="300"/>
         </StackPanel>
         <StackPanel x:Name="SettingsPanel" Margin="0,8,0,0"/>
+        <GroupBox x:Name="TrayServiceGroup" Margin="0,16,0,0">
+          <StackPanel Orientation="Horizontal" Margin="4">
+            <TextBlock x:Name="StartupLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="StartupBox" Width="260"/>
+          </StackPanel>
+        </GroupBox>
       </StackPanel>
     </TabItem>
   </TabControl>
-    <GroupBox Grid.Row="1" x:Name="TrayServiceGroup" Margin="16,0,16,12">
-      <StackPanel Orientation="Horizontal" Margin="4">
-        <TextBlock x:Name="StartupLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <ComboBox x:Name="StartupBox" Width="260"/>
-      </StackPanel>
-    </GroupBox>
   </Grid>
 </Window>
 
