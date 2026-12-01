@@ -17,7 +17,12 @@ public sealed class ServiceActionsTests
 
         public void Restart() => Calls.Add("restart");
 
-        public void SetStartMode(bool automatic) => Calls.Add(automatic ? "auto" : "manual");
+        public void SetStartMode(ServiceStartType type) => Calls.Add(type switch
+        {
+            ServiceStartType.Automatic => "auto",
+            ServiceStartType.Disabled => "disabled",
+            _ => "manual",
+        });
     }
 
     private sealed class FakeRunner(int exitCode) : IElevatedRunner
@@ -57,15 +62,16 @@ public sealed class ServiceActionsTests
     }
 
     [Fact]
-    public async Task StartupTypeSetsAutomaticOrManual()
+    public async Task StartupTypeSetsAutomaticManualOrDisabled()
     {
         var control = new FakeControl();
         var actions = Build(control, new FakeRunner(0));
 
         await actions.RunAsync(ServiceAction.StartupAutomatic, ServiceState.Running, Source, CancellationToken.None);
         await actions.RunAsync(ServiceAction.StartupManual, ServiceState.Stopped, Source, CancellationToken.None);
+        await actions.RunAsync(ServiceAction.StartupDisabled, ServiceState.Stopped, Source, CancellationToken.None);
 
-        Assert.Equal(["auto", "manual"], control.Calls);
+        Assert.Equal(["auto", "manual", "disabled"], control.Calls);
     }
 
     [Fact]

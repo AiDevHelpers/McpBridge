@@ -34,7 +34,7 @@ public sealed class ClientConnectPipeTests
         var pipe = UniquePipe();
         using var host = new CancellationTokenSource();
         var serving = ApprovalPipeHost.RunAsync(pipe, _ => Task.FromResult(false), host.Token,
-            decideConnect: _ => Task.FromResult(true));
+            decideConnect: _ => Task.FromResult(new ClientConnectDecision(true)));
 
         var line = await SendAsync(pipe, ClientConnectWire.Encode(Request()));
         var reply = line is null ? null : ClientConnectWire.DecodeReply(line);
@@ -54,7 +54,7 @@ public sealed class ClientConnectPipeTests
         var pipe = UniquePipe();
         using var host = new CancellationTokenSource();
         var serving = ApprovalPipeHost.RunAsync(pipe, _ => Task.FromResult(true), host.Token,
-            decideConnect: _ => Task.FromResult(false));
+            decideConnect: _ => Task.FromResult(new ClientConnectDecision(false)));
 
         var line = await SendAsync(pipe, ClientConnectWire.Encode(Request()));
         var reply = line is null ? null : ClientConnectWire.DecodeReply(line);
@@ -72,11 +72,30 @@ public sealed class ClientConnectPipeTests
         var pipe = UniquePipe();
         using var host = new CancellationTokenSource();
         var serving = ApprovalPipeHost.RunAsync(pipe, _ => Task.FromResult(true), host.Token,
-            decideConnect: _ => Task.FromResult(true));
+            decideConnect: _ => Task.FromResult(new ClientConnectDecision(true)));
 
         var line = await SendAsync(pipe, "{\"v\":2,\"kind\":\"bogus\",\"nonce\":\"n\"}");
 
         Assert.Null(line);
+
+        host.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+    }
+
+    [Fact]
+    public async Task AlwaysAllowIsEchoedToTheServer()
+    {
+        var pipe = UniquePipe();
+        using var host = new CancellationTokenSource();
+        var serving = ApprovalPipeHost.RunAsync(pipe, _ => Task.FromResult(false), host.Token,
+            decideConnect: _ => Task.FromResult(new ClientConnectDecision(true, AlwaysAllow: true)));
+
+        var line = await SendAsync(pipe, ClientConnectWire.Encode(Request()));
+        var reply = line is null ? null : ClientConnectWire.DecodeReply(line);
+
+        Assert.NotNull(reply);
+        Assert.True(reply!.Approved);
+        Assert.True(reply.AlwaysAllow);
 
         host.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);

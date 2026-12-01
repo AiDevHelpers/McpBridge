@@ -18,7 +18,21 @@ var builder = WebApplication.CreateBuilder(ServeSwitch.Without(args));
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();
-builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+// Enforced bearer auth on /mcp is the default. Http:RequireAuth=false turns it off (localhost only; Host and Origin still apply).
+var requireAuth = builder.Configuration.GetValue("Http:RequireAuth", true);
+var pfxPath = builder.Configuration["Http:PfxPath"];
+if (string.IsNullOrEmpty(pfxPath))
+{
+    builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+}
+else
+{
+    // Sign-in needs https: Claude refuses an http authorization URL. The certificate and its password file come from config.
+    var passFile = builder.Configuration["Http:PfxPassFile"] ?? throw new InvalidOperationException("Http:PfxPassFile is required with Http:PfxPath.");
+    var password = File.ReadAllText(passFile).Trim();
+    builder.WebHost.ConfigureKestrel(kestrel =>
+        kestrel.Listen(System.Net.IPAddress.Loopback, port, listen => listen.UseHttps(pfxPath, password)));
+}
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).
@@ -69,8 +83,9 @@ var tokenStore = new ClientTokenStore(
 
 // The sign-in endpoints. Approval goes through the tray over the approval pipe; the registry and codes are in-process, the registry on disk.
 var mcpFolder = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath(), "AiDevHelpers", "mcp-http");
+var clientRegistry = new ClientRegistry(Path.Combine(mcpFolder, "registered-clients.json"), new DpapiStoreProtector(), () => DateTime.UtcNow);
 var oauth = new OAuthEndpoints(
-    new ClientRegistry(Path.Combine(mcpFolder, "registered-clients.json"), new DpapiStoreProtector(), () => DateTime.UtcNow),
+    clientRegistry,
     new AuthCodeStore(() => DateTimeOffset.UtcNow),
     tokenStore,
     new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
@@ -84,7 +99,7 @@ app.Use(async (context, next) =>
         context.Request.Host.ToString(),
         context.Request.Path.Value ?? "/",
         origin.Length > 0 ? origin : null,
-        context.Request.Headers.Authorization.ToString()), tokenStore);
+        context.Request.Headers.Authorization.ToString()), tokenStore, requireBearer: requireAuth);
 
     if (decision.Status is { } status)
     {
@@ -95,6 +110,11 @@ app.Use(async (context, next) =>
         }
 
         return;
+    }
+
+    if (decision.Grant is { } used)
+    {
+        clientRegistry.RecordUse(used.ClientId, DateTime.UtcNow);
     }
 
     await next();
@@ -135,6 +155,8 @@ app.MapPost("/register", async (HttpContext c, CancellationToken ct) =>
 app.MapMcp("/mcp");
 try
 {
+    // The tray's client list and revoke. Fire-and-forget: if the pipe cannot be served, the tray shows the list as unavailable.
+    _ = new ClientAdmin(clientRegistry, tokenStore).RunAsync(ClientAdminWire.PipeNameForCurrentUser(), app.Lifetime.ApplicationStopping);
     await app.RunAsync();
 }
 catch (IOException ex)

@@ -8,7 +8,7 @@
 
 [Setup]
 AppId={{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}
-AppName=AiDevHelpers
+AppName=Ai Dev Helpers
 AppVersion={#AppVersion}
 AppPublisher=AiDevHelpers
 PrivilegesRequired=admin
@@ -21,6 +21,7 @@ DisableReadyPage=yes
 UninstallFilesDir={commonappdata}\AiDevHelpers\uninstall
 OutputDir=..\artifacts\installer
 OutputBaseFilename=AiDevHelpers-Setup-{#AppVersion}
+SetupIconFile=..\src\Tray\Tray\src\Resources\AppIcon.ico
 Compression=lzma2
 SolidCompression=yes
 
@@ -29,7 +30,6 @@ Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ig
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\service-install.ps1"" -SourceFolder ""{tmp}\pkg"""; StatusMsg: "Installing the AiDevHelpers service..."; Flags: runhidden waituntilterminated
-Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\script-helper-install.ps1"""; StatusMsg: "Setting up Script Helper..."; Flags: runhidden waituntilterminated
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated

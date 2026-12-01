@@ -1,6 +1,7 @@
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -47,6 +48,7 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _icon, value))
             {
                 OnPropertyChanged(nameof(IconText));
+                OnPropertyChanged(nameof(StatusBrush));
             }
         }
     }
@@ -54,8 +56,36 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
     public string Headline
     {
         get => _headline;
-        private set => SetProperty(ref _headline, value);
+        private set
+        {
+            if (SetProperty(ref _headline, value))
+            {
+                OnPropertyChanged(nameof(ServiceLine));
+                OnPropertyChanged(nameof(ServiceValue));
+            }
+        }
     }
+
+    /// <summary>The status lines as a label and a value, so the page can set the label in bold.</summary>
+    public string ServiceLabel => Strings.Get("ServiceLabel") + " ";
+
+    public string ServiceValue => Headline;
+
+    public string SessionsLabel => Strings.Get("SessionsLabel") + " ";
+
+    public string SessionsValue => Sessions is { } count
+        ? count.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        : Strings.Get("SessionsUnknown");
+
+    public string EndpointLabel => Strings.Get("EndpointLabel") + " ";
+
+    public string EndpointValue => Endpoint;
+
+    /// <summary>The page's title, localized.</summary>
+    public string Title => Strings.Get("McpServerTitle");
+
+    /// <summary>The service line: the service's state, localized.</summary>
+    public string ServiceLine => Strings.Format("ServiceLine", Headline);
 
     public int? Sessions
     {
@@ -65,6 +95,7 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _sessions, value))
             {
                 OnPropertyChanged(nameof(SessionsText));
+                OnPropertyChanged(nameof(SessionsValue));
             }
         }
     }
@@ -79,6 +110,15 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
 
     /// <summary>The tray state line, localized.</summary>
     public string IconText => Strings.Format("TrayStateLine", Strings.Get(IconStateKey(Icon)));
+
+    /// <summary>The status ball's color for the current state.</summary>
+    public Brush StatusBrush => Icon switch
+    {
+        TrayIconState.Running => Brushes.SeaGreen,
+        TrayIconState.Degraded => Brushes.Goldenrod,
+        TrayIconState.Disconnected => Brushes.Gray,
+        _ => Brushes.Firebrick,
+    };
 
     private static string IconStateKey(TrayIconState state) => state switch
     {

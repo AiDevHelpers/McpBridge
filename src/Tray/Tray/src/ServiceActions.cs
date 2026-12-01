@@ -12,7 +12,7 @@ public interface IServiceControl
 
     void Restart();
 
-    void SetStartMode(bool automatic);
+    void SetStartMode(ServiceStartType type);
 }
 
 /// <summary>Runs an elevated script through the elevation path and returns its exit code and output.</summary>
@@ -52,8 +52,9 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
                         case ServiceAction.Start: control.Start(); break;
                         case ServiceAction.Stop: control.Stop(); break;
                         case ServiceAction.Restart: control.Restart(); break;
-                        case ServiceAction.StartupAutomatic: control.SetStartMode(true); break;
-                        case ServiceAction.StartupManual: control.SetStartMode(false); break;
+                        case ServiceAction.StartupAutomatic: control.SetStartMode(ServiceStartType.Automatic); break;
+                        case ServiceAction.StartupManual: control.SetStartMode(ServiceStartType.Manual); break;
+                        case ServiceAction.StartupDisabled: control.SetStartMode(ServiceStartType.Disabled); break;
                     }
 
                     return new ServiceActionResult(true, Strings.Format("ActionDone", ActionLabel.Of(action)));
@@ -85,6 +86,7 @@ internal static class ActionLabel
         ServiceAction.Stop => "ServiceStop",
         ServiceAction.Restart => "ServiceRestart",
         ServiceAction.StartupAutomatic => "ServiceStartAutomatic",
+        ServiceAction.StartupDisabled => "ServiceStartDisabled",
         _ => "ServiceStartManual",
     });
 }
@@ -102,9 +104,15 @@ public sealed class WindowsServiceControl(string serviceName = "AiDevHelpers") :
         Start();
     }
 
-    public void SetStartMode(bool automatic)
+    public void SetStartMode(ServiceStartType type)
     {
-        using var process = Process.Start(new ProcessStartInfo("sc.exe", $"config {serviceName} start= {(automatic ? "auto" : "demand")}")
+        var value = type switch
+        {
+            ServiceStartType.Automatic => "auto",
+            ServiceStartType.Disabled => "disabled",
+            _ => "demand",
+        };
+        using var process = Process.Start(new ProcessStartInfo("sc.exe", $"config {serviceName} start= {value}")
         {
             UseShellExecute = false,
             CreateNoWindow = true,

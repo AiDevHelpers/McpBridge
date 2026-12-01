@@ -29,6 +29,9 @@ public sealed class TrayApp : IDisposable
     private readonly OpenFileWatcher _openFiles;
     private readonly InstanceActions _actions;
     private readonly StatusWindow _window;
+
+    /// <summary>The Clients tab's data. The tray updates it; the window draws from it.</summary>
+    private readonly ClientsViewModel _clients = new();
     private readonly ServicesViewModel _services;
     private readonly Window _menuOwner;
     private TrayIconState? _previous;
@@ -98,26 +101,22 @@ public sealed class TrayApp : IDisposable
             packageFolder,
             new SystemProcessList(),
             new PwshScriptRunner(),
-            packageFolder);
-        // Install and uninstall stop this tray, so their result is read from the file they leave, once, on the next start.
-        var earlier = LastActionResult.Take(
-            Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "tray", "last-action.json"),
-            Path.Combine(Path.GetDirectoryName(TraySettings.DefaultPath)!, "last-action-shown.txt"));
-        if (earlier is not null)
-        {
-            _services.ShowEarlierResult(earlier);
-        }
+            packageFolder,
+            startType: () => ServiceStatus.StartType(ServiceName));
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services);
+        _window = new StatusWindow(_status, _instances, _services, _clients);
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        StartClientsPolling();
+        _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
+        _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
         switch (settings.Startup)
         {
             case StartupMode.Open:
@@ -186,8 +185,89 @@ public sealed class TrayApp : IDisposable
             })
             .ToList();
 
+    /// <summary>Asks the MCP server for the client list and shows it in the Clients tab.</summary>
+    /// <summary>
+    /// Keeps the Clients list current: the view model is refreshed on a short timer while the tray runs, and right after each change.
+    /// A refresh that is still running is not started again.
+    /// </summary>
+    private void StartClientsPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = RefreshClientsAsync();
+        timer.Start();
+        _ = RefreshClientsAsync();
+    }
+
+    private bool _clientsRefreshing;
+
+    private async Task RefreshClientsAsync()
+    {
+        if (_clientsRefreshing)
+        {
+            return;
+        }
+
+        _clientsRefreshing = true;
+        try
+        {
+            await RefreshClientsCoreAsync();
+        }
+        finally
+        {
+            _clientsRefreshing = false;
+        }
+    }
+
+    private async Task RefreshClientsCoreAsync()
+    {
+        var clients = await ClientAdminPipe.ListAsync(ClientAdminWire.PipeNameForCurrentUser(), CancellationToken.None);
+        if (clients is null)
+        {
+            _clients.Update(Array.Empty<ClientRow>(), Strings.Get("ClientsUnavailable"));
+            return;
+        }
+
+        var rows = ClientRows.From(clients, Strings.Get("ClientsNever"), Strings.Get("ClientsRevokeButton"));
+        _clients.Update(rows, rows.Count == 0 ? Strings.Get("ClientsEmpty") : null);
+    }
+
+    /// <summary>Revokes one client after the person confirms, then refreshes the list.</summary>
+    private async Task RevokeClientAsync(ClientRow row)
+    {
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeTitle"), Strings.Format("ClientsRevokeText", row.Name));
+        if (confirmed)
+        {
+            await ClientAdminPipe.RevokeAsync(ClientAdminWire.PipeNameForCurrentUser(), row.ClientId, CancellationToken.None);
+        }
+
+        await RefreshClientsAsync();
+    }
+
+    /// <summary>Revokes every listed client after one confirmation, then refreshes the list.</summary>
+    private async Task RevokeAllClientsAsync()
+    {
+        var pipe = ClientAdminWire.PipeNameForCurrentUser();
+        var clients = await ClientAdminPipe.ListAsync(pipe, CancellationToken.None);
+        if (clients is null || clients.Count == 0)
+        {
+            await RefreshClientsAsync();
+            return;
+        }
+
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeAllTitle"), Strings.Format("ClientsRevokeAllText", clients.Count));
+        if (confirmed)
+        {
+            foreach (var client in clients)
+            {
+                await ClientAdminPipe.RevokeAsync(pipe, client.ClientId, CancellationToken.None);
+            }
+        }
+
+        await RefreshClientsAsync();
+    }
+
     /// <summary>A client's request to connect. Only Allow once says yes; there is no "always" for connections.</summary>
-    private async Task<bool> AskConnectAsync(ClientConnectRequest request)
+    private async Task<ClientConnectDecision> AskConnectAsync(ClientConnectRequest request)
     {
         try
         {
@@ -197,7 +277,7 @@ public sealed class TrayApp : IDisposable
         {
             // The prompt could not be shown: refuse (fail closed).
             System.Diagnostics.Trace.TraceWarning($"Client connection prompt failed: {ex.Message}");
-            return false;
+            return new ClientConnectDecision(false);
         }
     }
 
@@ -270,25 +350,8 @@ public sealed class TrayApp : IDisposable
         return menu;
     }
 
-    private static System.Drawing.Icon MakeIcon(TrayIconState state)
-    {
-        var color = state switch
-        {
-            TrayIconState.Running => Color.SeaGreen,
-            TrayIconState.Degraded => Color.Goldenrod,
-            TrayIconState.Disconnected => Color.Gray,
-            _ => Color.Firebrick,
-        };
-        using var bitmap = new Bitmap(16, 16);
-        using (var graphics = Graphics.FromImage(bitmap))
-        using (var brush = new SolidBrush(color))
-        {
-            graphics.Clear(Color.Transparent);
-            graphics.FillEllipse(brush, 1, 1, 14, 14);
-        }
-
-        // Made once per state at startup (four icons), so the native icon handle is not released per change.
-        return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(bitmap.GetHicon()).Clone();
-    }
+    /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>
+    private static System.Drawing.Icon MakeIcon(TrayIconState state) =>
+        System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
 }
 

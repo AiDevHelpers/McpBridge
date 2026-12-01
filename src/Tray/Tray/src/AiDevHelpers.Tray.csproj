@@ -10,6 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AiDevHelpers.Tray</RootNamespace>
     <AssemblyName>AiDevHelpers.Tray</AssemblyName>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <IsPackable>false</IsPackable>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>

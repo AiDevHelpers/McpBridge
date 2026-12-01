@@ -10,7 +10,7 @@ namespace AiDevHelpers.Tray;
 /// </summary>
 public partial class ClientConnectWindow : Window
 {
-    private readonly TaskCompletionSource<bool> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<ClientConnectDecision> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DispatcherTimer _expiry;
 
     private ClientConnectWindow(ClientConnectRequest request)
@@ -26,17 +26,19 @@ public partial class ClientConnectWindow : Window
         DetailText.Text = Strings.Get("ClientConnectDetail");
         DenyButton.Content = Strings.Get("Deny");
         AllowButton.Content = Strings.Get("AllowOnce");
-        AllowButton.Click += (_, _) => Finish(true);
-        DenyButton.Click += (_, _) => Finish(false);
-        Closed += (_, _) => _answer.TrySetResult(false);
+        AlwaysButton.Content = Strings.Get("ClientConnectAlways");
+        AllowButton.Click += (_, _) => Finish(new ClientConnectDecision(true));
+        AlwaysButton.Click += (_, _) => Finish(new ClientConnectDecision(true, AlwaysAllow: true));
+        DenyButton.Click += (_, _) => Finish(new ClientConnectDecision(false));
+        Closed += (_, _) => _answer.TrySetResult(new ClientConnectDecision(false));
 
         var remaining = request.ExpiresUtc - DateTime.UtcNow;
         _expiry = new DispatcherTimer { Interval = remaining > TimeSpan.Zero ? remaining : TimeSpan.FromMilliseconds(1) };
-        _expiry.Tick += (_, _) => Finish(false);
+        _expiry.Tick += (_, _) => Finish(new ClientConnectDecision(false));
     }
 
     /// <summary>Shows the dialog and completes with the person's answer. Call on the UI thread.</summary>
-    public static Task<bool> Ask(ClientConnectRequest request)
+    public static Task<ClientConnectDecision> Ask(ClientConnectRequest request)
     {
         var window = new ClientConnectWindow(request);
         window.Show();
@@ -45,10 +47,10 @@ public partial class ClientConnectWindow : Window
         return window._answer.Task;
     }
 
-    private void Finish(bool allowed)
+    private void Finish(ClientConnectDecision decision)
     {
         _expiry.Stop();
-        _answer.TrySetResult(allowed);
+        _answer.TrySetResult(decision);
         Close();
     }
 }

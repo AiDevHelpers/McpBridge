@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.MCP.Http;
 
 /// <summary>A client registered through /register (dynamic client registration). The name is what the client said; it is not an identity.</summary>
-public sealed record RegisteredClient(string ClientId, string ClientName, string[] RedirectUris, DateTime RegisteredUtc);
+public sealed record RegisteredClient(string ClientId, string ClientName, string[] RedirectUris, DateTime RegisteredUtc, bool AlwaysAllowed = false);
 
 /// <summary>
 /// The registered clients, kept in a protected file for this Windows user. Capped at <see cref="MaxClients"/>. An unreadable file
@@ -19,6 +20,7 @@ public sealed class ClientRegistry
     private readonly Func<DateTime> _now;
     private readonly object _lock = new();
     private List<RegisteredClient> _clients;
+    private readonly Dictionary<string, DateTime> _lastUsed = new(StringComparer.Ordinal);
 
     public ClientRegistry(string path, IStoreProtector protector, Func<DateTime> now)
     {
@@ -61,6 +63,58 @@ public sealed class ClientRegistry
             _clients.Add(client);
             Save();
             return client;
+        }
+    }
+
+    /// <summary>Sets whether this client connects without asking. Saved with the record; revoking the client removes it.</summary>
+    public void SetAlwaysAllowed(string clientId, bool alwaysAllowed)
+    {
+        lock (_lock)
+        {
+            var index = _clients.FindIndex(c => c.ClientId == clientId);
+            if (index < 0)
+            {
+                return;
+            }
+
+            _clients[index] = _clients[index] with { AlwaysAllowed = alwaysAllowed };
+            Save();
+        }
+    }
+
+    /// <summary>Removes a client's record. Returns false when there was no such client.</summary>
+    public bool Remove(string clientId)
+    {
+        lock (_lock)
+        {
+            var removed = _clients.RemoveAll(c => c.ClientId == clientId) > 0;
+            _lastUsed.Remove(clientId);
+            if (removed)
+            {
+                Save();
+            }
+
+            return removed;
+        }
+    }
+
+    /// <summary>Notes that a client's token was used. Kept in memory: after a restart the list shows "never" until the next use.</summary>
+    public void RecordUse(string clientId, DateTime whenUtc)
+    {
+        lock (_lock)
+        {
+            _lastUsed[clientId] = whenUtc;
+        }
+    }
+
+    /// <summary>The registered clients with their last use, for the tray list.</summary>
+    public IReadOnlyList<ClientSummary> Snapshot()
+    {
+        lock (_lock)
+        {
+            return _clients
+                .Select(c => new ClientSummary(c.ClientId, c.ClientName, c.RegisteredUtc, _lastUsed.TryGetValue(c.ClientId, out var used) ? used : null))
+                .ToList();
         }
     }
 

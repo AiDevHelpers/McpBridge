@@ -12,7 +12,8 @@ $projects = @(
     'src\Tray\Host\src\AiDevHelpers.Host.csproj',
     'src\Tray\MCP.Http\src\AiDevHelpers.MCP.Http.csproj',
     'src\Tray\Tray\src\AiDevHelpers.Tray.csproj',
-    'src\ScriptHelper\client\AiDevHelpers.ScriptHelper.Client.csproj'
+    'src\ScriptHelper\client\AiDevHelpers.ScriptHelper.Client.csproj',
+    'src\MCP\Shim\src\AiDevHelpers.MCP.Shim.csproj'
 )
 foreach ($p in $projects) {
     dotnet publish (Join-Path $repo $p) -c Release -o $out
@@ -26,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
 if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
 
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
-foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'elev.exe') {
+foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'AiDevHelpers.MCP.Shim.exe', 'elev.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $exe))) { throw "missing $exe in the package" }
 }
 Write-Output "package $Version in $out"

@@ -8,7 +8,10 @@ namespace AiDevHelpers.MCP.Core.Services;
 public sealed record ClientConnectRequest(string Nonce, string ClientName, string RedirectUri, string Digest, DateTime RequestedUtc, DateTime ExpiresUtc);
 
 /// <summary>The tray's answer. It must echo the nonce and digest; Approved is true only for a yes.</summary>
-public sealed record ClientConnectReply(string Nonce, string Digest, bool Approved);
+public sealed record ClientConnectReply(string Nonce, string Digest, bool Approved, bool AlwaysAllow = false);
+
+/// <summary>What the person chose on the connection prompt. AlwaysAllow applies to the client only when Approved.</summary>
+public sealed record ClientConnectDecision(bool Approved, bool AlwaysAllow = false);
 
 /// <summary>
 /// The client-connect wire format on the approval pipe: one JSON line each way, version 2, kind "client-connect" (and
@@ -47,6 +50,7 @@ public static class ClientConnectWire
         nonce = reply.Nonce,
         digest = reply.Digest,
         approved = reply.Approved,
+        always = reply.AlwaysAllow,
     });
 
     public static ClientConnectRequest? DecodeRequest(string line) =>
@@ -62,7 +66,8 @@ public static class ClientConnectWire
         Parse(line, ReplyKind, root => new ClientConnectReply(
             root.GetProperty("nonce").GetString() ?? string.Empty,
             root.GetProperty("digest").GetString() ?? string.Empty,
-            root.GetProperty("approved").GetBoolean()));
+            root.GetProperty("approved").GetBoolean(),
+            root.TryGetProperty("always", out var always) && always.GetBoolean()));
 
     private static T? Parse<T>(string line, string kind, Func<JsonElement, T> build) where T : class
     {

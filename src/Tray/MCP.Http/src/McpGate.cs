@@ -15,7 +15,11 @@ public static class McpGate
     private const string McpPath = "/mcp";
     private const string Bearer = "Bearer ";
 
-    public static GateDecision Check(GateRequest request, ClientTokenStore store)
+    /// <summary>
+    /// <paramref name="requireBearer"/> false (the Http:RequireAuth setting, localhost only) skips the bearer check on /mcp. The Host and
+    /// Origin checks always run.
+    /// </summary>
+    public static GateDecision Check(GateRequest request, ClientTokenStore store, bool requireBearer = true)
     {
         var host = Uri.TryCreate("http://" + request.HostHeader, UriKind.Absolute, out var parsed) ? parsed.Host : "";
         if (!HttpGuard.HostAllowed(host))
@@ -28,7 +32,7 @@ public static class McpGate
             return Refuse(403);
         }
 
-        if (!IsBearerGated(request.Path))
+        if (!requireBearer || !IsBearerGated(request.Path))
         {
             return new GateDecision(null, null, null);
         }

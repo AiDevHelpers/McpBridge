@@ -51,18 +51,25 @@ public sealed class ClientConnectApprover
     }
 
     /// <summary>True only for an exact yes to this connection. Every other outcome is false.</summary>
-    public async Task<bool> ApproveAsync(string clientName, string redirectUri, string digest, int registeredClientCount, CancellationToken ct)
+    public async Task<bool> ApproveAsync(string clientName, string redirectUri, string digest, int registeredClientCount, CancellationToken ct) =>
+        (await ApproveDecisionAsync(clientName, redirectUri, digest, registeredClientCount, ct).ConfigureAwait(false)).Approved;
+
+    /// <summary>
+    /// The person's decision for this connection. Approved is true only for an exact yes; AlwaysAllow is true only with an approval
+    /// that asked for it. Every other outcome denies.
+    /// </summary>
+    public async Task<ClientConnectDecision> ApproveDecisionAsync(string clientName, string redirectUri, string digest, int registeredClientCount, CancellationToken ct)
     {
         if (_channel is null || registeredClientCount >= MaxRegisteredClients)
         {
-            return false;
+            return new ClientConnectDecision(false);
         }
 
         lock (_lock)
         {
             if (_pending >= MaxPendingApprovals)
             {
-                return false;
+                return new ClientConnectDecision(false);
             }
 
             _pending++;
@@ -79,7 +86,8 @@ public sealed class ClientConnectApprover
             try
             {
                 var reply = await _channel.RequestAsync(request, limit.Token).ConfigureAwait(false);
-                return Accepts(request, reply);
+                var approved = Accepts(request, reply);
+                return new ClientConnectDecision(approved, approved && reply!.AlwaysAllow);
             }
             finally
             {
@@ -88,7 +96,7 @@ public sealed class ClientConnectApprover
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return false;
+            return new ClientConnectDecision(false);
         }
         finally
         {

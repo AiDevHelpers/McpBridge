@@ -101,6 +101,26 @@ public sealed class ClientTokenStore
         }
     }
 
+    /// <summary>Revokes every live grant of a client. Returns true when at least one was live.</summary>
+    public bool RevokeClient(string clientId)
+    {
+        lock (_lock)
+        {
+            var live = _grants.Where(g => !g.Revoked && g.ClientId == clientId).ToList();
+            foreach (var grant in live)
+            {
+                RevokeGrant(grant);
+            }
+
+            if (live.Count > 0)
+            {
+                Save();
+            }
+
+            return live.Count > 0;
+        }
+    }
+
     /// <summary>Revokes a grant: its tokens stop working at once and cannot be refreshed.</summary>
     public void Revoke(string grantId)
     {

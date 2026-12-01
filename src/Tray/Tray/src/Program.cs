@@ -138,6 +138,26 @@ public static class ServiceStatus
         _ => ServiceState.Transitioning,
     };
 
+    /// <summary>The service's start type as Windows Services shows it; null when the service is not installed or has another start type.</summary>
+    public static ServiceStartType? StartType(string serviceName)
+    {
+        try
+        {
+            using var controller = new ServiceController(serviceName);
+            return controller.StartType switch
+            {
+                ServiceStartMode.Automatic => ServiceStartType.Automatic,
+                ServiceStartMode.Manual => ServiceStartType.Manual,
+                ServiceStartMode.Disabled => ServiceStartType.Disabled,
+                _ => null,
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static ServiceState Read(string serviceName)
     {
         try

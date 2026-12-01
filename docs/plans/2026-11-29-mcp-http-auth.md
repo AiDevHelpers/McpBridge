@@ -136,5 +136,23 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit endpoints: done. OAuthEndpoints (register, authorize, token) and HttpAdapter wired in Program.cs, plus the two discovery documents. 6 new tests; MCP.Http 72/72 green. Smoke on :5099: well-known 200, register 201, authorize denied with no tray (302 error=access_denied), token error 400 with no-store.
 - Deviations to review: client records are in registered-clients.json (DPAPI), not clients.json, which keeps the grants. Redirect port must match exactly (no port variance yet). /authorize requires a non-empty state.
 - Not verified: an approved sign-in end to end, which needs the tray to answer; and Claude Code against the endpoints (unit H).
-- Next: unit G (tray Clients list) or unit H (end-to-end with the tray running).
+- Unit H, sign-in attempt 2026-12-01: Claude refused the http authorization URL ("must be https"). Server gained an opt-in https listener (Http:PfxPath, Http:PfxPassFile). With the self-signed localhost cert, https discovery works from curl, but Claude fails to connect: UNABLE_TO_VERIFY_LEAF_SIGNATURE. Sign-in is blocked until the https endpoint has a publicly trusted cert (needs a domain from the user).
+- Unit H parked 2026-12-01 (user decision): no publicly trusted cert yet. Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
+- Unit G: done. Client admin pipe (AiDevHelpers.ClientAdmin.<sid>, ClientAdminWire v1) served by the MCP server: list, and revoke that removes the client record and its tokens (the gate refuses the next request). Tray: Clients tab in the main window with Revoke per row and Revoke all (each confirmed); the list refreshes every 5 seconds (the Refresh button was removed). Last-used is kept in memory, so it resets on restart. Tests: Core 605/605, MCP.Http 76/76, tray 129 pass with the same environmental QuitClient failure. Not seen live: the tab, and the list against a running new server (the installed server is the old build, so the tab shows unavailable until it is installed).
+- Next: unit H again once a publicly trusted cert exists.
+
+### Changes since the plan was written (2026-12-01)
+- **Always allow (reverses the plan's "no always for connections"):** the connection prompt has an "Always allow" choice that applies to that one registered client only. Revoking the client clears it. Recorded on the client, persisted, and the `/authorize` step skips the prompt for it.
+- **Stdio shim (`src/MCP/Shim`):** one stdio entry for Claude that relays each request to the HTTP server. It signs in as an approved client (the tray asks once, named from the caller's `initialize` clientInfo) and keeps its token DPAPI-protected. Several shims share the token file: a file lock serializes token use, and a refresh adopts the rotated token (refresh tokens are single-use). Tests cover two shims refreshing at once and two shims starting with no approved client.
+- **Auth enforcement:** `Http:RequireAuth` (default on) can turn the bearer check off for localhost. It is off only when the user sets it, and Host and Origin checks stay on.
+- **Tray UI:** Services page (Services heading, MCP Service block with state, start-mode dropdown Automatic/Manual/Disabled read from and set on the service, Extensions, Install Services); Status page (MCP Server title, status balls); the tray start setting moved to Settings; the tray icon is the ADH logo; install result is no longer shown on the next start. Pages use one reusable `ServicePage` layout.
+- **Host:** fixed a crash on service stop and restart that left the tray down (a cancelled exit wait read `ExitCode` from a running process), and a second guard on the exit-code log line.
+- **Tray XAML:** the status labels are bound one-way (two-way bindings to read-only properties crashed the tray at startup).
+
+### Still open
+- Unit H (end-to-end sign-in): blocked until a publicly trusted certificate exists.
+- Consolidated plan edits (decision 8, decision 7, open item 2, ApprovalWire note) are not landed in `2026-11-27-tray-consolidated.md`.
+- Not verified live: the prompt window, the Clients tab, and the Services and Status layouts.
+- Deviations to review: client records are in `registered-clients.json` (DPAPI); redirect port must match exactly; `/authorize` requires `state`.
+- Test gaps: `ProjectTests.APortConflictIsVisibleEvenWhenNothingAnswers` is skipped (CI-only); `AlwaysAllowStoreTests.ClearRemovesEveryTool` failed once and passed on rerun (flaky).
 - Spike B Claude Code check is blocked until unit H (Claude Code login is separate: `claude /login`).
