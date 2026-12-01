@@ -7,7 +7,7 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 | Unit | Status |
 |---|---|
 | 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
-| 1 AiDevHelpers settings store | Not started |
+| 1 AiDevHelpers settings store | Done. Store, resolver, writer and tray tab are in wip (`src/Helpers/ConfigHelper/src/Settings/`, `docs/Host-MCP/settings-store-contract.md`). Acceptance tests pass: ConfigHelper 31/31, tray settings 10/10. |
 | 2 Move skills | Not started |
 | 3 Intercepts in AiDevHelpers | Not started |
 | 4 Clean up TokenSaver | Not started |
