@@ -29,7 +29,6 @@ Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ig
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\service-install.ps1"" -SourceFolder ""{tmp}\pkg"""; StatusMsg: "Installing the AiDevHelpers service..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\script-helper-install.ps1"""; StatusMsg: "Setting up Script Helper..."; Flags: runhidden waituntilterminated
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated

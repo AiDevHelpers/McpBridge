@@ -40,19 +40,11 @@ Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction Sile
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 
-# Script Helper: drop this folder's registration and approvals before the folder goes. The shared broker copy under %ProgramData% stays,
-# because other registered projects use it. A refusal is reported but does not stop the uninstall.
-$elev = Join-Path $target 'elev.exe'
-if (Test-Path -LiteralPath $elev) {
-    & $elev unregister $target
-    if ($LASTEXITCODE -ne 0) { Write-Warning "elev unregister failed with $LASTEXITCODE; the registration and approvals for $target remain." }
-}
-
 # The per-user Run value for the user this script runs as. The tray also removes its own value before it starts this script.
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AiDevHelpers' -ErrorAction SilentlyContinue
 
 if (Test-Path -LiteralPath $target) {
-    # The elev client that started this script runs from this folder, so its exe cannot be deleted until it exits.
+    # A file still open in this folder cannot be deleted until it closes.
     Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
     $left = @(Get-ChildItem -LiteralPath $target -Recurse -Force -File -ErrorAction SilentlyContinue)
     if ($left.Count -gt 0) {
