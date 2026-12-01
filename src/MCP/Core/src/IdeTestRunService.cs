@@ -101,6 +101,7 @@ internal static class IdeTestRunService
             trx = runDir,
             trx_files = trxFiles.Select(f => f.FullName).ToList(),
             summary,
+            projects = TrxProjects.From(trxFiles.Select(f => f.FullName)),
             timed_out = run.TimedOut,
             output_tail = Tail(run.StdOut + run.StdErr, 4000),
         });
@@ -139,6 +140,7 @@ internal static class IdeTestRunService
             trx_files = trxFiles.Select(f => f.FullName).ToList(),
             recorded_utc = trxFiles.Max(f => f.LastWriteTimeUtc),
             summary = ReadSummary(trxFiles),
+            projects = TrxProjects.From(trxFiles.Select(f => f.FullName)),
         });
     }
 

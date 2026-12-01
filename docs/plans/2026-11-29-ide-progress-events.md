@@ -53,7 +53,11 @@ Done when: tests pass and a live build shows heartbeats in an MCP client that as
 ### Unit 3: test status per project (research first)
 
 - Research how Test Explorer reports per-project results in VS 2026. Then add `projectTestDone` with `project`, `passed`, `failed`, `skipped`.
-- Blocked until research is done. Not planned in detail yet.
+- Research done (2026-11-29, Microsoft Learn): Test Explorer groups results by project in the UI, but no public event reports a project's test completion. The public EnvDTE build events cover builds only.
+- Probe (2026-11-29, throwaway branch, not merged): the internal `ClientSession.OnStoreUpdated` event fires with `TestUpdate` messages (`ViewId`, `Action`, `UpdatedNodeId`). It carries no project or pass/fail data, so it can't give per-project status. Rejected.
+- Decision (user, 2026-11-29): derive at run end, with no internal API. In `dotnet test` mode, each test project writes its own TRX file. `TrxProjects` groups outcomes by the test assembly each test runs from. The `ide_run_tests` and `ide_get_test_results` replies carry `projects` (passed, failed, skipped per project).
+- Limit: the default TestExplorer mode has no per-project counts, because its output pane only gives run totals. Documented in `mcp-tools.md`.
+- Built: `TrxProjects` with a unit test (583/583 MCP Core tests pass). Live check not yet run; it needs a `dotnet test` run through the MCP tool.
 
 ### Unit 4: VS Code per-task status
 
