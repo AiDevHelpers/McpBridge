@@ -46,8 +46,10 @@
     <TabItem x:Name="ServicesTab">
       <StackPanel Margin="8" x:Name="ServicesPanel">
         <TextBlock x:Name="RepairServicesTitle" Margin="0,8,0,12" FontSize="20" FontWeight="SemiBold"/>
-        <local:ServiceSection Header="{Binding Title}" State="{Binding State}">
-          <local:ServiceSection.Actions>
+        <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
+          <local:ServicePage.Details>
+          <StackPanel>
+            <TextBlock Text="{Binding State}" Margin="0,0,0,4"/>
           <WrapPanel>
             <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
@@ -56,8 +58,9 @@
             <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
           </WrapPanel>
-          </local:ServiceSection.Actions>
-        </local:ServiceSection>
+          </StackPanel>
+          </local:ServicePage.Details>
+        </local:ServicePage>
         <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,12,0,2" FontSize="14" FontWeight="SemiBold"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
