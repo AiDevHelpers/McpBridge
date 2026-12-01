@@ -41,7 +41,7 @@
   <data name="ColUser"><value>User</value></data>
   <data name="EmptyInstances"><value>No IDE instances are running.</value></data>
   <data name="NotARepo"><value>not a repo</value></data>
-  <data name="AppName"><value>AiDevHelpers</value></data>
+  <data name="AppName"><value>Ai Dev Helpers</value></data>
   <data name="ApprovalTitle"><value>AiDevHelpers: allow this call?</value></data>
   <data name="ApprovalPrompt"><value>An AI client wants to run a dangerous tool:</value></data>
   <data name="ApprovalDetail"><value>Only allow it if you started this request. The arguments are not shown; the request is refused if you do not answer in time.</value></data>

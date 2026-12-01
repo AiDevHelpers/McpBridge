@@ -8,7 +8,7 @@
 
 [Setup]
 AppId={{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}
-AppName=AiDevHelpers
+AppName=Ai Dev Helpers
 AppVersion={#AppVersion}
 AppPublisher=AiDevHelpers
 PrivilegesRequired=admin
