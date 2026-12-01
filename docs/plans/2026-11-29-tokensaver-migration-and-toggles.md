@@ -24,6 +24,8 @@ Nothing is implemented. Plan reviewed twice by read-only Sonnet agents; findings
 - Repo-level off switch (user, 2026-11-29): intercepts are on by default for every project, and a repo can turn any of them off in its own `.aidevhelpers/config.json` if issues arise. The repo file overrides the global value per key.
 - Tool use: TokenSaver `edit_file` for code edits; AiDevHelpers `git_plan` then `git_confirm` for git writes. `manage_plan create` returned 0 steps for this task; do not rely on it. Dogfood gap row "code migration" is in `~/.claude/docs/dogfood.md` and `tool-backlog.md`.
 - Continue unit by unit without asking whether to continue; finish, check and commit each before the next.
+- Ollama endpoints (user, 2026-12-01): `list_ollama_endpoints` is ported (not dropped). The endpoint list lives in the settings store, which needs a list-valued key first (today it holds only booleans). Sub-unit 2b-1 starts with that store extension, then the `OllamaEndpointRegistry` port (TokenSaver `TokenSaver.OllamaIntegration`, 373 lines) and its health monitor. The store extension needs its own answer on how a repo list merges with the global list (default proposed: a repo list replaces the global list).
+- ManageConfig (user, 2026-12-01): read-only in AiDevHelpers. Reads move to `ConfigTools`; the write actions are not exposed over MCP (tray writes only).
 - Toggle changes (user, 2026-12-01): a `skills.*` or `intercepts.*` change takes effect on restart. The server reports that a restart is pending, and the tray shows a notice and offers a restart. The pending state is observable so the tray can detect it and trigger the restart.
 
 ## Ground facts
