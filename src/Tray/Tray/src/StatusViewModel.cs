@@ -59,9 +59,25 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _headline, value))
             {
                 OnPropertyChanged(nameof(ServiceLine));
+                OnPropertyChanged(nameof(ServiceValue));
             }
         }
     }
+
+    /// <summary>The status lines as a label and a value, so the page can set the label in bold.</summary>
+    public string ServiceLabel => Strings.Get("ServiceLabel") + " ";
+
+    public string ServiceValue => Headline;
+
+    public string SessionsLabel => Strings.Get("SessionsLabel") + " ";
+
+    public string SessionsValue => Sessions is { } count
+        ? count.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        : Strings.Get("SessionsUnknown");
+
+    public string EndpointLabel => Strings.Get("EndpointLabel") + " ";
+
+    public string EndpointValue => Endpoint;
 
     /// <summary>The page's title, localized.</summary>
     public string Title => Strings.Get("McpServerTitle");
@@ -77,6 +93,7 @@ public sealed class StatusViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _sessions, value))
             {
                 OnPropertyChanged(nameof(SessionsText));
+                OnPropertyChanged(nameof(SessionsValue));
             }
         }
     }
