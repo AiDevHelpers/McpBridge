@@ -30,7 +30,7 @@ public sealed class ServicePage : UserControl
         var details = new ContentControl();
         details.SetBinding(ContentControl.ContentProperty, new Binding(nameof(Details)) { Source = this });
 
-        Content = new StackPanel { Margin = new Thickness(8), Children = { _title, details } };
+        Content = new StackPanel { Children = { _title, details } };
     }
 
     /// <summary>1 for the page's own title (h1), 2 for a section under it (h2).</summary>
@@ -44,7 +44,7 @@ public sealed class ServicePage : UserControl
     {
         var h1 = HeadingLevel == 1;
         _title.FontSize = h1 ? 20 : 16;
-        _title.Margin = h1 ? new Thickness(0, 8, 0, 12) : new Thickness(0, 12, 0, 4);
+        _title.Margin = h1 ? new Thickness(0, 4, 0, 2) : new Thickness(0, 0, 0, 2);
     }
 
     /// <summary>The service's top-level title.</summary>
