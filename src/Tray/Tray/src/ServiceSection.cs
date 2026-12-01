@@ -22,7 +22,7 @@ public sealed class ServiceSection : UserControl
 
     public ServiceSection()
     {
-        var header = new TextBlock { Margin = new Thickness(0, 12, 0, 2), FontSize = 14, FontWeight = FontWeights.SemiBold };
+        var header = new TextBlock { Margin = new Thickness(0, 8, 0, 4), FontSize = 16, FontWeight = FontWeights.SemiBold };
         header.SetBinding(TextBlock.TextProperty, new Binding(nameof(Header)) { Source = this });
 
         var state = new TextBlock { Margin = new Thickness(0, 0, 0, 4) };

@@ -113,7 +113,7 @@ public partial class StatusWindow : Window
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
         ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
-        RepairSectionLabel.Text = Strings.Get("RepairSection");
+        RepairServicesTitle.Text = Strings.Get("RepairSection");
         TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
         InstallButton.Content = Strings.Get("ServiceInstall");
         UninstallButton.Content = Strings.Get("ServiceUninstall");

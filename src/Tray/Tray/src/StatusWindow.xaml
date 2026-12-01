@@ -42,6 +42,7 @@
     </TabItem>
     <TabItem x:Name="ServicesTab">
       <StackPanel Margin="8" x:Name="ServicesPanel">
+        <TextBlock x:Name="RepairServicesTitle" Margin="0,8,0,12" FontSize="20" FontWeight="SemiBold"/>
         <local:ServiceSection Header="{Binding Title}" State="{Binding State}">
           <local:ServiceSection.Actions>
           <WrapPanel>
@@ -49,6 +50,8 @@
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="RestartButton" Click="ServiceRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <ComboBox x:Name="StartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="StartMode_SelectionChanged"/>
+            <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
           </WrapPanel>
           </local:ServiceSection.Actions>
         </local:ServiceSection>
@@ -56,11 +59,6 @@
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
-        </WrapPanel>
-        <TextBlock x:Name="RepairSectionLabel" Margin="0,12,0,2" FontSize="14" FontWeight="SemiBold"/>
-        <WrapPanel>
-          <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-          <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>
