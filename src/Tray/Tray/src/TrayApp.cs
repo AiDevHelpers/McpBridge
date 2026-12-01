@@ -120,6 +120,7 @@ public sealed class TrayApp : IDisposable
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
         _window.RefreshClientsRequested += () => _ = RefreshClientsAsync();
         _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
+        _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
         switch (settings.Startup)
         {
             case StartupMode.Open:
@@ -209,6 +210,29 @@ public sealed class TrayApp : IDisposable
         if (confirmed)
         {
             await ClientAdminPipe.RevokeAsync(ClientAdminWire.PipeNameForCurrentUser(), row.ClientId, CancellationToken.None);
+        }
+
+        await RefreshClientsAsync();
+    }
+
+    /// <summary>Revokes every listed client after one confirmation, then refreshes the list.</summary>
+    private async Task RevokeAllClientsAsync()
+    {
+        var pipe = ClientAdminWire.PipeNameForCurrentUser();
+        var clients = await ClientAdminPipe.ListAsync(pipe, CancellationToken.None);
+        if (clients is null || clients.Count == 0)
+        {
+            await RefreshClientsAsync();
+            return;
+        }
+
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeAllTitle"), Strings.Format("ClientsRevokeAllText", clients.Count));
+        if (confirmed)
+        {
+            foreach (var client in clients)
+            {
+                await ClientAdminPipe.RevokeAsync(pipe, client.ClientId, CancellationToken.None);
+            }
         }
 
         await RefreshClientsAsync();

@@ -12,6 +12,9 @@ public partial class StatusWindow : Window
     /// <summary>The person asked to revoke this client. The tray confirms, revokes and refreshes the list.</summary>
     public event Action<ClientRow>? RevokeClientRequested;
 
+    /// <summary>The person asked to revoke every listed client. The tray confirms, revokes each one and refreshes the list.</summary>
+    public event Action? RevokeAllClientsRequested;
+
     /// <summary>The Clients tab was opened or Refresh was pressed. The tray asks the MCP server for the list.</summary>
     public event Action? RefreshClientsRequested;
 
@@ -89,6 +92,8 @@ public partial class StatusWindow : Window
 
     private void ClientsRefresh_Click(object sender, RoutedEventArgs e) => RefreshClientsRequested?.Invoke();
 
+    private void ClientsRevokeAll_Click(object sender, RoutedEventArgs e) => RevokeAllClientsRequested?.Invoke();
+
     private void ClientRevoke_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is ClientRow row)
@@ -160,6 +165,7 @@ public partial class StatusWindow : Window
 
         ClientsTab.Header = Strings.Get("ClientsTab");
         ClientsRefreshButton.Content = Strings.Get("ClientsRefresh");
+        ClientsRevokeAllButton.Content = Strings.Get("ClientsRevokeAll");
         ClientsNameColumn.Header = Strings.Get("ClientsColName");
         ClientsRegisteredColumn.Header = Strings.Get("ClientsColRegistered");
         ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");

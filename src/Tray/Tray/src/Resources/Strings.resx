@@ -113,6 +113,9 @@
   <data name="ClientsColRegistered"><value>Registered</value></data>
   <data name="ClientsColLastUsed"><value>Last used</value></data>
   <data name="ClientsColRevoke"><value>Revoke</value></data>
+  <data name="ClientsRevokeAll"><value>Revoke all</value></data>
+  <data name="ClientsRevokeAllTitle"><value>Revoke all programs?</value></data>
+  <data name="ClientsRevokeAllText"><value>{0} program(s) will have to sign in again before they can use the server.</value></data>
   <data name="ClientsRevokeButton"><value>Revoke</value></data>
   <data name="ClientsNever"><value>Never</value></data>
   <data name="ClientsEmpty"><value>No program has signed in yet.</value></data>
