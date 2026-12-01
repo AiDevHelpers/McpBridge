@@ -22,10 +22,18 @@ public sealed class ClientConnectPipeTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
         await client.ConnectAsync(cts.Token);
-        using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-        using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
-        await writer.WriteLineAsync(line);
-        return await reader.ReadLineAsync(cts.Token);
+        try
+        {
+            using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
+            await writer.WriteLineAsync(line);
+            return await reader.ReadLineAsync(cts.Token);
+        }
+        catch (IOException)
+        {
+            // The server closed the pipe on the request (refused without a reply), possibly before the write lands.
+            return null;
+        }
     }
 
     [Fact]

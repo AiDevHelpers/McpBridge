@@ -1806,7 +1806,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             seq = e.Seq,
             name = e.Name,
             data = System.Text.Json.Nodes.JsonNode.Parse(e.Json),
-        }))) ;
+        })));
         merged["last_progress_seq"] = ProgressLog.LastSeq(pid);
         return WithWarnings(merged.ToJsonString(), warnings);
     }

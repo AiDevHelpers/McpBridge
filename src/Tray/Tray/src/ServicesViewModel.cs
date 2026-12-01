@@ -145,7 +145,7 @@ public sealed class ServicesViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(State));
-        OnPropertyChanged(nameof(StateBrush));
+            OnPropertyChanged(nameof(StateBrush));
             OnPropertyChanged(nameof(StartType));
         }
     }

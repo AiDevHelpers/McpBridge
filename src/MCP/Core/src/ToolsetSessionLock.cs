@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>The repo root and toolset path a session locked at its first call that found a repo.</summary>
-public sealed record ToolsetLock(string RepoRoot, string Path);
+public sealed record ToolsetLock(string RepoRoot, string Path, IReadOnlyList<string>? Warnings = null);
 
 /// <summary>
 /// Holds the repo and toolset path each chat session locked at its first tool call that found a repo, so a session keeps one path for its lifetime.
@@ -22,11 +22,26 @@ public sealed class ToolsetSessionLock
         _locks.TryGetValue(Key(sessionId), out var locked) ? locked : null;
 
     /// <summary>
-    /// Locks the session to <paramref name="repoRoot"/>. The first call runs <paramref name="resolve"/> for the path and keeps both;
-    /// later calls return the existing lock without running it again.
+    /// Locks the session to <paramref name="repoRoot"/>. A call for the repo already locked returns the existing lock without running
+    /// <paramref name="resolve"/>. A call that names a different repo re-locks the session and resolves the path again.
     /// </summary>
     public ToolsetLock Lock(string? sessionId, string repoRoot, Func<string> resolve) =>
-        _locks.GetOrAdd(Key(sessionId), _ => new ToolsetLock(repoRoot, ToolsetPaths.Normalize(resolve())));
+        Lock(sessionId, repoRoot, () => (resolve(), Array.Empty<string>()));
+
+    /// <summary>As the path-only overload, and keeps the warnings the resolver returns with the lock, so the first call can report them.</summary>
+    public ToolsetLock Lock(string? sessionId, string repoRoot, Func<(string Path, IReadOnlyList<string> Warnings)> resolve)
+    {
+        var key = Key(sessionId);
+        if (_locks.TryGetValue(key, out var current) && current.RepoRoot == repoRoot)
+        {
+            return current;
+        }
+
+        var (path, warnings) = resolve();
+        var fresh = new ToolsetLock(repoRoot, ToolsetPaths.Normalize(path), warnings);
+        _locks[key] = fresh;
+        return fresh;
+    }
 
     private static string Key(string? sessionId) => string.IsNullOrEmpty(sessionId) ? ProcessKey : sessionId;
 }

@@ -24,6 +24,7 @@ The MCP.Http process (user session) becomes its own authorization server on loop
 
 ### Redirect rules
 - Allowed: `http` on `127.0.0.1` or `localhost` only, with an exact path. Scheme and path match exactly. The port may vary only for loopback, and the port is recorded at registration or first use (exact value to be confirmed by unit A).
+- Also allowed: the exact URI `claude://claude.ai/mcp-auth-callback/sdk`, which the Claude desktop SDK registers (observed 2026-11-30). Decided 2026-11-30: accept this one exact URI; no other custom schemes.
 - Any other host, scheme or path is rejected before the approval prompt is shown.
 
 ### Limits
@@ -61,8 +62,15 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 2. `GET /.well-known/oauth-protected-resource`, then `GET /.well-known/oauth-authorization-server`.
 3. `POST /register` (DCR, used), body: `client_name` "Claude Code (authspike)", `redirect_uris` `["http://localhost:3118/callback"]`, `token_endpoint_auth_method` `none`, `application_type` `native`. Port 3118 was fixed in this run; whether it varies is not yet known.
 4. Nothing after `/register`: `mcp list` does not open a browser, so `/authorize`, `resource` and the token request are still unobserved. They need an interactive `/mcp` sign-in.
+**Observed 2026-11-30 (interactive `/mcp` sign-in from the Claude desktop app, SDK client Bun/1.4.4, against the logger):**
+5. Discovery: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-authorization-server`, each twice.
+6. `POST /register` (DCR, used), body: `client_name` "Claude Code (authspike)", `redirect_uris` `["claude://claude.ai/mcp-auth-callback/sdk"]`, `grant_types` `["authorization_code","refresh_token"]`, `response_types` `["code"]`, `token_endpoint_auth_method` `none`, `application_type` `native`.
+7. Nothing after `/register`: no `/authorize`, `/token`, or `resource` seen. The desktop app did not reach the authorize step in this run.
+8. The sign-in URL on `http://127.0.0.1:5100/authorize` was refused by Claude's desktop app: "Refused to open sign-in URL for authspike: must be https" (observed 2026-11-30). The authorization server must serve https. Decided 2026-11-30: use a local https certificate trusted by Windows (CurrentUser Root store) on `127.0.0.1` and `localhost`, not a public tunnel. This replaces the earlier `http` issuer assumption (decision 7): the issuer and all endpoints are `https://127.0.0.1:<port>`.
 - Answers so far: DCR is used (decision 5 holds, no CIMD fallback seen). The `http` issuer was accepted up to registration. Client uses the 2026-07-28 protocol version, newer than the 2025-11-25 spec cited in this plan; check the spec for what changed.
 - Still open: `resource` on authorize and token; the redirect port and whether it varies; the token request shape; how Claude Code handles a 401 from `/mcp` after sign-in.
+- Closed 2026-11-30 by decision, not observation: the user chose to finish unit A from the MCP spec and Claude docs instead of an observed sign-in. Those items stay unverified until unit H. Use the spec's `resource` parameter (RFC 8707) on authorize and token, the port recorded at first use, the standard `authorization_code` token request (`code`, `code_verifier`, `redirect_uri`, `client_id`, `resource`), and a 401 from `/mcp` with `WWW-Authenticate` on every request. Unit E stays gated until unit H passes.
+- Blocked observations (need HTTPS trust, see decision 8): `/authorize`, the token request and the post-sign-in 401 handling. Re-check them in unit H.
 
 ### Unit B: token store
 - `ClientTokenStore`: issue, verify (hash compare), refresh with rotation and reuse detection, revoke, expiry. DPAPI round trip.

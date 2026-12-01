@@ -214,6 +214,18 @@ public static class ElevationFiles
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
-        File.Move(temp, path, overwrite: true);
+        // Windows can refuse the rename for a moment while a scanner or indexer holds the new file; retry briefly.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (UnauthorizedAccessException) when (attempt < 10)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

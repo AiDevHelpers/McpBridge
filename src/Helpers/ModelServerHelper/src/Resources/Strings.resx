@@ -8,4 +8,22 @@
   <data name="NoModels" xml:space="preserve"><value>SimpleModelServer router is reachable but no models are pulled.</value></data>
   <data name="HealthyIdle" xml:space="preserve"><value>SimpleModelServer router is up with {0} model(s) available, but idle: none currently loaded in VRAM.</value></data>
   <data name="HealthyLoaded" xml:space="preserve"><value>SimpleModelServer router is healthy. {0}/{1} model(s) loaded in VRAM.</value></data>
+  <data name="GenerateModelRequired" xml:space="preserve"><value>A model name is required.</value></data>
+  <data name="GeneratePromptRequired" xml:space="preserve"><value>A prompt is required.</value></data>
+  <data name="TimeoutRange" xml:space="preserve"><value>timeoutSeconds must be between 1 and 600 (got {0}).</value></data>
+  <data name="ChatRoleInvalid" xml:space="preserve"><value>Role '{0}' is not allowed. Use system, user or assistant.</value></data>
+  <data name="ChatTooManyMessages" xml:space="preserve"><value>At most 200 messages are allowed.</value></data>
+  <data name="ChatNeedsMessages" xml:space="preserve"><value>At least one message is required.</value></data>
+  <data name="NonSuccessStatus" xml:space="preserve"><value>Router returned HTTP {0}: {1}</value></data>
+  <data name="ReplyMissingField" xml:space="preserve"><value>Router reply has no '{0}' field.</value></data>
+  <data name="ReplyNotJson" xml:space="preserve"><value>Router reply is not JSON.</value></data>
+  <data name="WarmUpGaveUp" xml:space="preserve"><value>Router is still warming_up after {0} attempts.</value></data>
+  <data name="RouterUnreachable" xml:space="preserve"><value>Router could not be reached at {0}.</value></data>
+  <data name="CallTimedOut" xml:space="preserve"><value>Router did not answer within {0} seconds.</value></data>
+  <data name="PromptTooLong" xml:space="preserve"><value>The prompt is longer than {0} characters.</value></data>
+  <data name="HistoryEntryEmpty" xml:space="preserve"><value>History entry {0} has no content.</value></data>
+  <data name="RouteTypeEmpty" xml:space="preserve"><value>A model type is required.</value></data>
+  <data name="RouteMissing" xml:space="preserve"><value>No model type '{0}' is configured.</value></data>
+  <data name="RouteTargetInvalid" xml:space="preserve"><value>Model type '{0}' has target '{1}'. Use router or chat.</value></data>
+  <data name="RouteModelEmpty" xml:space="preserve"><value>Model type '{0}' has no model set.</value></data>
 </root>

@@ -198,7 +198,7 @@ Rules:
   <data name="SamplingNotSupported" xml:space="preserve"><value>The connected client does not support sampling, so translation is not available.</value></data>
   <data name="ContainerUnknownAction" xml:space="preserve"><value>Unknown action. Use 'status', 'logs', 'start', 'stop', 'restart' or 'exec'.</value></data>
   <data name="WslUnknownAction" xml:space="preserve"><value>Unknown action. Use 'status', 'health', 'run' or 'debug_setup'.</value></data>
-  <data name="FileEditIdeRefused" xml:space="preserve"><value>file_edit '{0}' cannot run on an IDE path: {1}. Use the Standalone toolset path for it.</value></data>
+  <data name="FileEditIdeRefused" xml:space="preserve"><value>file_edit '{0}' cannot run on the {2} toolset path: {1}. Use the Standalone toolset path for it.</value></data>
   <data name="FileEditReasonRegex" xml:space="preserve"><value>a regex delete, because the IDE bridge matches literal text</value></data>
   <data name="FileEditReasonIde" xml:space="preserve"><value>the IDE bridge has no single-file equivalent for this action</value></data>
   <data name="FileEditReasonUnknown" xml:space="preserve"><value>the action is unknown</value></data>
@@ -213,6 +213,53 @@ Rules:
   <data name="ProgressStalledLine" xml:space="preserve"><value>{0}; no activity for {1} s (stalled)</value></data>
   <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
   <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
+  <data name="ModelSelectorInvalid" xml:space="preserve"><value>Give either modelType or model, not both and not neither.</value></data>
+  <data name="HandoffPrompt" xml:space="preserve"><value>Use the model '{0}' for this request:
+
+{1}</value></data>
+  <data name="DiffStatsOnlyNote" xml:space="preserve"><value>No model given: stats only. Give modelType or model for a summary.</value></data>
+  <data name="DiffPromptHeader" xml:space="preserve"><value>Summarize this git diff for a code reviewer. Name each changed area and any risk. Keep it short.</value></data>
+  <data name="DiffTruncatedMarker" xml:space="preserve"><value>[diff truncated]</value></data>
+  <data name="CodeWorkDisabled" xml:space="preserve"><value>AUTO_DISABLED: code_work is off. Set CodeWork:Enabled to true in the server settings.</value></data>
+  <data name="CodeWorkRootRequired" xml:space="preserve"><value>root is required.</value></data>
+  <data name="CodeWorkPromptRequired" xml:space="preserve"><value>prompt is required.</value></data>
+  <data name="CodeWorkBadSessionId" xml:space="preserve"><value>sessionId may use only letters, digits, '-' and '_' (up to 64).</value></data>
+  <data name="CodeWorkPlanInvalid" xml:space="preserve"><value>plan must be a JSON array of {id, project, file, template}.</value></data>
+  <data name="CodeWorkPlanSaved" xml:space="preserve"><value>Plan saved. Call again with confirm true to create the files.</value></data>
+  <data name="CodeWorkPlanEmpty" xml:space="preserve"><value>The plan has no steps.</value></data>
+  <data name="CodeWorkBadStepId" xml:space="preserve"><value>Each step id may use only letters, digits, '-' and '_' (up to 64).</value></data>
+  <data name="CodeWorkDuplicateStep" xml:space="preserve"><value>Step id '{0}' appears more than once.</value></data>
+  <data name="CodeWorkStepIncomplete" xml:space="preserve"><value>Step '{0}' needs project and template.</value></data>
+  <data name="CodeWorkStepFailed" xml:space="preserve"><value>Step '{0}' failed; the later steps were not created.</value></data>
+  <data name="CodeWorkSessionMissing" xml:space="preserve"><value>No code_work session with that id in this repo.</value></data>
+  <data name="CodeWorkStepUnknown" xml:space="preserve"><value>No step '{0}' in this session.</value></data>
+  <data name="CodeWorkNeedsContent" xml:space="preserve"><value>This step was handed to chat: pass the file content as content.</value></data>
+  <data name="CodeWorkDraftPrompt" xml:space="preserve"><value>Task: {0}
+
+Write the complete contents of the file {1}, created from the item template {2}. Reply with the file contents only, no commentary.</value></data>
+  <data name="CodeWorkDraftEmpty" xml:space="preserve"><value>The local model returned no content.</value></data>
+  <data name="CodeWorkNoMatchingDraft" xml:space="preserve"><value>No draft matches this token. Run continue for the step first.</value></data>
+  <data name="CodeWorkFileMissing" xml:space="preserve"><value>The file {0} does not exist. Create it with start and confirm first.</value></data>
+  <data name="CodeWorkFileEmpty" xml:space="preserve"><value>The file {0} is empty; a write needs existing text to replace.</value></data>
+  <data name="CodeWorkWriteFailed" xml:space="preserve"><value>The write was refused.</value></data>
+  <data name="SnippetTitleRequired" xml:space="preserve"><value>title is required.</value></data>
+  <data name="SnippetShortcutInvalid" xml:space="preserve"><value>The shortcut may use only letters, digits and underscore (up to 64).</value></data>
+  <data name="SnippetCodeRequired" xml:space="preserve"><value>code is required.</value></data>
+  <data name="SnippetLanguageUnsupported" xml:space="preserve"><value>Language '{0}' is not supported. Use CSharp or VisualBasic.</value></data>
+  <data name="SnippetOutsideFolder" xml:space="preserve"><value>The snippet would be written outside the Code Snippets folder.</value></data>
+  <data name="SnippetExists" xml:space="preserve"><value>A snippet with this title already exists in My Code Snippets. Choose another title.</value></data>
+  <data name="SnippetNoFolder" xml:space="preserve"><value>No Visual Studio Code Snippets folder was found under Documents.</value></data>
+  <data name="FixCodeRootRequired" xml:space="preserve"><value>root is required.</value></data>
+  <data name="FixCodeNoEditorConfig" xml:space="preserve"><value>No .editorconfig in the repo root. Create one first; enable-analysis only edits an existing file.</value></data>
+  <data name="FixCodeEditorConfigEmpty" xml:space="preserve"><value>The .editorconfig is empty. Add a line first.</value></data>
+  <data name="FixCodeUseOtherTool" xml:space="preserve"><value>'{0}' is not built in fix_code yet. Use {1} for it.</value></data>
+  <data name="FixCodeUnknownOperation" xml:space="preserve"><value>Unknown operation '{0}'. Use enable-analysis or format.</value></data>
+  <data name="FixCodeFileRequired" xml:space="preserve"><value>path is required for format.</value></data>
+  <data name="FixCodeFormatPlan" xml:space="preserve"><value>The open Visual Studio instance formats its active document. Open this file first, then set confirm true.</value></data>
+  <data name="CodeWorkExecuteConfirmFirst" xml:space="preserve"><value>This step is drafted. Check the content and call code_work confirm with its token.</value></data>
+  <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
+  <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
+  <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
   <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
   <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
   <data name="FolderIndexStale" xml:space="preserve"><value>docs/folder-index.md is stale; run code_index(action: 'table').</value></data>

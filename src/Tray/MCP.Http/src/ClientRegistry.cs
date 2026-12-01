@@ -146,7 +146,19 @@ public sealed class ClientRegistry
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, protectedBytes);
-        File.Move(temp, _path, overwrite: true);
+        // Windows can refuse the rename for a moment while a scanner or indexer holds the new file; retry briefly.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, _path, overwrite: true);
+                return;
+            }
+            catch (UnauthorizedAccessException) when (attempt < 10)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 
     private sealed class StoreFile
