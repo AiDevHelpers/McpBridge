@@ -13,7 +13,7 @@ public static class QuitClient
     public static string Message(TrayVerb verb, string sid, int session) => TrayMessage.Format(verb, sid, session);
 
     /// <summary>Sends a verb. False when the service is not listening or the send timed out; the caller decides what to show.</summary>
-    public static bool Send(TrayVerb verb, TimeSpan? timeout = null)
+    public static bool Send(TrayVerb verb, TimeSpan? timeout = null, string? pipeName = null)
     {
         try
         {
@@ -24,7 +24,7 @@ public static class QuitClient
             }
 
             var session = Process.GetCurrentProcess().SessionId;
-            using var pipe = new NamedPipeClientStream(".", TrayMessage.PipeName, PipeDirection.Out, PipeOptions.None, TokenImpersonationLevel.Identification);
+            using var pipe = new NamedPipeClientStream(".", pipeName ?? TrayMessage.PipeName, PipeDirection.Out, PipeOptions.None, TokenImpersonationLevel.Identification);
             pipe.Connect((int)(timeout ?? TimeSpan.FromSeconds(2)).TotalMilliseconds);
             using var writer = new StreamWriter(pipe) { AutoFlush = true };
             writer.Write(Message(verb, sid, session));
