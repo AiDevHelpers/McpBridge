@@ -85,7 +85,7 @@ public sealed class ProgressPulseTests
         var result = await CommandRunner.RunAsync(new CommandRequest
         {
             FileName = "cmd.exe",
-            Arguments = ["/c", "ping -n 2 127.0.0.1 >nul"],
+            Arguments = ["/c", "ping -n 4 127.0.0.1 >nul"],
             Progress = sink,
             ProgressPhase = "silent",
             ProgressInterval = TimeSpan.FromMilliseconds(100),
@@ -106,7 +106,7 @@ public sealed class ProgressPulseTests
             var result = await CommandRunner.RunAsync(new CommandRequest
             {
                 FileName = "cmd.exe",
-                Arguments = ["/c", "ping -n 2 127.0.0.1 >nul"],
+                Arguments = ["/c", "ping -n 4 127.0.0.1 >nul"],
                 ProgressInterval = TimeSpan.FromMilliseconds(100),
                 StallAfter = TimeSpan.FromSeconds(60),
             });
