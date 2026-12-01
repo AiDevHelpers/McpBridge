@@ -72,7 +72,6 @@
           <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-          <Button x:Name="ClientsRefreshButton" Click="ClientsRefresh_Click" Padding="10,3" Margin="0,0,8,0"/>
           <Button x:Name="ClientsRevokeAllButton" Click="ClientsRevokeAll_Click" Padding="10,3"/>
         </StackPanel>
         <DataGrid Grid.Row="1" x:Name="ClientsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="200" MinWidth="520">

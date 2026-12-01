@@ -15,8 +15,6 @@ public partial class StatusWindow : Window
     /// <summary>The person asked to revoke every listed client. The tray confirms, revokes each one and refreshes the list.</summary>
     public event Action? RevokeAllClientsRequested;
 
-    /// <summary>The Clients tab was opened or Refresh was pressed. The tray asks the MCP server for the list.</summary>
-    public event Action? RefreshClientsRequested;
 
     /// <summary>The person changed the start setting in the window.</summary>
     public event Action<StartupMode>? StartupChanged;
@@ -85,7 +83,6 @@ public partial class StatusWindow : Window
         }
     }
 
-    private void ClientsRefresh_Click(object sender, RoutedEventArgs e) => RefreshClientsRequested?.Invoke();
 
     private void ClientsRevokeAll_Click(object sender, RoutedEventArgs e) => RevokeAllClientsRequested?.Invoke();
 
@@ -165,20 +162,11 @@ public partial class StatusWindow : Window
         ClientsMessage.SetBinding(System.Windows.Controls.TextBlock.TextProperty,
             new System.Windows.Data.Binding(nameof(ClientsViewModel.Message)) { Source = clients });
         ClientsTab.Header = Strings.Get("ClientsTab");
-        ClientsRefreshButton.Content = Strings.Get("ClientsRefresh");
         ClientsRevokeAllButton.Content = Strings.Get("ClientsRevokeAll");
         ClientsNameColumn.Header = Strings.Get("ClientsColName");
         ClientsRegisteredColumn.Header = Strings.Get("ClientsColRegistered");
         ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
         ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
-        // Refresh while the Clients tab is the one showing; a repeat refresh is harmless.
-        Tabs.SelectionChanged += (_, _) =>
-        {
-            if (ClientsTab.IsSelected)
-            {
-                RefreshClientsRequested?.Invoke();
-            }
-        };
 
         InitializeSettingsTab();
 

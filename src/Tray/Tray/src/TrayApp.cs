@@ -113,7 +113,7 @@ public sealed class TrayApp : IDisposable
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
-        _window.RefreshClientsRequested += () => _ = RefreshClientsAsync();
+        StartClientsPolling();
         _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
         _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
         switch (settings.Startup)
@@ -185,7 +185,39 @@ public sealed class TrayApp : IDisposable
             .ToList();
 
     /// <summary>Asks the MCP server for the client list and shows it in the Clients tab.</summary>
+    /// <summary>
+    /// Keeps the Clients list current: the view model is refreshed on a short timer while the tray runs, and right after each change.
+    /// A refresh that is still running is not started again.
+    /// </summary>
+    private void StartClientsPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = RefreshClientsAsync();
+        timer.Start();
+        _ = RefreshClientsAsync();
+    }
+
+    private bool _clientsRefreshing;
+
     private async Task RefreshClientsAsync()
+    {
+        if (_clientsRefreshing)
+        {
+            return;
+        }
+
+        _clientsRefreshing = true;
+        try
+        {
+            await RefreshClientsCoreAsync();
+        }
+        finally
+        {
+            _clientsRefreshing = false;
+        }
+    }
+
+    private async Task RefreshClientsCoreAsync()
     {
         var clients = await ClientAdminPipe.ListAsync(ClientAdminWire.PipeNameForCurrentUser(), CancellationToken.None);
         if (clients is null)

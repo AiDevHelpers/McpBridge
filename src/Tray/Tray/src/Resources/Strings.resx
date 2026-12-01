@@ -112,7 +112,6 @@
   <data name="ClientConnectAlways"><value>Always allow</value></data>
   <data name="ClientConnectDetail"><value>Allow only if you started this connection. It is refused if you do not answer in time.</value></data>
   <data name="ClientsTab"><value>Clients</value></data>
-  <data name="ClientsRefresh"><value>Refresh</value></data>
   <data name="ClientsColName"><value>Program</value></data>
   <data name="ClientsColRegistered"><value>Registered</value></data>
   <data name="ClientsColLastUsed"><value>Last used</value></data>
