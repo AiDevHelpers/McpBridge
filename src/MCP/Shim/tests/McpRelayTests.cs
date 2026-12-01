@@ -105,6 +105,44 @@ public sealed class McpRelayTests
         Assert.True(doc.RootElement.TryGetProperty("error", out _));
     }
 
+    [Fact]
+    public async Task AForgottenSessionIsReopenedAndTheRequestRetried()
+    {
+        var restarted = false;
+        var server = new FakeServer(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (body.Contains("notifications/initialized", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            if (!request.Headers.Contains("Mcp-Session-Id"))
+            {
+                var reply = Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
+                reply.Headers.Add("Mcp-Session-Id", restarted ? "new" : "old");
+                return reply;
+            }
+
+            if (restarted && request.Headers.GetValues("Mcp-Session-Id").Single() == "old")
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}");
+        });
+        var relay = Relay(server);
+
+        await relay.ForwardAsync(Initialize, CancellationToken.None);
+        await relay.ForwardAsync(Notification, CancellationToken.None);
+        restarted = true;
+        var outputs = await relay.ForwardAsync(ListTools, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
+        Assert.Equal("new", relay.SessionId);
+        Assert.Equal("new", server.Seen.Last().Headers.GetValues("Mcp-Session-Id").Single());
+    }
+
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
     {
         var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
