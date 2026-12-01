@@ -21,6 +21,7 @@ DisableReadyPage=yes
 UninstallFilesDir={commonappdata}\AiDevHelpers\uninstall
 OutputDir=..\artifacts\installer
 OutputBaseFilename=AiDevHelpers-Setup-{#AppVersion}
+SetupIconFile=..\src\Tray\Tray\src\Resources\AppIcon.ico
 Compression=lzma2
 SolidCompression=yes
 
