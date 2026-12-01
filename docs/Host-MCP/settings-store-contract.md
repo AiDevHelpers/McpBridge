@@ -33,6 +33,12 @@ No other keys are valid. An unknown key or a non-boolean value is reported as a 
 - Unknown keys and non-boolean values: only that entry is ignored and reported.
 - An unreadable file (permissions, locked) is ignored and reported.
 
+## Endpoint list (`ollama.endpoints`)
+
+- A list, not a toggle. Each entry: `name` and `url` (both required, non-empty), `primary` (optional bool), `models` (optional string array). Invalid entries are reported and skipped.
+- Resolution: a repo file that has the key replaces the global list entirely; otherwise the global list applies.
+- Read by `SettingsResolver.OllamaEndpoints()`. It is not in the tray tab yet.
+
 ## Limits
 - Scope and agent detection are not visible across servers. The settings reach AiDevHelpers only; TokenSaver reads nothing from here.
 - The `skills.*` toggles are read when tools are registered. Turning one off or on needs a restart and no hot registration is built. Decided 2026-11-29: MCP clients do not reliably re-fetch tool lists on `notifications/tools/list_changed` (Claude Code support is recent and disputed; Cursor support is partial; Cowork and VS Code are unverified).

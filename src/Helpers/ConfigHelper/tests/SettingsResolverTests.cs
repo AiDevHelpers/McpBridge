@@ -27,6 +27,43 @@ public sealed class SettingsResolverTests : IDisposable
     private string Missing(string name) => Path.Combine(_root, name);
 
     [Fact]
+    public void Repo_endpoint_list_replaces_the_global_list()
+    {
+        var global = Write("g.json", "{\"ollama.endpoints\":[{\"name\":\"a\",\"url\":\"http://a:11434\",\"primary\":true,\"models\":[\"m1\"]},{\"name\":\"b\",\"url\":\"http://b:11434\"}]}");
+        var repo = Write("r.json", "{\"ollama.endpoints\":[{\"name\":\"c\",\"url\":\"http://c:11434\"}]}");
+
+        var resolver = new SettingsResolver(global, repo);
+        var endpoints = resolver.OllamaEndpoints();
+
+        var only = Assert.Single(endpoints);
+        Assert.Equal("c", only.Name);
+    }
+
+    [Fact]
+    public void Global_endpoint_list_applies_when_the_repo_has_none()
+    {
+        var global = Write("g2.json", "{\"ollama.endpoints\":[{\"name\":\"a\",\"url\":\"http://a:11434\",\"primary\":true,\"models\":[\"m1\"]}]}");
+        var repo = Missing("r2.json");
+
+        var endpoints = new SettingsResolver(global, repo).OllamaEndpoints();
+
+        var a = Assert.Single(endpoints);
+        Assert.True(a.Primary);
+        Assert.Equal(new[] { "m1" }, a.Models);
+    }
+
+    [Fact]
+    public void Invalid_endpoint_entries_are_reported_and_skipped()
+    {
+        var path = Write("bad.json", "{\"ollama.endpoints\":[{\"name\":\"\",\"url\":\"http://x\"},{\"name\":\"ok\",\"url\":\"http://ok:11434\"}]}");
+
+        var layer = SettingsFile.LoadEndpoints(path);
+
+        Assert.Equal("ok", Assert.Single(layer.Endpoints!).Name);
+        Assert.Single(layer.Problems);
+    }
+
+    [Fact]
     public void Missing_files_give_defaults()
     {
         var snapshot = new SettingsResolver(Missing("g.json"), Missing("r.json")).Current();

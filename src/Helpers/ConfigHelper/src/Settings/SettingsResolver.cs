@@ -90,6 +90,13 @@ public sealed class SettingsResolver
             .ToList();
     }
 
+    /// <summary>The Ollama endpoint list: the repo file's list when it has one, else the global list, else empty.</summary>
+    public IReadOnlyList<OllamaEndpointSetting> OllamaEndpoints()
+    {
+        var repo = _repoPath is null ? null : SettingsFile.LoadEndpoints(_repoPath).Endpoints;
+        return repo ?? SettingsFile.LoadEndpoints(_globalPath).Endpoints ?? [];
+    }
+
     private static DateTime Stamp(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
 
     private static SettingsSnapshot Merge(SettingsLayer global, SettingsLayer repo)
