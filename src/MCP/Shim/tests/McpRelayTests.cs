@@ -36,9 +36,12 @@ public sealed class McpRelayTests
 
         public Task<string?> AccessTokenAsync(CancellationToken ct) => Task.FromResult(Current);
 
-        public Task<bool> ReauthorizeAsync(CancellationToken ct)
+        public string? LastCaller { get; private set; }
+
+        public Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct)
         {
             Reauthorizations++;
+            LastCaller = callerName;
             if (reauthOk)
             {
                 Current = afterReauth;
@@ -74,6 +77,18 @@ public sealed class McpRelayTests
         Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
         Assert.Equal(1, tokens.Reauthorizations);
         Assert.Equal(2, server.Seen.Count);
+    }
+
+    [Fact]
+    public async Task TheCallingClientsNameFromInitializeIsPassedToTheApproval()
+    {
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var tokens = new FakeTokens("old", reauthOk: false);
+        var named = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"claude-code\",\"version\":\"2\"}}}";
+
+        await Relay(server, tokens).ForwardAsync(named, CancellationToken.None);
+
+        Assert.Equal("claude-code", tokens.LastCaller);
     }
 
     [Fact]

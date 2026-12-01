@@ -10,7 +10,8 @@ public interface ITokenSource
 {
     Task<string?> AccessTokenAsync(CancellationToken ct);
 
-    Task<bool> ReauthorizeAsync(CancellationToken ct);
+    /// <summary>Runs the approval again. callerName is the calling client's name from its initialize request, or null before one.</summary>
+    Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct);
 }
 
 /// <summary>
@@ -23,9 +24,13 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
 
     public string? SessionId { get; private set; }
 
+    /// <summary>The calling client's name, from the initialize request it sent (clientInfo.name).</summary>
+    public string? CallerName { get; private set; }
+
     public async Task<IReadOnlyList<string>> ForwardAsync(string line, CancellationToken ct)
     {
         var id = RequestId(line);
+        CallerName ??= ReadCallerName(line);
         try
         {
             using var first = await SendAsync(line, ct);
@@ -34,7 +39,7 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
                 return await ReadAsync(first, id, ct);
             }
 
-            if (!await tokens.ReauthorizeAsync(ct))
+            if (!await tokens.ReauthorizeAsync(CallerName, ct))
             {
                 return ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.");
             }
@@ -131,6 +136,26 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
         {
             lines.Add(data.ToString());
             data.Clear();
+        }
+    }
+
+    /// <summary>The clientInfo.name of an initialize request, or null for any other line.</summary>
+    private static string? ReadCallerName(string line)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("method", out var method) || method.GetString() != "initialize")
+            {
+                return null;
+            }
+
+            return root.GetProperty("params").GetProperty("clientInfo").GetProperty("name").GetString();
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return null;
         }
     }
 

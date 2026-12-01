@@ -24,6 +24,16 @@ public sealed class ShimAuthTests : IDisposable
             Pkce.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
     }
 
+    [Theory]
+    [InlineData("claude-code", "Claude Code")]
+    [InlineData("Cursor", "Cursor")]
+    [InlineData("", "AI client")]
+    [InlineData(null, "AI client")]
+    public void TheApprovalNamesTheCallingClient(string? name, string expected)
+    {
+        Assert.Equal(expected, ShimAuthorizer.DisplayName(name));
+    }
+
     [Fact]
     public void GeneratedVerifiersAreLongEnoughAndDiffer()
     {

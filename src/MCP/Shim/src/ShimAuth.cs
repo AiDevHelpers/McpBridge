@@ -78,7 +78,6 @@ public sealed class TokenVault(string path, IVaultProtector protector)
 public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault, Func<Uri, bool>? openBrowser = null) : ITokenSource
 {
     public const int CallbackPort = 48717;
-    private const string ClientName = "AiDevHelpers shim";
     private static readonly TimeSpan SignInLimit = TimeSpan.FromMinutes(2);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -105,7 +104,15 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         }
     }
 
-    public async Task<bool> ReauthorizeAsync(CancellationToken ct)
+    /// <summary>The name the approval shows for a calling client: Claude Code for claude-code, the client's own name otherwise.</summary>
+    public static string DisplayName(string? callerName) => callerName switch
+    {
+        null or "" => "AI client",
+        "claude-code" => "Claude Code",
+        _ => callerName,
+    };
+
+    public async Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
         try
@@ -116,12 +123,13 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
             }
 
             var previous = _tokens?.ClientId;
-            var clientId = previous ?? await RegisterAsync(ct);
+            var name = DisplayName(callerName);
+            var clientId = previous ?? await RegisterAsync(name, ct);
             var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
             if (fresh is null && previous is not null)
             {
                 // The stored client is gone (revoked or removed): register again and sign in once more.
-                clientId = await RegisterAsync(ct);
+                clientId = await RegisterAsync(name, ct);
                 fresh = clientId is null ? null : await SignInAsync(clientId, ct);
             }
 
@@ -140,9 +148,9 @@ public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault
         }
     }
 
-    private async Task<string?> RegisterAsync(CancellationToken ct)
+    private async Task<string?> RegisterAsync(string name, CancellationToken ct)
     {
-        var body = JsonSerializer.Serialize(new { client_name = ClientName, redirect_uris = new[] { RedirectUri.AbsoluteUri } });
+        var body = JsonSerializer.Serialize(new { client_name = name, redirect_uris = new[] { RedirectUri.AbsoluteUri } });
         using var content = new StringContent(body, Encoding.UTF8, "application/json");
         using var response = await http.PostAsync(new Uri(server, "/register"), content, ct);
         if (!response.IsSuccessStatusCode)
