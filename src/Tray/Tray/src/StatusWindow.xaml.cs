@@ -83,13 +83,6 @@ public partial class StatusWindow : Window
         }
     }
 
-    /// <summary>Shows the client rows, or a message when there are none or the server cannot be reached.</summary>
-    public void SetClients(IReadOnlyList<ClientRow> rows, string? message)
-    {
-        ClientsGrid.ItemsSource = rows;
-        ClientsMessage.Text = message ?? "";
-    }
-
     private void ClientsRefresh_Click(object sender, RoutedEventArgs e) => RefreshClientsRequested?.Invoke();
 
     private void ClientsRevokeAll_Click(object sender, RoutedEventArgs e) => RevokeAllClientsRequested?.Invoke();
@@ -104,7 +97,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients)
     {
         InitializeComponent();
         DataContext = status;
@@ -163,6 +156,9 @@ public partial class StatusWindow : Window
             }
         };
 
+        ClientsGrid.ItemsSource = clients.Rows;
+        ClientsMessage.SetBinding(System.Windows.Controls.TextBlock.TextProperty,
+            new System.Windows.Data.Binding(nameof(ClientsViewModel.Message)) { Source = clients });
         ClientsTab.Header = Strings.Get("ClientsTab");
         ClientsRefreshButton.Content = Strings.Get("ClientsRefresh");
         ClientsRevokeAllButton.Content = Strings.Get("ClientsRevokeAll");

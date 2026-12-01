@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using AiDevHelpers.MCP.Core.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
 
@@ -18,4 +20,33 @@ public static class ClientRows
             revokeText)).ToList();
 
     private static string Local(DateTime utc) => utc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+}
+
+/// <summary>
+/// The Clients tab's data. The window binds to it; the tray updates it through <see cref="Update"/>, and the window redraws from the
+/// changes. Rows are changed in place, so the grid keeps the same collection.
+/// </summary>
+public sealed class ClientsViewModel : ObservableObject
+{
+    private string? _message;
+
+    public ObservableCollection<ClientRow> Rows { get; } = [];
+
+    /// <summary>Shown under the list: why it is empty, or that the server cannot be reached. Null when there is nothing to say.</summary>
+    public string? Message
+    {
+        get => _message;
+        private set => SetProperty(ref _message, value);
+    }
+
+    public void Update(IReadOnlyList<ClientRow> rows, string? message)
+    {
+        Rows.Clear();
+        foreach (var row in rows)
+        {
+            Rows.Add(row);
+        }
+
+        Message = message;
+    }
 }

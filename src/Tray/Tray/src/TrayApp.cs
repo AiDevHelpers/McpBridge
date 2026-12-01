@@ -29,6 +29,9 @@ public sealed class TrayApp : IDisposable
     private readonly OpenFileWatcher _openFiles;
     private readonly InstanceActions _actions;
     private readonly StatusWindow _window;
+
+    /// <summary>The Clients tab's data. The tray updates it; the window draws from it.</summary>
+    private readonly ClientsViewModel _clients = new();
     private readonly ServicesViewModel _services;
     private readonly Window _menuOwner;
     private TrayIconState? _previous;
@@ -113,7 +116,7 @@ public sealed class TrayApp : IDisposable
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services);
+        _window = new StatusWindow(_status, _instances, _services, _clients);
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
@@ -195,12 +198,12 @@ public sealed class TrayApp : IDisposable
         var clients = await ClientAdminPipe.ListAsync(ClientAdminWire.PipeNameForCurrentUser(), CancellationToken.None);
         if (clients is null)
         {
-            _window.SetClients(Array.Empty<ClientRow>(), Strings.Get("ClientsUnavailable"));
+            _clients.Update(Array.Empty<ClientRow>(), Strings.Get("ClientsUnavailable"));
             return;
         }
 
         var rows = ClientRows.From(clients, Strings.Get("ClientsNever"), Strings.Get("ClientsRevokeButton"));
-        _window.SetClients(rows, rows.Count == 0 ? Strings.Get("ClientsEmpty") : null);
+        _clients.Update(rows, rows.Count == 0 ? Strings.Get("ClientsEmpty") : null);
     }
 
     /// <summary>Revokes one client after the person confirms, then refreshes the list.</summary>
