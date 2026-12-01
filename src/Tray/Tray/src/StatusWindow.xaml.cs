@@ -45,7 +45,7 @@ public partial class StatusWindow : Window
         StartButton.IsEnabled = _services.CanRun(ServiceAction.Start);
         StopButton.IsEnabled = _services.CanRun(ServiceAction.Stop);
         RestartButton.IsEnabled = _services.CanRun(ServiceAction.Restart);
-        StartModeBox.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic) || _services.CanRun(ServiceAction.StartupManual);
+        StartModeBox.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic) || _services.CanRun(ServiceAction.StartupManual) || _services.CanRun(ServiceAction.StartupDisabled);
         InstallButton.IsEnabled = _services.CanRun(ServiceAction.Install);
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
@@ -64,14 +64,19 @@ public partial class StatusWindow : Window
     /// <summary>Shows the service's actual start setting in the dropdown. Changing the selection is not triggered by this.</summary>
     private void SyncStartMode()
     {
-        var automatic = _services.StartsAutomatically;
-        if (automatic is null)
+        var type = _services.StartType;
+        if (type is null)
         {
             return;
         }
 
         _startModeLoading = true;
-        StartModeBox.SelectedIndex = automatic == true ? 0 : 1;
+        StartModeBox.SelectedIndex = type switch
+        {
+            ServiceStartType.Automatic => 0,
+            ServiceStartType.Manual => 1,
+            _ => 2,
+        };
         _startModeLoading = false;
     }
 
@@ -133,6 +138,7 @@ public partial class StatusWindow : Window
         RestartButton.Content = Strings.Get("ServiceRestart");
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
         StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceAction.StartupDisabled });
         SyncStartMode();
         ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
         RepairServicesTitle.Text = Strings.Get("RepairSection");

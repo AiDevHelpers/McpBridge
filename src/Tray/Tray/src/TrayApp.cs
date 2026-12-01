@@ -102,7 +102,7 @@ public sealed class TrayApp : IDisposable
             new SystemProcessList(),
             new PwshScriptRunner(),
             packageFolder,
-            startsAutomatically: () => ServiceStatus.StartsAutomatically(ServiceName));
+            startType: () => ServiceStatus.StartType(ServiceName));
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {

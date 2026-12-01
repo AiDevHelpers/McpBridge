@@ -43,6 +43,8 @@ public sealed class ServiceActionRulesTests
         Assert.Contains(ServiceAction.StartupAutomatic, ServiceActionRules.Allowed(ServiceState.Running));
         Assert.Contains(ServiceAction.StartupManual, ServiceActionRules.Allowed(ServiceState.Stopped));
         Assert.DoesNotContain(ServiceAction.StartupManual, ServiceActionRules.Allowed(ServiceState.NotInstalled));
+        Assert.Contains(ServiceAction.StartupDisabled, ServiceActionRules.Allowed(ServiceState.Running));
+        Assert.Contains(ServiceAction.StartupDisabled, ServiceActionRules.Allowed(ServiceState.Stopped));
     }
 
     [Fact]

@@ -18,7 +18,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly IProcessList? _processes;
     private readonly IScriptRunner? _scripts;
     private readonly string _scriptsFolder;
-    private readonly Func<bool?>? _startsAutomatically;
+    private readonly Func<ServiceStartType?>? _startType;
 
     public ServicesViewModel(
         Func<ServiceState> state,
@@ -28,9 +28,9 @@ public sealed class ServicesViewModel : ObservableObject
         IProcessList? processes = null,
         IScriptRunner? scripts = null,
         string? scriptsFolder = null,
-        Func<bool?>? startsAutomatically = null)
+        Func<ServiceStartType?>? startType = null)
     {
-        _startsAutomatically = startsAutomatically;
+        _startType = startType;
         _state = state;
         _actions = actions;
         _runAtLogin = runAtLogin;
@@ -77,10 +77,10 @@ public sealed class ServicesViewModel : ObservableObject
     public ServiceState State => _state();
 
     /// <summary>
-    /// The service's start setting as Windows holds it: true for start with Windows, false for manual (or disabled), null when the service
-    /// is not installed. The start-mode dropdown shows this.
+    /// The service's start type as Windows Services shows it (Automatic, Manual, Disabled), null when the service is not installed.
+    /// The start-mode dropdown shows this.
     /// </summary>
-    public bool? StartsAutomatically => _startsAutomatically?.Invoke();
+    public ServiceStartType? StartType => _startType?.Invoke();
 
     public bool IsBusy
     {
@@ -132,7 +132,7 @@ public sealed class ServicesViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(State));
-            OnPropertyChanged(nameof(StartsAutomatically));
+            OnPropertyChanged(nameof(StartType));
         }
     }
 
@@ -140,7 +140,7 @@ public sealed class ServicesViewModel : ObservableObject
     public void Refresh()
     {
         OnPropertyChanged(nameof(State));
-        OnPropertyChanged(nameof(StartsAutomatically));
+        OnPropertyChanged(nameof(StartType));
         OnPropertyChanged(nameof(RunAtLoginEnabled));
     }
 
