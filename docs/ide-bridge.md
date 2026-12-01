@@ -286,6 +286,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 | `ide_clear_tasks` | Remove every task this bridge added to the Task List. Tasks from other tools are not touched. Without confirm it only reports the count. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_close_document` | Close an open document. A document with unsaved changes is refused unless discardChanges is also true. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_close_solution` | Close the solution. Refused while documents have unsaved changes unless saveFirst is true. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true. |
+| `ide_quit_instance` | Quit a Visual Studio instance gracefully: saves any unsaved documents, then closes VS. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_code_cleanup` | Run Visual Studio's Code Cleanup on the active document of an IDE instance. |
 | `ide_detach_all` | Detach the debugger from every attached process. Without confirm it only lists what would be detached. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_disable_breakpoint` | Disable the breakpoint(s) at a file and line. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true. |

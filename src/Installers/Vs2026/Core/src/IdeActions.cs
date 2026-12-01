@@ -402,6 +402,7 @@ public sealed class IdeActions(DTE2 dte)
             OptionalBool(args, "confirm") == true),
         "removeProjectItem" => RemoveProjectItem(RequireString(args, "project"), RequireString(args, "file"), OptionalBool(args, "confirm") == true),
         "closeSolution" => CloseSolution(OptionalBool(args, "saveFirst") == true, OptionalBool(args, "confirm") == true),
+        "quitInstance" => QuitInstance(OptionalBool(args, "confirm") == true),
         "listTasks" => ListTasks(),
         "addTask" => TaskListActions.AddTask(
             RequireString(args, "text"),
@@ -1829,6 +1830,39 @@ public sealed class IdeActions(DTE2 dte)
         }
 
         dte.Solution.Close(saveFirst);
+        return new { planned = false, applied = change };
+    }
+
+    // Saves every dirty document, then quits this Visual Studio instance (graceful: VS runs its own shutdown). The quit is
+    // deferred so the bridge can send this reply before the process goes away.
+    private object QuitInstance(bool confirm)
+    {
+        var dirty = new List<string>();
+        foreach (Document document in dte.Documents)
+        {
+            if (!document.Saved)
+            {
+                dirty.Add(document.FullName);
+            }
+        }
+
+        var change = new { solution = NullIfEmpty(dte.Solution.FullName), save_first = true, dirty_documents = dirty };
+        if (!confirm)
+        {
+            return new { planned = true, would = change };
+        }
+
+        if (dirty.Count > 0)
+        {
+            dte.ExecuteCommand("File.SaveAll");
+        }
+
+        Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        {
+            await System.Threading.Tasks.Task.Delay(1000);
+            await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            dte.Quit();
+        });
         return new { planned = false, applied = change };
     }
 
