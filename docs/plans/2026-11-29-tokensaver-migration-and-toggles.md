@@ -8,7 +8,7 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 |---|---|
 | 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
 | 1 AiDevHelpers settings store | Done. Store, resolver, writer and tray tab are in wip (`src/Helpers/ConfigHelper/src/Settings/`, `docs/Host-MCP/settings-store-contract.md`). Acceptance tests pass: ConfigHelper 31/31, tray settings 10/10. |
-| 2 Move skills | Not started |
+| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (17 other tool classes) not started; the hot-registration decision is open. |
 | 3 Intercepts in AiDevHelpers | Not started |
 | 4 Clean up TokenSaver | Not started |
 
