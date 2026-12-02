@@ -123,6 +123,15 @@
   <data name="ModelsEndpointsLabel"><value>Endpoints (edit the list in config.json)</value></data>
   <data name="ModelsNoEndpoints"><value>No endpoints are configured.</value></data>
   <data name="SmsSectionTitle"><value>Simple Model Server</value></data>
+  <data name="TabUpdates"><value>Updates</value></data>
+  <data name="VersionLabel"><value>Version:</value></data>
+  <data name="VersionsSection"><value>Versions</value></data>
+  <data name="VersionSimpleModelServer"><value>Simple Model Server: {0}</value></data>
+  <data name="VersionVisualStudio"><value>Visual Studio extension: {0}</value></data>
+  <data name="VersionVsCode"><value>VS Code extension: {0}</value></data>
+  <data name="VersionNotRunning"><value>not running</value></data>
+  <data name="VersionNotReported"><value>not reported yet</value></data>
+  <data name="UpdatesTodo"><value>To do: update checks are not built yet. This page will compare each version with the latest release and offer the update.</value></data>
   <data name="SmsInstall"><value>Install Simple Model Server</value></data>
   <data name="SmsStatus"><value>Status: {0}</value></data>
   <data name="SmsNotInstalled"><value>not installed</value></data>
