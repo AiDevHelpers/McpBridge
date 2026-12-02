@@ -71,9 +71,22 @@ if ($existing) {
 }
 
 # A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
-Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
 
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
+# Keep a copy of the package under ProgramData, so the repair script can restore an altered file without the installer. Only
+# Administrators and SYSTEM may write there, because repair runs elevated and copies from it.
+$repairRoot = Join-Path $env:ProgramData 'AiDevHelpers\repair'
+if (Test-Path -LiteralPath $repairRoot) { Remove-Item -LiteralPath $repairRoot -Recurse -Force }
+New-Item -ItemType Directory -Path $repairRoot | Out-Null
+$repairAcl = Get-Acl -LiteralPath $repairRoot
+$repairAcl.SetAccessRuleProtection($true, $false)
+foreach ($sid in @('S-1-5-32-544', 'S-1-5-18')) {
+    $repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+}
+$repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-545'), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+Set-Acl -LiteralPath $repairRoot -AclObject $repairAcl -ErrorAction Stop
+Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $repairRoot -Recurse -Force -ErrorAction Stop
 $hostExe = Join-Path $target 'AiDevHelpers.Host.exe'
 
 if (-not $existing) {

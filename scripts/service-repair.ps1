@@ -18,10 +18,9 @@ if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Pri
 }
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
-$required = 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.MCP.Shim.exe', 'service-install.ps1', 'service-uninstall.ps1'
-$missing = @($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $target $_)) })
-if ($missing.Count -gt 0) {
-    Write-Error "refused: missing in ${target}: $($missing -join ', '). Reinstall instead."
+$source = Join-Path $env:ProgramData 'AiDevHelpers\repair'
+if (-not (Test-Path -LiteralPath $source)) {
+    Write-Error "refused: no repair copy at $source. Reinstall instead."
     exit 2
 }
 
@@ -31,7 +30,27 @@ if (-not $service) {
     exit 2
 }
 
-Restart-Service -Name AiDevHelpers -Force
+# Every file in the repair copy should match the installed file with the same name. Copy back any that are missing or differ.
+$altered = @(Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object {
+    $installed = Join-Path $target $_.FullName.Substring($source.Length).TrimStart('\')
+    -not (Test-Path -LiteralPath $installed) -or
+        (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+})
+
+if ($altered.Count -gt 0) {
+    # The service holds its files open while it runs, so stop it before copying over them.
+    Stop-Service -Name AiDevHelpers -Force -ErrorAction SilentlyContinue
+    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    foreach ($file in $altered) {
+        $relative = $file.FullName.Substring($source.Length).TrimStart('\')
+        $destination = Join-Path $target $relative
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $destination -Force -ErrorAction Stop
+        Write-Output "restored: $relative"
+    }
+}
+
+Start-Service -Name AiDevHelpers
 (Get-Service -Name AiDevHelpers).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-Write-Output "repaired: service $((Get-Service -Name AiDevHelpers).Status)"
+Write-Output "repaired: $($altered.Count) file(s) restored; service $((Get-Service -Name AiDevHelpers).Status)"
 exit 0
