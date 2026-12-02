@@ -26,10 +26,9 @@ if (-not $SourceFolder -or -not (Test-Path -LiteralPath (Join-Path $SourceFolder
 }
 
 $serviceName = 'AiDevHelpers'
-if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
-    Write-Error "refused: the service $serviceName already exists. Uninstall it first."
-    exit 3
-}
+# An existing service is an in-place upgrade: it is stopped, the files are replaced, and it is started again. Its registration,
+# restart policy and user grant stay as they are.
+$existing = [bool](Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 if (Test-Path -LiteralPath $target) {
@@ -67,16 +66,23 @@ function Write-ActionResult([bool]$Ok, [string]$Message) {
 }
 
 # A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
+if ($existing) {
+    Stop-Service -Name $serviceName -Force -ErrorAction Stop
+    (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+}
 Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
 
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
 $hostExe = Join-Path $target 'AiDevHelpers.Host.exe'
 
+if (-not $existing) {
 & sc.exe create $serviceName binPath= "`"$hostExe`"" start= auto obj= LocalSystem DisplayName= 'AiDevHelpers' | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe create failed with $LASTEXITCODE."; Write-Error "sc.exe create failed with $LASTEXITCODE."; exit 5 }
 
 # Restart on failure: after 5, 10 and 30 seconds; the failure count resets after a day.
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
+# failureflag makes a non-zero exit run those actions. The in-place update exits with code 1 to restart on the new files.
+& sc.exe failureflag $serviceName 1 | Out-Null
 # Let the installing user start, stop, reconfigure and query the service without UAC (unit 8.3). The grant is that user's SID only,
 # added to the service's DACL before the existing entries' SACL part. Uninstall removes the service, and the grant goes with it.
 $installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -88,8 +94,10 @@ $sacl = $sddl.IndexOf('S:(')
 $newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
 & sc.exe sdset $serviceName $newSddl | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
+}
 
 & sc.exe start $serviceName | Out-Null
-Write-ActionResult $true "installed $serviceName at $target"
-Write-Output "installed $serviceName at $target"
+$verb = if ($existing) { 'updated' } else { 'installed' }
+Write-ActionResult $true "$verb $serviceName at $target"
+Write-Output "$verb $serviceName at $target"
 exit 0

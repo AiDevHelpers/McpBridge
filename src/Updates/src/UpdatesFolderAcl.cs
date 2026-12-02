@@ -12,7 +12,13 @@ public static class UpdatesFolderAcl
     private const InheritanceFlags Inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
 
     /// <summary>Creates the folder if needed and replaces its ACL. Needs administrator rights.</summary>
-    public static void Apply(string folder)
+    public static void Apply(string folder) => Apply(folder, []);
+
+    /// <summary>
+    /// As <see cref="Apply(string)"/>, and grants Modify to each developer SID (dev mode only, set by enable-dev-updates.ps1).
+    /// The grant is re-applied on every service start, so it survives the lock that startup applies.
+    /// </summary>
+    public static void Apply(string folder, IReadOnlyCollection<string> devWriterSids)
     {
         Directory.CreateDirectory(folder);
         var security = new DirectorySecurity();
@@ -20,6 +26,11 @@ public static class UpdatesFolderAcl
         security.AddAccessRule(Allow(WellKnownSidType.LocalSystemSid, FileSystemRights.FullControl));
         security.AddAccessRule(Allow(WellKnownSidType.BuiltinAdministratorsSid, FileSystemRights.FullControl));
         security.AddAccessRule(Allow(WellKnownSidType.BuiltinUsersSid, FileSystemRights.ReadAndExecute));
+        foreach (string sid in devWriterSids)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.Modify, Inherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+
         new DirectoryInfo(folder).SetAccessControl(security);
     }
 

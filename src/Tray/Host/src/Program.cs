@@ -10,6 +10,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
+// Dev mode only: enable-dev-updates.ps1 writes this file (admin-owned, beside the Host). It is not part of the shipped installer.
+builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Updates.json"), optional: true, reloadOnChange: false);
+bool allowDevPackages = builder.Configuration.GetValue<bool>("Updates:AllowDevPackages");
+string[] devWriterSids = builder.Configuration["Updates:DevWriterSid"] is { Length: > 0 } devSid ? [devSid] : [];
 builder.Services.AddWindowsService(options => options.ServiceName = "AiDevHelpers");
 builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
@@ -44,8 +48,10 @@ builder.Services.AddHostedService(sp => new StartupUpdateService(
     sp.GetRequiredService<IStagedUpdateInstaller>(),
     HostVersion.Current,
     updatesRoot,
-    UpdatesFolderAcl.Apply,
-    sp.GetRequiredService<ILogger<StartupUpdateService>>()));
+    folder => UpdatesFolderAcl.Apply(folder, devWriterSids),
+    sp.GetRequiredService<ILogger<StartupUpdateService>>(),
+    allowDevPackages,
+    () => ServiceRecovery.EnsureFailureFlag("AiDevHelpers")));
 builder.Services.AddHostedService<McpSupervisor>();
 
 // The tray watchdog: keeps one tray running in each logged-on session. The tray exe sits beside the Host (Tray:Exe is unit 10).
@@ -70,7 +76,8 @@ builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<IStagedUpdateInstaller>(),
     HostVersion.Current,
     Environment.Exit,
-    sp.GetRequiredService<ILogger<StagedUpdateWatcher>>()));
+    sp.GetRequiredService<ILogger<StagedUpdateWatcher>>(),
+    allowDevPackages: allowDevPackages));
 await builder.Build().RunAsync();
 
 /// <summary>Starts a process in a logged-on user's session. A test replaces it with a fake.</summary>
