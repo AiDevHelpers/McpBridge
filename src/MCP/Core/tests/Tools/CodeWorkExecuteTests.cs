@@ -139,6 +139,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
     public async Task Start_with_confirm_marks_the_steps_created()
     {
         IdeCalls();
+        Router();
         await Tools().CodeWorkStart(_root, OnePlan, "build it", sessionId: "x-created", confirm: true);
 
         var raw = await Tools().CodeWorkExecute(_root, "x-created", "s1");
