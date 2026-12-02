@@ -54,7 +54,7 @@ public sealed class AlwaysAllowStoreTests : IDisposable
     }
 
     [Fact]
-    public void AddWaitsWhileAnotherProcessHoldsTheFile()
+    public async Task AddWaitsWhileAnotherProcessHoldsTheFile()
     {
         var store = new AlwaysAllowStore(FilePath);
         store.Add("container");
@@ -67,7 +67,7 @@ public sealed class AlwaysAllowStoreTests : IDisposable
 
         store.Add("wsl");
 
-        release.Wait();
+        await release;
         Assert.True(new AlwaysAllowStore(FilePath).Contains("wsl"));
     }
 
