@@ -74,18 +74,62 @@ public sealed class TokenVault(string path, IVaultProtector protector)
 }
 
 /// <summary>
+/// One token file per calling client. The client is its parent program plus the name it sends in initialize, so a program the person never
+/// approved cannot use another client's tokens: it gets an empty vault and has to sign in, with its own prompt in the tray.
+/// </summary>
+public sealed class ClientVaults(string folder, IVaultProtector protector, string parentExe)
+{
+    public TokenVault For(string? callerName)
+    {
+        var identity = parentExe.ToLowerInvariant() + "|" + (callerName ?? "").ToLowerInvariant();
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..32];
+        return new TokenVault(Path.Combine(folder, "tokens-" + key + ".json"), protector);
+    }
+}
+
+/// <summary>
 /// Signs the shim in to the AiDevHelpers server the way a client does: register, then PKCE with the approval in the tray. The redirect is a
 /// loopback listener on <see cref="CallbackPort"/>; the browser opens the server's authorize page. Refresh tokens are used before a new sign-in.
 /// Diagnostics go to stderr: stdout carries the MCP messages.
 /// </summary>
-public sealed class ShimAuthorizer(HttpClient http, Uri server, TokenVault vault, Func<Uri, bool>? openBrowser = null) : ITokenSource
+public sealed class ShimAuthorizer : ITokenSource
 {
     public const int CallbackPort = 48717;
     private static readonly TimeSpan SignInLimit = TimeSpan.FromMinutes(2);
 
+    private readonly HttpClient http;
+    private readonly Uri server;
+    private readonly ClientVaults? _vaults;
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private readonly Func<Uri, bool> _openBrowser = openBrowser ?? OpenInBrowser;
-    private StoredTokens? _tokens = vault.Load();
+    private readonly Func<Uri, bool> _openBrowser;
+    private TokenVault vault;
+    private StoredTokens? _tokens;
+
+    /// <summary>One shared vault, for a caller that is already known to be the approved client.</summary>
+    public ShimAuthorizer(HttpClient http, Uri server, TokenVault vault, Func<Uri, bool>? openBrowser = null)
+    {
+        this.http = http;
+        this.server = server;
+        this.vault = vault;
+        _openBrowser = openBrowser ?? OpenInBrowser;
+        _tokens = vault.Load();
+    }
+
+    /// <summary>A vault per calling client. Until <see cref="UseCaller"/> names it, no client's tokens are in use.</summary>
+    public ShimAuthorizer(HttpClient http, Uri server, ClientVaults vaults, Func<Uri, bool>? openBrowser = null)
+        : this(http, server, vaults.For(null), openBrowser) => _vaults = vaults;
+
+    /// <summary>Switches to the vault of the client that sent initialize. Its tokens, if any, replace the ones in use.</summary>
+    public void UseCaller(string? callerName)
+    {
+        if (_vaults is null)
+        {
+            return;
+        }
+
+        vault = _vaults.For(callerName);
+        _tokens = vault.Load();
+    }
 
     private Uri RedirectUri => new($"http://127.0.0.1:{CallbackPort}/callback");
 

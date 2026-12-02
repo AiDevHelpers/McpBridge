@@ -4,9 +4,10 @@ using AiDevHelpers.MCP.Shim;
 // The stdio MCP server a client starts. It relays each request to the single AiDevHelpers HTTP server, with this shim's approved token.
 var serverUrl = new Uri(Environment.GetEnvironmentVariable("AIDEVHELPERS_MCP_URL") ?? "http://127.0.0.1:5058");
 var localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath();
-var vault = new TokenVault(Path.Combine(localAppData, "AiDevHelpers", "shim", "tokens.json"), new DpapiVaultProtector());
+// One vault per calling client (its parent program plus its initialize name): another client never reuses these tokens.
+var vaults = new ClientVaults(Path.Combine(localAppData, "AiDevHelpers", "shim"), new DpapiVaultProtector(), ParentProcess.ExePath());
 using var http = new HttpClient();
-var authorizer = new ShimAuthorizer(http, serverUrl, vault);
+var authorizer = new ShimAuthorizer(http, serverUrl, vaults);
 var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer);
 
 var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };

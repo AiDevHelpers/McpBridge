@@ -12,6 +12,11 @@ public interface ITokenSource
 
     /// <summary>Runs the approval again. callerName is the calling client's name from its initialize request, or null before one.</summary>
     Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct);
+
+    /// <summary>Tells the source who the caller is, once its initialize request names it. A source with one shared vault ignores it.</summary>
+    void UseCaller(string? callerName)
+    {
+    }
 }
 
 /// <summary>
@@ -33,7 +38,13 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
     public async Task<IReadOnlyList<string>> ForwardAsync(string line, CancellationToken ct)
     {
         var id = RequestId(line);
-        CallerName ??= ReadCallerName(line);
+        var named = ReadCallerName(line);
+        if (named is not null && CallerName is null)
+        {
+            CallerName = named;
+            tokens.UseCaller(named);
+        }
+
         RememberHandshake(line);
         try
         {
