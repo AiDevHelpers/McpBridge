@@ -37,3 +37,18 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 [Registry]
 ; The watchdog is the only logon starter. Older builds wrote a Run entry; remove it for the installing user.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue uninsdeletevalue
+
+[Code]
+// Repair: Apps & Features runs the pinned repair script. Inno writes its uninstall entry as NoRepair, so clear it and set the command
+// after that entry exists.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Key: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}_is1';
+    RegWriteDWordValue(HKLM, Key, 'NoRepair', 0);
+    RegWriteStringValue(HKLM, Key, 'RepairPath', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{commonpf}') + '\AiDevHelpers\service-repair.ps1"');
+  end;
+end;

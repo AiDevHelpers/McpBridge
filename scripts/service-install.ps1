@@ -26,10 +26,8 @@ if (-not $SourceFolder -or -not (Test-Path -LiteralPath (Join-Path $SourceFolder
 }
 
 $serviceName = 'AiDevHelpers'
-if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
-    Write-Error "refused: the service $serviceName already exists. Uninstall it first."
-    exit 3
-}
+# An existing service is updated in place: it keeps its registration and its grant, and its files are replaced below.
+$existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 if (Test-Path -LiteralPath $target) {
@@ -66,12 +64,19 @@ function Write-ActionResult([bool]$Ok, [string]$Message) {
     catch { Write-Warning "could not write the result file: $_" }
 }
 
+# The service holds its files open while it runs. Stop it before an in-place update copies over them.
+if ($existing) {
+    Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+    $existing.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+}
+
 # A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
 Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
 
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
 $hostExe = Join-Path $target 'AiDevHelpers.Host.exe'
 
+if (-not $existing) {
 & sc.exe create $serviceName binPath= "`"$hostExe`"" start= auto obj= LocalSystem DisplayName= 'AiDevHelpers' | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe create failed with $LASTEXITCODE."; Write-Error "sc.exe create failed with $LASTEXITCODE."; exit 5 }
 
@@ -87,7 +92,8 @@ $sddl = $sddl.Trim()
 $sacl = $sddl.IndexOf('S:(')
 $newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
 & sc.exe sdset $serviceName $newSddl | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
+if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }}
+
 
 & sc.exe start $serviceName | Out-Null
 Write-ActionResult $true "installed $serviceName at $target"
