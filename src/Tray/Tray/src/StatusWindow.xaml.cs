@@ -50,6 +50,7 @@ public partial class StatusWindow : Window
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
         ExtensionCodeButton.IsEnabled = _services.CanInstallExtension;
+        RefreshSimpleModelServer();
     }
 
     private void ServiceStart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Start);

@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace AiDevHelpers.Tray;
 
@@ -11,18 +13,122 @@ public partial class StatusWindow
     private readonly SimpleModelServerDownloader _smsDownloader = new(new HttpClient());
     private bool _smsBusy;
 
+    private const string SmsServiceName = "SimpleModelServer";
+
+    private readonly WindowsServiceControl _smsControl = new(SmsServiceName);
+    private bool _smsStartModeLoading;
+
     private void InitializeSimpleModelServer()
     {
-        SmsSectionLabel.Text = Strings.Get("SmsSectionTitle");
+        var title = Strings.Get("SmsSectionTitle");
+        SmsServicePage.Title = title;
+        SmsInstallPage.Title = title;
+        SmsStartButton.Content = Strings.Get("ServiceStart");
+        SmsStopButton.Content = Strings.Get("ServiceStop");
+        SmsRestartButton.Content = Strings.Get("ServiceRestart");
+        _smsStartModeLoading = true;
+        SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceStartType.Automatic });
+        SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceStartType.Manual });
+        SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceStartType.Disabled });
+        _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
         RefreshSimpleModelServer();
     }
 
+    /// <summary>Re-reads the service state and enables only the actions that state allows.</summary>
     private void RefreshSimpleModelServer()
     {
-        var status = SimpleModelServerDownloader.ServiceStatus();
-        SmsStatusText.Text = Strings.Format("SmsStatus", status?.ToString() ?? Strings.Get("SmsNotInstalled"));
+        var state = ServiceStatus.Read(SmsServiceName);
+        var installed = state != ServiceState.NotInstalled;
+        SmsStateText.Text = installed ? state.ToString() : Strings.Get("SmsNotInstalled");
+        SmsStateDot.Fill = state switch
+        {
+            ServiceState.Running => Brushes.SeaGreen,
+            ServiceState.Transitioning => Brushes.Goldenrod,
+            ServiceState.Stopped => Brushes.Firebrick,
+            _ => Brushes.Gray,
+        };
+        SmsStartButton.IsEnabled = !_smsBusy && state == ServiceState.Stopped;
+        SmsStopButton.IsEnabled = !_smsBusy && state == ServiceState.Running;
+        SmsRestartButton.IsEnabled = !_smsBusy && state == ServiceState.Running;
+        SmsStartModeBox.IsEnabled = !_smsBusy && installed;
         SmsInstallButton.IsEnabled = !_smsBusy;
+        SyncSmsStartMode();
+    }
+
+    private void SyncSmsStartMode()
+    {
+        var type = ServiceStatus.StartType(SmsServiceName);
+        if (type is null)
+        {
+            return;
+        }
+
+        _smsStartModeLoading = true;
+        SmsStartModeBox.SelectedIndex = type switch
+        {
+            ServiceStartType.Automatic => 0,
+            ServiceStartType.Manual => 1,
+            _ => 2,
+        };
+        _smsStartModeLoading = false;
+    }
+
+    private void SmsStart_Click(object sender, RoutedEventArgs e) => _ = RunSmsServiceAsync(ServiceAction.Start);
+
+    private void SmsStop_Click(object sender, RoutedEventArgs e) => _ = RunSmsServiceAsync(ServiceAction.Stop);
+
+    private void SmsRestart_Click(object sender, RoutedEventArgs e) => _ = RunSmsServiceAsync(ServiceAction.Restart);
+
+    private void SmsStartMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_smsStartModeLoading || SmsStartModeBox.SelectedItem is not ComboBoxItem { Tag: ServiceStartType type })
+        {
+            return;
+        }
+
+        var action = type switch
+        {
+            ServiceStartType.Automatic => ServiceAction.StartupAutomatic,
+            ServiceStartType.Manual => ServiceAction.StartupManual,
+            _ => ServiceAction.StartupDisabled,
+        };
+        _ = RunSmsServiceAsync(action);
+    }
+
+    /// <summary>Runs a start, stop, restart or startup change on the SimpleModelServer service and reports the result.</summary>
+    private async Task RunSmsServiceAsync(ServiceAction action)
+    {
+        if (_smsBusy)
+        {
+            return;
+        }
+
+        _smsBusy = true;
+        RefreshSimpleModelServer();
+        try
+        {
+            Action work = action switch
+            {
+                ServiceAction.Start => () => _smsControl.Start(),
+                ServiceAction.Stop => () => _smsControl.Stop(),
+                ServiceAction.Restart => () => _smsControl.Restart(),
+                ServiceAction.StartupAutomatic => () => _smsControl.SetStartMode(ServiceStartType.Automatic),
+                ServiceAction.StartupManual => () => _smsControl.SetStartMode(ServiceStartType.Manual),
+                _ => () => _smsControl.SetStartMode(ServiceStartType.Disabled),
+            };
+            await Task.Run(work).ConfigureAwait(true);
+            SmsStatusText.Text = Strings.Format("ActionDone", ActionLabel.Of(action));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or TimeoutException)
+        {
+            SmsStatusText.Text = Strings.Format("ActionFailed", ActionLabel.Of(action), ex.Message);
+        }
+        finally
+        {
+            _smsBusy = false;
+            RefreshSimpleModelServer();
+        }
     }
 
     private async void SmsInstall_Click(object sender, RoutedEventArgs e) => await InstallSimpleModelServerAsync().ConfigureAwait(true);

@@ -69,6 +69,23 @@
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
+        <local:ServicePage x:Name="SmsServicePage" HeadingLevel="2">
+          <local:ServicePage.Details>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock FontWeight="Bold" Text="{Binding ServiceLabelText}"/>
+              <Ellipse x:Name="SmsStateDot" Width="12" Height="12" Margin="6,0,6,0"/>
+              <TextBlock x:Name="SmsStateText"/>
+            </StackPanel>
+          <WrapPanel>
+            <Button x:Name="SmsStartButton" Click="SmsStart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsStopButton" Click="SmsStop_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsRestartButton" Click="SmsRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <ComboBox x:Name="SmsStartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="SmsStartMode_SelectionChanged"/>
+          </WrapPanel>
+          </StackPanel>
+          </local:ServicePage.Details>
+        </local:ServicePage>
         </StackPanel>
         </Border>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
@@ -83,6 +100,7 @@
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
         <local:ServicePage Title="{Binding InstallTitle}" HeadingLevel="1">
           <local:ServicePage.Details>
+           <StackPanel>
             <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
               <local:ServicePage.Details>
                 <WrapPanel>
@@ -91,17 +109,19 @@
                 </WrapPanel>
               </local:ServicePage.Details>
             </local:ServicePage>
+            <local:ServicePage x:Name="SmsInstallPage" HeadingLevel="2">
+              <local:ServicePage.Details>
+                <StackPanel>
+                  <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                  <WrapPanel>
+                    <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+                  </WrapPanel>
+                </StackPanel>
+              </local:ServicePage.Details>
+            </local:ServicePage>
+           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
-        </Border>
-        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
-        <StackPanel>
-        <TextBlock x:Name="SmsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
-        <WrapPanel>
-          <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-        </WrapPanel>
-        </StackPanel>
         </Border>
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
       </StackPanel>
