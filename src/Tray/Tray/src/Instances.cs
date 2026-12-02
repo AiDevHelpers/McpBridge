@@ -38,7 +38,7 @@ public static class InstanceValidator
         var expectedPipe = instance.Ide switch
         {
             "VisualStudio" => $"AiDevHelpers.VS.{instance.Pid}",
-            "VsCode" => $"AiDevHelpers.VsCode.{instance.Pid}",
+            "VsCode" => $"AiDevHelpers.VSCode.{instance.Pid}",
             _ => null,
         };
         if (expectedPipe is null)
