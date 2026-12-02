@@ -124,7 +124,8 @@ app.MapGet("/healthz", () => Results.Json(new
 {
     ok = true,
     pid = Environment.ProcessId,
-    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
+    version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
+        ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),
     sessions = sessions.Count,
 }));
 // Discovery and sign-in. These are open by design (McpGate exempts them); the Host and Origin checks above still run first.
