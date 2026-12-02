@@ -20,6 +20,7 @@ public sealed class TrayApp : IDisposable
     private const string ServiceName = "AiDevHelpers";
 
     private readonly TaskbarIcon _icon;
+    private readonly ContextMenu _trayMenu;
     private readonly StatusViewModel _status;
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
@@ -77,10 +78,12 @@ public sealed class TrayApp : IDisposable
             }
         };
 
+        // The menu is opened by hand on right-click, from the owner window below. H.NotifyIcon's own popup closes as soon as it
+        // opens, because its owner window never has focus.
+        _trayMenu = BuildMenu();
         _icon = new TaskbarIcon
         {
             ToolTipText = "AiDevHelpers",
-            ContextMenu = BuildMenu(),
             Icon = _icons[TrayIconState.Disconnected],
         };
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
@@ -141,7 +144,14 @@ public sealed class TrayApp : IDisposable
             Top = -32000,
         };
         _menuOwner.Show();
-        _icon.TrayRightMouseUp += (_, _) => _menuOwner.Activate();
+        _icon.TrayRightMouseUp += (_, _) =>
+        {
+            _menuOwner.Activate();
+            _trayMenu.PlacementTarget = _menuOwner;
+            _trayMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            // Open after the mouse-up has been fully handled, so the shell does not take the focus back and close the menu.
+            Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => _trayMenu.IsOpen = true);
+        };
         _icon.ForceCreate();
     }
 

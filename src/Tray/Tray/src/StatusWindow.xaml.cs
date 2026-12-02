@@ -19,6 +19,7 @@ public partial class StatusWindow : Window
     /// <summary>The person changed the start setting in the window.</summary>
     public event Action<StartupMode>? StartupChanged;
 
+
     private bool _allowClose;
 
     /// <summary>What the window does at start and when minimized. Set by the tray from the saved settings and by the combo box.</summary>
