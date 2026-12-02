@@ -93,6 +93,8 @@ public sealed class ProgressPulseTests
         });
 
         Assert.True(result.Success);
+        Assert.True(sink.Notes.Count > 0,
+            $"no heartbeat: launched={result.Launched} exit={result.ExitCode} timedOut={result.TimedOut} silent={result.Silent} stdout={result.StdOut}");
         Assert.NotEmpty(sink.Notes);
         Assert.All(sink.Notes, note => Assert.Equal("silent", note.Phase));
     }
