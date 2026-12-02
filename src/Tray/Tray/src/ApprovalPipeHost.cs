@@ -12,8 +12,10 @@ namespace AiDevHelpers.Tray;
 /// </summary>
 public static class ApprovalPipeHost
 {
-    public static async Task RunAsync(string pipeName, Func<ApprovalRequest, Task<bool>> decide, CancellationToken ct)
+    public static async Task RunAsync(string pipeName, Func<ApprovalRequest, Task<bool>> decide, CancellationToken ct,
+        Func<ClientConnectRequest, Task<ClientConnectDecision>>? decideConnect = null)
     {
+        var connect = decideConnect ?? (_ => Task.FromResult(new ClientConnectDecision(false)));
         // The next instance is created before the current one serves, so a client never finds the name without a waiting instance.
         var pipe = Create(pipeName, firstInstance: true);
         NamedPipeServerStream? next = null;
@@ -24,7 +26,7 @@ public static class ApprovalPipeHost
                 next = Create(pipeName, firstInstance: false);
                 try
                 {
-                    await ApprovalPipeServer.ServeOnceAsync(pipe, decide, ct).ConfigureAwait(false);
+                    await ApprovalPipeServer.ServeOnceAsync(pipe, decide, connect, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {

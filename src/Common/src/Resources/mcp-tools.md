@@ -25,6 +25,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `ide_clear_tasks` | Remove every task this bridge added to the Task List. Tasks from other tools are not touched. Without confirm it only reports the count. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_close_document` | Close an open document. A document with unsaved changes is refused unless discardChanges is also true. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_close_solution` | Close the solution. Refused while documents have unsaved changes unless saveFirst is true. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true. |
+| `ide_quit_instance` | Quit a Visual Studio instance gracefully: saves any unsaved documents, then closes VS. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_code_cleanup` | Run Visual Studio's Code Cleanup on the active document of an IDE instance. |
 | `ide_detach_all` | Detach the debugger from every attached process. Without confirm it only lists what would be detached. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_disable_breakpoint` | Disable the breakpoint(s) at a file and line. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true. |
@@ -169,6 +170,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | --- | --- |
 | `model_server_capacity` | SimpleModelServer router capacity: CPU threads, GPU layers, whether a GPU is detected, and how many summary requests may run at once (at least 1). fromFallback is true when the router could not be read. refresh=true skips the 60 second cache. |
 | `model_server_status` | SimpleModelServer router status: whether it is reachable, the models it lists, which are loaded in VRAM, and whether it is healthy. An unreachable router is ok with running=false. |
+| `list_ollama_endpoints` | Ollama endpoints from the ollama.endpoints setting, each probed now for reachability and installed models, with the selection strategy (failover, roundrobin or explicit). A repo's list replaces the global list. Pass solutionPath or projectPath for that repo's settings. |
 
 ## Errors and CI
 
@@ -234,6 +236,8 @@ Standards come from `.aidevhelpers/project-standards.json` (base framework, allo
 | `project_audit` | Check projects against the standards: framework (exceptions are info), properties, analyzers, test SDK, differing package versions. Read only; `ok` is false on any error. |
 | `project_fix_plan` / `project_fix_confirm` | Plan, then apply, the edits that bring projects to the standards. Confirm re-audits and builds; any failure restores every file. |
 | `project_add_plan` / `project_add_confirm` | Plan, then add a project from a template to a `.slnx`, set up to the standards. A failed build removes it and restores the solution. |
+| `list_instructions` | List the editable instruction store: the name and one-line description of each skill. Call `get_instruction` with a name to read the full text. Off when `skills.instructionStore` is off (restart applies). |
+| `get_instruction` | Return the full `SKILL.md` text of one instruction, by name from `list_instructions`. An unknown name returns a message; it never reads outside the store. |
 | `project_add_test_plan` / `project_add_test_confirm` | Plan, then add `<Source>.Tests` beside a source project, referencing it, with the repo's test runner. `seedTest` adds one failing test. The Test SDK and runner versions come from existing projects in the repo; if none pins one, the plan stops and asks the user in chat for the version. |
 
 Tokens from the plan tools are single use and expire after 15 minutes. Plan tools write nothing.

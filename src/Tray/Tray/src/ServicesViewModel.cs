@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -18,6 +19,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly IProcessList? _processes;
     private readonly IScriptRunner? _scripts;
     private readonly string _scriptsFolder;
+    private readonly Func<ServiceStartType?>? _startType;
 
     public ServicesViewModel(
         Func<ServiceState> state,
@@ -26,8 +28,10 @@ public sealed class ServicesViewModel : ObservableObject
         string sourceFolder,
         IProcessList? processes = null,
         IScriptRunner? scripts = null,
-        string? scriptsFolder = null)
+        string? scriptsFolder = null,
+        Func<ServiceStartType?>? startType = null)
     {
+        _startType = startType;
         _state = state;
         _actions = actions;
         _runAtLogin = runAtLogin;
@@ -73,6 +77,24 @@ public sealed class ServicesViewModel : ObservableObject
 
     public ServiceState State => _state();
 
+    /// <summary>The service state's color, for the status ball beside the state.</summary>
+    public Brush StateBrush => State switch
+    {
+        ServiceState.Running => Brushes.SeaGreen,
+        ServiceState.Transitioning => Brushes.Goldenrod,
+        ServiceState.Stopped => Brushes.Firebrick,
+        _ => Brushes.Gray,
+    };
+
+    /// <summary>The "Service:" label beside the state, localized.</summary>
+    public string ServiceLabelText => Strings.Get("ServiceLabel") + " ";
+
+    /// <summary>
+    /// The service's start type as Windows Services shows it (Automatic, Manual, Disabled), null when the service is not installed.
+    /// The start-mode dropdown shows this.
+    /// </summary>
+    public ServiceStartType? StartType => _startType?.Invoke();
+
     public bool IsBusy
     {
         get => _busy;
@@ -89,6 +111,12 @@ public sealed class ServicesViewModel : ObservableObject
 
     /// <summary>Shows a result an earlier run left behind, such as an install that stopped the tray before it could report.</summary>
     public void ShowEarlierResult(string line) => StatusLine = line;
+
+    /// <summary>The MCP service's label on the Services page.</summary>
+    public string Title => Strings.Get("McpServiceSection");
+
+    /// <summary>The install section's heading on the Services page.</summary>
+    public string InstallTitle => Strings.Get("InstallServices");
 
     /// <summary>True when the action is allowed now: no other action is running and the state rules offer it.</summary>
     public bool CanRun(ServiceAction action) => !IsBusy && ServiceActionRules.Allowed(State).Contains(action);
@@ -117,6 +145,8 @@ public sealed class ServicesViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(State));
+            OnPropertyChanged(nameof(StateBrush));
+            OnPropertyChanged(nameof(StartType));
         }
     }
 
@@ -124,6 +154,8 @@ public sealed class ServicesViewModel : ObservableObject
     public void Refresh()
     {
         OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateBrush));
+        OnPropertyChanged(nameof(StartType));
         OnPropertyChanged(nameof(RunAtLoginEnabled));
     }
 

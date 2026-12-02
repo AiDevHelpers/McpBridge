@@ -139,10 +139,13 @@ public sealed class CodeWorkExecuteTests : IDisposable
     public async Task Start_with_confirm_marks_the_steps_created()
     {
         IdeCalls();
+        Router();
         await Tools().CodeWorkStart(_root, OnePlan, "build it", sessionId: "x-created", confirm: true);
 
-        using var doc = Parse(await Tools().CodeWorkExecute(_root, "x-created", "s1"));
+        var raw = await Tools().CodeWorkExecute(_root, "x-created", "s1");
+        using var doc = Parse(raw);
 
-        Assert.Equal("drafted", doc.RootElement.GetProperty("status").GetString());
+        Assert.True(doc.RootElement.TryGetProperty("status", out var status), $"no status in response: {raw}");
+        Assert.Equal("drafted", status.GetString());
     }
 }

@@ -16,6 +16,8 @@
   <data name="SettingsRootNotObject" xml:space="preserve"><value>{0}: root must be a JSON object; file ignored</value></data>
   <data name="SettingsUnknownKey" xml:space="preserve"><value>{0}: unknown key '{1}' ignored</value></data>
   <data name="SettingsNotBoolean" xml:space="preserve"><value>{0}: '{1}' must be true or false; ignored</value></data>
+  <data name="SettingsEndpointsNotArray" xml:space="preserve"><value>{0}: 'ollama.endpoints' must be an array; ignored</value></data>
+  <data name="SettingsEndpointInvalid" xml:space="preserve"><value>{0}: an ollama.endpoints entry needs a non-empty name and url; entry ignored</value></data>
   <data name="SettingsUnreadable" xml:space="preserve"><value>{0}: could not read settings ({1}); file ignored</value></data>
   <data name="SettingUnknown" xml:space="preserve"><value>Unknown setting '{0}'.</value></data>
 </root>

@@ -220,7 +220,7 @@ public sealed class McpSupervisor(
                         continue;
                     }
 
-                    log.LogWarning("{Exe} exited with code {Code}.", exe, process.ExitCode);
+                    log.LogWarning("{Exe} exited with code {Code}.", exe, ExitCodeOf(process));
                 }
                 catch (OperationCanceledException)
                 {
@@ -256,8 +256,13 @@ public sealed class McpSupervisor(
             await Task.WhenAny(exit, hold.WhenChangedFrom(false));
         }
 
+        // A cancelled wait completes too; it must not read as an exit (the process is still running).
+        ct.ThrowIfCancellationRequested();
         return false;
     }
+
+    /// <summary>The exit code once the process has exited; "unknown" when the wait ended without an exit (reading it would throw).</summary>
+    private static string ExitCodeOf(Process process) => process.HasExited ? process.ExitCode.ToString() : "unknown";
 
     // A backoff wait ends early when a hold starts, so the next pass waits on the hold instead of sleeping.
     private async Task PauseAsync(TimeSpan delay, CancellationToken ct)

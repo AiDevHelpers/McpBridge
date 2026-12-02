@@ -9,6 +9,13 @@ public partial class StatusWindow : Window
     /// <summary>The person asked to close the instance on this row. The tray decides, asks, and runs it.</summary>
     public event Action<InstanceRow>? CloseRequested;
 
+    /// <summary>The person asked to revoke this client. The tray confirms, revokes and refreshes the list.</summary>
+    public event Action<ClientRow>? RevokeClientRequested;
+
+    /// <summary>The person asked to revoke every listed client. The tray confirms, revokes each one and refreshes the list.</summary>
+    public event Action? RevokeAllClientsRequested;
+
+
     /// <summary>The person changed the start setting in the window.</summary>
     public event Action<StartupMode>? StartupChanged;
 
@@ -38,8 +45,7 @@ public partial class StatusWindow : Window
         StartButton.IsEnabled = _services.CanRun(ServiceAction.Start);
         StopButton.IsEnabled = _services.CanRun(ServiceAction.Stop);
         RestartButton.IsEnabled = _services.CanRun(ServiceAction.Restart);
-        AutoButton.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic);
-        ManualButton.IsEnabled = _services.CanRun(ServiceAction.StartupManual);
+        StartModeBox.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic) || _services.CanRun(ServiceAction.StartupManual) || _services.CanRun(ServiceAction.StartupDisabled);
         InstallButton.IsEnabled = _services.CanRun(ServiceAction.Install);
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
@@ -52,9 +58,40 @@ public partial class StatusWindow : Window
 
     private void ServiceRestart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Restart);
 
-    private void ServiceAuto_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupAutomatic);
+    /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
+    private bool _startModeLoading;
 
-    private void ServiceManual_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.StartupManual);
+    /// <summary>Shows the service's actual start setting in the dropdown. Changing the selection is not triggered by this.</summary>
+    private void SyncStartMode()
+    {
+        var type = _services.StartType;
+        if (type is null)
+        {
+            return;
+        }
+
+        _startModeLoading = true;
+        StartModeBox.SelectedIndex = type switch
+        {
+            ServiceStartType.Automatic => 0,
+            ServiceStartType.Manual => 1,
+            _ => 2,
+        };
+        _startModeLoading = false;
+    }
+
+    private void StartMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_startModeLoading)
+        {
+            return;
+        }
+
+        if (StartModeBox.SelectedItem is ComboBoxItem { Tag: ServiceAction action })
+        {
+            _ = _services.RunAsync(action);
+        }
+    }
 
     private void ServiceInstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Install);
 
@@ -64,8 +101,6 @@ public partial class StatusWindow : Window
 
     private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
 
-    private void RunAtLogin_Click(object sender, RoutedEventArgs e) => _services.SetRunAtLogin(RunAtLoginBox.IsChecked == true);
-
     private void CloseRow_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is InstanceRow row)
@@ -74,9 +109,20 @@ public partial class StatusWindow : Window
         }
     }
 
+
+    private void ClientsRevokeAll_Click(object sender, RoutedEventArgs e) => RevokeAllClientsRequested?.Invoke();
+
+    private void ClientRevoke_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is ClientRow row)
+        {
+            RevokeClientRequested?.Invoke(row);
+        }
+    }
+
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients)
     {
         InitializeComponent();
         DataContext = status;
@@ -90,15 +136,22 @@ public partial class StatusWindow : Window
         StartButton.Content = Strings.Get("ServiceStart");
         StopButton.Content = Strings.Get("ServiceStop");
         RestartButton.Content = Strings.Get("ServiceRestart");
-        AutoButton.Content = Strings.Get("ServiceStartAutomatic");
-        ManualButton.Content = Strings.Get("ServiceStartManual");
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartAutomatic"), Tag = ServiceAction.StartupAutomatic });
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartManual"), Tag = ServiceAction.StartupManual });
+        StartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceAction.StartupDisabled });
+        SyncStartMode();
+        ExtensionsSectionLabel.Text = Strings.Get("ExtensionsSection");
+        RepairServicesTitle.Text = Strings.Get("RepairSection");
+        TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
         InstallButton.Content = Strings.Get("ServiceInstall");
         UninstallButton.Content = Strings.Get("ServiceUninstall");
         ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
         ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
-        RunAtLoginBox.Content = Strings.Get("RunAtLoginLabel");
-        RunAtLoginBox.IsChecked = services.RunAtLoginEnabled;
-        services.PropertyChanged += (_, _) => RefreshServiceButtons();
+        services.PropertyChanged += (_, _) =>
+        {
+            RefreshServiceButtons();
+            SyncStartMode();
+        };
         RefreshServiceButtons();
         IdeColumn.Header = Strings.Get("ColIde");
         RepoColumn.Header = Strings.Get("ColRepo");
@@ -135,6 +188,17 @@ public partial class StatusWindow : Window
             }
         };
 
+        ClientsGrid.ItemsSource = clients.Rows;
+        ClientsMessage.SetBinding(System.Windows.Controls.TextBlock.TextProperty,
+            new System.Windows.Data.Binding(nameof(ClientsViewModel.Message)) { Source = clients });
+        ClientsTab.Header = Strings.Get("ClientsTab");
+        ClientsRevokeAllButton.Content = Strings.Get("ClientsRevokeAll");
+        ClientsNameColumn.Header = Strings.Get("ClientsColName");
+        ClientsRegisteredColumn.Header = Strings.Get("ClientsColRegistered");
+        ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
+        ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
+
+        InitializeModelsTab();
         InitializeSettingsTab();
 
         // In tray mode, minimizing hides the window to the tray instead of the taskbar.

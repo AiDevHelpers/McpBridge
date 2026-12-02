@@ -22,7 +22,7 @@ Partly migrated:
 
 Planned for AiDevHelpers, not started:
 
-- **Settings store** (unit 1): no AiDevHelpers settings store, merge, watcher or writer exists yet. `ConfigHelper` is only a path resolver and redacted reader.
+- **Settings store** (unit 1): done. Store, resolver, writer and tray tab are in `src/Helpers/ConfigHelper/src/Settings/`; contract in `docs/Host-MCP/settings-store-contract.md`.
 - **Intercepts** (unit 3): `ContextInterceptMiddleware`, `SimpleModelServerInterceptorService`, `DebuggerContextInterceptor`. They must run after the tools they act on move.
 - **Clean-up** (unit 4): delete the TokenSaver intercepts, config keys, tests, and the VS extension and `mcpServerProcess.ts` settings.
 

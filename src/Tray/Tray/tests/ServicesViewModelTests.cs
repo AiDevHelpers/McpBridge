@@ -14,7 +14,7 @@ public sealed class ServicesViewModelTests
 
         public void Restart() { }
 
-        public void SetStartMode(bool automatic) { }
+        public void SetStartMode(ServiceStartType type) { }
     }
 
     private sealed class BlockingRunner(TaskCompletionSource<ElevatedResult> gate) : IElevatedRunner
@@ -31,6 +31,25 @@ public sealed class ServicesViewModelTests
         public void Set(string value) => Value = value;
 
         public void Delete() => Value = null;
+    }
+
+    [Fact]
+    public void StartTypeFollowsTheServiceSetting()
+    {
+        var type = ServiceStartType.Automatic;
+        var vm = new ServicesViewModel(
+            () => ServiceState.Running,
+            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1"),
+            new RunAtLogin(new FakeRunKey(), TrayPath),
+            @"C:\pkg",
+            startType: () => type);
+
+        Assert.Equal(ServiceStartType.Automatic, vm.StartType);
+
+        type = ServiceStartType.Disabled;
+        vm.Refresh();
+
+        Assert.Equal(ServiceStartType.Disabled, vm.StartType);
     }
 
     private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner, FakeRunKey key) =>

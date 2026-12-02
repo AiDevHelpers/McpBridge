@@ -5,6 +5,12 @@ namespace AiDevHelpers.Helpers.ConfigHelper.Settings;
 /// <summary>Values read from one settings file, plus problems found in it.</summary>
 public sealed record SettingsLayer(IReadOnlyDictionary<string, bool> Values, IReadOnlyList<string> Problems);
 
+/// <summary>One Ollama endpoint from the ollama.endpoints list.</summary>
+public sealed record OllamaEndpointSetting(string Name, string Url, bool Primary, IReadOnlyList<string> Models);
+
+/// <summary>The endpoint list from one file (null when the file has no such key) and the problems found in it.</summary>
+public sealed record EndpointsLayer(IReadOnlyList<OllamaEndpointSetting>? Endpoints, IReadOnlyList<string> Problems);
+
 /// <summary>Parses one settings file. Bad content is reported as a problem and ignored; it never throws.</summary>
 public static class SettingsFile
 {
@@ -30,7 +36,11 @@ public static class SettingsFile
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (!SettingKeys.Defaults.ContainsKey(property.Name))
+                if (SettingKeys.ValueKeys.Contains(property.Name))
+                {
+                    // Read by LoadEndpoints or LoadText.
+                }
+                else if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {
                     problems.Add(Strings.Format("SettingsUnknownKey", path, property.Name));
                 }
@@ -51,6 +61,99 @@ public static class SettingsFile
         }
 
         return new SettingsLayer(values, problems);
+    }
+
+    /// <summary>Reads the ollama.endpoints list from one file. Null Endpoints means the key is absent in that file.</summary>
+    public static EndpointsLayer LoadEndpoints(string path)
+    {
+        var problems = new List<string>();
+        if (!File.Exists(path))
+        {
+            return new EndpointsLayer(null, problems);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty(SettingKeys.OllamaEndpoints, out var list))
+            {
+                return new EndpointsLayer(null, problems);
+            }
+
+            if (list.ValueKind != JsonValueKind.Array)
+            {
+                problems.Add(Strings.Format("SettingsEndpointsNotArray", path));
+                return new EndpointsLayer(null, problems);
+            }
+
+            var endpoints = new List<OllamaEndpointSetting>();
+            foreach (var item in list.EnumerateArray())
+            {
+                if (TryParseEndpoint(item, out var endpoint))
+                {
+                    endpoints.Add(endpoint);
+                }
+                else
+                {
+                    problems.Add(Strings.Format("SettingsEndpointInvalid", path));
+                }
+            }
+
+            return new EndpointsLayer(endpoints, problems);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add(Strings.Format("SettingsUnreadable", path, ex.GetType().Name));
+            return new EndpointsLayer(null, problems);
+        }
+    }
+
+    /// <summary>Reads the ollama.strategy text from one file. Null when the key is absent or not a string.</summary>
+    public static string? LoadStrategy(string path) => LoadText(path, SettingKeys.OllamaStrategy);
+
+    /// <summary>Reads one text value from a file. Null when the file or key is absent, or the value is not a string.</summary>
+    public static string? LoadText(string path, string key)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(key, out var value)
+                && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static bool TryParseEndpoint(JsonElement item, out OllamaEndpointSetting endpoint)
+    {
+        endpoint = null!;
+        if (item.ValueKind != JsonValueKind.Object
+            || !item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(name.GetString())
+            || !item.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(url.GetString()))
+        {
+            return false;
+        }
+
+        var primary = item.TryGetProperty("primary", out var p) && p.ValueKind == JsonValueKind.True;
+        var models = new List<string>();
+        if (item.TryGetProperty("models", out var m) && m.ValueKind == JsonValueKind.Array)
+        {
+            models.AddRange(m.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!));
+        }
+
+        endpoint = new OllamaEndpointSetting(name.GetString()!, url.GetString()!, primary, models);
+        return true;
     }
 }
 
