@@ -61,4 +61,27 @@ public sealed class InstanceVersionsTests : IDisposable
 
         Assert.Null(InstanceVersions.ForIde(_folder, "VsCode"));
     }
+
+    [Fact]
+    public void ForIde_SplitsVsCodeStableFromInsiders()
+    {
+        LogManifest("1.json", "0.2.0", "2026-12-02T10:00:00Z", @"C:\Users\me\AppData\Roaming\Code\logs\x\exthost");
+        LogManifest("2.json", "0.3.0", "2026-12-02T11:00:00Z", @"C:\Users\me\AppData\Roaming\Code - Insiders\logs\x\exthost");
+
+        Assert.Equal("0.2.0", InstanceVersions.ForIde(_folder, "VsCode", root => root.Contains(@"\Code\", StringComparison.Ordinal)));
+        Assert.Equal("0.3.0", InstanceVersions.ForIde(_folder, "VsCode", root => root.Contains("Code - Insiders", StringComparison.Ordinal)));
+    }
+
+    private void LogManifest(string name, string version, string updated, string logRoot) =>
+        File.WriteAllText(Path.Combine(_folder, name), $$"""
+            {
+              "pid": 1,
+              "pipeName": "x",
+              "solutionPath": null,
+              "updatedUtc": "{{updated}}",
+              "ide": "VsCode",
+              "extensionVersion": "{{version}}",
+              "logRoots": [{{System.Text.Json.JsonSerializer.Serialize(logRoot)}}]
+            }
+            """);
 }

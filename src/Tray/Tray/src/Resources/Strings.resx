@@ -129,6 +129,7 @@
   <data name="VersionSimpleModelServer"><value>Simple Model Server: {0}</value></data>
   <data name="VersionVisualStudio"><value>Visual Studio extension: {0}</value></data>
   <data name="VersionVsCode"><value>VS Code extension: {0}</value></data>
+  <data name="VersionVsCodeInsiders"><value>VS Code Insiders extension: {0}</value></data>
   <data name="VersionNotRunning"><value>not running</value></data>
   <data name="VersionNotReported"><value>not reported yet</value></data>
   <data name="UpdatesTodo"><value>To do: update checks are not built yet. This page will compare each version with the latest release and offer the update.</value></data>

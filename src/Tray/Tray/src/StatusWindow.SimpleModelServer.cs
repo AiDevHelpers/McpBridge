@@ -49,15 +49,25 @@ public partial class StatusWindow
     {
         var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
         var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
-        string Record(string component) =>
-            InstanceVersions.ForIde(InstanceVersions.DefaultFolder, component == "VisualStudio" ? "VisualStudio" : "VsCode")
-            ?? records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
-            ?? Strings.Get("VersionNotReported");
+        string Record(string component)
+        {
+            var fromManifest = component switch
+            {
+                "VisualStudio" => InstanceVersions.ForIde(InstanceVersions.DefaultFolder, "VisualStudio"),
+                "VsCode" => InstanceVersions.ForIde(InstanceVersions.DefaultFolder, "VsCode", root => root.Contains(@"\Code\", StringComparison.OrdinalIgnoreCase)),
+                "VsCodeInsiders" => InstanceVersions.ForIde(InstanceVersions.DefaultFolder, "VsCode", root => root.Contains("Code - Insiders", StringComparison.OrdinalIgnoreCase)),
+                _ => null,
+            };
+            return fromManifest
+                ?? records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
+                ?? Strings.Get("VersionNotReported");
+        }
 
         SmsVersionText.Text = smsVersion ?? Strings.Get("VersionNotRunning");
         var extensions = string.Join(Environment.NewLine,
             Strings.Format("VersionVisualStudio", Record("VisualStudio")),
-            Strings.Format("VersionVsCode", Record("VsCode")));
+            Strings.Format("VersionVsCode", Record("VsCode")),
+            Strings.Format("VersionVsCodeInsiders", Record("VsCodeInsiders")));
         ServicesVersionsText.Text = extensions;
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
             Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),

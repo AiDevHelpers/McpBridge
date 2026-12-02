@@ -13,7 +13,11 @@ public static class InstanceVersions
     public static string DefaultFolder =>
         Path.Combine(System.Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "vs-instances");
 
-    public static string? ForIde(string folder, string ide)
+    /// <summary>
+    /// logRootMatch narrows the manifests to one channel: a VS Code log root names its install ("Code" or "Code - Insiders").
+    /// Null takes every manifest of the IDE.
+    /// </summary>
+    public static string? ForIde(string folder, string ide, Func<string, bool>? logRootMatch = null)
     {
         if (!Directory.Exists(folder))
         {
@@ -29,6 +33,11 @@ public static class InstanceVersions
                 using var doc = JsonDocument.Parse(File.ReadAllText(file));
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("ide", out var element) || element.GetString() != ide)
+                {
+                    continue;
+                }
+
+                if (logRootMatch is not null && !LogRootsMatch(root, logRootMatch))
                 {
                     continue;
                 }
@@ -52,5 +61,23 @@ public static class InstanceVersions
         }
 
         return best;
+    }
+
+    private static bool LogRootsMatch(JsonElement root, Func<string, bool> match)
+    {
+        if (!root.TryGetProperty("logRoots", out var roots) || roots.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        foreach (var item in roots.EnumerateArray())
+        {
+            if (item.GetString() is { } text && match(text))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
