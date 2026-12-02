@@ -124,6 +124,26 @@
         <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="ModelsTab">
+      <StackPanel Margin="8">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock x:Name="ModelsBackendLabel" Width="160" VerticalAlignment="Center"/>
+          <ComboBox x:Name="ModelsBackendBox" Width="220"/>
+        </StackPanel>
+        <TextBlock x:Name="ModelsScopeNote" Margin="0,0,0,12" TextWrapping="Wrap" FontStyle="Italic"/>
+        <StackPanel x:Name="SimpleModelServerPanel">
+          <TextBlock x:Name="ModelsSimpleDescription" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel x:Name="OllamaPanel">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock x:Name="ModelsStrategyLabel" Width="160" VerticalAlignment="Center"/>
+            <ComboBox x:Name="ModelsStrategyBox" Width="220"/>
+          </StackPanel>
+          <TextBlock x:Name="ModelsEndpointsLabel" FontWeight="Bold"/>
+          <ListBox x:Name="ModelsEndpointsList" MinHeight="120" Margin="0,4,0,0"/>
+        </StackPanel>
+      </StackPanel>
+    </TabItem>
     <TabItem x:Name="SettingsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal">

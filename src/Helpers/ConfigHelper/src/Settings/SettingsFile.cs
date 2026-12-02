@@ -36,9 +36,9 @@ public static class SettingsFile
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (property.Name is SettingKeys.OllamaEndpoints or SettingKeys.OllamaStrategy)
+                if (SettingKeys.ValueKeys.Contains(property.Name))
                 {
-                    // Read by LoadEndpoints or LoadStrategy.
+                    // Read by LoadEndpoints or LoadText.
                 }
                 else if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {
@@ -110,7 +110,10 @@ public static class SettingsFile
     }
 
     /// <summary>Reads the ollama.strategy text from one file. Null when the key is absent or not a string.</summary>
-    public static string? LoadStrategy(string path)
+    public static string? LoadStrategy(string path) => LoadText(path, SettingKeys.OllamaStrategy);
+
+    /// <summary>Reads one text value from a file. Null when the file or key is absent, or the value is not a string.</summary>
+    public static string? LoadText(string path, string key)
     {
         if (!File.Exists(path))
         {
@@ -121,7 +124,7 @@ public static class SettingsFile
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             return doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty(SettingKeys.OllamaStrategy, out var value)
+                && doc.RootElement.TryGetProperty(key, out var value)
                 && value.ValueKind == JsonValueKind.String
                     ? value.GetString()
                     : null;

@@ -198,6 +198,7 @@ public partial class StatusWindow : Window
         ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
         ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
 
+        InitializeModelsTab();
         InitializeSettingsTab();
 
         // In tray mode, minimizing hides the window to the tray instead of the taskbar.
