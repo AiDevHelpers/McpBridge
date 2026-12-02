@@ -1,5 +1,7 @@
 # McpBridge
 
+We dogfood the aidevtools MCP tools on every task here: use `mcp__aidevhelpers__*` for builds, tests, git writes (`git_plan`, then `git_confirm`), and IDE work before any raw shell command. Code edits go through TokenSaver `edit_file`. See "Dogfood the aidevtools MCP tools" below.
+
 ## Branches
 
 All new work branches from `wip`, and its PRs and merges go into `wip`. Do not branch from or merge into `main` or `dev` unless the user approves that step.
