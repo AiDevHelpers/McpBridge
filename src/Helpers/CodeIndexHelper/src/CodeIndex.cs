@@ -15,13 +15,19 @@ public sealed class CodeIndex : IDisposable
         CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, path TEXT NOT NULL COLLATE NOCASE);
         CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT, size INTEGER, indexed_utc TEXT);
         CREATE TABLE IF NOT EXISTS solution_files (solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, PRIMARY KEY (solution_id, file_id));
-        CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, key TEXT NOT NULL, key_exact INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, signature TEXT NOT NULL, line INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, key TEXT NOT NULL, key_exact INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, signature TEXT NOT NULL, summary TEXT, line INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file_id);
         CREATE INDEX IF NOT EXISTS symbols_key ON symbols(key);
-        CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(name_words, path_words, signature);
+        CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, line INTEGER NOT NULL, rule_id TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS findings_file ON findings(file_id);
+        CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(name_words, path_words, signature, summary, text);
         """;
 
+    /// <summary>Bump when the schema changes. The index can be rebuilt from source, so an older database is dropped and recreated.</summary>
+    private const int SchemaVersion = 2;
+
     private readonly SqliteConnection _connection;
+    private readonly SecretScanner _scanner = new();
 
     private CodeIndex(SqliteConnection connection) => _connection = connection;
 
@@ -34,7 +40,13 @@ public sealed class CodeIndex : IDisposable
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
         connection.Open();
         Execute(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
-        Execute(connection, Schema);
+        if (Scalar(connection, "PRAGMA user_version") != SchemaVersion)
+        {
+            Execute(connection, "DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;");
+            Execute(connection, Schema);
+            Execute(connection, $"PRAGMA user_version={SchemaVersion}");
+        }
+
         return new CodeIndex(connection);
     }
 
@@ -90,13 +102,13 @@ public sealed class CodeIndex : IDisposable
 
         using var command = _connection.CreateCommand();
         command.CommandText = """
-            SELECT s.key, s.key_exact, s.name, s.kind, s.signature, f.path, s.line, -bm25(symbols_fts, 10.0, 2.0, 1.0) AS score
+            SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, f.path, s.line, -bm25(symbols_fts, 10.0, 2.0, 1.0, 3.0, 1.5) AS score
             FROM symbols_fts
             JOIN symbols s ON s.id = symbols_fts.rowid
             JOIN files f ON f.id = s.file_id
             WHERE symbols_fts MATCH $match
               AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution)
-            ORDER BY bm25(symbols_fts, 10.0, 2.0, 1.0), s.name, s.key
+            ORDER BY bm25(symbols_fts, 10.0, 2.0, 1.0, 3.0, 1.5), s.name, s.key
             LIMIT $limit
             """;
         command.Parameters.AddWithValue("$match", string.Join(" OR ", words.Select(w => $"\"{w}\"*")));
@@ -106,9 +118,28 @@ public sealed class CodeIndex : IDisposable
         var hits = new List<SymbolHit>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
-            hits.Add(new SymbolHit(reader.GetString(0), reader.GetInt64(1) != 0, reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5), (int)reader.GetInt64(6), reader.GetDouble(7)));
+            hits.Add(new SymbolHit(reader.GetString(0), reader.GetInt64(1) != 0, reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetString(6), (int)reader.GetInt64(7), reader.GetDouble(8)));
 
-        return new QueryResult(hits, completeness);
+        // Egress: scan again whatever the index held, so nothing secret-like leaves in a response.
+        return _scanner.Redact(new QueryResult(hits, completeness));
+    }
+
+    /// <summary>Secret-like values kept out of the index for this solution: file, line and rule, never the value.</summary>
+    public IReadOnlyList<IndexFinding> GetFindings(string solutionPath)
+    {
+        var solutionId = FindSolution(Path.GetFullPath(solutionPath));
+        if (solutionId is null)
+            return [];
+
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT f.path, x.line, x.rule_id FROM findings x JOIN files f ON f.id = x.file_id WHERE x.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY f.path, x.line";
+        command.Parameters.AddWithValue("$s", solutionId.Value);
+        var findings = new List<IndexFinding>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            findings.Add(new IndexFinding(reader.GetString(0), (int)reader.GetInt64(1), reader.GetString(2)));
+
+        return findings;
     }
 
     public void Dispose() => _connection.Dispose();
@@ -116,7 +147,7 @@ public sealed class CodeIndex : IDisposable
     private long RegisterSolution(string solutionPath)
     {
         var projects = SolutionReader.ReadProjects(solutionPath);
-        var sources = projects.Select(p => (Project: p, Files: SolutionReader.ReadSourceFiles(p))).ToList();
+        var sources = projects.Select(p => (Project: p, Files: ReadIndexableFiles(p))).ToList();
 
         using var transaction = _connection.BeginTransaction();
         Execute(_connection, "INSERT OR IGNORE INTO solutions(path) VALUES ($p)", ("$p", solutionPath));
@@ -141,6 +172,14 @@ public sealed class CodeIndex : IDisposable
         return solutionId;
     }
 
+    /// <summary>A project's source files minus the never-read list and anything git ignores.</summary>
+    private static List<string> ReadIndexableFiles(string projectPath)
+    {
+        var files = SolutionReader.ReadSourceFiles(projectPath).Where(f => !IndexFilter.IsExcluded(f)).ToList();
+        var ignored = IndexFilter.GitIgnored(files, Path.GetDirectoryName(projectPath)!);
+        return files.Where(f => !ignored.Contains(Path.GetFullPath(f))).ToList();
+    }
+
     private List<(long Id, string Path, string? Hash, bool Indexed)> FilesOf(long solutionId)
     {
         using var command = _connection.CreateCommand();
@@ -156,22 +195,32 @@ public sealed class CodeIndex : IDisposable
 
     private void StoreFile(long fileId, string path, string hash, int size, string source)
     {
-        var symbols = SyntaxSymbolExtractor.Extract(source);
+        // Literals, doc comments and config values enter the index only through the scanner inside the extractors.
+        var extracted = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+            ? ConfigExtractor.Extract(source, _scanner)
+            : SyntaxSymbolExtractor.Extract(source, _scanner);
         var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
 
         using var transaction = _connection.BeginTransaction();
         Execute(_connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)", ("$f", fileId));
         Execute(_connection, "DELETE FROM symbols WHERE file_id = $f", ("$f", fileId));
-        foreach (var symbol in symbols)
+        Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
+        foreach (var finding in extracted.Findings)
+            Execute(_connection, "INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)", ("$f", fileId), ("$l", finding.Line), ("$r", finding.RuleId));
+
+        foreach (var symbol in extracted.Symbols)
         {
+            // Literal and config keys are made unique per file here.
+            var key = symbol.Kind is "literal" or "config" ? $"{symbol.Key[0]}:{fileId}:{symbol.Key[2..]}" : symbol.Key;
             Execute(
                 _connection,
-                "INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, line) VALUES ($f, $k, $e, $n, $kind, $sig, $line)",
-                ("$f", fileId), ("$k", symbol.Key), ("$e", symbol.KeyExact ? 1 : 0), ("$n", symbol.Name), ("$kind", symbol.Kind), ("$sig", symbol.Signature), ("$line", symbol.Line));
+                "INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, summary, line) VALUES ($f, $k, $e, $n, $kind, $sig, $sum, $line)",
+                ("$f", fileId), ("$k", key), ("$e", symbol.KeyExact ? 1 : 0), ("$n", symbol.Name), ("$kind", symbol.Kind), ("$sig", symbol.Signature), ("$sum", (object?)symbol.Summary ?? DBNull.Value), ("$line", symbol.Line));
+            var nameWords = symbol.Kind == "literal" ? string.Empty : NameTokenizer.Join(symbol.Name);
             Execute(
                 _connection,
-                "INSERT INTO symbols_fts(rowid, name_words, path_words, signature) VALUES (last_insert_rowid(), $nw, $pw, $sig)",
-                ("$nw", NameTokenizer.Join(symbol.Name)), ("$pw", pathWords), ("$sig", NameTokenizer.Join(symbol.Signature)));
+                "INSERT INTO symbols_fts(rowid, name_words, path_words, signature, summary, text) VALUES (last_insert_rowid(), $nw, $pw, $sig, $sum, $text)",
+                ("$nw", nameWords), ("$pw", pathWords), ("$sig", NameTokenizer.Join(symbol.Signature)), ("$sum", symbol.Kind is "literal" or "config" ? string.Empty : symbol.Text ?? string.Empty), ("$text", symbol.Kind is "literal" or "config" ? symbol.Text ?? string.Empty : string.Empty));
         }
 
         Execute(_connection, "UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f", ("$h", hash), ("$z", size), ("$t", DateTime.UtcNow.ToString("O")), ("$f", fileId));

@@ -17,11 +17,18 @@ public enum IndexLayer
 public sealed record Completeness(IndexLayer Layer, int FilesIndexed, int FilesTotal, int PendingEdges);
 
 /// <summary>One ranked symbol. <see cref="KeyExact"/> is false when the key was built from syntax and may differ from the semantic documentation comment ID.</summary>
-public sealed record SymbolHit(string Key, bool KeyExact, string Name, string Kind, string Signature, string FilePath, int Line, double Score);
+public sealed record SymbolHit(string Key, bool KeyExact, string Name, string Kind, string Signature, string? Summary, string FilePath, int Line, double Score);
 
 public sealed record QueryResult(IReadOnlyList<SymbolHit> Hits, Completeness Completeness);
 
 public sealed record IndexRunResult(int FilesParsed, int FilesSkipped);
 
-/// <summary>A symbol found by syntax alone, before it is stored.</summary>
-internal sealed record ExtractedSymbol(string Key, bool KeyExact, string Name, string Kind, string Signature, int Line);
+/// <summary>A secret-like value that was kept out of the index: where it is and which rule fired, never the value.</summary>
+public sealed record IndexFinding(string FilePath, int Line, string RuleId);
+
+/// <summary>A symbol found by syntax alone, before it is stored. <paramref name="Text"/> holds the searchable words of a literal or config value.</summary>
+internal sealed record ExtractedSymbol(string Key, bool KeyExact, string Name, string Kind, string Signature, int Line, string? Summary = null, string? Text = null);
+
+internal sealed record ExtractedFinding(int Line, string RuleId);
+
+internal sealed record ExtractionResult(IReadOnlyList<ExtractedSymbol> Symbols, IReadOnlyList<ExtractedFinding> Findings);

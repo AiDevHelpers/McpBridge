@@ -85,7 +85,7 @@ public sealed class CodeIndexTests
     }
 
     [Fact]
-    public void LiteralsAndDocCommentsAreNotIndexedYet()
+    public void SecretLookingLiteralsAreNotIndexedButOrdinaryDocCommentsAre()
     {
         var (fixture, sln) = Build();
         using var _ = fixture;
@@ -93,7 +93,7 @@ public sealed class CodeIndexTests
         index.IndexSolution(sln);
 
         Assert.Empty(index.Query(sln, "hunter2", 10).Hits);
-        Assert.Empty(index.Query(sln, "zanzibar", 10).Hits);
+        Assert.Equal("RingAuthenticator", index.Query(sln, "zanzibar", 10).Hits.Single().Name);
     }
 
     [Fact]

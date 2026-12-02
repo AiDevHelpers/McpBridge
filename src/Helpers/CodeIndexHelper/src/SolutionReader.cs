@@ -27,7 +27,7 @@ internal static partial class SolutionReader
             .ToList();
     }
 
-    /// <summary>Every .cs file under the project folder, minus bin, obj and similar. Explicit Compile items are not read (L0 and L1 do not use MSBuild).</summary>
+    /// <summary>Every .cs file and appsettings.json under the project folder, minus bin, obj and similar. Explicit Compile items are not read (L0 and L1 do not use MSBuild).</summary>
     public static IReadOnlyList<string> ReadSourceFiles(string projectPath)
     {
         var root = Path.GetDirectoryName(projectPath)!;
@@ -37,8 +37,12 @@ internal static partial class SolutionReader
         while (pending.Count > 0)
         {
             var folder = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(folder, "*.cs"))
-                result.Add(file);
+            foreach (var file in Directory.EnumerateFiles(folder))
+            {
+                var name = Path.GetFileName(file);
+                if (name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || name.Equals("appsettings.json", StringComparison.OrdinalIgnoreCase))
+                    result.Add(file);
+            }
 
             foreach (var sub in Directory.EnumerateDirectories(folder))
             {

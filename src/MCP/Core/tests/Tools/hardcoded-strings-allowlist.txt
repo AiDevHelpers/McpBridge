@@ -238,7 +238,13 @@ CodeIndexHelper|DELETE FROM files WHERE id NOT IN (SELECT file_id FROM solution_
 CodeIndexHelper|SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path
 CodeIndexHelper|DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)
 CodeIndexHelper|DELETE FROM symbols WHERE file_id = $f
-CodeIndexHelper|INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, line) VALUES ($f, $k, $e, $n, $kind, $sig, $line)
-CodeIndexHelper|INSERT INTO symbols_fts(rowid, name_words, path_words, signature) VALUES (last_insert_rowid(), $nw, $pw, $sig)
+CodeIndexHelper|INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, summary, line) VALUES ($f, $k, $e, $n, $kind, $sig, $sum, $line)
+CodeIndexHelper|INSERT INTO symbols_fts(rowid, name_words, path_words, signature, summary, text) VALUES (last_insert_rowid(), $nw, $pw, $sig, $sum, $text)
+CodeIndexHelper|PRAGMA user_version
+CodeIndexHelper|PRAGMA user_version={SchemaVersion}
+CodeIndexHelper|DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;
+CodeIndexHelper|SELECT f.path, x.line, x.rule_id FROM findings x JOIN files f ON f.id = x.file_id WHERE x.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY f.path, x.line
+CodeIndexHelper|DELETE FROM findings WHERE file_id = $f
+CodeIndexHelper|INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)
 CodeIndexHelper|UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f
 CodeIndexHelper|SELECT COUNT(*), COALESCE(SUM(f.indexed_utc IS NOT NULL), 0) FROM solution_files sf JOIN files f ON f.id = sf.file_id WHERE sf.solution_id = $s
