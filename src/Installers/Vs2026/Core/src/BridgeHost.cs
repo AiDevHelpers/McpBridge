@@ -202,6 +202,7 @@ public sealed class BridgeHost : IDisposable
     /// </summary>
     private static void WriteVersionRecord()
     {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
         try
         {
             var assembly = typeof(BridgeHost).Assembly;
