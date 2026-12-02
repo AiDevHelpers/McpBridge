@@ -6,6 +6,8 @@ All new work branches from `wip`, and its PRs and merges go into `wip`. Do not b
 
 When implementing an approved plan and a unit finishes, merge that unit's PR into `wip` without asking.
 
+Before testing a build (installing the shim, service, tray or an extension), get the change into `wip` and push it, then build and install from `wip`, not from a feature branch or a local build output.
+
 ## Dogfood the aidevtools MCP tools
 
 This repo builds the aidevtools MCP server and the VS/VS Code bridge. Use them for your own work here.
