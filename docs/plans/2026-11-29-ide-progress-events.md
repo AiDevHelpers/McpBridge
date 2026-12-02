@@ -61,6 +61,8 @@ Done when: tests pass and a live build shows heartbeats in an MCP client that as
 
 ### Unit 4: VS Code per-task status
 
+Status: done (2026-12-02). `taskBegin` (name) and `taskDone` (name, ok) per VS Code task, via `taskBeginPayload` and `taskDonePayload` in `taskEvents.ts` (unit tests; 134/134 extension tests pass). `ok` comes from `onDidEndTaskProcess` exit code, null for a task with no process. Live check in VS Code still open.
+
 - In `events.ts`, emit `taskBegin` and `taskDone` per task, with the task name and `ok`. Same heartbeat as Unit 2 if the extension bridge carries it; otherwise MCP-side only.
 - Lower priority. Do after Unit 2 is live.
 

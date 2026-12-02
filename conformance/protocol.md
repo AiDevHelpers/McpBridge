@@ -120,9 +120,9 @@ Served by Visual Studio and by VS Code. Separate from the request pipe, which is
 - `{"event":"closed","reason":"..."}` then the connection ends. Reasons: `bridgeStopped` (bridge disposed),
   `slowSubscriber` (a write took more than 30 seconds), `unsubscribed`.
 - Unsubscribe: the client closes its connection. No separate request.
-- Event names: `solutionOpened`, `solutionClosing`, `buildBegin`, `buildDone`, `projectBuildBegin`, `projectBuildDone` (Visual Studio only; VS Code does not emit them until Unit 4), `enterBreakMode`, `enterRunMode`,
+- Event names: `solutionOpened`, `solutionClosing`, `buildBegin`, `buildDone`, `projectBuildBegin`, `projectBuildDone` (Visual Studio only), `taskBegin`, `taskDone` (VS Code only), `enterBreakMode`, `enterRunMode`,
   `contextChanged`, `documentSaved`, `documentOpened`, `documentClosing`.
-- VS Code approximations: `buildBegin` and `buildDone` come from build tasks, not the build system, and `solutionOpened` and `solutionClosing` come from workspace folder changes. Both are approximate.
+- VS Code approximations: `buildBegin` and `buildDone` come from build tasks, not the build system, and `solutionOpened` and `solutionClosing` come from workspace folder changes. Both are approximate. `taskBegin` and `taskDone` come from any VS Code task, with `ok` from the process exit code (null when the task has no process).
 
 ## Actions added in phases 1 to 6
 
