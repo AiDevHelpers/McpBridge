@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="UnknownControlState" xml:space="preserve"><value>Unknown state. Use one of: {0}.</value></data>
+  <data name="PausedRefusal" xml:space="preserve"><value>aidevtools is paused for an update{0}. Do not call its tools until it resumes.</value></data>
+  <data name="ClosingRefusal" xml:space="preserve"><value>aidevtools is closing for an update{0}. Wait for it to resume, then reconnect.</value></data>
+  <data name="TestExplorerRefusedTwice" xml:space="preserve"><value>Test Explorer refused the run twice (HRESULT 0x{0:X8}). It is probably still discovering or running tests; wait, then call ide_get_test_summary before retrying.</value></data>
+  <data name="ResumedNotice" xml:space="preserve"><value>aidevtools has resumed. Its tools work again.</value></data>
+  <data name="PausedNotice" xml:space="preserve"><value>aidevtools is pausing for an update{0}. Stop calling its tools and wait for the resume signal.</value></data>
+  <data name="ClosingNotice" xml:space="preserve"><value>aidevtools is closing for an update{0}. Reconnect after the resume signal.</value></data>
+  <data name="BookmarkNotFound" xml:space="preserve"><value>Bookmark '{0}' was not found.</value></data>
+  <data name="BookmarkRefused" xml:space="preserve"><value>The IDE refused '{0}'.</value></data>
+  <data name="UnknownConfigKind" xml:space="preserve"><value>Unknown config kind '{0}'. Use RemoteDebugger, LaunchSettings, AppSettings, UserSettings or SolutionSettings.</value></data>
+  <data name="DebuggingStarted" xml:space="preserve"><value>Debugging started in {0}</value></data>
+  <data name="DebugNotStarted" xml:space="preserve"><value>The IDE did not start debugging.</value></data>
+  <data name="ConditionsNotSupported" xml:space="preserve"><value>Conditions and hit counts are not supported by the IDE bridge; no breakpoint was set.</value></data>
+  <data name="BreakpointSet" xml:space="preserve"><value>Breakpoint set</value></data>
+  <data name="BreakpointNotSet" xml:space="preserve"><value>The IDE did not set the breakpoint.</value></data>
+  <data name="CommandNotSupported" xml:space="preserve"><value>{0} is not supported by the IDE bridge.</value></data>
+  <data name="UnknownDebuggerIdeType" xml:space="preserve"><value>Unknown IDE type: {0}. Expected 'VsCode' or 'VisualStudio2026'</value></data>
+  <data name="NotBreakpointId" xml:space="preserve"><value>'{0}' is not a breakpoint id (expected 'file:line').</value></data>
+  <data name="IdeCouldNotAct" xml:space="preserve"><value>The IDE could not {0}.</value></data>
+  <data name="DevenvNotFound" xml:space="preserve"><value>Visual Studio 18 (devenv.exe) was not found.</value></data>
+  <data name="DevenvNotFoundByVswhere" xml:space="preserve"><value>Visual Studio 18 (devenv.exe) was not found by vswhere.</value></data>
+  <data name="UnknownErrorKind" xml:space="preserve"><value>Unknown kind '{0}'. Use errors, warnings or notices.</value></data>
+  <data name="UnknownErrorSource" xml:space="preserve"><value>Unknown source '{0}'. Use Compiler, CodeAnalysis, NuGet or Other.</value></data>
+  <data name="ExtensionListingUnavailable" xml:space="preserve"><value>Listing Visual Studio extensions is not available yet.</value></data>
+  <data name="ExtensionNotFound" xml:space="preserve"><value>Extension '{0}' was not found.</value></data>
+  <data name="UnknownIde" xml:space="preserve"><value>Unknown ide '{0}'. Use VsCode or VisualStudio.</value></data>
+  <data name="CouldNotStart" xml:space="preserve"><value>Could not start {0}.</value></data>
+  <data name="SolutionFileNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
+  <data name="BridgeNotRegistered" xml:space="preserve"><value>Visual Studio did not register a bridge for {0} within {1} seconds.</value></data>
+  <data name="NotKilledUnsaved" xml:space="preserve"><value>Not killed: these documents are still unsaved.</value></data>
+  <data name="NotKilledWrongProcess" xml:space="preserve"><value>Not killed: process {0} is {1}, not devenv.</value></data>
+  <data name="WorkspaceRootMissing" xml:space="preserve"><value>Workspace root does not exist: {0}</value></data>
+  <data name="UnknownLauncherIdeType" xml:space="preserve"><value>Unknown IDE type: {0}</value></data>
+  <data name="IdeStarted" xml:space="preserve"><value>{0} started successfully</value></data>
+  <data name="IdeLaunchFailed" xml:space="preserve"><value>Failed to launch {0}: {1}</value></data>
+  <data name="VisualStudioNotInstalled" xml:space="preserve"><value>Visual Studio 2026+ installation not found</value></data>
+  <data name="InvalidIdeType" xml:space="preserve"><value>Invalid IDE type '{0}'. Must be 'VsCode' or 'VisualStudio2026'.</value></data>
+  <data name="UnknownError" xml:space="preserve"><value>unknown error</value></data>
+  <data name="MalformedBridgeReply" xml:space="preserve"><value>The IDE bridge returned a malformed reply: {0}</value></data>
+  <data name="NoSolutionDirectory" xml:space="preserve"><value>No solution directory.</value></data>
+  <data name="DotnetTestNotStarted" xml:space="preserve"><value>dotnet test did not start: {0}</value></data>
+  <data name="NoResultsFolder" xml:space="preserve"><value>No {0} folder under {1}.</value></data>
+  <data name="NoTrxResults" xml:space="preserve"><value>No TRX test results found.</value></data>
+  <data name="TrxFileNotFound" xml:space="preserve"><value>TRX file not found.</value></data>
+  <data name="ProcessNotStartedByServer" xml:space="preserve"><value>Process {0} was not started by the MCP server; refusing to kill it.</value></data>
+  <data name="WslPlanNoModel" xml:space="preserve"><value>No local model is available to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnreachable" xml:space="preserve"><value>The local model could not be reached to plan this action. Run an explicit command with action run instead.</value></data>
+  <data name="WslPlanUnparseable" xml:space="preserve"><value>The local model did not return a usable plan. Rephrase the request or run an explicit command with action run.</value></data>
+  <data name="WslPlanCannotTranslate" xml:space="preserve"><value>The request could not be translated into a command.</value></data>
+  <data name="WslPlanNoExplanation" xml:space="preserve"><value>(no explanation provided)</value></data>
+  <data name="WslPlanModifiesWarning" xml:space="preserve"><value>The command looks like it modifies the system, although the model marked it safe. Review it before running.</value></data>
+  <data name="WslDoRequestRequired" xml:space="preserve"><value>request is required for action do.</value></data>
+  <data name="WslDoConfirmNeeded" xml:space="preserve"><value>This action changes the system. Show the plan to the user; if they approve, call again with the same request and confirm true.</value></data>
+  <data name="WslPackageNameInvalid" xml:space="preserve"><value>Package name is not valid: {0}</value></data>
+  <data name="WslPlannerSystemPrompt" xml:space="preserve"><value>You translate a natural-language request into ONE Linux shell command to run inside a Windows Subsystem for Linux (WSL) distribution[OS].
+
+Respond with ONLY a single minified JSON object, no prose, no markdown fences:
+{"action":"&lt;action&gt;","command":"&lt;bash&gt;","packages":["&lt;pkg&gt;"],"explanation":"&lt;short&gt;","needsConfirmation":&lt;bool&gt;}
+
+Rules:
+- "action" is one of: run, apt-install, apt-update, apt-upgrade, build, unknown.
+- "command" is the exact bash command line. Do NOT include a leading "sudo" for apt actions; the caller adds privilege handling. For "run" and "build", include what is needed.
+- "packages" lists apt package names for apt-install (else []).
+- "needsConfirmation" is true if the command installs or removes software, uses sudo, writes or deletes files, or changes system state. Read-only inspection is false.
+- If you cannot confidently produce a command, use action "unknown" with an empty command.
+- Never invent destructive commands. Prefer the simplest command that satisfies the request.</value></data>
+  <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
+  <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
+  <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
+  <data name="ProcessKilled" xml:space="preserve"><value>Killed process {0} ({1}) and its child processes.</value></data>
+  <data name="EmbeddedResourceNotFound" xml:space="preserve"><value>Embedded resource '{0}' not found. Available: </value></data>
+  <data name="UnknownHelper" xml:space="preserve"><value>Unknown helper '{0}'. Use one of: {1}.</value></data>
+  <data name="HelperHasNoSelfTest" xml:space="preserve"><value>Helper '{0}' has no embedded self-test.</value></data>
+  <data name="InvalidLaunchMode" xml:space="preserve"><value>Error: launchMode must be InteractiveUser or ServiceAccount, got '{0}'.</value></data>
+  <data name="SessionOpened" xml:space="preserve"><value>Opened session {0} (launchMode {1}) with tab {2}.</value></data>
+  <data name="TabNeedsSession" xml:space="preserve"><value>Error: tab needs sessionId.</value></data>
+  <data name="NoSession" xml:space="preserve"><value>no session '{0}'. Use action=list.</value></data>
+  <data name="TabCreated" xml:space="preserve"><value>Created tab {0} in {1}.</value></data>
+  <data name="ExecNeedsArgs" xml:space="preserve"><value>Error: exec needs sessionId, tabId and command.</value></data>
+  <data name="NoOpenSessions" xml:space="preserve"><value>No open terminal sessions.</value></data>
+  <data name="CloseNeedsSession" xml:space="preserve"><value>Error: close needs sessionId.</value></data>
+  <data name="InvalidTerminalAction" xml:space="preserve"><value>Error: action must be open, tab, exec, list or close.</value></data>
+  <data name="HotReloadInvalid" xml:space="preserve"><value>ideHotReload must be on, off or unknown.</value></data>
+  <data name="UnknownProvider" xml:space="preserve"><value>Unknown provider '{0}'. Use Coverlet or VisualStudio.</value></data>
+  <data name="WatchNotStarted" xml:space="preserve"><value>dotnet watch test did not start.</value></data>
+  <data name="NoLiveTesting" xml:space="preserve"><value>No live testing is running for this solution.</value></data>
+  <data name="IdeAlreadyRunning" xml:space="preserve"><value>{0} is already running</value></data>
+  <data name="ElevNotFound" xml:space="preserve"><value>elev.exe not found next to the MCP server ({0}).</value></data>
+  <data name="ElevDidNotStart" xml:space="preserve"><value>elev.exe did not start.</value></data>
+  <data name="ElevTimedOut" xml:space="preserve"><value>elev.exe did not finish within the time limit.</value></data>
+  <data name="ScriptHelperNeedsArgs" xml:space="preserve"><value>Error: runElevatedScript needs projectRoot and script.</value></data>
+  <data name="ScriptHelperError" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="SolutionFileMissing" xml:space="preserve"><value>Solution file not found.</value></data>
+  <data name="PassSolutionPathNoInstance" xml:space="preserve"><value>Pass solutionPath: no single open instance to infer it from.</value></data>
+  <data name="CouldNotReadTestsPane" xml:space="preserve"><value>Could not read the Tests output pane.</value></data>
+  <data name="UnreadableIdeOutput" xml:space="preserve"><value>Unreadable output from the IDE.</value></data>
+  <data name="RepoSettingIgnored" xml:space="preserve"><value>Ignored the repo setting {0} in {1}: a repo file may not set it.</value></data>
+  <data name="RepoSettingsUnreadable" xml:space="preserve"><value>Could not read the repo settings file {0}: {1} The global settings are used.</value></data>
+  <data name="GlobalAllowAllIgnored" xml:space="preserve"><value>Ignored allowAll in the global settings: it can only be requested by a repo's .aidevhelpers/settings.json.</value></data>
+  <data name="RepoAllowlistUnapproved" xml:space="preserve"><value>The repo {0} lists {1} elevated script(s) you have not approved on this machine: {2}. Run "setup verify {0}" in an elevated shell to review and approve them.</value></data>
+  <data name="RepoElevationFound" xml:space="preserve"><value>The repo {0} has {1} project(s) that need administrator rights to run or debug: {2}. Run "elev repo-setup {0}" to choose which ones launch elevated.</value></data>
+  <data name="RepoSetupNeedsRepo" xml:space="preserve"><value>Error: repoPath must be a folder inside a git repo.</value></data>
+  <data name="RepoSetupUnknownAction" xml:space="preserve"><value>Error: action must be scan or status.</value></data>
+  <data name="RepoSetupNextStep" xml:space="preserve"><value>Nothing was changed. Ask the user which projects should launch elevated, then have them run: elev repo-setup {0}</value></data>
+  <data name="RepoSetupScanFailed" xml:space="preserve"><value>Error: the repo scan failed: {0}</value></data>
+  <data name="ScriptHungSilent" xml:space="preserve"><value>it printed nothing for {0} seconds and was stopped</value></data>
+  <data name="ScriptHungTimeout" xml:space="preserve"><value>it ran for the whole {0} second limit and was stopped</value></data>
+  <data name="ScriptRepeating" xml:space="preserve"><value>it has run {0} times in {1} minutes without finishing cleanly</value></data>
+  <data name="ScriptRunNeedsRepo" xml:space="preserve"><value>Error: repoPath must be a folder inside a git repo.</value></data>
+  <data name="ScriptRunOutsideRepo" xml:space="preserve"><value>Error: the script must be a file inside the repo.</value></data>
+  <data name="ScriptRunUnsupported" xml:space="preserve"><value>Error: {0}.</value></data>
+  <data name="ScriptRunMissingInterpreter" xml:space="preserve"><value>Error: {0} is needed to run this script but is not installed. {1}</value></data>
+  <data name="ScriptRunAdvice" xml:space="preserve"><value>This script looks stuck: {0}. Ask the user whether to run it in a visible terminal so they can see errors it does not report; if they agree, call script_run again with interactive set to true.</value></data>
+  <data name="ScriptRunTerminalNote" xml:space="preserve"><value>The {0} terminal type is not registered for this user. Ask them to run: elev terminals setup</value></data>
+  <data name="ScriptRunInteractiveUnavailable" xml:space="preserve"><value>Error: running in a visible terminal is not available in this server.</value></data>
+  <data name="IdeNeedsElevatedRelaunch" xml:space="preserve"><value>This solution needs administrator rights ({0}), but the Visual Studio instance (pid {1}) is not elevated. Ask the user. If they agree, call ide_launch_instance again with relaunchElevated true: it saves every document, closes the instance and starts it elevated (one UAC prompt).</value></data>
+  <data name="IdeUacDeclined" xml:space="preserve"><value>The elevated launch was cancelled at the UAC prompt.</value></data>
+  <data name="IdeKillElevatedDenied" xml:space="preserve"><value>The instance is elevated and cannot be closed from this non-elevated server. Ask the user to close it.</value></data>
+  <data name="IdeDebugNeedsElevated" xml:space="preserve"><value>Debugging this solution needs administrator rights ({0}), but the Visual Studio instance (pid {1}) is not elevated. Ask the user. If they agree, call ide_launch_instance with relaunchElevated true, then start debugging again.</value></data>
+  <data name="InstallUnknownTool" xml:space="preserve"><value>Error: '{0}' is not a tool this helper installs. It installs only: {1}.</value></data>
+  <data name="InstallNoWinget" xml:space="preserve"><value>Error: winget is not installed, so nothing can be installed. Get App Installer from the Microsoft Store (aka.ms/getwinget).</value></data>
+  <data name="InstallWslInstructions" xml:space="preserve"><value>WSL is not installed by this helper because it needs a restart. In an elevated terminal run: wsl --install</value></data>
+  <data name="InstallAlreadyPresent" xml:space="preserve"><value>{0} is already installed at {1}. No install is needed; do not offer one.</value></data>
+  <data name="InstallPlanned" xml:space="preserve"><value>Ask the user whether to install {0}. Show them the command. Only if they say yes, call tool_install with action confirm and this token (it works once, for 15 minutes). If they say no, call tool_install with action decline.</value></data>
+  <data name="InstallNeedsAdmin" xml:space="preserve"><value>It installs machine-wide, so Windows may ask for administrator rights (one prompt when the elevated helper starts).</value></data>
+  <data name="InstallUnknownToken" xml:space="preserve"><value>Error: unknown, used or expired token. Plan the install again.</value></data>
+  <data name="InstallDeclined" xml:space="preserve"><value>Noted. {0} will not be offered again.</value></data>
+  <data name="InstallUnknownAction" xml:space="preserve"><value>Error: action must be plan, confirm or decline.</value></data>
+  <data name="InstallOffer" xml:space="preserve"><value>{0} is not installed. If the user wants it, call tool_install with action plan and tool {1}.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>The install did not finish (exit {0}): {1}</value></data>
+  <data name="InstallHelperMissing" xml:space="preserve"><value>The elevated installer is not set up. Ask the user to run, in an elevated console: setup tools</value></data>
+  <data name="InstallDone" xml:space="preserve"><value>{0} was installed. Run the script again; the interpreter is found from the usual install folders, not from this server's PATH.</value></data>
+  <data name="ScriptRunElevatedPowerShellOnly" xml:space="preserve"><value>Error: an elevated visible run is only available for PowerShell scripts, because the broker runs pwsh.</value></data>
+  <data name="RepoSetupNeedsDecisions" xml:space="preserve"><value>Error: action apply needs decisions, a JSON object with projects, declineProjects, protectedBranches, requiredChecks, declineRules and mode.</value></data>
+  <data name="RepoSetupNothingChanged" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="NoFinishedTestRunInPane" xml:space="preserve"><value>No finished test run found in the Tests output pane.</value></data>
+  <data name="TestRunStillRunning" xml:space="preserve"><value>The test run has started but has not finished yet. Wait, then call ide_get_test_summary again.</value></data>
+  <data name="VsWhereNotFound" xml:space="preserve"><value>vswhere.exe was not found at {0}. Visual Studio may not be installed.</value></data>
+  <data name="FolderNotFound" xml:space="preserve"><value>Folder not found: {0}</value></data>
+  <data name="NoTestProjects" xml:space="preserve"><value>No test project found under {0}.</value></data>
+  <data name="WatchExitedEarly" xml:space="preserve"><value>dotnet watch test exited at once with code {0}.</value></data>
+  <data name="NoSolutionIn" xml:space="preserve"><value>No .slnx or .sln file in {0}.</value></data>
+  <data name="ElevatedOpenFailed" xml:space="preserve"><value>The elevated open failed (exit {0}): {1}</value></data>
+  <data name="OpenBridgeNotReady" xml:space="preserve"><value>devenv started, but the bridge did not answer in time. Check ide_list_instances and ide_bridge_health before retrying; do not open the solution again.</value></data>
+  <data name="TestHostTokenUnknown" xml:space="preserve"><value>Unknown or already used token. List the test hosts again.</value></data>
+  <data name="TestHostGone" xml:space="preserve"><value>Already exited, or its process id was reused by another process.</value></data>
+  <data name="SequenceChoice" xml:space="preserve"><value>Give either action or sequence, not both and not neither.</value></data>
+  <data name="ResetNotFound" xml:space="preserve"><value>No running Visual Studio instance has process id {0}.</value></data>
+  <data name="ResetResponsive" xml:space="preserve"><value>Instance {0} is responsive. Nothing was reset.</value></data>
+  <data name="ResetNeedsConfirmation" xml:space="preserve"><value>Instance {0} is not answering its UI thread. Resetting it closes Visual Studio without saving, so unsaved edits can be lost. Ask the user; only if they agree, call again with confirm true.</value></data>
+  <data name="ResetNotDevenv" xml:space="preserve"><value>Process {0} is {1}, not devenv. Nothing was reset.</value></data>
+  <data name="DiagPurposeDump" xml:space="preserve"><value>collect and analyze memory dumps of a .NET process</value></data>
+  <data name="DiagPurposeStack" xml:space="preserve"><value>print the managed stacks of every thread in a live process</value></data>
+  <data name="DiagPurposeCounters" xml:space="preserve"><value>live performance counters (CPU, GC, exceptions)</value></data>
+  <data name="DiagPurposeGcdump" xml:space="preserve"><value>GC heap snapshot of a live process</value></data>
+  <data name="DiagPurposeTrace" xml:space="preserve"><value>profiling trace of a running process</value></data>
+  <data name="DiagPurposeSymbol" xml:space="preserve"><value>download symbols for a dump or binary</value></data>
+  <data name="DiagSymbolsNeedPath" xml:space="preserve"><value>symbols needs an absolute path to the dump or binary.</value></data>
+  <data name="DiagFileNotFound" xml:space="preserve"><value>File not found: {0}</value></data>
+  <data name="DiagUnknownAction" xml:space="preserve"><value>Unknown action '{0}'. Use processes, stack, dump, gcdump, counters, trace or symbols.</value></data>
+  <data name="DiagNotInstalled" xml:space="preserve"><value>{0} is not installed. Install it: dotnet tool install --global {1}</value></data>
+  <data name="DiagCouldNotStart" xml:space="preserve"><value>{0} could not start: {1}</value></data>
+  <data name="DiagTimedOut" xml:space="preserve"><value>{0} timed out.</value></data>
+  <data name="DiagExitCode" xml:space="preserve"><value>{0} exited with code {1}.</value></data>
+  <data name="DiagPidInvalid" xml:space="preserve"><value>pid must be a process id greater than 0 (see the processes action).</value></data>
+  <data name="DiagSecondsRange" xml:space="preserve"><value>seconds must be between 1 and {0}.</value></data>
+  <data name="DiagInstallCommand" xml:space="preserve"><value>dotnet tool install --global {0}</value></data>
+  <data name="ResetNext" xml:space="preserve"><value>Relaunch the solution withide_open_solution.</value></data>
+  <data name="MethodTestsNoDirect" xml:space="preserve"><value>No test calls this method directly, so the affected test projects run whole.</value></data>
+  <data name="MethodTestsNoProject" xml:space="preserve"><value>No test project was found for the changed files, so no tests ran.</value></data>
+  <data name="MethodTestsNoCoverageLines" xml:space="preserve"><value>The coverage report has no executable lines for the method, so no method coverage is given.</value></data>
+  <data name="MethodTestsNoCoverageTool" xml:space="preserve"><value>No coverage tool is available (coverlet.collector is not referenced and dotnet-coverage is not installed), so the tests ran without coverage.</value></data>
+  <data name="MethodTestsFilterUnsupported" xml:space="preserve"><value>This project uses Microsoft.Testing.Platform, which has no test filter here, so the whole project ran.</value></data>
+  <data name="MethodTestsNoResults" xml:space="preserve"><value>The run wrote no test results (dotnet test exit code {0}). The project may not have built.</value></data>
+  <data name="TddGreenOnFirstRun" xml:space="preserve"><value>The new test passed before the method was implemented, so it may not test anything. Check what it asserts.</value></data>
+  <data name="TddNotRun" xml:space="preserve"><value>The test did not report a result. Check test_run.warnings and the build.</value></data>
+  <data name="RunStillRunningHint" xml:space="preserve"><value>Call ide_get_test_results later for the outcome.</value></data>
+  <data name="UnknownMinSeverity" xml:space="preserve"><value>Unknown minSeverity '{0}'. Use info, warning or error.</value></data>
+  <data name="BridgeClosedEventsPipe" xml:space="preserve"><value>The bridge closed the events pipe.</value></data>
+  <data name="SubscribeRefused" xml:space="preserve"><value>Subscribe refused.</value></data>
+  <data name="NoEventsSubscription" xml:space="preserve"><value>No events subscription to instance {0}.</value></data>
+  <data name="NoSubscribedInstance" xml:space="preserve"><value>No Visual Studio instance is subscribed for events.</value></data>
+  <data name="MultipleSubscribedInstances" xml:space="preserve"><value>More than one instance is subscribed. Pass instancePid.</value></data>
+  <data name="SubscribeFirst" xml:space="preserve"><value>No events subscription to instance {0}. Subscribe first.</value></data>
+  <data name="WorkloadUnknown" xml:space="preserve"><value>'{0}' is not a workload this helper installs. Allowed: {1}.</value></data>
+  <data name="WorkloadAlreadyInstalled" xml:space="preserve"><value>{0} is already installed; nothing to do.</value></data>
+  <data name="WorkloadPlanned" xml:space="preserve"><value>Ready to install the {0} workload with dotnet workload install. Confirm to run it.</value></data>
+  <data name="WorkloadNeedsAdmin" xml:space="preserve"><value>This runs elevated and will show a UAC prompt.</value></data>
+  <data name="WorkloadUnknownToken" xml:space="preserve"><value>The token is unknown, already used, or expired. Plan again.</value></data>
+  <data name="WorkloadDone" xml:space="preserve"><value>Installed the {0} workload.</value></data>
+  <data name="WorkloadFailed" xml:space="preserve"><value>The workload install failed (exit {0}): {1}</value></data>
+  <data name="SamplingNotSupported" xml:space="preserve"><value>The connected client does not support sampling, so translation is not available.</value></data>
+  <data name="ContainerUnknownAction" xml:space="preserve"><value>Unknown action. Use 'status', 'logs', 'start', 'stop', 'restart' or 'exec'.</value></data>
+  <data name="WslUnknownAction" xml:space="preserve"><value>Unknown action. Use 'status', 'health', 'run' or 'debug_setup'.</value></data>
+  <data name="FileEditIdeRefused" xml:space="preserve"><value>file_edit '{0}' cannot run on the {2} toolset path: {1}. Use the Standalone toolset path for it.</value></data>
+  <data name="FileEditReasonRegex" xml:space="preserve"><value>a regex delete, because the IDE bridge matches literal text</value></data>
+  <data name="FileEditReasonIde" xml:space="preserve"><value>the IDE bridge has no single-file equivalent for this action</value></data>
+  <data name="FileEditReasonUnknown" xml:space="preserve"><value>the action is unknown</value></data>
+  <data name="ToolsetPathRefused" xml:space="preserve"><value>'{0}' runs only on the Standalone toolset path, and this session uses {1}. Open the repo without an IDE toolset, or set toolsetPath to Standalone for this repo.</value></data>
+  <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
+  <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
+  <data name="ApprovalRefused" xml:space="preserve"><value>refused: this dangerous tool needs the person's yes on the tray for this call. Nothing ran.</value></data>
+  <data name="ProgressIntervalRange" xml:space="preserve"><value>progressIntervalSeconds must be {0} to {1}.</value></data>
+  <data name="ProgressStallRange" xml:space="preserve"><value>stallSeconds must be {0} to {1}.</value></data>
+  <data name="ProgressItem" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ProgressLine" xml:space="preserve"><value>{0}, {1} s elapsed</value></data>
+  <data name="ProgressStalledLine" xml:space="preserve"><value>{0}; no activity for {1} s (stalled)</value></data>
+  <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
+  <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
+  <data name="ModelSelectorInvalid" xml:space="preserve"><value>Give either modelType or model, not both and not neither.</value></data>
+  <data name="HandoffPrompt" xml:space="preserve"><value>Use the model '{0}' for this request:
+
+{1}</value></data>
+  <data name="DiffStatsOnlyNote" xml:space="preserve"><value>No model given: stats only. Give modelType or model for a summary.</value></data>
+  <data name="DiffPromptHeader" xml:space="preserve"><value>Summarize this git diff for a code reviewer. Name each changed area and any risk. Keep it short.</value></data>
+  <data name="DiffTruncatedMarker" xml:space="preserve"><value>[diff truncated]</value></data>
+  <data name="CodeWorkDisabled" xml:space="preserve"><value>AUTO_DISABLED: code_work is off. Set CodeWork:Enabled to true in the server settings.</value></data>
+  <data name="CodeWorkRootRequired" xml:space="preserve"><value>root is required.</value></data>
+  <data name="CodeWorkPromptRequired" xml:space="preserve"><value>prompt is required.</value></data>
+  <data name="CodeWorkBadSessionId" xml:space="preserve"><value>sessionId may use only letters, digits, '-' and '_' (up to 64).</value></data>
+  <data name="CodeWorkPlanInvalid" xml:space="preserve"><value>plan must be a JSON array of {id, project, file, template}.</value></data>
+  <data name="CodeWorkPlanSaved" xml:space="preserve"><value>Plan saved. Call again with confirm true to create the files.</value></data>
+  <data name="CodeWorkPlanEmpty" xml:space="preserve"><value>The plan has no steps.</value></data>
+  <data name="CodeWorkBadStepId" xml:space="preserve"><value>Each step id may use only letters, digits, '-' and '_' (up to 64).</value></data>
+  <data name="CodeWorkDuplicateStep" xml:space="preserve"><value>Step id '{0}' appears more than once.</value></data>
+  <data name="CodeWorkStepIncomplete" xml:space="preserve"><value>Step '{0}' needs project and template.</value></data>
+  <data name="CodeWorkStepFailed" xml:space="preserve"><value>Step '{0}' failed; the later steps were not created.</value></data>
+  <data name="CodeWorkSessionMissing" xml:space="preserve"><value>No code_work session with that id in this repo.</value></data>
+  <data name="CodeWorkStepUnknown" xml:space="preserve"><value>No step '{0}' in this session.</value></data>
+  <data name="CodeWorkNeedsContent" xml:space="preserve"><value>This step was handed to chat: pass the file content as content.</value></data>
+  <data name="CodeWorkDraftPrompt" xml:space="preserve"><value>Task: {0}
+
+Write the complete contents of the file {1}, created from the item template {2}. Reply with the file contents only, no commentary.</value></data>
+  <data name="CodeWorkDraftEmpty" xml:space="preserve"><value>The local model returned no content.</value></data>
+  <data name="CodeWorkNoMatchingDraft" xml:space="preserve"><value>No draft matches this token. Run continue for the step first.</value></data>
+  <data name="CodeWorkFileMissing" xml:space="preserve"><value>The file {0} does not exist. Create it with start and confirm first.</value></data>
+  <data name="CodeWorkFileEmpty" xml:space="preserve"><value>The file {0} is empty; a write needs existing text to replace.</value></data>
+  <data name="CodeWorkWriteFailed" xml:space="preserve"><value>The write was refused.</value></data>
+  <data name="SnippetTitleRequired" xml:space="preserve"><value>title is required.</value></data>
+  <data name="SnippetShortcutInvalid" xml:space="preserve"><value>The shortcut may use only letters, digits and underscore (up to 64).</value></data>
+  <data name="SnippetCodeRequired" xml:space="preserve"><value>code is required.</value></data>
+  <data name="SnippetLanguageUnsupported" xml:space="preserve"><value>Language '{0}' is not supported. Use CSharp or VisualBasic.</value></data>
+  <data name="SnippetOutsideFolder" xml:space="preserve"><value>The snippet would be written outside the Code Snippets folder.</value></data>
+  <data name="SnippetExists" xml:space="preserve"><value>A snippet with this title already exists in My Code Snippets. Choose another title.</value></data>
+  <data name="SnippetNoFolder" xml:space="preserve"><value>No Visual Studio Code Snippets folder was found under Documents.</value></data>
+  <data name="FixCodeRootRequired" xml:space="preserve"><value>root is required.</value></data>
+  <data name="FixCodeNoEditorConfig" xml:space="preserve"><value>No .editorconfig in the repo root. Create one first; enable-analysis only edits an existing file.</value></data>
+  <data name="FixCodeEditorConfigEmpty" xml:space="preserve"><value>The .editorconfig is empty. Add a line first.</value></data>
+  <data name="FixCodeUseOtherTool" xml:space="preserve"><value>'{0}' is not built in fix_code yet. Use {1} for it.</value></data>
+  <data name="FixCodeUnknownOperation" xml:space="preserve"><value>Unknown operation '{0}'. Use enable-analysis or format.</value></data>
+  <data name="FixCodeFileRequired" xml:space="preserve"><value>path is required for format.</value></data>
+  <data name="FixCodeFormatPlan" xml:space="preserve"><value>The open Visual Studio instance formats its active document. Open this file first, then set confirm true.</value></data>
+  <data name="CodeWorkExecuteConfirmFirst" xml:space="preserve"><value>This step is drafted. Check the content and call code_work confirm with its token.</value></data>
+  <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
+  <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
+  <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
+  <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
+  <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
+  <data name="FolderIndexStale" xml:space="preserve"><value>docs/folder-index.md is stale; run code_index(action: 'table').</value></data>
+  <data name="FolderIndexNotLinked" xml:space="preserve"><value>CLAUDE.md does not link to docs/folder-index.md; add the link.</value></data>
+  <data name="FolderIndexInSync" xml:space="preserve"><value>folder-index: in sync</value></data>
+  <data name="RuleMissingInstalled" xml:space="preserve"><value>rules/{0} is missing from the installed layer; run install.ps1.</value></data>
+  <data name="RuleDiffersFromSource" xml:space="preserve"><value>rules/{0} differs from source; run install.ps1.</value></data>
+  <data name="SkillNameMismatch" xml:space="preserve"><value>store skill '{0}' has frontmatter name '{1}'; name must match the folder.</value></data>
+  <data name="NoneLabel" xml:space="preserve"><value>(none)</value></data>
+  <data name="SkillStubNotPointing" xml:space="preserve"><value>installed skill stub '{0}' does not point at get_instruction; reinstall the stub.</value></data>
+  <data name="NoInstructionsFound" xml:space="preserve"><value>No instructions found in {0}. Set {1} or run the installer to populate it.</value></data>
+  <data name="InstructionNotFound" xml:space="preserve"><value>No instruction named '{0}'. Call list_instructions to see available names.</value></data>
+  <data name="AutoSplitStub" xml:space="preserve"><value>## {0}
+Detailed guidance lives in the "{0}" sub-doc, loaded on demand.</value></data>
+  <data name="StarterClaudeMd" xml:space="preserve"><value># CLAUDE.md
+
+Project-specific instructions for Claude Code and other AI agents working in this repository.
+
+This file was auto-generated by TokenSaver because no CLAUDE.md existed yet for this project (repoHelper.optimizeInstructions is on by default). Edit it freely — add build/test commands, architecture notes, or conventions specific to this codebase; TokenSaver only creates this file once and never overwrites it afterward.
+</value></data>
+  <data name="ClientTipClaudeCode" xml:space="preserve"><value>Claude Code loads CLAUDE.md in full every session — keep it short and terse; push conditional/bulky guidance into `.claude/rules/*.md` with `paths:` frontmatter so it only loads when a matching file is read.</value></data>
+  <data name="ClientTipCursor" xml:space="preserve"><value>Cursor re-reads files independently and does a lossy summarization pass once its context fills — prefer fewer, complete rule files over many shallow ones.</value></data>
+  <data name="ClientTipCopilot" xml:space="preserve"><value>Copilot's `applyTo` glob frontmatter is the only lazy-load mechanism it has — instructions without a matching `applyTo` scope load for every request.</value></data>
+  <data name="ClientTipContinue" xml:space="preserve"><value>Continue.dev's `globs` frontmatter scopes a rule to matching files — leave it unset only for guidance that truly applies repo-wide.</value></data>
+  <data name="SyncReasonCursor" xml:space="preserve"><value>Cursor: .cursor/rules/*.mdc (scoped rule file)</value></data>
+  <data name="SyncReasonCopilot" xml:space="preserve"><value>GitHub Copilot: .github/instructions/*.instructions.md (applyTo-scoped)</value></data>
+  <data name="SyncReasonCursorSlug" xml:space="preserve"><value>Cursor: .cursor/rules/{0}.mdc (scoped rule file)</value></data>
+  <data name="SyncReasonCopilotSlug" xml:space="preserve"><value>GitHub Copilot: .github/instructions/{0}.instructions.md (applyTo-scoped)</value></data>
+  <data name="SyncNativelyLoaded" xml:space="preserve"><value>Claude Code already natively loads the global CLAUDE.md — skipping</value></data>
+  <data name="SyncUnrecognized" xml:space="preserve"><value>Unrecognized client — falling back to flat AGENTS.md</value></data>
+  <data name="AdaptiveContextUnavailable" xml:space="preserve"><value>build_adaptive_context needs the segment index, which is not yet ported to AiDevHelpers. Use the TokenSaver server for adaptive context until it is.</value></data>
+  <data name="AdaptiveContextEmpty" xml:space="preserve"><value>No context segments matched this prompt.</value></data>
+  <data name="DevLoopDiffInstruction" xml:space="preserve"><value>Summarize this git diff as a commit message: one summary line, then up to 4 bullets. Plain text, no preamble.</value></data>
+  <data name="DevLoopDiffNoChanges" xml:space="preserve"><value>No changes.</value></data>
+  <data name="DevLoopDiffNotRepo" xml:space="preserve"><value>'{0}' is not a git repository, or git is not available.</value></data>
+  <data name="DevLoopTestInstruction" xml:space="preserve"><value>List the failing tests: one line per test with its name, a one-line reason and the most likely fix location. Plain text.</value></data>
+  <data name="DevLoopTestsPass" xml:space="preserve"><value>PASS (all tests)</value></data>
+  <data name="DevLoopTestsNotRun" xml:space="preserve"><value>Could not run dotnet test in '{0}': {1}</value></data>
+  <data name="DevLoopLintInstruction" xml:space="preserve"><value>Group these lint findings by rule: rule, count, one representative file:line. Plain text.</value></data>
+  <data name="DevLoopLintClean" xml:space="preserve"><value>Clean - no remaining lint issues.</value></data>
+  <data name="DevLoopLintNotRun" xml:space="preserve"><value>Could not run dotnet format in '{0}': {1}</value></data>
+  <data name="DevLoopFolderMissing" xml:space="preserve"><value>Folder not found: {0}</value></data>
+  <data name="DevLoopModelUnavailable" xml:space="preserve"><value>The local model did not answer, so the raw output is shown.</value></data>
+  <data name="DevLoopTruncated" xml:space="preserve"><value>[truncated: {0} more characters]</value></data>
+  <data name="DevLoopTestsTimedOut" xml:space="preserve"><value>dotnet test in '{0}' did not finish and was killed.</value></data>
+</root>

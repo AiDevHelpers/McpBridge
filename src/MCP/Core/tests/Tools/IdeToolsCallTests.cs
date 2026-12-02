@@ -51,9 +51,16 @@ public sealed class IdeToolsCallTests
     }
 
     [Fact]
-    public void IdeGetTestResults_MissingSolution_ReportsError()
+    public async Task IdeGetTestResults_NoInstance_ReportsError()
     {
-        AssertNotOk(Tools.IdeGetTestResults(MissingSolution));
+        AssertNotOk(await Tools.IdeGetTestResults(MissingSolution));
+    }
+
+    [Fact]
+    public async Task IdeGetTestResults_DotnetTestMode_MissingSolution_ReportsError()
+    {
+        var tools = new IdeTools(Options.Create(new IdeToolsOptions { IdeTestRunMode = IdeTestRunService.DotnetTestMode }));
+        AssertNotOk(await tools.IdeGetTestResults(MissingSolution));
     }
 
     [Fact]
@@ -152,6 +159,13 @@ public sealed class IdeToolsCallTests
     {
         // KillAsync asks the router first; with no matching instance nothing is killed.
         AssertNotOk(await Tools.IdeKillInstance(MissingSolution));
+    }
+
+    [Fact]
+    public async Task IdeKillInstance_UnknownInstancePid_ReportsErrorAndKillsNothing()
+    {
+        // An explicit instancePid that no running instance has must fail, not fall back to any instance on the solution.
+        AssertNotOk(await Tools.IdeKillInstance(MissingSolution, instancePid: int.MaxValue));
     }
 
     [Fact]

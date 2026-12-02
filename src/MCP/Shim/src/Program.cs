@@ -1,0 +1,34 @@
+using System.Text;
+using AiDevHelpers.MCP.Shim;
+
+// The stdio MCP server a client starts. It relays each request to the single AiDevHelpers HTTP server, with this shim's approved token.
+var serverUrl = new Uri(Environment.GetEnvironmentVariable("AIDEVHELPERS_MCP_URL") ?? "http://127.0.0.1:5058");
+var localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath();
+var vault = new TokenVault(Path.Combine(localAppData, "AiDevHelpers", "shim", "tokens.json"), new DpapiVaultProtector());
+using var http = new HttpClient();
+var authorizer = new ShimAuthorizer(http, serverUrl, vault);
+var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer);
+
+var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+string? line;
+while ((line = await stdin.ReadLineAsync()) is not null)
+{
+    if (line.Trim().Length == 0)
+    {
+        continue;
+    }
+
+    foreach (var reply in await relay.ForwardAsync(line, CancellationToken.None))
+    {
+        await stdout.WriteLineAsync(reply);
+    }
+}
+
+/// <summary>The vault's protection: DPAPI for this Windows user, so only this user's logon can read the tokens.</summary>
+public sealed class DpapiVaultProtector : IVaultProtector
+{
+    public byte[] Protect(byte[] data) => System.Security.Cryptography.ProtectedData.Protect(data, null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+
+    public byte[] Unprotect(byte[] data) => System.Security.Cryptography.ProtectedData.Unprotect(data, null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+}

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AiDevHelpers.Bridge;
 using EnvDTE;
@@ -13,21 +15,32 @@ namespace AiDevHelpers.Installers.Vs2026.Core;
 public sealed class BridgeHost : IDisposable
 {
     private static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan UiPingTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan UiHungAfter = TimeSpan.FromSeconds(30);
+
+    private volatile bool _uiResponsive = true;
+    private DateTime _lastUiAnswerUtc = DateTime.UtcNow;
+    private int _uiPingInFlight;
 
     private readonly DTE2 _dte;
     private readonly int _pid;
-    private readonly Func<Task> _switchToMainThread;
+    private readonly Func<Func<object>, Task<object>> _runOnMainThread;
     private BridgeServer? _server;
     private SolutionEvents? _solutionEvents;
+    private BuildEvents? _buildEvents;
+    private DebuggerEvents? _debuggerEvents;
+    private DocumentEvents? _documentEvents;
+    private readonly EventHub _events = new();
+    private EventServer? _eventServer;
     private System.Threading.Timer? _watchdog;
     private volatile string? _solutionPath;
     private bool _disposed;
 
-    private BridgeHost(DTE2 dte, int pid, Func<Task> switchToMainThread)
+    private BridgeHost(DTE2 dte, int pid, Func<Func<object>, Task<object>> runOnMainThread)
     {
         _dte = dte;
         _pid = pid;
-        _switchToMainThread = switchToMainThread;
+        _runOnMainThread = runOnMainThread;
     }
 
     /// <summary>Solution path currently open in this instance, or null.</summary>
@@ -37,15 +50,17 @@ public sealed class BridgeHost : IDisposable
     /// <param name="dte">Visual Studio automation object.</param>
     /// <param name="pid">Process id of this Visual Studio instance.</param>
     /// <param name="switchToMainThread">Marshals a call onto the VS UI thread.</param>
-    public static BridgeHost Start(DTE2 dte, int pid, Func<Task> switchToMainThread)
+    public static BridgeHost Start(DTE2 dte, int pid, Func<Func<object>, Task<object>> runOnMainThread)
     {
-        var host = new BridgeHost(dte, pid, switchToMainThread);
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+        var host = new BridgeHost(dte, pid, runOnMainThread);
         host.Initialize();
         return host;
     }
 
     public void Dispose()
     {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
         if (_disposed)
         {
             return;
@@ -53,12 +68,134 @@ public sealed class BridgeHost : IDisposable
 
         _disposed = true;
         _watchdog?.Dispose();
+        if (_solutionEvents is not null)
+        {
+            _solutionEvents.Opened -= OnSolutionOpened;
+            _solutionEvents.AfterClosing -= OnSolutionAfterClosing;
+            _solutionEvents = null;
+        }
+
+        if (_buildEvents is not null)
+        {
+            _buildEvents.OnBuildBegin -= OnBuildBegin;
+            _buildEvents.OnBuildDone -= OnBuildDone;
+            _buildEvents.OnBuildProjConfigBegin -= OnProjectBuildBegin;
+            _buildEvents.OnBuildProjConfigDone -= OnProjectBuildDone;
+            _buildEvents = null;
+        }
+
+        if (_debuggerEvents is not null)
+        {
+            _debuggerEvents.OnEnterBreakMode -= OnEnterBreakMode;
+            _debuggerEvents.OnEnterRunMode -= OnEnterRunMode;
+            _debuggerEvents.OnContextChanged -= OnContextChanged;
+            _debuggerEvents = null;
+        }
+
+        if (_documentEvents is not null)
+        {
+            _documentEvents.DocumentSaved -= OnDocumentSaved;
+            _documentEvents.DocumentOpened -= OnDocumentOpened;
+            _documentEvents.DocumentClosing -= OnDocumentClosing;
+            _documentEvents = null;
+        }
+
+        _eventServer?.Dispose();
         InstanceRegistry.Remove(_pid);
         _server?.Dispose();
     }
 
+    // Named so Dispose can unhook them. Lambdas could not be removed.
+    private void OnSolutionOpened()
+    {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+        UpdateSolutionPath(_dte.Solution?.FullName);
+        _events.Publish("solutionOpened", new { solution = _solutionPath });
+    }
+
+    private void OnSolutionAfterClosing()
+    {
+        UpdateSolutionPath(null);
+        _events.Publish("solutionClosing", null);
+    }
+
+    private void OnBuildBegin(vsBuildScope scope, vsBuildAction action) =>
+        _events.Publish("buildBegin", new { scope = scope.ToString(), action = action.ToString() });
+
+    private void OnBuildDone(vsBuildScope scope, vsBuildAction action) =>
+        _events.Publish("buildDone", new { scope = scope.ToString(), action = action.ToString() });
+
+    // Per-project events. Named, not lambdas, so Dispose can unhook them.
+    private void OnProjectBuildBegin(string project, string projectConfig, string platform, string solutionConfig) =>
+        _events.Publish("projectBuildBegin", BuildEventPayloads.Begin(project, projectConfig, platform));
+
+    private void OnProjectBuildDone(string project, string projectConfig, string platform, string solutionConfig, bool success) =>
+        _events.Publish("projectBuildDone", BuildEventPayloads.Done(project, projectConfig, platform, success));
+
+    private void OnEnterBreakMode(dbgEventReason reason, ref dbgExecutionAction executionAction) =>
+        _events.Publish("enterBreakMode", new { reason = reason.ToString() });
+
+    private void OnEnterRunMode(dbgEventReason reason) =>
+        _events.Publish("enterRunMode", new { reason = reason.ToString() });
+
+    private void OnContextChanged(EnvDTE.Process newProcess, EnvDTE.Program newProgram, EnvDTE.Thread newThread, EnvDTE.StackFrame newStackFrame) =>
+        _events.Publish("contextChanged", new { process = newProcess?.Name, function = newStackFrame?.FunctionName });
+
+#pragma warning disable VSTHRD010 // DTE document events are raised on the UI thread.
+    private void OnDocumentSaved(Document document) => _events.Publish("documentSaved", new { file = document.FullName });
+
+    private void OnDocumentOpened(Document document) => _events.Publish("documentOpened", new { file = document.FullName });
+
+    private void OnDocumentClosing(Document document) => _events.Publish("documentClosing", new { file = document.FullName });
+#pragma warning restore VSTHRD010
+
+    // Set by "quiesce". Once set, new actions are refused so the server can stop or restart without this instance changing under it.
+    private volatile bool _quiesced;
+
+    // The MCP server asks each instance to stop taking actions before it stops or restarts. Requests are served one at a time, so this
+    // reply comes after the action that is running has finished: that is the "finish the step, then report back" step.
+    private object Quiesce()
+    {
+        _quiesced = true;
+        _events.Publish("serverStopping", new { pid = _pid });
+        return new { quiesced = true, pid = _pid };
+    }
+
+    // The MCP server sends its global dialog settings here. Only values that differ are applied, and a change is published as settingsChanged.
+    private object Configure(IdeActions actions, JsonElement args)
+    {
+        var changed = new List<string>();
+        if (args.ValueKind == JsonValueKind.Object
+            && args.TryGetProperty("autoDismissDialogs", out var dismiss)
+            && (dismiss.ValueKind == JsonValueKind.True || dismiss.ValueKind == JsonValueKind.False)
+            && actions.AutoDismissDialogs != dismiss.GetBoolean())
+        {
+            actions.AutoDismissDialogs = dismiss.GetBoolean();
+            changed.Add("autoDismissDialogs");
+        }
+
+        if (args.ValueKind == JsonValueKind.Object
+            && args.TryGetProperty("actionTimeoutSeconds", out var seconds)
+            && seconds.TryGetInt32(out var limitSeconds)
+            && limitSeconds > 0
+            && _server is not null
+            && _server.ActionLimit != TimeSpan.FromSeconds(limitSeconds))
+        {
+            _server.ActionLimit = TimeSpan.FromSeconds(limitSeconds);
+            changed.Add("actionTimeoutSeconds");
+        }
+
+        if (changed.Count > 0)
+        {
+            _events.Publish("settingsChanged", new { changed });
+        }
+
+        return new { applied = true, changed };
+    }
+
     private void Initialize()
     {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
         _solutionPath = NullIfEmpty(_dte.Solution?.FullName);
 
         var actions = new IdeActions(_dte);
@@ -66,20 +203,46 @@ public sealed class BridgeHost : IDisposable
         var pipeName = InstanceRegistry.PipeNameFor(_pid);
         _server = new BridgeServer(
             pipeName,
-            async (action, args) =>
-            {
-                await _switchToMainThread();
-                return actions.Invoke(action, args);
-            },
+#pragma warning disable VSTHRD010 // _runOnMainThread marshals the call onto the UI thread before Invoke runs.
+            (action, args) => action == "configure"
+                ? Task.FromResult<object>(Configure(actions, args))
+                : action == "quiesce"
+                    ? Task.FromResult<object>(Quiesce())
+                    : _quiesced
+                        ? Task.FromException<object>(new InvalidOperationException(Strings.Get("QuiesceRefused")))
+                        : _runOnMainThread(() => actions.Invoke(action, args)),
+#pragma warning restore VSTHRD010
             () => _solutionPath,
             new DebugBridgeLogger());
+        _server.UiResponsive = () => _uiResponsive;
+        // An action that never answers usually means a dialog is open on the UI thread. Name the dialogs so the client can act.
+        _server.ActionTimedOut = action => _events.Publish("dialogBlocking", new { action, dialogs = DialogWindows.OpenTitles(_pid) });
         BridgeControl.Attach(_server, _pid, pipeName, () => _solutionPath);
         BridgeControl.Start();
 
         _solutionEvents = _dte.Events.SolutionEvents;
 #pragma warning disable VSTHRD010 // DTE solution events are raised on the UI thread.
-        _solutionEvents.Opened += () => UpdateSolutionPath(_dte.Solution?.FullName);
-        _solutionEvents.AfterClosing += () => UpdateSolutionPath(null);
+        _solutionEvents.Opened += OnSolutionOpened;
+        _solutionEvents.AfterClosing += OnSolutionAfterClosing;
+#pragma warning restore VSTHRD010
+
+        // Events pipe (phase 5): build, debugger and document events are pushed to subscribed clients.
+        _eventServer = new EventServer(InstanceRegistry.EventPipeNameFor(_pid), _pid, _events, new DebugBridgeLogger());
+        _eventServer.Start();
+        _buildEvents = _dte.Events.BuildEvents;
+        _debuggerEvents = _dte.Events.DebuggerEvents;
+        _documentEvents = _dte.Events.DocumentEvents;
+#pragma warning disable VSTHRD010 // DTE events are raised on the UI thread.
+        _buildEvents.OnBuildBegin += OnBuildBegin;
+        _buildEvents.OnBuildDone += OnBuildDone;
+        _buildEvents.OnBuildProjConfigBegin += OnProjectBuildBegin;
+        _buildEvents.OnBuildProjConfigDone += OnProjectBuildDone;
+        _debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+        _debuggerEvents.OnEnterRunMode += OnEnterRunMode;
+        _debuggerEvents.OnContextChanged += OnContextChanged;
+        _documentEvents.DocumentSaved += OnDocumentSaved;
+        _documentEvents.DocumentOpened += OnDocumentOpened;
+        _documentEvents.DocumentClosing += OnDocumentClosing;
 #pragma warning restore VSTHRD010
 
         var pid = _pid;
@@ -96,16 +259,62 @@ public sealed class BridgeHost : IDisposable
                 return;
             }
 
+            _ = PingUiAsync();
+
             if (_server is { IsRunning: false })
             {
                 _server.Start();
             }
+
+            _eventServer?.EnsureRunning();
 
             InstanceRegistry.Write(_pid, _solutionPath);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[IdeBridge] Watchdog error: {ex}");
+        }
+    }
+
+    // Posts a no-op to the UI thread. An answer in time keeps the UI marked responsive; no answer for UiHungAfter marks it hung.
+    // The ping stays in flight until the UI thread answers, so a hung UI does not pile up queued pings.
+    private Task PingUiAsync()
+    {
+        if (Interlocked.CompareExchange(ref _uiPingInFlight, 1, 0) != 0)
+        {
+            MarkHungIfOverdue();
+            return Task.CompletedTask;
+        }
+
+        var answer = _runOnMainThread(() => (object)DateTime.UtcNow);
+        _ = answer.ContinueWith(_ => Interlocked.Exchange(ref _uiPingInFlight, 0), TaskScheduler.Default);
+        return Task.WhenAny(answer, Task.Delay(UiPingTimeout)).ContinueWith(done =>
+        {
+            Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+            if (ReferenceEquals(done.Result, answer))
+            {
+                if (!_uiResponsive)
+                {
+                    BridgeLog.Write("INFO", $"Visual Studio UI thread answers again (pid {_pid}).");
+                }
+
+                _lastUiAnswerUtc = DateTime.UtcNow;
+                _uiResponsive = true;
+            }
+            else
+            {
+                MarkHungIfOverdue();
+            }
+        }, TaskScheduler.Default);
+    }
+
+    private void MarkHungIfOverdue()
+    {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+        if (_uiResponsive && DateTime.UtcNow - _lastUiAnswerUtc > UiHungAfter)
+        {
+            _uiResponsive = false;
+            BridgeLog.Write("WARN", $"Visual Studio UI thread has not answered for {UiHungAfter.TotalSeconds} s (pid {_pid}).");
         }
     }
 

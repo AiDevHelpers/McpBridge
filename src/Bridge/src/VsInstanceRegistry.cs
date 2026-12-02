@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,18 +16,26 @@ public static class VsInstanceRegistry
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
+    /// <summary>The folder that holds one manifest per running instance: %ProgramData%\AiDevHelpers\vs-instances.</summary>
     public static string Directory =>
         Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "vs-instances");
 
-    public static IReadOnlyList<VsInstance> ListRunning()
+    /// <summary>The instances whose manifests exist and whose processes still run. Manifests for exited processes are deleted.</summary>
+    public static IReadOnlyList<VsInstance> ListRunning() => ListRunning(Directory, IsRunning);
+
+    /// <summary>
+    /// The same listing over a given folder and process check. The tray and the tests use this to run without the real
+    /// %ProgramData% folder or live processes.
+    /// </summary>
+    public static IReadOnlyList<VsInstance> ListRunning(string directory, Func<int, bool> isRunning)
     {
         var instances = new List<VsInstance>();
-        if (!System.IO.Directory.Exists(Directory))
+        if (!System.IO.Directory.Exists(directory))
         {
             return instances;
         }
 
-        foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*.json"))
+        foreach (var file in System.IO.Directory.EnumerateFiles(directory, "*.json"))
         {
             var instance = TryRead(file);
             if (instance is null)
@@ -34,7 +43,7 @@ public static class VsInstanceRegistry
                 continue;
             }
 
-            if (IsRunning(instance.Pid))
+            if (isRunning(instance.Pid))
             {
                 instances.Add(instance);
             }
@@ -71,6 +80,10 @@ public static class VsInstanceRegistry
             return null;
         }
     }
+
+    /// <summary>The running instance whose solution is the given .sln, or null.</summary>
+    public static VsInstance? FindBySolution(string solutionPath) =>
+        ListRunning().FirstOrDefault(i => PathCompare.Same(i.SolutionPath, solutionPath));
 
     private static bool IsRunning(int pid)
     {

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
-using AiDevHelpers.Bridge;
 using Task = System.Threading.Tasks.Task;
 
 namespace AiDevHelpers.Installers.Vs2026.Installer;
@@ -42,7 +41,7 @@ internal sealed class BridgeStatusCommand
         var commandService = (await package.GetServiceAsync(typeof(IMenuCommandService))) as OleMenuCommandService;
         if (commandService is null)
         {
-            throw new InvalidOperationException("IMenuCommandService is unavailable.");
+            throw new InvalidOperationException(AiDevHelpers.Installers.Vs2026.Core.Strings.Get("MenuCommandServiceUnavailable"));
         }
 
         _ = new BridgeStatusCommand(package, commandService);
@@ -51,8 +50,9 @@ internal sealed class BridgeStatusCommand
     private static void Add(OleMenuCommandService commandService, int commandId, EventHandler handler) =>
         commandService.AddCommand(new MenuCommand(handler, new CommandID(CommandSet, commandId)));
 
-    [SuppressMessage("Usage", "VSTHRD100:Avoid async void methods", Justification = "This is a Visual Studio menu event handler; exceptions are handled below.")]
-    private async void ShowPage(int page)
+    private void ShowPage(int page) => _ = _package.JoinableTaskFactory.RunAsync(() => ShowPageAsync(page));
+
+    private async Task ShowPageAsync(int page)
     {
         try
         {
@@ -60,7 +60,7 @@ internal sealed class BridgeStatusCommand
             var window = _package.FindToolWindow(typeof(BridgeToolWindow), 0, true) as BridgeToolWindow;
             if (window is null)
             {
-                VsShellUtilities.ShowMessageBox(_package, "Could not create the IDE Bridge window.",
+                VsShellUtilities.ShowMessageBox(_package, AiDevHelpers.Installers.Vs2026.Core.Strings.Get("BridgeWindowNotCreated"),
                     "AiDevHelpers IDE Bridge", OLEMSGICON.OLEMSGICON_WARNING, OLEMSGBUTTON.OLEMSGBUTTON_OK,
                     OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
                 return;

@@ -1,0 +1,357 @@
+using System.Drawing;
+using System.IO;
+using System.Net.Http;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using H.NotifyIcon;
+using System.Reactive.Concurrency;
+using AiDevHelpers.Bridge;
+using AiDevHelpers.MCP.Core.Services;
+
+namespace AiDevHelpers.Tray;
+
+/// <summary>The tray icon, its menu, the Status window, toasts, and the approval pipe. Lives for the whole tray session.</summary>
+public sealed class TrayApp : IDisposable
+{
+    public static readonly int Port = McpPortSettings.Read(McpPortSettings.DefaultPath);
+    private const string ServiceName = "AiDevHelpers";
+
+    private readonly TaskbarIcon _icon;
+    private readonly StatusViewModel _status;
+    private readonly CompositeDisposable _feeds = new();
+    private readonly CancellationTokenSource _stop = new();
+    private readonly AlwaysAllowStore _alwaysAllow = new(AlwaysAllowStore.DefaultPath());
+    private readonly Dictionary<TrayIconState, System.Drawing.Icon> _icons;
+    private readonly InstancesViewModel _instances;
+    private readonly OpenFileWatcher _openFiles;
+    private readonly InstanceActions _actions;
+    private readonly StatusWindow _window;
+
+    /// <summary>The Clients tab's data. The tray updates it; the window draws from it.</summary>
+    private readonly ClientsViewModel _clients = new();
+    private readonly ServicesViewModel _services;
+    private readonly Window _menuOwner;
+    private TrayIconState? _previous;
+
+    public TrayApp()
+    {
+        _icons = Enum.GetValues<TrayIconState>().ToDictionary(state => state, MakeIcon);
+
+        var handler = new SocketsHttpHandler();
+        var healthz = new Uri($"http://127.0.0.1:{Port}/healthz");
+        var statusFile = Path.Combine(
+            Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "mcp-http", "status.json");
+        var health = HealthFeed.Watch(handler, healthz, () => File.Exists(statusFile) ? File.ReadAllText(statusFile) : null, TimeSpan.FromSeconds(5));
+        var service = Observable.Interval(TimeSpan.FromSeconds(5))
+            .StartWith(0L)
+            .Select(_ => ServiceStatus.Read(ServiceName))
+            .DistinctUntilChanged();
+
+        // The UI thread's context exists here because the WPF Application was created first.
+        var ui = new System.Reactive.Concurrency.SynchronizationContextScheduler(SynchronizationContext.Current!);
+        _status = new StatusViewModel(health, service, Port, ui);
+
+        // The IDE instances: read off the UI thread every 5 s, validated, turned into rows, then bound on the UI thread.
+        var rowBuilder = new InstanceRowBuilder(InstanceProcessFacts.StartedAt, InstanceProcessFacts.OwnerOf, GitWorktree.RootFor, GitWorktree.BranchFor);
+        _openFiles = new OpenFileWatcher((pipe, onEvent, ct) =>
+            InstanceEventsClient.RunAsync(pipe, onEvent, TimeSpan.FromSeconds(45), _ => { }, ct));
+        var instanceList = InstanceFeed.Watch(ValidInstances, TimeSpan.FromSeconds(5), TaskPoolScheduler.Default).Replay(1).RefCount();
+        _feeds.Add(instanceList.Subscribe(list => _openFiles.Sync(list)));
+        var rows = instanceList
+            .Select(list => (IReadOnlyList<InstanceRow>)list.Select(rowBuilder.Build).OfType<InstanceRow>().ToList())
+            .CombineLatest(_openFiles.Snapshots, (instanceRows, files) => InstanceRowFiles.WithFiles(instanceRows, files));
+        _instances = new InstancesViewModel(rows, ui);
+        _actions = new InstanceActions(
+            (action, args, pid, ct) => IdeInstanceRouter.CallAsync(action, args, null, ct, instancePid: pid),
+            instance => Application.Current.Dispatcher.InvokeAsync(() => ConfirmDialog.Ask(
+                Strings.Get("ConfirmCloseTitle"),
+                Strings.Format("ConfirmClosePrompt", instance.Ide, Path.GetFileName(instance.SolutionPath ?? string.Empty), instance.Pid))).Task.Unwrap());
+        _status.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StatusViewModel.Icon))
+            {
+                OnIconChanged();
+            }
+        };
+
+        _icon = new TaskbarIcon
+        {
+            ToolTipText = "AiDevHelpers",
+            ContextMenu = BuildMenu(),
+            Icon = _icons[TrayIconState.Disconnected],
+        };
+        _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
+
+        // The main window: created once; closing it hides it, minimizing follows the start setting.
+        var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
+        var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
+        var serviceState = ServiceState.NotInstalled;
+        var packageFolder = AppContext.BaseDirectory;
+        _services = new ServicesViewModel(
+            () => serviceState,
+            new ServiceActions(
+                new WindowsServiceControl(ServiceName),
+                new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
+                PackageScripts.ServiceInstall,
+                PackageScripts.ServiceUninstall),
+            new RunAtLogin(new RegistryRunKey(), trayExe),
+            packageFolder,
+            new SystemProcessList(),
+            new PwshScriptRunner(),
+            packageFolder,
+            startType: () => ServiceStatus.StartType(ServiceName));
+
+        _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
+        {
+            serviceState = s;
+            _services.Refresh();
+        }));
+        _window = new StatusWindow(_status, _instances, _services, _clients);
+        _window.CloseRequested += row => _ = CloseInstanceAsync(row);
+        var settings = TraySettings.Read(TraySettings.DefaultPath);
+        _window.SetMode(settings.Startup);
+        _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        StartClientsPolling();
+        _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
+        _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
+        switch (settings.Startup)
+        {
+            case StartupMode.Open:
+                ShowStatus();
+                break;
+            case StartupMode.Minimized:
+                _window.Show();
+                _window.WindowState = WindowState.Minimized;
+                break;
+        }
+
+        // A hidden owner window, activated on right-click, so the context menu opens and closes as a menu should.
+        _menuOwner = new Window
+        {
+            Width = 0,
+            Height = 0,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Left = -32000,
+            Top = -32000,
+        };
+        _menuOwner.Show();
+        _icon.TrayRightMouseUp += (_, _) => _menuOwner.Activate();
+        _icon.ForceCreate();
+    }
+
+    /// <summary>Serves approval requests from the MCP server until the tray exits.</summary>
+    public Task RunApprovalsAsync() =>
+        ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _feeds.Dispose();
+        _status.Dispose();
+        _instances.Dispose();
+        _openFiles.Dispose();
+        _icon.Dispose();
+        foreach (var icon in _icons.Values)
+        {
+            icon.Dispose();
+        }
+    }
+
+    /// <summary>Closes the instance on a row, after the person's yes, and tells the outcome.</summary>
+    private async Task CloseInstanceAsync(InstanceRow row)
+    {
+        var instance = new VsInstance(row.Pid, $"AiDevHelpers.VS.{row.Pid}", row.Path, DateTime.UtcNow, row.Ide, []);
+        var result = await _actions.CloseAsync(instance, CancellationToken.None);
+        _icon.ShowNotification("AiDevHelpers", result.Message);
+    }
+
+    /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
+    private static IReadOnlyList<AiDevHelpers.Bridge.VsInstance> ValidInstances() =>
+        AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning()
+            .Where(instance =>
+            {
+                var problem = InstanceValidator.Problem(instance);
+                if (problem is not null)
+                {
+                    System.Diagnostics.Trace.TraceWarning($"IDE manifest for pid {instance.Pid} refused: {problem}");
+                }
+
+                return problem is null;
+            })
+            .ToList();
+
+    /// <summary>Asks the MCP server for the client list and shows it in the Clients tab.</summary>
+    /// <summary>
+    /// Keeps the Clients list current: the view model is refreshed on a short timer while the tray runs, and right after each change.
+    /// A refresh that is still running is not started again.
+    /// </summary>
+    private void StartClientsPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = RefreshClientsAsync();
+        timer.Start();
+        _ = RefreshClientsAsync();
+    }
+
+    private bool _clientsRefreshing;
+
+    private async Task RefreshClientsAsync()
+    {
+        if (_clientsRefreshing)
+        {
+            return;
+        }
+
+        _clientsRefreshing = true;
+        try
+        {
+            await RefreshClientsCoreAsync();
+        }
+        finally
+        {
+            _clientsRefreshing = false;
+        }
+    }
+
+    private async Task RefreshClientsCoreAsync()
+    {
+        var clients = await ClientAdminPipe.ListAsync(ClientAdminWire.PipeNameForCurrentUser(), CancellationToken.None);
+        if (clients is null)
+        {
+            _clients.Update(Array.Empty<ClientRow>(), Strings.Get("ClientsUnavailable"));
+            return;
+        }
+
+        var rows = ClientRows.From(clients, Strings.Get("ClientsNever"), Strings.Get("ClientsRevokeButton"));
+        _clients.Update(rows, rows.Count == 0 ? Strings.Get("ClientsEmpty") : null);
+    }
+
+    /// <summary>Revokes one client after the person confirms, then refreshes the list.</summary>
+    private async Task RevokeClientAsync(ClientRow row)
+    {
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeTitle"), Strings.Format("ClientsRevokeText", row.Name));
+        if (confirmed)
+        {
+            await ClientAdminPipe.RevokeAsync(ClientAdminWire.PipeNameForCurrentUser(), row.ClientId, CancellationToken.None);
+        }
+
+        await RefreshClientsAsync();
+    }
+
+    /// <summary>Revokes every listed client after one confirmation, then refreshes the list.</summary>
+    private async Task RevokeAllClientsAsync()
+    {
+        var pipe = ClientAdminWire.PipeNameForCurrentUser();
+        var clients = await ClientAdminPipe.ListAsync(pipe, CancellationToken.None);
+        if (clients is null || clients.Count == 0)
+        {
+            await RefreshClientsAsync();
+            return;
+        }
+
+        var confirmed = await ConfirmDialog.Ask(Strings.Get("ClientsRevokeAllTitle"), Strings.Format("ClientsRevokeAllText", clients.Count));
+        if (confirmed)
+        {
+            foreach (var client in clients)
+            {
+                await ClientAdminPipe.RevokeAsync(pipe, client.ClientId, CancellationToken.None);
+            }
+        }
+
+        await RefreshClientsAsync();
+    }
+
+    /// <summary>A client's request to connect. Only Allow once says yes; there is no "always" for connections.</summary>
+    private async Task<ClientConnectDecision> AskConnectAsync(ClientConnectRequest request)
+    {
+        try
+        {
+            return await Application.Current.Dispatcher.InvokeAsync(() => ClientConnectWindow.Ask(request)).Task.Unwrap();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The prompt could not be shown: refuse (fail closed).
+            System.Diagnostics.Trace.TraceWarning($"Client connection prompt failed: {ex.Message}");
+            return new ClientConnectDecision(false);
+        }
+    }
+
+    private async Task<bool> AskAsync(ApprovalRequest request)
+    {
+        if (_alwaysAllow.Contains(request.ToolName))
+        {
+            return true;
+        }
+
+        var answer = await Application.Current.Dispatcher.InvokeAsync(() => ApprovalWindow.Ask(request)).Task.Unwrap();
+        if (answer == ApprovalAnswer.AllowAlways)
+        {
+            try
+            {
+                _alwaysAllow.Add(request.ToolName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The call still runs this once; the choice just is not kept.
+                System.Diagnostics.Trace.TraceWarning($"Always-allow for {request.ToolName} not saved: {ex.Message}");
+            }
+        }
+
+        return answer is ApprovalAnswer.AllowOnce or ApprovalAnswer.AllowAlways;
+    }
+
+    private void OnIconChanged()
+    {
+        var current = _status.Icon;
+        _icon.Icon = _icons[current];
+        var text = TrayNotifications.For(_previous, current);
+        if (text is not null)
+        {
+            _icon.ShowNotification("AiDevHelpers", text);
+        }
+
+        _previous = current;
+    }
+
+    private void ShowStatus()
+    {
+        _window.Show();
+        _window.Activate();
+    }
+
+    private ContextMenu BuildMenu()
+    {
+        var menu = new ContextMenu();
+        var open = new MenuItem { Header = Strings.Get("OpenStatus") };
+        open.Click += (_, _) => ShowStatus();
+        var exit = new MenuItem { Header = Strings.Get("ExitTray") };
+        exit.Click += (_, _) =>
+        {
+            // Tell the service this quit is deliberate, so the watchdog does not relaunch the tray. If the service cannot be
+            // reached the tray still exits; the next logon starts it again.
+            QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Quit);
+            _window.AllowClose();
+            Application.Current.Shutdown();
+        };
+        var clearAlways = new MenuItem { Header = Strings.Get("ClearAlwaysAllow") };
+        clearAlways.Click += (_, _) =>
+        {
+            _alwaysAllow.Clear();
+            _icon.ShowNotification("AiDevHelpers", Strings.Get("AlwaysAllowCleared"));
+        };
+        menu.Items.Add(open);
+        menu.Items.Add(clearAlways);
+        menu.Items.Add(exit);
+        return menu;
+    }
+
+    /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>
+    private static System.Drawing.Icon MakeIcon(TrayIconState state) =>
+        System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
+}
+

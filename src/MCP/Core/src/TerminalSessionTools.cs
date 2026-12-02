@@ -8,29 +8,48 @@ namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>
 ///     MCP surface for terminal sessions. A session's launchMode decides where its terminal runs: InteractiveUser
-///     shows it on the logged-on user's desktop, ServiceAccount runs it headless under TokenSaver's own account.
+///     shows it on the logged-on user's desktop, ServiceAccount runs it headless under the host's own account.
 /// </summary>
 [McpServerToolType]
 internal sealed class TerminalSessionTools
 {
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };
+
     private readonly ITerminalSessionManager _manager;
+    private readonly Func<AiDevHelpers.Common.Terminals.TerminalScan> _scanTypes;
+    private readonly AiDevHelpers.MCP.Core.Services.ScriptRunTracker? _tracker;
+    private readonly AiDevHelpers.MCP.Core.Services.ScriptWatchOptions _watch;
     private readonly object _initGate = new();
     private Task? _initTask;
 
-    public TerminalSessionTools(ITerminalSessionManager manager)
+    public TerminalSessionTools(
+        ITerminalSessionManager manager,
+        Func<AiDevHelpers.Common.Terminals.TerminalScan>? scanTypes = null,
+        AiDevHelpers.MCP.Core.Services.ScriptRunTracker? tracker = null,
+        Microsoft.Extensions.Options.IOptions<AiDevHelpers.MCP.Core.Services.ScriptWatchOptions>? watch = null)
     {
         _manager = manager;
+        _tracker = tracker;
+        _watch = watch?.Value ?? new AiDevHelpers.MCP.Core.Services.ScriptWatchOptions();
+        _scanTypes = scanTypes ?? (() => new AiDevHelpers.Common.Terminals.TerminalTypeScanner(
+            new AiDevHelpers.Common.Terminals.SystemTerminalProbe(),
+            AiDevHelpers.Common.Terminals.TerminalRegistry.ForCurrentUser()).Scan());
     }
 
     [McpServerTool]
+    [DangerousTool]
     [Description(
         "Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser " +
         "(visible on the user's desktop, default) or ServiceAccount (headless, under the service account) and a first tab; " +
-        "tabName optional), tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; " +
-        "timeoutSeconds optional, default 60), list (open sessions), close (end sessionId).")]
+        "elevated=true opens the session with UAC so its tabs run as administrator; tabName optional), " +
+        "tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; " +
+        "timeoutSeconds optional, default 60), list (open sessions), close (end sessionId), types (read only: the terminal types " +
+        "installed on this machine, which the helper and Windows Terminal know, and install hints; a type with missing=true is installed but " +
+        "not registered, so ask the user to run 'elev terminals setup').")]
     public async Task<string> TerminalSession(
         string action = "list",
         string? launchMode = null,
+        bool elevated = false,
         string? sessionId = null,
         string? tabId = null,
         string? tabName = null,
@@ -43,41 +62,41 @@ internal sealed class TerminalSessionTools
             case "OPEN":
                 if (!TryParseMode(launchMode, out var mode))
                 {
-                    return $"Error: launchMode must be InteractiveUser or ServiceAccount, got '{launchMode}'.";
+                    return Strings.Format("InvalidLaunchMode", launchMode);
                 }
 
                 return await RunAsync(async () =>
                 {
                     await EnsureInitializedAsync(ct);
-                    var session = await _manager.CreateSessionAsync(new TerminalSessionConfig(LaunchMode: mode), ct);
+                    var session = await _manager.CreateSessionAsync(new TerminalSessionConfig(LaunchMode: mode, IsElevated: elevated), ct);
                     var tab = await session.CreateTabAsync(tabName ?? "main", null, ct);
-                    return $"Opened session {session.SessionId} (launchMode {mode}) with tab {tab.TabId}.";
+                    return Strings.Format("SessionOpened", session.SessionId, mode, tab.TabId);
                 });
 
             case "TAB":
                 if (sessionId is null)
                 {
-                    return "Error: tab needs sessionId.";
+                    return Strings.Get("TabNeedsSession");
                 }
 
                 return await RunAsync(async () =>
                 {
                     var session = _manager.GetSession(sessionId)
-                        ?? throw new InvalidOperationException($"no session '{sessionId}'. Use action=list.");
+                        ?? throw new InvalidOperationException(Strings.Format("NoSession", sessionId));
                     var tab = await session.CreateTabAsync(tabName ?? "main", null, ct);
-                    return $"Created tab {tab.TabId} in {sessionId}.";
+                    return Strings.Format("TabCreated", tab.TabId, sessionId);
                 });
 
             case "EXEC":
                 if (sessionId is null || tabId is null || command is null)
                 {
-                    return "Error: exec needs sessionId, tabId and command.";
+                    return Strings.Get("ExecNeedsArgs");
                 }
 
                 return await RunAsync(async () =>
                 {
                     var session = _manager.GetSession(sessionId)
-                        ?? throw new InvalidOperationException($"no session '{sessionId}'. Use action=list.");
+                        ?? throw new InvalidOperationException(Strings.Format("NoSession", sessionId));
                     var result = await session.ExecuteInTabAsync(
                         tabId, command, null, TimeSpan.FromSeconds(timeoutSeconds), ct);
 
@@ -89,6 +108,17 @@ internal sealed class TerminalSessionTools
                         text.AppendLine().Append("stderr: ").Append(result.Stderr);
                     }
 
+                    // A command run here feeds the same tracker as script_run, so one that keeps failing is noticed.
+                    if (_tracker is not null)
+                    {
+                        var key = AiDevHelpers.MCP.Core.Services.ScriptRunTracker.Key(sessionId, command, []);
+                        _tracker.Record(key, new AiDevHelpers.MCP.Core.Services.ScriptRunOutcome(result.ExitCode, TimedOut: false, Silent: false));
+                        if (AiDevHelpers.MCP.Core.Services.ScriptRunService.AdviceFor(_tracker.Assess(key, _watch)) is { } advice)
+                        {
+                            text.AppendLine().Append(advice);
+                        }
+                    }
+
                     return text.ToString();
                 });
 
@@ -96,16 +126,28 @@ internal sealed class TerminalSessionTools
                 var sessions = _manager.GetActiveSessions();
                 if (sessions.Count == 0)
                 {
-                    return "No open terminal sessions.";
+                    return Strings.Get("NoOpenSessions");
                 }
 
                 return string.Join("\n", sessions.Select(s =>
                     $"{s.SessionId}  state={s.State}  elevated={s.IsElevated}"));
 
+            case "TYPES":
+                // missing is the scanner's own property, which the record does not serialize, so it is added here for the caller.
+                var scan = _scanTypes();
+                return System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        scan.WindowsTerminalFound,
+                        scan.Hints,
+                        Types = scan.Types.Select(t => new { t.Id, t.Name, t.Path, t.Version, t.Installed, t.InHelper, t.InWindowsTerminal, t.Declined, t.Missing }),
+                    },
+                    Json);
+
             case "CLOSE":
                 if (sessionId is null)
                 {
-                    return "Error: close needs sessionId.";
+                    return Strings.Get("CloseNeedsSession");
                 }
 
                 return await RunAsync(async () =>
@@ -115,7 +157,7 @@ internal sealed class TerminalSessionTools
                 });
 
             default:
-                return "Error: action must be open, tab, exec, list or close.";
+                return Strings.Get("InvalidTerminalAction");
         }
     }
 
