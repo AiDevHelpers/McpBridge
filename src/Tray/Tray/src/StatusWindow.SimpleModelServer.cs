@@ -50,7 +50,8 @@ public partial class StatusWindow
         var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
         var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
         string Record(string component) =>
-            records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
+            InstanceVersions.ForIde(InstanceVersions.DefaultFolder, component == "VisualStudio" ? "VisualStudio" : "VsCode")
+            ?? records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
             ?? Strings.Get("VersionNotReported");
 
         SmsVersionText.Text = smsVersion ?? Strings.Get("VersionNotRunning");

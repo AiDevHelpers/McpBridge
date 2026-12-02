@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace AiDevHelpers.Bridge;
@@ -29,7 +30,7 @@ public static class InstanceRegistry
     /// <summary>Writes this instance's manifest, atomically, with its open solution path.</summary>
     public static void Write(int pid, string? solutionPath)
     {
-        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
+        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>(), BridgeVersion());
         System.IO.Directory.CreateDirectory(Directory);
 
         var path = ManifestPath(pid);
@@ -59,6 +60,12 @@ public static class InstanceRegistry
             // Already gone or locked by a reader; the MCP side drops manifests whose pid is no longer running.
         }
     }
+
+    /// <summary>The bridge's version, from its informational version (the VSIX build version); null when the assembly has none.</summary>
+    private static string? BridgeVersion() =>
+        typeof(InstanceRegistry).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
 
     private static string ManifestPath(int pid) => Path.Combine(Directory, $"{pid}.json");
 }

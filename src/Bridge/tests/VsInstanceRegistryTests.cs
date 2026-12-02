@@ -29,6 +29,47 @@ public sealed class VsInstanceRegistryTests
     }
 
     [Fact]
+    public void Manifest_WithExtensionVersion_Parsed()
+    {
+        const string json = """
+            {
+              "pid": 4321,
+              "pipeName": "AiDevHelpers.VS.4321",
+              "solutionPath": "C:\\work\\app.sln",
+              "updatedUtc": "2026-11-15T12:00:00Z",
+              "ide": "VisualStudio",
+              "extensionVersion": "0.1.1081",
+              "logRoots": []
+            }
+            """;
+
+        var instance = VsInstanceRegistry.Parse(json);
+
+        Assert.NotNull(instance);
+        Assert.Equal("0.1.1081", instance!.ExtensionVersion);
+    }
+
+    [Fact]
+    public void Manifest_WithoutExtensionVersion_StillParsed()
+    {
+        const string json = """
+            {
+              "pid": 4321,
+              "pipeName": "AiDevHelpers.VS.4321",
+              "solutionPath": "C:\\work\\app.sln",
+              "updatedUtc": "2026-11-15T12:00:00Z",
+              "ide": "VisualStudio",
+              "logRoots": []
+            }
+            """;
+
+        var instance = VsInstanceRegistry.Parse(json);
+
+        Assert.NotNull(instance);
+        Assert.Null(instance!.ExtensionVersion);
+    }
+
+    [Fact]
     public void Manifest_MissingIde_ReturnsNull()
     {
         const string json = """
