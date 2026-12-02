@@ -68,6 +68,8 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.TestMonitorService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.ServerControlService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.BridgeSettingsService>();
+        services.AddSingleton(_ => new AiDevHelpers.Helpers.ModelServerHelper.OllamaHealthMonitor(new System.Net.Http.HttpClient()));
+        services.AddHostedService<AiDevHelpers.MCP.Core.Services.OllamaHealthService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
