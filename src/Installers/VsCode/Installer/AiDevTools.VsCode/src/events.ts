@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { onDebugAdapterMessage } from "./debugOutputTracker.js";
 import { EventsPipe } from "./eventsPipe.js";
 import { EventHub } from "./vendor/core/index.js";
+import { taskBeginPayload, taskDonePayload } from "./taskEvents.js";
 
 // Starts the events pipe for this window and maps VS Code events onto the protocol's event names
 // (conformance/protocol.md, "Events pipe"). Everything is disposed with the extension.
@@ -41,6 +42,9 @@ function mapEvents(hub: EventHub): vscode.Disposable[] {
         vscode.tasks.onDidEndTask((e) => {
             if (isBuildTask(e.execution.task)) hub.publish("buildDone", { name: e.execution.task.name });
         }),
+        // Per task, any group. ok comes from the process exit code, so it is null for a task that has no process.
+        vscode.tasks.onDidStartTask((e) => hub.publish("taskBegin", taskBeginPayload(e.execution.task.name))),
+        vscode.tasks.onDidEndTaskProcess((e) => hub.publish("taskDone", taskDonePayload(e.execution.task.name, e.exitCode))),
         // Approximate: VS Code has no solution-open or solution-close event, so added and removed workspace folders stand in.
         vscode.workspace.onDidChangeWorkspaceFolders((e) => {
             if (e.added.length > 0) hub.publish("solutionOpened", { paths: e.added.map((f) => f.uri.fsPath) });

@@ -39,7 +39,7 @@ Done when: tests pass and `ide_read_events` shows one begin and one done per pro
 
 ### Unit 2: heartbeat and stalled flag (MCP)
 
-Status: code done. Live check passed on the reinstalled server (2026-12-01): `ide_read_events` accepts `progressSinceSeq`; a two-project `TwoProj.slnx` build gave projectBuildBegin and projectBuildDone for both projects with camelCase keys and `ok` true on done, and the `progress` array held four entries (a begin and a done per project). Heartbeat entries during a long call are not yet observed. Decided 2026-11-29: MCP-side heartbeat and stalled entries go in a separate `progress` array on `ide_read_events`, with their own `progressSinceSeq` argument and `last_progress_seq` reply field. Bridge event seq and paging stay as they are (no shared sequence). Project status from the bridge's per-project events is copied into the same array during the call. Live check of client progress notices still open.
+Status: code done. Live check passed on the reinstalled server (2026-12-01): `ide_read_events` accepts `progressSinceSeq`; a two-project `TwoProj.slnx` build gave projectBuildBegin and projectBuildDone for both projects with camelCase keys and `ok` true on done, and the `progress` array held four entries (a begin and a done per project). Heartbeat entries during a long call: observed live (2026-12-02): a build with a 25 s pre-build step and `progressIntervalSeconds` 5 wrote heartbeats at 5, 10, 15, 20 and 25 s, with `stalled` true once the gap passed `stallSeconds` 10. Client progress notices are still unverified. Decided 2026-11-29: MCP-side heartbeat and stalled entries go in a separate `progress` array on `ide_read_events`, with their own `progressSinceSeq` argument and `last_progress_seq` reply field. Bridge event seq and paging stay as they are (no shared sequence). Project status from the bridge's per-project events is copied into the same array during the call. Live check of client progress notices still open.
 
 - In `IdeTools.IdeBuild` and `RunTestsAndSummarizeAsync`, when the caller gives a `progressToken`, start a timer that sends a progress notice every 15 s until the call returns.
 - Each notice carries `phase`, `project` (last begun project), `elapsedSeconds`, `lastEventSeconds`, and `stalled`.
@@ -57,9 +57,11 @@ Done when: tests pass and a live build shows heartbeats in an MCP client that as
 - Probe (2026-11-29, throwaway branch, not merged): the internal `ClientSession.OnStoreUpdated` event fires with `TestUpdate` messages (`ViewId`, `Action`, `UpdatedNodeId`). It carries no project or pass/fail data, so it can't give per-project status. Rejected.
 - Decision (user, 2026-11-29): derive at run end, with no internal API. In `dotnet test` mode, each test project writes its own TRX file. `TrxProjects` groups outcomes by the test assembly each test runs from. The `ide_run_tests` and `ide_get_test_results` replies carry `projects` (passed, failed, skipped per project).
 - Limit: the default TestExplorer mode has no per-project counts, because its output pane only gives run totals. Documented in `mcp-tools.md`.
-- Built: `TrxProjects` with a unit test (583/583 MCP Core tests pass). Live check not yet run; it needs a `dotnet test` run through the MCP tool.
+- Built: `TrxProjects` with a unit test (583/583 MCP Core tests pass). Live check passed (2026-12-02): `ide_run_tests` with `project` ProjT returned `projects` [{ProjT, passed 1, failed 0, skipped 0}] and the TRX was written. Only one test project ran in that check. A second check (2026-12-02) ran ProjU with one pass and one fail: `projects` [{ProjU, passed 1, failed 1}]. A single run across two test projects needs the DotnetTest server mode; TestExplorer mode gives no per-project counts.
 
 ### Unit 4: VS Code per-task status
+
+Status: done (2026-12-02). `taskBegin` (name) and `taskDone` (name, ok) per VS Code task, via `taskBeginPayload` and `taskDonePayload` in `taskEvents.ts` (unit tests; 134/134 extension tests pass). `ok` comes from `onDidEndTaskProcess` exit code, null for a task with no process. Live check in VS Code still open.
 
 - In `events.ts`, emit `taskBegin` and `taskDone` per task, with the task name and `ok`. Same heartbeat as Unit 2 if the extension bridge carries it; otherwise MCP-side only.
 - Lower priority. Do after Unit 2 is live.
