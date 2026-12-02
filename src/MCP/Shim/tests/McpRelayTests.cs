@@ -143,6 +143,39 @@ public sealed class McpRelayTests
         Assert.Equal("new", server.Seen.Last().Headers.GetValues("Mcp-Session-Id").Single());
     }
 
+    [Fact]
+    public async Task ProgressNoticesAreEmittedWhileTheCallRuns()
+    {
+        var pipe = new System.IO.Pipelines.Pipe();
+        var server = new FakeServer(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(pipe.Reader.AsStream()) };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+            return response;
+        });
+        var progress = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"p\",\"progress\":1}}";
+        var result = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}";
+        var emitted = new List<string>();
+        var firstEmitted = new TaskCompletionSource();
+
+        var call = Relay(server).ForwardAsync(ListTools, line =>
+        {
+            emitted.Add(line);
+            firstEmitted.TrySetResult();
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes($"data: {progress}\n\n"));
+        await firstEmitted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new[] { progress }, emitted);
+        Assert.False(call.IsCompleted);
+
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes($"data: {result}\n\n"));
+        pipe.Writer.Complete();
+        await call;
+        Assert.Equal(new[] { progress, result }, emitted);
+    }
+
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
     {
         var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

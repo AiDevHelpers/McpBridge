@@ -20,10 +20,7 @@ while ((line = await stdin.ReadLineAsync()) is not null)
         continue;
     }
 
-    foreach (var reply in await relay.ForwardAsync(line, CancellationToken.None))
-    {
-        await stdout.WriteLineAsync(reply);
-    }
+    await relay.ForwardAsync(line, reply => stdout.WriteLineAsync(reply), CancellationToken.None);
 }
 
 /// <summary>The vault's protection: DPAPI for this Windows user, so only this user's logon can read the tokens.</summary>
