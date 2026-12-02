@@ -1857,7 +1857,7 @@ public sealed class IdeActions(DTE2 dte)
             dte.ExecuteCommand("File.SaveAll");
         }
 
-        Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        _ = Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
         {
             await System.Threading.Tasks.Task.Delay(1000);
             await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
