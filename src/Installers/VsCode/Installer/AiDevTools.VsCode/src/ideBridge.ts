@@ -36,10 +36,12 @@ class IdeBridge implements vscode.Disposable {
     private readonly pid = process.pid;
     private readonly pipeName = pipeNameFor(process.pid);
     private readonly logRoots: string[];
+    private readonly extensionVersion: string;
 
-    constructor(extensionLogPath: string) {
+    constructor(extensionLogPath: string, extensionVersion: string) {
         const root = exthostLogRoot(extensionLogPath, vscode.env.remoteName);
         this.logRoots = root ? [root] : [];
+        this.extensionVersion = extensionVersion;
     }
 
     start(): void {
@@ -87,6 +89,7 @@ class IdeBridge implements vscode.Disposable {
             solutionPath,
             updatedUtc: new Date().toISOString(),
             ide: "VsCode",
+            extensionVersion: this.extensionVersion,
             logRoots: this.logRoots,
         };
         const target = manifestPath(this.pid);
@@ -146,7 +149,7 @@ let bridge: IdeBridge | undefined;
 export function startIdeBridge(context: vscode.ExtensionContext): void {
     registerDebugOutputTracker(context);
     if (bridge) return;
-    bridge = new IdeBridge(context.logUri.fsPath);
+    bridge = new IdeBridge(context.logUri.fsPath, String(context.extension.packageJSON.version ?? ""));
     bridge.start();
     context.subscriptions.push(bridge);
 }
