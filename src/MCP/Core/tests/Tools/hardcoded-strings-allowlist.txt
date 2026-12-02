@@ -244,6 +244,10 @@ CodeIndexHelper|PRAGMA user_version
 CodeIndexHelper|PRAGMA user_version={SchemaVersion}
 CodeIndexHelper|DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;
 CodeIndexHelper|SELECT f.path, x.line, x.rule_id FROM findings x JOIN files f ON f.id = x.file_id WHERE x.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY f.path, x.line
+CodeIndexHelper| WHERE s.key IN ({inList}) AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.key, s.line
+CodeIndexHelper| WHERE s.kind NOT IN ('literal', 'config') AND substr(s.key, 3, $length) = $prefix AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.line, s.key
+CodeIndexHelper| WHERE s.kind NOT IN ('literal', 'config') AND f.path = $path AND s.line <= $line AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.line DESC, s.id DESC LIMIT 1
+CodeIndexHelper|SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, f.path, s.line, 0.0 AS score FROM symbols s JOIN files f ON f.id = s.file_id
 CodeIndexHelper|DELETE FROM findings WHERE file_id = $f
 CodeIndexHelper|INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)
 CodeIndexHelper|UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f

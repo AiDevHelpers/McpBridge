@@ -89,7 +89,11 @@ public sealed class CodeIndex : IDisposable
         return new IndexRunResult(parsed, skipped);
     }
 
-    public QueryResult Query(string solutionPath, string text, int limit)
+    /// <summary>Ranked symbols for a text query, scoped to a solution. Scanned again on the way out.</summary>
+    public QueryResult Query(string solutionPath, string text, int limit) => _scanner.Redact(QueryRaw(solutionPath, text, limit));
+
+    /// <summary>As <see cref="Query"/> but not scanned on the way out: for callers inside the library that scan the final result themselves and need exact paths to look things up.</summary>
+    internal QueryResult QueryRaw(string solutionPath, string text, int limit)
     {
         var solutionId = FindSolution(Path.GetFullPath(solutionPath));
         if (solutionId is null)
@@ -115,13 +119,88 @@ public sealed class CodeIndex : IDisposable
         command.Parameters.AddWithValue("$solution", solutionId.Value);
         command.Parameters.AddWithValue("$limit", limit);
 
+        return new QueryResult(ReadHits(command), completeness);
+    }
+
+    /// <summary>The symbols stored under these documentation comment IDs (a key can repeat across partial classes).</summary>
+    public IReadOnlyList<SymbolHit> FindByKeys(string solutionPath, IReadOnlyCollection<string> keys) => Scrub(FindByKeysRaw(solutionPath, keys));
+
+    internal IReadOnlyList<SymbolHit> FindByKeysRaw(string solutionPath, IReadOnlyCollection<string> keys)
+    {
+        var solutionId = FindSolution(Path.GetFullPath(solutionPath));
+        if (solutionId is null || keys.Count == 0)
+            return [];
+
+        using var command = _connection.CreateCommand();
+        var names = keys.Select((_, i) => "$k" + i).ToList();
+        var inList = string.Join(", ", names);
+        command.CommandText = SelectSymbols + $" WHERE s.key IN ({inList}) AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.key, s.line";
+        command.Parameters.AddWithValue("$solution", solutionId.Value);
+        foreach (var (name, key) in names.Zip(keys))
+            command.Parameters.AddWithValue(name, key);
+
+        return ReadHits(command);
+    }
+
+    /// <summary>The members declared directly in a type, by its key (a "T:" ID).</summary>
+    public IReadOnlyList<SymbolHit> MembersOf(string solutionPath, string typeKey) => Scrub(MembersOfRaw(solutionPath, typeKey));
+
+    internal IReadOnlyList<SymbolHit> MembersOfRaw(string solutionPath, string typeKey)
+    {
+        var solutionId = FindSolution(Path.GetFullPath(solutionPath));
+        if (solutionId is null || !typeKey.StartsWith("T:", StringComparison.Ordinal))
+            return [];
+
+        var prefix = typeKey[2..] + ".";
+        using var command = _connection.CreateCommand();
+        command.CommandText = SelectSymbols + " WHERE s.kind NOT IN ('literal', 'config') AND substr(s.key, 3, $length) = $prefix AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.line, s.key";
+        command.Parameters.AddWithValue("$length", prefix.Length);
+        command.Parameters.AddWithValue("$prefix", prefix);
+        command.Parameters.AddWithValue("$solution", solutionId.Value);
+
+        // Keep direct members: what follows the prefix, before any parameter list, has no further dot.
+        return ReadHits(command).Where(h => !MemberRemainder(h.Key, prefix.Length).Contains('.')).ToList();
+    }
+
+    /// <summary>The declaration nearest above a line in a file; used to link a literal to the code that holds it.</summary>
+    public SymbolHit? NearestDeclaration(string solutionPath, string filePath, int line) =>
+        NearestDeclarationRaw(solutionPath, filePath, line) is { } hit ? Scrub([hit])[0] : null;
+
+    internal SymbolHit? NearestDeclarationRaw(string solutionPath, string filePath, int line)
+    {
+        var solutionId = FindSolution(Path.GetFullPath(solutionPath));
+        if (solutionId is null)
+            return null;
+
+        using var command = _connection.CreateCommand();
+        command.CommandText = SelectSymbols + " WHERE s.kind NOT IN ('literal', 'config') AND f.path = $path AND s.line <= $line AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.line DESC, s.id DESC LIMIT 1";
+        command.Parameters.AddWithValue("$path", filePath);
+        command.Parameters.AddWithValue("$line", line);
+        command.Parameters.AddWithValue("$solution", solutionId.Value);
+        return ReadHits(command).FirstOrDefault();
+    }
+
+    private IReadOnlyList<SymbolHit> Scrub(IReadOnlyList<SymbolHit> hits) =>
+        _scanner.Redact(new QueryResult(hits, new Completeness(IndexLayer.None, 0, 0, 0))).Hits;
+
+    private const string SelectSymbols = "SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, f.path, s.line, 0.0 AS score FROM symbols s JOIN files f ON f.id = s.file_id";
+
+    /// <summary>The text of a member key after the type prefix, without its parameter list.</summary>
+    private static string MemberRemainder(string key, int prefixLength)
+    {
+        var rest = key[2..][prefixLength..];
+        var open = rest.IndexOf('(');
+        return open >= 0 ? rest[..open] : rest;
+    }
+
+    private static List<SymbolHit> ReadHits(SqliteCommand command)
+    {
         var hits = new List<SymbolHit>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
             hits.Add(new SymbolHit(reader.GetString(0), reader.GetInt64(1) != 0, reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetString(6), (int)reader.GetInt64(7), reader.GetDouble(8)));
 
-        // Egress: scan again whatever the index held, so nothing secret-like leaves in a response.
-        return _scanner.Redact(new QueryResult(hits, completeness));
+        return hits;
     }
 
     /// <summary>Secret-like values kept out of the index for this solution: file, line and rule, never the value.</summary>

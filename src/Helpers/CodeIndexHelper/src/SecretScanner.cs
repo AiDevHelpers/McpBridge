@@ -111,6 +111,18 @@ public sealed partial class SecretScanner
                 .ToList(),
         };
 
+    /// <summary>The egress pass for a context entry.</summary>
+    public ContextEntry Redact(ContextEntry entry) =>
+        entry with
+        {
+            Key = Redact(entry.Key),
+            Name = Redact(entry.Name),
+            Signature = Redact(entry.Signature),
+            Summary = entry.Summary is null ? null : Redact(entry.Summary),
+            FilePath = Redact(entry.FilePath),
+            Why = entry.Why.Select(Redact).ToList(),
+        };
+
     private static void AddGroups(List<SecretFinding> found, Regex pattern, string text, string rule)
     {
         foreach (Match match in pattern.Matches(text))

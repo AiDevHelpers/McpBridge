@@ -37,6 +37,7 @@ public static class McpServiceCollectionExtensions
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
         services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
         services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
+        services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
 
         // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
         services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
@@ -243,6 +244,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
+            .WithTools<CodeIndexTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()

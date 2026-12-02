@@ -113,6 +113,20 @@ public sealed class SecretLeakTests
     }
 
     [Fact]
+    public void NoSeededSecretReachesAContextPackOrSymbolDetail()
+    {
+        var (fixture, sln) = Build();
+        using var _ = fixture;
+        using var index = CodeIndex.Open(fixture.DbPath);
+        index.IndexSolution(sln);
+
+        foreach (var query in new[] { "key holder", "password", "api key", "rotates", "ring authentication", "client secret", "tag pem conn opaque" })
+            AssertNoSeed(JsonSerializer.Serialize(CodeContextBuilder.Build(index, sln, query, 4000)), "a context pack for '" + query + "'");
+
+        AssertNoSeed(JsonSerializer.Serialize(CodeContextBuilder.GetSymbol(index, sln, "T:Fixture.KeyHolder")), "the symbol detail");
+    }
+
+    [Fact]
     public void ResponsesAreScannedAgainOnTheWayOut()
     {
         var scanner = new SecretScanner();

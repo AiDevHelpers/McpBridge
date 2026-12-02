@@ -15,4 +15,9 @@
   <data name="EvalWrote" xml:space="preserve"><value>Wrote {0} with {1} cases.</value></data>
   <data name="EvalPressEnter" xml:space="preserve"><value>Press Enter to close.</value></data>
   <data name="SolutionNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
+  <data name="WhySeed" xml:space="preserve"><value>seed: matched '{0}' (rank {1})</value></data>
+  <data name="WhyMemberOf" xml:space="preserve"><value>member of {0}, which matched the query</value></data>
+  <data name="WhyContains" xml:space="preserve"><value>declares {0}, which matched the query</value></data>
+  <data name="WhyHoldsLiteral" xml:space="preserve"><value>holds the matched literal at line {0}</value></data>
+  <data name="WhyRequested" xml:space="preserve"><value>requested by id</value></data>
 </root>

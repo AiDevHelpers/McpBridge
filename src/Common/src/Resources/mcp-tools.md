@@ -151,6 +151,13 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `bookmark_remove` | Remove a Visual Studio bookmark by id. |
 | `bookmark_set` | Set a Visual Studio bookmark at a line. file must be a full path; line is 1-based; name is optional. |
 
+## Code context
+
+| Tool | Purpose |
+| --- | --- |
+| `code_context` | Find the code relevant to a task in one solution: ranked matches, then linked code (members, declaring type, the declaration holding a matched string), packed to a token budget. Every entry says why it is included, and the reply says how complete the index was. |
+| `get_symbol` | Get one symbol from the index by its id (the key in a code_context entry), with its members when it is a type. |
+
 ## File edit
 
 | Tool | Purpose |
