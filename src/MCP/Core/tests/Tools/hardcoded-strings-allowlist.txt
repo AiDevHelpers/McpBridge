@@ -224,3 +224,21 @@ CodeWorkHelper|[... {f.Content.Length - perFileLimit} chars omitted ...]
 CodeWorkHelper|Additional Relevant Files (summaries)
 CodeWorkHelper|{FilesIndexed} files indexed, {SymbolsIndexed} symbols found,
 CodeWorkHelper|{FilesSkipped} skipped in {Elapsed.TotalSeconds:F1}s{prunedSuffix}
+# CodeIndexHelper: SQLite statements for the index database; not user-facing text.
+CodeIndexHelper|PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;
+CodeIndexHelper|INSERT OR IGNORE INTO solutions(path) VALUES ($p)
+CodeIndexHelper|SELECT id FROM solutions WHERE path = $p
+CodeIndexHelper|DELETE FROM projects WHERE solution_id = $s
+CodeIndexHelper|DELETE FROM solution_files WHERE solution_id = $s
+CodeIndexHelper|INSERT INTO projects(solution_id, path) VALUES ($s, $p)
+CodeIndexHelper|INSERT OR IGNORE INTO files(path) VALUES ($p)
+CodeIndexHelper|INSERT OR IGNORE INTO solution_files(solution_id, file_id) SELECT $s, id FROM files WHERE path = $p
+CodeIndexHelper|DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id NOT IN (SELECT file_id FROM solution_files))
+CodeIndexHelper|DELETE FROM files WHERE id NOT IN (SELECT file_id FROM solution_files)
+CodeIndexHelper|SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path
+CodeIndexHelper|DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)
+CodeIndexHelper|DELETE FROM symbols WHERE file_id = $f
+CodeIndexHelper|INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, line) VALUES ($f, $k, $e, $n, $kind, $sig, $line)
+CodeIndexHelper|INSERT INTO symbols_fts(rowid, name_words, path_words, signature) VALUES (last_insert_rowid(), $nw, $pw, $sig)
+CodeIndexHelper|UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f
+CodeIndexHelper|SELECT COUNT(*), COALESCE(SUM(f.indexed_utc IS NOT NULL), 0) FROM solution_files sf JOIN files f ON f.id = sf.file_id WHERE sf.solution_id = $s

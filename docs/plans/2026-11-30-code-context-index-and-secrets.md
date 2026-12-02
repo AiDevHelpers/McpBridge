@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS (started 2026-12-02). The Sonnet review ran 2026-12-01 and its findings are folded in. Decisions from the start: code lives in a new `src/Helpers/CodeIndexHelper` project; finished units are merged and pushed straight to `wip` with no PR; unit 1 uses this repo's own history.
 
-Unit status: unit 1 DONE (13 tests green; baseline at k=10 over 200 commits: mean recall 0.43, hit rate 0.61, report in `docs/code-index/baseline-recall.md`; the optional TokenSaver comparison was not run). Units 2 to 13 not started.
+Unit status: unit 1 DONE (13 tests green; baseline at k=10 over 200 commits: mean recall 0.43, hit rate 0.61, report in `docs/code-index/baseline-recall.md`; the optional TokenSaver comparison was not run). Unit 2 DONE (22 tests green in CodeIndexHelper; `CodeIndex` over SQLite WAL and FTS5 with `Microsoft.Data.Sqlite` 11.0.0 and Roslyn 5.12.0; L1 keys are documentation comment IDs, marked inexact where a parameter type is only the written text; the SQL statements are in the hard-coded-strings allowlist). Units 3 to 13 not started.
 
-Known failures on `wip` that are not from this plan: `HardCodedStringTests.NoUserFacingStringIsHardCodedInAHelper` (`Vs2026.Core/BridgeHost.cs:226`), and the `ci.yml` Pack step has three `dotnet pack` commands joined on one line (the FileEditHelper line).
+Known issue on `wip` that is not from this plan: the `ci.yml` Pack step has three `dotnet pack` commands joined on one line (the FileEditHelper line).
 Base branch: `wip` (repo rule).
 
 ## Goal

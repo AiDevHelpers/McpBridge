@@ -14,4 +14,5 @@
   <data name="EvalUsage" xml:space="preserve"><value>Usage: eval &lt;repoPath&gt; &lt;reportPath&gt; [k] [maxCases]</value></data>
   <data name="EvalWrote" xml:space="preserve"><value>Wrote {0} with {1} cases.</value></data>
   <data name="EvalPressEnter" xml:space="preserve"><value>Press Enter to close.</value></data>
+  <data name="SolutionNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
 </root>
