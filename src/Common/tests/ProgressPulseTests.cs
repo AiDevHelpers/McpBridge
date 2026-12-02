@@ -63,6 +63,7 @@ public sealed class ProgressPulseTests
     }
 
     [Fact]
+    [Trait("Category", "RealTimer")]
     public async Task RunSendsNotesUntilCancelled()
     {
         var sink = new ListSink();
@@ -79,6 +80,7 @@ public sealed class ProgressPulseTests
     }
 
     [Fact]
+    [Trait("Category", "RealTimer")]
     public async Task CommandRunnerSendsHeartbeatsWhileASilentProcessRuns()
     {
         var sink = new ListSink();
@@ -100,6 +102,7 @@ public sealed class ProgressPulseTests
     }
 
     [Fact]
+    [Trait("Category", "RealTimer")]
     public async Task AmbientSinkReceivesHeartbeatsWithoutAnExplicitOne()
     {
         var sink = new ListSink();

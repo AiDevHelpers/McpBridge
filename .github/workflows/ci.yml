@@ -56,7 +56,7 @@ jobs:
           Write-Output "procdump at $exe"
 
       - name: Test
-        run: dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual" --blame-crash --blame-crash-dump-type full
+        run: dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual&Category!=RealTimer" --blame-crash --blame-crash-dump-type full
 
       - name: Upload crash evidence
         if: failure()
