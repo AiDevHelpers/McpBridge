@@ -223,7 +223,7 @@ public sealed class BridgeHost : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            BridgeLog.Write("WARN", $"The Visual Studio version record was not written: {ex.Message}");
+            BridgeLog.Write("WARN", Strings.Format("VersionRecordNotWritten", ex.Message));
         }
     }
 
