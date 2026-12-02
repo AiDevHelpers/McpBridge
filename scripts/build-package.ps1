@@ -30,4 +30,8 @@ Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encodin
 foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'AiDevHelpers.MCP.Shim.exe', 'elev.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $exe))) { throw "missing $exe in the package" }
 }
+# The shim is framework-dependent: without its runtimeconfig.json and deps.json it fails at launch ("hostpolicy.dll not found").
+foreach ($file in 'AiDevHelpers.MCP.Shim.runtimeconfig.json', 'AiDevHelpers.MCP.Shim.deps.json') {
+    if (-not (Test-Path -LiteralPath (Join-Path $out $file))) { throw "missing $file in the package" }
+}
 Write-Output "package $Version in $out"

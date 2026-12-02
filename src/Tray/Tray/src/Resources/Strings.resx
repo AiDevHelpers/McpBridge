@@ -124,6 +124,7 @@
   <data name="ModelsNoEndpoints"><value>No endpoints are configured.</value></data>
   <data name="SmsSectionTitle"><value>Simple Model Server</value></data>
   <data name="TabUpdates"><value>Updates</value></data>
+  <data name="VersionMcpServer"><value>MCP server: {0}</value></data>
   <data name="VersionLabel"><value>Version:</value></data>
   <data name="VersionsSection"><value>Versions</value></data>
   <data name="VersionSimpleModelServer"><value>Simple Model Server: {0}</value></data>

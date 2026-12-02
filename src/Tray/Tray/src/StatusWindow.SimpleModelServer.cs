@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.Tray.Contracts;
 
 namespace AiDevHelpers.Tray;
@@ -57,13 +59,38 @@ public partial class StatusWindow
         var extensions = string.Join(Environment.NewLine,
             Strings.Format("VersionVisualStudio", Record("VisualStudio")),
             Strings.Format("VersionVsCode", Record("VsCode")));
-        ServicesVersionsText.Text = extensions;
+        ExtensionsVersionsText.Text = extensions;
+        var mcpVersion = await ReadMcpVersionAsync().ConfigureAwait(true);
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
             Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),
+            Strings.Format("VersionMcpServer", mcpVersion ?? Strings.Get("VersionNotRunning")),
             extensions);
     }
 
     private static readonly HttpClient _versionHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
+
+    /// <summary>The version the running MCP server reports from /healthz, or null when it is not running or does not answer.</summary>
+    private static async Task<string?> ReadMcpVersionAsync()
+    {
+        try
+        {
+            var port = McpPortSettings.Read(McpPortSettings.DefaultPath);
+            using var response = await _versionHttp.GetAsync($"http://127.0.0.1:{port}/healthz").ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            return document.RootElement.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String
+                ? version.GetString()
+                : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Re-reads the service state and enables only the actions that state allows.</summary>
     private void RefreshSimpleModelServer()
