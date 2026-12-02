@@ -8,6 +8,7 @@ namespace AiDevHelpers.MCP.Shim.Tests;
 // Several stdio shims can run at once for one approved client. They share one token file, so none may register again (each registration
 // would show as another entry), and the refresh token is single-use: a shim must use the token another shim rotated to, because presenting
 // a spent one makes the server revoke the grant for all of them.
+[Collection("ShimCallbackPort")]
 public sealed class MultiShimTests : IDisposable
 {
     private static readonly Uri Server = new("http://127.0.0.1:5058");

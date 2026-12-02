@@ -122,5 +122,4 @@ public sealed record VsInstance(
     [property: JsonRequired] string? SolutionPath,
     [property: JsonRequired] DateTime UpdatedUtc,
     [property: JsonRequired] string Ide,
-    [property: JsonRequired] IReadOnlyList<string> LogRoots,
-    string? ExtensionVersion = null);
+    [property: JsonRequired] IReadOnlyList<string> LogRoots);
