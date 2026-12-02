@@ -132,6 +132,31 @@ public sealed class SimpleModelServerDownloader(HttpClient http, string owner = 
         return process.ExitCode;
     }
 
+    /// <summary>The router's port, as SimpleModelServer documents it.</summary>
+    public const string RouterVersionUrl = "http://127.0.0.1:11435/api/version";
+
+    /// <summary>The version the running SimpleModelServer reports from GET /api/version, or null when it is not running or does not answer.</summary>
+    public static async Task<string?> ReportedVersionAsync(HttpClient http, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.GetAsync(RouterVersionUrl, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+            return document.RootElement.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String
+                ? version.GetString()
+                : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The SimpleModelServer service's state, or null when the service is not installed.</summary>
     public static ServiceControllerStatus? ServiceStatus()
     {

@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using AiDevHelpers.Tray.Contracts;
 
 namespace AiDevHelpers.Tray;
 
@@ -32,8 +33,37 @@ public partial class StatusWindow
         SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceStartType.Disabled });
         _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
+        SmsVersionLabel.Text = Strings.Get("VersionLabel") + " ";
+        UpdatesTab.Header = Strings.Get("TabUpdates");
+        UpdatesVersionsHeading.Text = Strings.Get("VersionsSection");
+        UpdatesTodoText.Text = Strings.Get("UpdatesTodo");
         RefreshSimpleModelServer();
+        _ = RefreshVersionsAsync();
     }
+
+    /// <summary>
+    /// Reads the versions for the Services and Updates pages: SimpleModelServer from its API, the extensions from the records they
+    /// write. Called when the window opens and after a SimpleModelServer action; it does not poll.
+    /// </summary>
+    private async Task RefreshVersionsAsync()
+    {
+        var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
+        var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
+        string Record(string component) =>
+            records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
+            ?? Strings.Get("VersionNotReported");
+
+        SmsVersionText.Text = smsVersion ?? Strings.Get("VersionNotRunning");
+        var extensions = string.Join(Environment.NewLine,
+            Strings.Format("VersionVisualStudio", Record("VisualStudio")),
+            Strings.Format("VersionVsCode", Record("VsCode")));
+        ServicesVersionsText.Text = extensions;
+        UpdatesVersionsText.Text = string.Join(Environment.NewLine,
+            Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),
+            extensions);
+    }
+
+    private static readonly HttpClient _versionHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
 
     /// <summary>Re-reads the service state and enables only the actions that state allows.</summary>
     private void RefreshSimpleModelServer()
@@ -128,6 +158,7 @@ public partial class StatusWindow
         {
             _smsBusy = false;
             RefreshSimpleModelServer();
+            _ = RefreshVersionsAsync();
         }
     }
 

@@ -77,6 +77,10 @@
               <Ellipse x:Name="SmsStateDot" Width="12" Height="12" Margin="6,0,6,0"/>
               <TextBlock x:Name="SmsStateText"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock x:Name="SmsVersionLabel" FontWeight="Bold"/>
+              <TextBlock x:Name="SmsVersionText"/>
+            </StackPanel>
           <WrapPanel>
             <Button x:Name="SmsStartButton" Click="SmsStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="SmsStopButton" Click="SmsStop_Click" Padding="10,3" Margin="0,0,6,6"/>
@@ -86,6 +90,7 @@
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
+        <TextBlock x:Name="ServicesVersionsText" Margin="0,4,0,8" TextWrapping="Wrap"/>
         </StackPanel>
         </Border>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
@@ -124,6 +129,13 @@
         </local:ServicePage>
         </Border>
         <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="UpdatesTab">
+      <StackPanel Margin="8">
+        <TextBlock x:Name="UpdatesVersionsHeading" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,4"/>
+        <TextBlock x:Name="UpdatesVersionsText" TextWrapping="Wrap"/>
+        <TextBlock x:Name="UpdatesTodoText" Margin="0,12,0,0" TextWrapping="Wrap" FontStyle="Italic"/>
       </StackPanel>
     </TabItem>
     <TabItem x:Name="ClientsTab">
