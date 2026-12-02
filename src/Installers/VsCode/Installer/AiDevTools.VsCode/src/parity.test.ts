@@ -31,6 +31,7 @@ const planned: Record<string, string> = {
 
 // Name -> reason it will not be in VS Code (kept out of scope by the plan answers or the platform).
 const unsupported: Record<string, string> = {
+    quitInstance: "Quit is Visual Studio only: VS Code closes from its own window (ide_quit_instance)",
     listTasks: "Task List is unsupported in v1 (plan answer 4)",
     addTask: "Task List is unsupported in v1 (plan answer 4)",
     clearTasks: "Task List is unsupported in v1 (plan answer 4)",
