@@ -135,7 +135,8 @@ public sealed class TrayApp : IDisposable
             Height = 0,
             WindowStyle = WindowStyle.None,
             ShowInTaskbar = false,
-            ShowActivated = false,
+            // Must be activatable: a window that never takes focus closes its context menu as soon as it opens.
+            ShowActivated = true,
             Left = -32000,
             Top = -32000,
         };
