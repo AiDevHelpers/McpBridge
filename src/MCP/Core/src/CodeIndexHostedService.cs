@@ -1,4 +1,5 @@
 using AiDevHelpers.Helpers.CodeIndexHelper;
+using AiDevHelpers.MCP.Core.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -19,8 +20,13 @@ internal sealed class CodeIndexHostedService(IOptions<CodeIndexOptions> options)
             Coordinator.Start();
         }
 
+        // The tray's indexer page asks this process for its status. Fire-and-forget: a pipe that cannot be served leaves the tray without a page for it.
+        _adminStop = new CancellationTokenSource();
+        _ = new IndexerAdmin(() => Coordinator).RunAsync(IndexerAdminWire.PipeNameForThisProcess(), _adminStop.Token);
         return Task.CompletedTask;
     }
+
+    private CancellationTokenSource? _adminStop;
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
@@ -30,6 +36,8 @@ internal sealed class CodeIndexHostedService(IOptions<CodeIndexOptions> options)
 
     public void Dispose()
     {
+        _adminStop?.Cancel();
+        _adminStop = null;
         Coordinator?.Dispose();
         Coordinator = null;
     }

@@ -137,6 +137,61 @@ public sealed class CodeIndex : IDisposable
         return new IndexRunResult(parsed, skipped, hashed, reused, bridged);
     }
 
+    /// <summary>
+    /// Indexes the text of an open, unsaved editor buffer in place of the file on disk. False when the file is not part of the solution.
+    /// The record keeps no size or modification time, so the next disk run compares the file's hash: it keeps the record when the
+    /// file now holds the same text (saved) and replaces it with the disk content otherwise (buffer closed or reverted).
+    /// </summary>
+    public bool IndexBuffer(string solutionPath, string filePath, string text)
+    {
+        var solutionId = RegisterSolution(Path.GetFullPath(solutionPath));
+        var full = Path.GetFullPath(filePath);
+        foreach (var (fileId, path, _, _, _, _) in FilesOf(solutionId))
+        {
+            if (!string.Equals(path, full, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+            StoreFile(fileId, path, hash, -1, -1, text);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Brings the index in line with the open editor buffers: indexes each dirty buffer, and re-reads from disk every file that held a
+    /// buffer record before but is no longer dirty (saved elsewhere, reverted or closed). Returns the buffers indexed.
+    /// </summary>
+    public int SyncBuffers(string solutionPath, IReadOnlyList<(string Path, string Text)> dirty, ISymbolKeySource? keySource = null)
+    {
+        var solutionId = RegisterSolution(Path.GetFullPath(solutionPath));
+        var dirtyPaths = dirty.Select(d => Path.GetFullPath(d.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var stale = FilesOf(solutionId)
+            .Where(f => f.Indexed && f.Size == -1 && f.Ticks == -1 && !dirtyPaths.Contains(f.Path))
+            .Select(f => f.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (stale.Count > 0)
+            IndexSolution(solutionPath, int.MaxValue, stale, keySource);
+
+        var indexed = 0;
+        foreach (var (path, text) in dirty)
+        {
+            if (IndexBuffer(solutionPath, path, text))
+                indexed++;
+        }
+
+        return indexed;
+    }
+
+    /// <summary>The full path of every file the index holds for a solution.</summary>
+    public IReadOnlyList<string> FilesOfSolution(string solutionPath) =>
+        FilesOf(RegisterSolution(Path.GetFullPath(solutionPath))).Select(f => f.Path).ToList();
+
+    /// <summary>The files this index holds for a solution that the base ref changes: re-parsed whatever their size and time say.</summary>
+    public IndexRunResult RefreshFromBase(string solutionPath, IReadOnlySet<string> changedPaths, ISymbolKeySource? keySource = null) =>
+        IndexSolution(solutionPath, int.MaxValue, changedPaths, keySource);
+
     /// <summary>Copies the records of an already indexed file with the same content and extension to this file. False when there is none.</summary>
     private bool TryReuse(long fileId, string path, string hash, int size, long mtimeTicks)
     {

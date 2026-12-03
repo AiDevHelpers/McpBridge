@@ -33,6 +33,7 @@ else
     builder.WebHost.ConfigureKestrel(kestrel =>
         kestrel.Listen(System.Net.IPAddress.Loopback, port, listen => listen.UseHttps(pfxPath, password)));
 }
+builder.Configuration.AddIndexerSettings();
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).

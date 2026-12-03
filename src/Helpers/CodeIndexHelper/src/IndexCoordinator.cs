@@ -19,6 +19,7 @@ public sealed class IndexCoordinator : IDisposable
     private readonly Dictionary<string, CodeIndex> _writers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<string>> _projectFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _heads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _buffers = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _headChanges = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileSystemWatcher> _watchers = [];
@@ -187,6 +188,90 @@ public sealed class IndexCoordinator : IDisposable
         }
     }
 
+    /// <summary>
+    /// Indexes an open editor buffer's text and holds it, so a later pass over other files does not put the disk content back.
+    /// A pass that finds the file saved with the same text keeps it; <see cref="DropBuffer"/> releases the hold.
+    /// </summary>
+    public bool PushBuffer(string solution, string path, string text)
+    {
+        var full = Path.GetFullPath(solution);
+        lock (_gate)
+            _buffers[BufferKey(full, path)] = text;
+
+        try
+        {
+            return WriterFor(full).IndexBuffer(full, path, text);
+        }
+        catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        {
+            Raise(new IndexEvent(IndexEventKind.Error, full, null, ex.Message));
+            return false;
+        }
+    }
+
+    /// <summary>Stops holding a buffer; the next pass over the file reads it from disk.</summary>
+    public void DropBuffer(string solution, string path)
+    {
+        lock (_gate)
+            _buffers.Remove(BufferKey(Path.GetFullPath(solution), path));
+    }
+
+    private static string BufferKey(string solution, string path) => solution + "\0" + Path.GetFullPath(path);
+
+    private void ReapplyBuffers(string solution, CodeIndex writer)
+    {
+        KeyValuePair<string, string>[] held;
+        lock (_gate)
+            held = _buffers.Where(b => b.Key.StartsWith(solution + "\0", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        foreach (var (key, text) in held)
+            writer.IndexBuffer(solution, key[(solution.Length + 1)..], text);
+    }
+
+    /// <summary>True while an indexing pass is running.</summary>
+    public bool IsBusy => _work.CurrentCount == 0;
+
+    /// <summary>The folders scanned for solutions.</summary>
+    public IReadOnlyList<string> Roots => _roots;
+
+    /// <summary>Changed files and head changes queued for the next pass.</summary>
+    public int PendingCount
+    {
+        get
+        {
+            lock (_gate)
+                return _pending.Count + _headChanges.Count;
+        }
+    }
+
+    /// <summary>How complete the index is for a solution (read from its database).</summary>
+    public Completeness Completeness(string solutionPath) => Query(solutionPath, string.Empty, 0).Completeness;
+
+    /// <summary>
+    /// Parses every file of an indexed solution again, whatever its size and time say. Null when the solution is not one the coordinator
+    /// knows or the pass failed (the failure is also raised as an event).
+    /// </summary>
+    public async Task<IndexRunResult?> ReindexAsync(string solution)
+    {
+        var full = Path.GetFullPath(solution);
+        if (!Solutions.Contains(full, StringComparer.OrdinalIgnoreCase))
+            return null;
+
+        await _work.WaitAsync();
+        try
+        {
+            return await Task.Run(() =>
+            {
+                var force = WriterFor(full).FilesOfSolution(full).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                return IndexOne(full, force);
+            });
+        }
+        finally
+        {
+            _work.Release();
+        }
+    }
+
     /// <summary>Answers from a read connection of its own, so a running index pass never delays it.</summary>
     public QueryResult Query(string solutionPath, string text, int limit)
     {
@@ -326,6 +411,7 @@ public sealed class IndexCoordinator : IDisposable
         {
             var writer = WriterFor(solution);
             var result = writer.IndexSolution(solution, int.MaxValue, force, _keySource);
+            ReapplyBuffers(solution, writer);
             lock (_gate)
                 _projectFolders[solution] = SolutionReader.ReadProjects(solution).Select(p => Path.GetDirectoryName(p)!).Append(Path.GetDirectoryName(solution)!).ToList();
 

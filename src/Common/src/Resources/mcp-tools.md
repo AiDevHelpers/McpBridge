@@ -157,6 +157,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | --- | --- |
 | `code_context` | Find the code relevant to a task in one solution: ranked matches, then linked code (members, declaring type, the declaration holding a matched string), packed to a token budget. Every entry says why it is included, and the reply says how complete the index was. |
 | `code_changes` | List what this worktree has changed against its base ref (committed since the merge base, uncommitted and untracked files) and the C# symbols added, removed or modified. Use it to see work in progress; code_context already ranks changed code higher. |
+| `code_refresh` | Bring the index up to date with this worktree's changes against its base ref: re-reads every changed, added and untracked file, and the unsaved text of files open in an IDE. Use it after a branch switch, a rebase or a large edit outside the IDE. |
 | `get_symbol` | Get one symbol from the index by its id (the key in a code_context entry), with its members when it is a type. |
 
 ## File edit

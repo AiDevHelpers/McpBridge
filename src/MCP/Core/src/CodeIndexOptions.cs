@@ -20,6 +20,9 @@ public sealed class CodeIndexOptions
     /// <summary>Use the compiler's documentation comment IDs from a Visual Studio instance that has the solution open, instead of keys built from syntax. Falls back by itself when no instance has it open.</summary>
     public bool UseBridgeKeys { get; set; } = true;
 
+    /// <summary>Index the unsaved text of files open in Visual Studio or VS Code (pulled through the bridge before a query), so answers match what is being edited. With no IDE open, the index stays on disk content.</summary>
+    public bool UseEditorBuffers { get; set; } = true;
+
     /// <summary>
     /// Local model that may release an ambiguous secret candidate (a value under a name like "token", or a high-entropy string) as not a secret.
     /// An http URL on a literal loopback IP, for example http://127.0.0.1:11434 (Ollama). Empty means no model: every ambiguous candidate stays redacted.

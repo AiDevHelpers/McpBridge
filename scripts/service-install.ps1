@@ -95,17 +95,26 @@ if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe create failed with 
 
 # Restart on failure: after 5, 10 and 30 seconds; the failure count resets after a day.
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
-# Let the installing user start, stop, reconfigure and query the service without UAC (unit 8.3). The grant is that user's SID only,
-# added to the service's DACL before the existing entries' SACL part. Uninstall removes the service, and the grant goes with it.
-$installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$grant = "(A;;RPWPDCLCCCLORC;;;$installer)"
+# failureflag makes a non-zero exit run those actions. The in-place update exits with code 1 to restart on the new files.
+& sc.exe failureflag $serviceName 1 | Out-Null
+}
+
+# Members of the AiDevTools group can start, stop, reconfigure and query the service without UAC (unit 8.3). The installing
+# user joins the group, and the group's SID gets the ACE, so the grant is not tied to one account. Runs on fresh installs and
+# in-place upgrades; the ACE is added only when it is missing. Uninstall removes the service and the grant with it.
+& net.exe localgroup AiDevTools /add | Out-Null
+& net.exe localgroup AiDevTools ([Security.Principal.WindowsIdentity]::GetCurrent().Name) /add | Out-Null
+$groupSid = (New-Object System.Security.Principal.NTAccount 'AiDevTools').Translate([System.Security.Principal.SecurityIdentifier]).Value
+$grant = "(A;;RPWPDCLCCCLORC;;;$groupSid)"
 $sddl = (& sc.exe sdshow $serviceName | Where-Object { $_ -match '^D:' } | Select-Object -First 1)
 if (-not $sddl) { Write-ActionResult $false 'sc.exe sdshow returned no security descriptor.'; Write-Error 'sc.exe sdshow returned no security descriptor.'; exit 5 }
 $sddl = $sddl.Trim()
-$sacl = $sddl.IndexOf('S:(')
-$newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
-& sc.exe sdset $serviceName $newSddl | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }}
+if (-not $sddl.Contains($grant)) {
+    $sacl = $sddl.IndexOf('S:(')
+    $newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
+    & sc.exe sdset $serviceName $newSddl | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
+}
 
 
 & sc.exe start $serviceName | Out-Null

@@ -14,6 +14,7 @@
   <data name="BookmarkNotFound" xml:space="preserve"><value>Bookmark '{0}' was not found.</value></data>
   <data name="CodeIndexSolutionInvalid" xml:space="preserve"><value>solution must be the full path of an existing .sln or .slnx file: {0}</value></data>
   <data name="CodeIndexQueryEmpty" xml:space="preserve"><value>query is empty. Describe the task in a few words.</value></data>
+  <data name="IndexerPipeNoUser" xml:space="preserve"><value>The indexer admin pipe needs the current user's SID, and Windows did not give one.</value></data>
   <data name="CodeIndexNoBase" xml:space="preserve"><value>No change set: the solution is not in a git work tree, or the base ref does not exist. Set CodeIndex:BaseRef or CodeIndex:BaseRefs.</value></data>
   <data name="BridgeKeysFailed" xml:space="preserve"><value>The Visual Studio bridge did not return symbol keys.</value></data>
   <data name="CodeIndexIdEmpty" xml:space="preserve"><value>id is empty. Use the key of a code_context entry.</value></data>

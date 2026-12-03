@@ -14,6 +14,7 @@ import {
     refuseDirtySolution,
     requireOpenDocument,
     sameFile,
+    shapeDirtyDocuments,
     shapeDocumentList,
 } from "./documentActions.js";
 import { OutputBuffer } from "./vendor/core/index.js";
@@ -777,6 +778,9 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             return shapeDocumentList(
                 vscode.workspace.textDocuments.map((d) => ({ fullName: d.uri.fsPath, saved: !d.isDirty, readOnly: isReadOnlyOnDisk(d.uri) })),
             );
+
+        case "dirtyDocuments":
+            return shapeDirtyDocuments(vscode.workspace.textDocuments);
 
         case "saveDocument": {
             const file = requireString(args, "file");

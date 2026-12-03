@@ -62,19 +62,29 @@ public sealed partial class SecretVault
     /// with a TPM and this protector is not one (no silent downgrade), or when the stored key was not wrapped on this machine.
     /// </summary>
     /// <param name="isAdminOnly">The ACL check; the default is <see cref="AdminOnlyDirectory.IsAdminOnly"/>.</param>
-    public static SecretVault Open(string directory, IKeyProtector protector, Func<string, bool>? isAdminOnly = null)
+    /// <param name="upgradeFrom">
+    /// The protector that wrapped the key before, for moving an ACL-only vault to a TPM protector: the key is unwrapped with it, rewrapped
+    /// with <paramref name="protector"/> and the TPM mode recorded. Used only when the vault was recorded as ACL-only and
+    /// <paramref name="protector"/> is a TPM one; an interrupted upgrade (key already rewrapped) completes on the next open.
+    /// </param>
+    public static SecretVault Open(string directory, IKeyProtector protector, Func<string, bool>? isAdminOnly = null, IKeyProtector? upgradeFrom = null)
     {
         Directory.CreateDirectory(directory);
         if (!(isAdminOnly ?? AdminOnlyDirectory.IsAdminOnly)(directory))
             throw new VaultException("The vault folder is not restricted to administrators. Create it with the administrators-only ACL first.");
 
         var modePath = Path.Combine(directory, "mode");
-        var decision = ModeResolver.Resolve(protector.Mode == ProtectionMode.Tpm, ModeFile.Read(modePath), allowNoTpm: true);
+        var recorded = ModeFile.Read(modePath);
+        var decision = ModeResolver.Resolve(protector.Mode == ProtectionMode.Tpm, recorded, allowNoTpm: true);
         if (!decision.Ok)
             throw new VaultException(decision.Reason);
 
         var vault = new SecretVault(directory, protector, decision.Mode);
-        vault.LoadDataKey();
+        if (upgradeFrom is not null && recorded == ProtectionMode.AclOnly && decision.Mode == ProtectionMode.Tpm)
+            vault.LoadOrUpgradeDataKey(upgradeFrom);
+        else
+            vault.LoadDataKey();
+
         ModeFile.Write(modePath, decision.Mode);
         return vault;
     }
@@ -203,6 +213,39 @@ public sealed partial class SecretVault
 
     private static byte[] DeriveKey(string passphrase, byte[] salt) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeyBytes);
+
+    private void LoadOrUpgradeDataKey(IKeyProtector old)
+    {
+        if (!File.Exists(_keyPath))
+            return;
+
+        var wrapped = File.ReadAllBytes(_keyPath);
+        try
+        {
+            _dataKey = _protector.Unprotect(wrapped);
+            return;
+        }
+        catch (CryptographicException)
+        {
+            // Not wrapped by the new protector yet: unwrap with the old one and rewrap below.
+        }
+
+        byte[] key;
+        try
+        {
+            key = old.Unprotect(wrapped);
+        }
+        catch (CryptographicException)
+        {
+            throw new VaultException("The vault key could not be unwrapped by the previous protector, so it cannot be moved to the TPM.");
+        }
+
+        if (key.Length != KeyBytes)
+            throw new VaultException("The vault key file is damaged.");
+
+        WriteAtomic(_keyPath, _protector.Protect(key));
+        _dataKey = key;
+    }
 
     private void LoadDataKey()
     {
