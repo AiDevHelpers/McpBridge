@@ -28,7 +28,8 @@ public sealed class StagedUpdateWatcher(
     Action<int> exitHost,
     ILogger<StagedUpdateWatcher> log,
     TimeSpan? firstCheckDelay = null,
-    TimeSpan? interval = null) : BackgroundService
+    TimeSpan? interval = null,
+    bool allowDevPackages = false) : BackgroundService
 {
     private static readonly TimeSpan DefaultFirstCheck = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromHours(6);
@@ -61,7 +62,7 @@ public sealed class StagedUpdateWatcher(
             return StagedWatchOutcome.Failed;
         }
 
-        StagedInstallResult install = await installer.InstallNewestAsync(running, allowDevPackages: false, ct);
+        StagedInstallResult install = await installer.InstallNewestAsync(running, allowDevPackages, ct);
         if (install.Outcome != StagedInstallOutcome.Applied)
         {
             log.LogWarning("Update {Version} was not installed: {Outcome} {Message}", release.Version, install.Outcome, install.Message);
