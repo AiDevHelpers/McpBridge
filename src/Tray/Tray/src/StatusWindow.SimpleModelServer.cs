@@ -15,6 +15,8 @@ public partial class StatusWindow
 {
     private readonly SimpleModelServerDownloader _smsDownloader = new(new HttpClient());
     private bool _smsBusy;
+    private SimpleModelServerState _smsVersionState = SimpleModelServerState.Missing;
+    private SimpleModelServerAction _smsAction = SimpleModelServerAction.None;
 
     private const string SmsServiceName = "SimpleModelServer";
 
@@ -50,6 +52,8 @@ public partial class StatusWindow
     private async Task RefreshVersionsAsync()
     {
         var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
+        _smsVersionState = SimpleModelServerStatus.Evaluate(smsVersion, SimpleModelServerStatus.MinimumVersion);
+        RefreshSimpleModelServer();
         var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
         string Record(string component) =>
             records.FirstOrDefault(r => ComponentVersionStore.KeyFor(r.Component) == ComponentVersionStore.KeyFor(component))?.Version
@@ -109,7 +113,14 @@ public partial class StatusWindow
         SmsStopButton.IsEnabled = !_smsBusy && state == ServiceState.Running;
         SmsRestartButton.IsEnabled = !_smsBusy && state == ServiceState.Running;
         SmsStartModeBox.IsEnabled = !_smsBusy && installed;
-        SmsInstallButton.IsEnabled = !_smsBusy;
+        _smsAction = SimpleModelServerActions.Choose(_smsVersionState, state);
+        SmsInstallButton.Content = Strings.Get(_smsAction switch
+        {
+            SimpleModelServerAction.Upgrade => "SmsUpgrade",
+            SimpleModelServerAction.Repair => "SmsRepair",
+            _ => "SmsInstall",
+        });
+        SmsInstallButton.IsEnabled = !_smsBusy && _smsAction is SimpleModelServerAction.Install or SimpleModelServerAction.Upgrade or SimpleModelServerAction.Repair;
         SyncSmsStartMode();
     }
 
@@ -189,7 +200,17 @@ public partial class StatusWindow
         }
     }
 
-    private async void SmsInstall_Click(object sender, RoutedEventArgs e) => await InstallSimpleModelServerAsync().ConfigureAwait(true);
+    private async void SmsInstall_Click(object sender, RoutedEventArgs e)
+    {
+        // Repair restarts the service only (decision D2); Install and Upgrade run the latest release's installer (D3).
+        if (_smsAction == SimpleModelServerAction.Repair)
+        {
+            await RunSmsServiceAsync(ServiceAction.Restart).ConfigureAwait(true);
+            return;
+        }
+
+        await InstallSimpleModelServerAsync().ConfigureAwait(true);
+    }
 
     private async Task InstallSimpleModelServerAsync()
     {

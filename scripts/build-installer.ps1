@@ -1,10 +1,13 @@
 # Builds the package, adds the pinned service scripts to it, and compiles the Inno Setup installer into artifacts/installer.
-# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev
-param([string]$Version = '0.1.0-dev')
+# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev [-Configuration Debug]
+param(
+    [string]$Version = '0.1.0-dev',
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-& (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version
+& (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version -Configuration $Configuration
 if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
 
 # The service scripts travel with the package. Each keeps its own committed pin, so the copies must match the pinned files.

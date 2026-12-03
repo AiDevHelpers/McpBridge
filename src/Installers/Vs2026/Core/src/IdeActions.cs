@@ -152,10 +152,12 @@ public sealed class IdeActions(DTE2 dte)
             OptionalString(args, "project"),
             OptionalBool(args, "confirm") == true),
         "listDocuments" => ListDocuments(),
+        "dirtyDocuments" => DirtyDocuments(),
         "saveDocument" => SaveDocument(RequireString(args, "file"), OptionalBool(args, "confirm") == true),
         "closeDocument" => CloseDocument(RequireString(args, "file"), OptionalBool(args, "discardChanges") == true, OptionalBool(args, "confirm") == true),
         "undoGroup" => UndoGroup(RequireString(args, "name"), args, OptionalBool(args, "confirm") == true),
         "listCodeElements" => CodeModelActions.ListCodeElements(RequireString(args, "file")),
+        "symbolKeys" => CodeModelActions.SymbolKeys(RequireStringArray(args, "files")),
         "semanticReferences" => CodeModelActions.SemanticReferences(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
         "completeAt" => CodeModelActions.CompleteAt(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1, OptionalInt(args, "limit") ?? 50),
         "semanticDefinition" => CodeModelActions.SemanticDefinition(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
@@ -1551,6 +1553,29 @@ public sealed class IdeActions(DTE2 dte)
         foreach (Document document in dte.Documents)
         {
             list.Add(new { fullName = document.FullName, saved = document.Saved, readOnly = document.ReadOnly });
+        }
+
+        return new { documents = list };
+    }
+
+    // Unsaved text of open text documents, for the code index. A buffer over the cap is left to the index's disk pass.
+    private const int MaxDirtyTextChars = 2_000_000;
+
+    private object DirtyDocuments()
+    {
+        var list = new List<object>();
+        foreach (Document document in dte.Documents)
+        {
+            if (document.Saved || !Path.IsPathRooted(document.FullName) || document.Object("TextDocument") is not TextDocument text)
+            {
+                continue;
+            }
+
+            var content = text.StartPoint.CreateEditPoint().GetText(text.EndPoint);
+            if (content.Length <= MaxDirtyTextChars)
+            {
+                list.Add(new { file = document.FullName, text = content });
+            }
         }
 
         return new { documents = list };

@@ -56,6 +56,11 @@
     <Project Path="src/Helpers/TestingHelper/tests/AiDevHelpers.Helpers.TestingHelper.Tests.csproj" />
   </Folder>
   <Folder Name="/Helpers/" />
+  <Folder Name="/Helpers/CodeIndexHelper/">
+    <Project Path="src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj" />
+    <Project Path="src/Helpers/CodeIndexHelper/tests/AiDevHelpers.Helpers.CodeIndexHelper.Tests.csproj" />
+    <Project Path="src/Helpers/CodeIndexHelper/eval/AiDevHelpers.Helpers.CodeIndexHelper.Eval.csproj" />
+  </Folder>
   <Folder Name="/Helpers/BookmarkHelper/">
     <Project Path="src/Helpers/BookmarkHelper/src/AiDevHelpers.Helpers.BookmarkHelper.csproj" />
     <Project Path="src/Helpers/BookmarkHelper/tests/AiDevHelpers.Helpers.BookmarkHelper.Tests.csproj" />

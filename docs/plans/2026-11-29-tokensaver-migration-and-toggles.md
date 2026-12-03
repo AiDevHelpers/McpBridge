@@ -2,17 +2,17 @@
 
 Single implementation plan (merges the old plan and resume note). Branch from `wip`. Cross-repo: TokenSaver (`F:\aidevhelpers\TokenSaver`, branch `add-root-version-json`, clean except untracked `.vs/`) is the source; this repo is the target. Per repo rules, branch each repo with the same name and push the target branch first. No PR to `wip` unless the user asks.
 
-## Status (2026-11-29)
+## Status (2026-12-03)
 
 | Unit | Status |
 |---|---|
 | 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
 | 1 AiDevHelpers settings store | Done. Store, resolver, writer and tray tab are in wip (`src/Helpers/ConfigHelper/src/Settings/`, `docs/Host-MCP/settings-store-contract.md`). Acceptance tests pass: ConfigHelper 31/31, tray settings 10/10. |
-| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (17 other tool classes) not started; the hot-registration decision is open. |
+| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (17 other tool classes) not started. Decided 2026-12-01: Ollama endpoints are ported (2b-1 next: list-valued settings key, then the registry port); ManageConfig is read-only over MCP; toggle changes apply on restart with a tray notice, so hot registration is not needed. |
 | 3 Intercepts in AiDevHelpers | Not started |
 | 4 Clean up TokenSaver | Not started |
 
-Nothing is implemented. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
+Implemented: unit 1 and the unit 2a instruction store. Units 2b onward, 3 and 4 are not started. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
 
 ## Decisions (user, 2026-11-29)
 

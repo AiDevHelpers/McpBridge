@@ -134,6 +134,8 @@
   <data name="VersionNotReported"><value>not reported yet</value></data>
   <data name="UpdatesTodo"><value>To do: update checks are not built yet. This page will compare each version with the latest release and offer the update.</value></data>
   <data name="SmsInstall"><value>Install Simple Model Server</value></data>
+  <data name="SmsUpgrade"><value>Upgrade Simple Model Server</value></data>
+  <data name="SmsRepair"><value>Repair Simple Model Server (restart)</value></data>
   <data name="SmsStatus"><value>Status: {0}</value></data>
   <data name="SmsNotInstalled"><value>not installed</value></data>
   <data name="SmsChecking"><value>Checking the latest release...</value></data>
@@ -167,5 +169,28 @@
   <data name="ClientsUnavailable"><value>The MCP server is not running, so the list is unavailable.</value></data>
   <data name="ClientsRevokeTitle"><value>Revoke this program?</value></data>
   <data name="ClientsRevokeText"><value>{0} will have to sign in again before it can use the server.</value></data>
+  <data name="IndexerTab"><value>Indexer</value></data>
+  <data name="IndexerPause"><value>Pause</value></data>
+  <data name="IndexerResume"><value>Resume</value></data>
+  <data name="IndexerReindex"><value>Re-index</value></data>
+  <data name="IndexerAddRoot"><value>Add root</value></data>
+  <data name="IndexerRemoveRoot"><value>Remove root</value></data>
+  <data name="IndexerOpenFolder"><value>Open index folder</value></data>
+  <data name="IndexerSave"><value>Save</value></data>
+  <data name="IndexerColSolution"><value>Solution</value></data>
+  <data name="IndexerColLayer"><value>Layer</value></data>
+  <data name="IndexerColFiles"><value>Files indexed</value></data>
+  <data name="IndexerRootsLabel"><value>Root folders</value></data>
+  <data name="IndexerIndexDirLabel"><value>Index folder</value></data>
+  <data name="IndexerBaseRefLabel"><value>Base ref</value></data>
+  <data name="IndexerStateNone"><value>No MCP server with an indexer is running.</value></data>
+  <data name="IndexerStateRunning"><value>The indexer is running.</value></data>
+  <data name="IndexerStatePaused"><value>The indexer is paused. Queries still answer from what is indexed.</value></data>
+  <data name="IndexerStateIndexing"><value>The indexer is working.</value></data>
+  <data name="IndexerQueue"><value>{0} changed files are waiting.</value></data>
+  <data name="IndexerLastError"><value>Last error: {0}</value></data>
+  <data name="IndexerFiles"><value>{0} of {1}</value></data>
+  <data name="IndexerRestartNote"><value>Root, index folder and base ref changes apply when the MCP server starts.</value></data>
+  <data name="IndexerCommandFailed"><value>No MCP server accepted the command.</value></data>
 </root>
 

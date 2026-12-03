@@ -64,6 +64,34 @@ internal static class CodeModelActions
         return new { elements = list };
     }
 
+    // Documentation comment IDs of the declarations in files the open solution contains. The code index prefers these to the keys it builds from syntax. Read-only.
+    public static object SymbolKeys(IReadOnlyList<string> files)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return ThreadHelper.JoinableTaskFactory.Run(() => SymbolKeysAsync(files));
+    }
+
+    private static async Task<object> SymbolKeysAsync(IReadOnlyList<string> files)
+    {
+        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
+            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
+        var solution = model.GetService<VisualStudioWorkspace>().CurrentSolution;
+
+        var results = new List<object>();
+        foreach (var file in files)
+        {
+            if (!solution.GetDocumentIdsWithFilePath(file).Any())
+            {
+                continue;
+            }
+
+            var keys = await SymbolKeyEngine.ListAsync(solution, file).ConfigureAwait(true);
+            results.Add(new { file, keys = keys.Select(k => new { key = k.Key, name = k.Name, line = k.Line }).ToList() });
+        }
+
+        return new { files = results };
+    }
+
     // Symbol at a position: every reference to it across the solution. Read-only.
     public static object SemanticReferences(string file, int line, int column)
     {

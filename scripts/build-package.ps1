@@ -1,6 +1,10 @@
 # Publishes the three tray-side programs (the service Host, the HTTP MCP, the tray) into artifacts/package for the installer.
-# Usage: scripts/build-package.ps1 -Version 0.1.0-dev
-param([string]$Version = '0.1.0-dev')
+# Usage: scripts/build-package.ps1 -Version 0.1.0-dev [-Configuration Debug]
+# Debug packages are for local testing: the Debug Host also accepts packages signed with the dev key. Release (default) is what CI ships.
+param(
+    [string]$Version = '0.1.0-dev',
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -16,13 +20,13 @@ $projects = @(
     'src\MCP\Shim\src\AiDevHelpers.MCP.Shim.csproj'
 )
 foreach ($p in $projects) {
-    dotnet publish (Join-Path $repo $p) -c Release -o $out
+    dotnet publish (Join-Path $repo $p) -c $Configuration -o $out
     if ($LASTEXITCODE -ne 0) { throw "publish failed: $p" }
 }
 
 # The broker goes in its own folder: the setup script copies it to the admin-only ProgramData bin that elev trusts.
 $broker = Join-Path $out 'broker'
-dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c Release -o $broker
+dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c $Configuration -o $broker
 if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
 if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
 

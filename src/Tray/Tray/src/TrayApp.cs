@@ -112,7 +112,16 @@ public sealed class TrayApp : IDisposable
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services, _clients);
+        _indexerPage = new IndexerViewModel(
+            new IndexerClient(),
+            IndexerSettingsFile.DefaultPath(),
+            folder =>
+            {
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
+            });
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage);
+        StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
@@ -207,6 +216,33 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshClientsAsync();
         timer.Start();
         _ = RefreshClientsAsync();
+    }
+
+    private readonly IndexerViewModel _indexerPage;
+    private bool _indexerRefreshing;
+
+    /// <summary>Keeps the Indexer page current on a timer; a refresh that is still running is not started again.</summary>
+    private void StartIndexerPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += async (_, _) =>
+        {
+            if (_indexerRefreshing)
+            {
+                return;
+            }
+
+            _indexerRefreshing = true;
+            try
+            {
+                await _indexerPage.RefreshAsync();
+            }
+            finally
+            {
+                _indexerRefreshing = false;
+            }
+        };
+        timer.Start();
     }
 
     private bool _clientsRefreshing;
