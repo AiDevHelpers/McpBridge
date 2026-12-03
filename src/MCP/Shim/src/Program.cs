@@ -5,7 +5,9 @@ using AiDevHelpers.MCP.Shim;
 var serverUrl = new Uri(Environment.GetEnvironmentVariable("AIDEVHELPERS_MCP_URL") ?? "http://127.0.0.1:5058");
 var localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath();
 // One vault per calling client (its parent program plus its initialize name): another client never reuses these tokens.
-var vaults = new ClientVaults(Path.Combine(localAppData, "AiDevHelpers", "shim"), new DpapiVaultProtector(), ParentProcess.ExePath());
+var parentExe = ParentProcess.ExePath();
+var vaults = new ClientVaults(Path.Combine(localAppData, "AiDevHelpers", "shim"), new DpapiVaultProtector(), parentExe);
+ShimLog.Write($"start pid={Environment.ProcessId} parent={parentExe} server={serverUrl}");
 using var http = new HttpClient();
 var authorizer = new ShimAuthorizer(http, serverUrl, vaults);
 var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer);
