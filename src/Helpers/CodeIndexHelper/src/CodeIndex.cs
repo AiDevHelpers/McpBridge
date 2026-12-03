@@ -31,11 +31,20 @@ public sealed class CodeIndex : IDisposable
     private const int SchemaVersion = 4;
 
     private readonly SqliteConnection _connection;
-    private readonly SecretScanner _scanner = new();
+    private readonly SecretScanner _scanner;
 
-    private CodeIndex(SqliteConnection connection) => _connection = connection;
+    private CodeIndex(SqliteConnection connection, ISecretTriage? triage)
+    {
+        _connection = connection;
+        _scanner = new SecretScanner(triage);
+    }
 
-    public static CodeIndex Open(string databasePath)
+    /// <summary>The scanner this index uses, with its triage, so responses are scanned the way the index was.</summary>
+    public SecretScanner Scanner => _scanner;
+
+    /// <param name="databasePath">The SQLite file.</param>
+    /// <param name="triage">Optional second opinion for ambiguous secret candidates; without one every candidate is redacted.</param>
+    public static CodeIndex Open(string databasePath, ISecretTriage? triage = null)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(databasePath));
         if (!string.IsNullOrEmpty(folder))
@@ -51,7 +60,7 @@ public sealed class CodeIndex : IDisposable
             Execute(connection, $"PRAGMA user_version={SchemaVersion}");
         }
 
-        return new CodeIndex(connection);
+        return new CodeIndex(connection, triage);
     }
 
     /// <summary>Registers the solution (layer 0), then parses files that are new or changed (layer 1). <paramref name="maxFiles"/> caps the files parsed in this run.</summary>

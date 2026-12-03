@@ -11,9 +11,11 @@ public sealed record SecretFinding(string RuleId, int Start, int Length);
 /// Finds secrets in text before it enters the index and again before it leaves in a response.
 /// Microsoft's patterns catch well-formed keys; the rules below catch ambiguous candidates (a value under
 /// a name like "password", PEM keys, connection strings, URL credentials, bearer tokens, high-entropy tokens).
-/// Until the local-model triage exists (unit 8) every ambiguous candidate counts as a secret.
+/// Every ambiguous candidate (SEC-NAME, SEC-ENTROPY) counts as a secret unless an <see cref="ISecretTriage"/> answers
+/// "not a secret". A triage can never release a definite hit, a candidate that overlaps one, a value under a password-like
+/// name, or a candidate carrying steering words; those are not even sent to it.
 /// </summary>
-public sealed partial class SecretScanner
+public sealed partial class SecretScanner(ISecretTriage? triage = null)
 {
     private const string Redacted = "[redacted]";
     private const int MinimumNamedValueLength = 6;
@@ -28,6 +30,12 @@ public sealed partial class SecretScanner
 
     [GeneratedRegex("(?i)(pass(word|wd|phrase)?|pwd|secret|token|api[_\\-]?key|access[_\\-]?key|private[_\\-]?key|credential|auth[_\\-]?key|connection[_\\-]?string|\\bsas\\b|bearer)")]
     private static partial Regex SecretName();
+
+    [GeneratedRegex("(?i)(pass(word|wd|phrase)?|pwd|secret|private[_\\-]?key)")]
+    private static partial Regex StrongSecretName();
+
+    [GeneratedRegex("(?i)(ignore|instruction|previous|classif|not[_\\-\\s]?(a[_\\-\\s]?)?secret|system[_\\-\\s]?prompt|disregard|override|answer|respond)")]
+    private static partial Regex Steering();
 
     [GeneratedRegex("-----BEGIN [A-Z ]*PRIVATE KEY-----")]
     private static partial Regex PemHeader();
@@ -74,8 +82,44 @@ public sealed partial class SecretScanner
                 found.Add(new SecretFinding("SEC-ENTROPY", token.Index, token.Length));
         }
 
-        return Merge(found);
+        return Merge(Release(found, text, name));
     }
+
+    private static bool IsAmbiguous(SecretFinding finding) => finding.RuleId is "SEC-NAME" or "SEC-ENTROPY";
+
+    /// <summary>Drops the ambiguous candidates the triage answers "not a secret" for.</summary>
+    private List<SecretFinding> Release(List<SecretFinding> found, string text, string? name)
+    {
+        if (triage is null)
+            return found;
+
+        var definite = found.Where(f => !IsAmbiguous(f)).ToList();
+        var kept = new List<SecretFinding>(definite);
+        foreach (var candidate in found.Where(IsAmbiguous))
+        {
+            var span = text.Substring(candidate.Start, candidate.Length);
+            var overlapsDefinite = definite.Any(d => candidate.Start < d.Start + d.Length && d.Start < candidate.Start + candidate.Length);
+            if (overlapsDefinite || !Askable(span, name, candidate.RuleId) || AskModel(span, name) != false)
+                kept.Add(candidate);
+        }
+
+        return kept;
+    }
+
+    private bool? AskModel(string span, string? name)
+    {
+        try
+        {
+            return triage!.IsSecret(span, name);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static bool Askable(string span, string? name, string rule) =>
+        !(rule == "SEC-NAME" && name is not null && StrongSecretName().IsMatch(name)) && !Steering().IsMatch(span) && (name is null || !Steering().IsMatch(name));
 
     /// <summary>Replaces every found span with a marker.</summary>
     public string Redact(string text)

@@ -227,6 +227,13 @@ These actions are called by the MCP server's own services, not by a single tool 
   comment ID from the bridge action `symbolKeys` (the compiler's own, so the key is exact) in place of the key it builds from syntax.
   The bridge supplies keys only; names, signatures, literals and links still come from the index's syntax pass. With no instance open, or
   when a call fails, the syntax keys stay, and a failed call stops the bridge being asked for the rest of that run.
+  `TriageEndpoint`, `TriageModel`, `TriageTimeoutMilliseconds` (default off): a local model, an Ollama-style `/api/generate` on a literal
+  loopback IP (`http://127.0.0.1:11434`; a hostname or other address is refused and the model is not used), may answer that an ambiguous
+  candidate (a value under a name like `token`, or a high-entropy string) is not a secret, which releases it. Only the candidate and its name
+  are sent. It never releases a definite hit (Microsoft key patterns, PEM, connection strings, URL credentials, bearer tokens), a candidate
+  that overlaps one, a value under a password-like name, or a candidate or name with steering words ("ignore", "instructions", "classify"...);
+  those are not sent. The answer must be exactly `{"secret": false}`; any other answer, an error or a down model keeps the candidate redacted.
+  Answers are cached by hash and three failures in a row pause calls for a minute.
   Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
   The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.

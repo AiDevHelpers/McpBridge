@@ -74,7 +74,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
         if (set.TopLevel is null)
             return Json(new { ok = true, baseRef = set.BaseRef, note = Strings.Get("CodeIndexNoBase"), files = Array.Empty<object>(), symbols = Array.Empty<object>() });
 
-        var scanner = new SecretScanner();
+        var scanner = new SecretScanner(options.Value.Triage());
         var files = set.Files.Select(f => new { f.Status, path = scanner.Redact(Path.GetRelativePath(set.TopLevel, f.FullPath)) }).ToList();
         var changes = symbols
             ? SymbolDiff.Compute(set).Select(c => new { c.Kind, name = scanner.Redact(c.Name), c.Key, c.SymbolKind, file = scanner.Redact(Path.GetRelativePath(set.TopLevel, c.FilePath)) }).ToList()
@@ -100,7 +100,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
     /// <summary>Opens the solution's database, registering and parsing a first batch of files when it is not complete yet.</summary>
     private CodeIndex OpenIndexed(string solution)
     {
-        var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()));
+        var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()), options.Value.Triage());
         if (index.Query(solution, string.Empty, 0).Completeness.Layer != IndexLayer.L2)
             index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles), keySource: options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
 

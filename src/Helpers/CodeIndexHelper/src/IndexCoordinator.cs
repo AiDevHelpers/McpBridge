@@ -28,11 +28,14 @@ public sealed class IndexCoordinator : IDisposable
     private bool _disposed;
 
     private readonly ISymbolKeySource? _keySource;
+    private readonly ISecretTriage? _triage;
 
     /// <param name="keySource">Optional source of exact symbol keys (the Visual Studio bridge); null keeps the keys built from syntax.</param>
-    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null, ISymbolKeySource? keySource = null)
+    /// <param name="triage">Optional second opinion for ambiguous secret candidates; null redacts every candidate.</param>
+    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null, ISymbolKeySource? keySource = null, ISecretTriage? triage = null)
     {
         _keySource = keySource;
+        _triage = triage;
         _roots = roots.Select(Path.GetFullPath).ToList();
         _indexDirectory = indexDirectory;
         _debounce = debounce ?? TimeSpan.FromSeconds(1);
@@ -187,7 +190,7 @@ public sealed class IndexCoordinator : IDisposable
     /// <summary>Answers from a read connection of its own, so a running index pass never delays it.</summary>
     public QueryResult Query(string solutionPath, string text, int limit)
     {
-        using var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solutionPath), _indexDirectory, _roots));
+        using var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solutionPath), _indexDirectory, _roots), _triage);
         return index.Query(solutionPath, text, limit);
     }
 
@@ -342,7 +345,7 @@ public sealed class IndexCoordinator : IDisposable
         lock (_gate)
         {
             if (!_writers.TryGetValue(path, out var writer))
-                _writers[path] = writer = CodeIndex.Open(path);
+                _writers[path] = writer = CodeIndex.Open(path, _triage);
 
             return writer;
         }

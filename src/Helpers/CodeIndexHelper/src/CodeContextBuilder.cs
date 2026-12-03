@@ -18,7 +18,6 @@ public static class CodeContextBuilder
     private const double HopDecay = 0.6;
     private const int CharsPerToken = 4;
 
-    private static readonly SecretScanner Scanner = new();
 
     private static readonly HashSet<string> TypeKinds = new(StringComparer.Ordinal)
     {
@@ -64,7 +63,7 @@ public static class CodeContextBuilder
             .OrderByDescending(c => c.Score)
             .ThenBy(c => c.IsSeed ? 0 : 1)
             .ThenBy(c => c.Hit.Name, StringComparer.Ordinal)
-            .Select(c => ToEntry(c.Hit, c.Score, c.Why, folder))
+            .Select(c => ToEntry(index.Scanner, c.Hit, c.Score, c.Why, folder))
             .ToList();
 
         var packed = new List<ContextEntry>();
@@ -114,9 +113,9 @@ public static class CodeContextBuilder
         var folder = Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty;
         var hit = found[0];
         var members = TypeKinds.Contains(hit.Kind)
-            ? index.MembersOfRaw(solutionPath, hit.Key).Select(m => ToEntry(m, 0, [Strings.Format("WhyMemberOf", hit.Name)], folder)).ToList()
+            ? index.MembersOfRaw(solutionPath, hit.Key).Select(m => ToEntry(index.Scanner, m, 0, [Strings.Format("WhyMemberOf", hit.Name)], folder)).ToList()
             : [];
-        return new SymbolDetail(ToEntry(hit, 1, [Strings.Get("WhyRequested")], folder), members, index.QueryRaw(solutionPath, string.Empty, 0).Completeness);
+        return new SymbolDetail(ToEntry(index.Scanner, hit, 1, [Strings.Get("WhyRequested")], folder), members, index.QueryRaw(solutionPath, string.Empty, 0).Completeness);
     }
 
     private static void Expand(CodeIndex index, string solutionPath, SymbolHit seed, double seedScore, Dictionary<string, Candidate> candidates)
@@ -186,14 +185,14 @@ public static class CodeContextBuilder
         return dot > 0 ? "T:" + rest[..dot] : null;
     }
 
-    private static ContextEntry ToEntry(SymbolHit hit, double score, IReadOnlyList<string> why, string solutionFolder)
+    private static ContextEntry ToEntry(SecretScanner scanner, SymbolHit hit, double score, IReadOnlyList<string> why, string solutionFolder)
     {
         var path = hit.FilePath;
         if (Path.IsPathRooted(path) && solutionFolder.Length > 0)
             path = Path.GetRelativePath(solutionFolder, path);
 
         // Egress: every entry is scanned after the lookups are done, so nothing secret-like leaves in a response.
-        return Scanner.Redact(new ContextEntry(hit.Key, hit.Name, hit.Kind, hit.Signature, hit.Summary, path, hit.Line, Math.Round(score, 3), why));
+        return scanner.Redact(new ContextEntry(hit.Key, hit.Name, hit.Kind, hit.Signature, hit.Summary, path, hit.Line, Math.Round(score, 3), why));
     }
 
     private static int EstimateTokens(ContextEntry entry) => (JsonSerializer.Serialize(entry).Length / CharsPerToken) + 1;
