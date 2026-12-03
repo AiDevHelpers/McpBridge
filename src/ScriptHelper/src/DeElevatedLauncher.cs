@@ -18,10 +18,25 @@ public sealed record ChildResult(int ExitCode, string StdOut, string StdErr, boo
 /// The broker runs elevated but is not SYSTEM, so CreateProcessAsUser (SeAssignPrimaryTokenPrivilege) is not available to it.
 /// A child that starts its own children is not tracked here (no job object yet); the timeout kills only the child it started.
 /// </summary>
-[SupportedOSPlatform("windows")]
-public sealed class DeElevatedLauncher
+public interface IChildLauncher
 {
+    /// <param name="exePath">Absolute path of the program.</param>
+    /// <param name="args">Arguments, quoted into one command line.</param>
+    /// <param name="workingDirectory">Null for the program's default.</param>
+    /// <param name="stdin">Text written to the child's stdin, which is then closed. Null closes it at once.</param>
+    /// <param name="timeout">The child is killed after this long.</param>
+    /// <param name="environment">Variables added to the user's profile environment; null adds none.</param>
+    ChildResult Run(string exePath, IReadOnlyList<string> args, string? workingDirectory, string? stdin, TimeSpan timeout, IReadOnlyDictionary<string, string>? environment = null);
+}
+
+[SupportedOSPlatform("windows")]
+public sealed class DeElevatedLauncher : IChildLauncher
+{
+    /// <summary>The cap a caller applies to output it hands on, after scrubbing.</summary>
     public const int MaxOutputChars = 64 * 1024;
+
+    /// <summary>The most this launcher reads per stream. It is larger than <see cref="MaxOutputChars"/> so a caller scrubs the whole output before cutting it, and a secret is never split by the cut.</summary>
+    public const int HardReadLimit = 4 * 1024 * 1024;
 
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint TokenDuplicate = 0x2;
@@ -43,11 +58,7 @@ public sealed class DeElevatedLauncher
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    /// <param name="exePath">Absolute path of the program.</param>
-    /// <param name="args">Arguments, quoted into one command line.</param>
-    /// <param name="workingDirectory">Null for the program's default.</param>
-    /// <param name="stdin">Text written to the child's stdin, which is then closed. Null closes it at once.</param>
-    public ChildResult Run(string exePath, IReadOnlyList<string> args, string? workingDirectory, string? stdin, TimeSpan timeout)
+    public ChildResult Run(string exePath, IReadOnlyList<string> args, string? workingDirectory, string? stdin, TimeSpan timeout, IReadOnlyDictionary<string, string>? environment = null)
     {
         if (!Path.IsPathFullyQualified(exePath))
             throw new ArgumentException("The program path must be absolute.", nameof(exePath));
@@ -73,23 +84,27 @@ public sealed class DeElevatedLauncher
             foreach (var arg in args)
                 commandLine.Append(' ').Append(QuoteIfNeeded(arg));
 
-            if (!CreateEnvironmentBlock(out var environment, token, false))
+            if (!CreateEnvironmentBlock(out var profileEnvironment, token, false))
                 throw new InvalidOperationException("The user environment could not be built: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
 
+            var environmentBlock = environment is { Count: > 0 } ? MergeEnvironment(profileEnvironment, environment) : profileEnvironment;
             ProcessInformation process;
             try
             {
                 // An elevated caller must go through the shell's token. A caller that is not elevated already has the normal token, and its
                 // filtered token lacks the privilege CreateProcessWithTokenW needs, so it starts the child directly.
                 var started = IsElevated()
-                    ? CreateProcessWithTokenW(token, 0, exePath, commandLine, CreateNoWindow | CreateUnicodeEnvironment, environment, workingDirectory, ref startup, out process)
-                    : CreateProcessW(exePath, commandLine, IntPtr.Zero, IntPtr.Zero, true, CreateNoWindow | CreateUnicodeEnvironment, environment, workingDirectory, ref startup, out process);
+                    ? CreateProcessWithTokenW(token, 0, exePath, commandLine, CreateNoWindow | CreateUnicodeEnvironment, environmentBlock, workingDirectory, ref startup, out process)
+                    : CreateProcessW(exePath, commandLine, IntPtr.Zero, IntPtr.Zero, true, CreateNoWindow | CreateUnicodeEnvironment, environmentBlock, workingDirectory, ref startup, out process);
                 if (!started)
                     throw new InvalidOperationException("The program could not be started: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
             }
             finally
             {
-                DestroyEnvironmentBlock(environment);
+                if (environmentBlock != profileEnvironment)
+                    Marshal.FreeHGlobal(environmentBlock);
+
+                DestroyEnvironmentBlock(profileEnvironment);
             }
 
             // The child owns its ends now; closing ours is what lets the readers see end of file.
@@ -119,6 +134,30 @@ public sealed class DeElevatedLauncher
             foreach (var handle in handles.Where(h => h != IntPtr.Zero))
                 CloseHandle(handle);
         }
+    }
+
+    /// <summary>Reads the profile block (UTF-16 NAME=value entries, each ending in a null, the list ending in two), adds <paramref name="extra"/> and returns a new block the caller frees with FreeHGlobal.</summary>
+    private static IntPtr MergeEnvironment(IntPtr profile, IReadOnlyDictionary<string, string> extra)
+    {
+        var merged = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var cursor = profile;
+        while (true)
+        {
+            var entry = Marshal.PtrToStringUni(cursor)!;
+            if (entry.Length == 0)
+                break;
+
+            cursor += (entry.Length + 1) * sizeof(char);
+            var split = entry.IndexOf('=', 1);
+            if (split > 0)
+                merged[entry[..split]] = entry[(split + 1)..];
+        }
+
+        foreach (var (name, value) in extra)
+            merged[name] = value;
+
+        var text = string.Concat(merged.Select(p => p.Key + "=" + p.Value + "\0")) + "\0";
+        return Marshal.StringToHGlobalUni(text);
     }
 
     /// <summary>Quotes only what needs it, because some programs (cmd.exe) read a quoted word differently from a bare one.</summary>
@@ -199,8 +238,8 @@ public sealed class DeElevatedLauncher
         int read;
         while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (text.Length < MaxOutputChars)
-                text.Append(buffer, 0, Math.Min(read, MaxOutputChars - text.Length));
+            if (text.Length < HardReadLimit)
+                text.Append(buffer, 0, Math.Min(read, HardReadLimit - text.Length));
         }
 
         return text.ToString();
