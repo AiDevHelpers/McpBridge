@@ -169,6 +169,15 @@
   <data name="ClientsUnavailable"><value>The MCP server is not running, so the list is unavailable.</value></data>
   <data name="ClientsRevokeTitle"><value>Revoke this program?</value></data>
   <data name="ClientsRevokeText"><value>{0} will have to sign in again before it can use the server.</value></data>
+  <data name="SecretPromptNoUser"><value>The secret prompt pipe needs the current user's SID, and Windows did not give one.</value></data>
+  <data name="SecretPromptTitle"><value>AiDevHelpers: allow this secret use?</value></data>
+  <data name="SecretPromptIntro"><value>A command wants to use a secret. Allow it only if you asked for exactly this:</value></data>
+  <data name="SecretPromptSecret"><value>Secret</value></data>
+  <data name="SecretPromptCommand"><value>Command</value></data>
+  <data name="SecretPromptArguments"><value>Arguments</value></data>
+  <data name="SecretPromptHost"><value>Sends to</value></data>
+  <data name="SecretPromptDelivery"><value>Given to the command by</value></data>
+  <data name="SecretPromptNote"><value>Allow once covers this one run. It is not remembered. Without an answer in time the use is denied.</value></data>
   <data name="IndexerTab"><value>Indexer</value></data>
   <data name="IndexerPause"><value>Pause</value></data>
   <data name="IndexerResume"><value>Resume</value></data>
