@@ -66,7 +66,71 @@ public sealed class SecretUseRunnerTests : IDisposable
         {
             _asked.Add(request);
             return _answer;
-        });
+        }, _audit.Add);
+    }
+
+    private readonly List<string> _audit = [];
+
+    [Fact]
+    public void ARunIsAuditedWithNameTemplateAndDecisionButNeverTheValue()
+    {
+        _launcher.Respond = stdin => new ChildResult(0, "got " + stdin, string.Empty, false);
+
+        Runner().Run(Request(), null, TimeSpan.FromSeconds(5));
+
+        var line = Assert.Single(_audit);
+        Assert.Contains("secret-use", line);
+        Assert.Contains("allowed", line);
+        Assert.Contains("secret=nuget-key", line);
+        Assert.Contains("nuget.exe", line);
+        Assert.Contains("push {{arg}}", line);
+        Assert.Contains("host=api.nuget.org", line);
+        Assert.Contains("delivery=stdin", line);
+        Assert.Contains("source=vault", line);
+        Assert.Contains("exit=0", line);
+        Assert.DoesNotContain(Canary, line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryDecisionPathIsAudited()
+    {
+        var runner = Runner();
+        _answer = false;
+        runner.Run(Request(args: ["delete", "x"]), null, TimeSpan.FromSeconds(5));
+        _answer = true;
+        runner.Run(Request(args: ["delete", "x"]), null, TimeSpan.FromSeconds(5));
+        runner.Run(Request(exe: @"C:\Windows\System32\cmd.exe"), null, TimeSpan.FromSeconds(5));
+        runner.Run(Request() with { Secret = "missing-key" }, null, TimeSpan.FromSeconds(5));
+
+        Assert.Equal(4, _audit.Count);
+        Assert.Contains("ask-denied", _audit[0]);
+        Assert.Contains("ask-allowed-once", _audit[1]);
+        Assert.Contains("denied", _audit[2]);
+        Assert.Contains("not-found", _audit[3]);
+    }
+
+    [Fact]
+    public void TheValueIsScrubbedEvenFromAnArgumentThatHappenedToCarryIt()
+    {
+        var runner = Runner();
+        _answer = true;
+
+        runner.Run(Request(args: ["push", Canary]), null, TimeSpan.FromSeconds(5));
+
+        Assert.DoesNotContain(Canary, string.Concat(_audit), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALineBreakInAnArgumentCannotForgeAnAuditLine()
+    {
+        var runner = Runner();
+        _answer = false;
+
+        runner.Run(Request(args: ["push", "x\r\n2026-01-01 secret-use allowed secret=forged"]), null, TimeSpan.FromSeconds(5));
+
+        var line = Assert.Single(_audit);
+        Assert.DoesNotContain('\n', line);
+        Assert.DoesNotContain('\r', line);
     }
 
     private static SecretUseRequest Request(string delivery = "stdin", string exe = Exe, string[]? args = null) =>
