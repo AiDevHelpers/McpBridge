@@ -12,6 +12,7 @@ Fixture: a folder with a `.sln`, one `.csproj`, and two `.cs` files. One file de
 - `CodeContext` (same query, budget = 60): PASS when `usedTokens` is at most 60 and `truncated` is true.
 - `CodeContext` (query = empty): PASS when `ok` is false and `error` says the query is empty.
 - `CodeContext` (solution = a relative path): PASS when `ok` is false and `error` says the full path is needed.
+- `CodeContext` (add `interface IRingStore`, `class RingStore : IRingStore`, a file with `services.AddScoped<IRingStore, RingStore>();` and a `RingStoreTests` class with a `[Fact]`; query = `IRingStore`): PASS when `completeness.layer` is `L2`, `RingStore` is listed with a `why` that names DI and `IRingStore`, and a query of `RingStore` lists `RingStoreTests` with a `why` that starts with `tests`.
 - `GetSymbol` (id = the `key` of `RingAuthenticator` from the first call): PASS when `ok` is true and `members` includes `Validate`.
 - `GetSymbol` (id = `T:Nope.Missing`): PASS when `ok` is false and `error` says the symbol is not in the index.
 - `CodeChanges` (fixture inside a git repo with a `base` branch, then a new branch that edits `RingAuthenticator.cs` and adds a file): PASS when `ok` is true, `baseRef` is `base`, `files` lists both files (`M` and `A`), and `symbols` lists the added type.

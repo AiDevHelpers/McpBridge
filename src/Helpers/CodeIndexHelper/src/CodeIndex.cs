@@ -20,11 +20,15 @@ public sealed class CodeIndex : IDisposable
         CREATE INDEX IF NOT EXISTS symbols_key ON symbols(key);
         CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, line INTEGER NOT NULL, rule_id TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS findings_file ON findings(file_id);
+        CREATE TABLE IF NOT EXISTS edges (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, kind TEXT NOT NULL, from_key TEXT, from_name TEXT NOT NULL, to_name TEXT NOT NULL COLLATE NOCASE, line INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS edges_file ON edges(file_id);
+        CREATE INDEX IF NOT EXISTS edges_from ON edges(from_key);
+        CREATE INDEX IF NOT EXISTS edges_to ON edges(to_name);
         CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(name_words, path_words, signature, summary, text);
         """;
 
     /// <summary>Bump when the schema changes. The index can be rebuilt from source, so an older database is dropped and recreated.</summary>
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private readonly SqliteConnection _connection;
     private readonly SecretScanner _scanner = new();
@@ -42,7 +46,7 @@ public sealed class CodeIndex : IDisposable
         Execute(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
         if (Scalar(connection, "PRAGMA user_version") != SchemaVersion)
         {
-            Execute(connection, "DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;");
+            Execute(connection, "DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS edges; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;");
             Execute(connection, Schema);
             Execute(connection, $"PRAGMA user_version={SchemaVersion}");
         }
@@ -150,6 +154,16 @@ public sealed class CodeIndex : IDisposable
                 findings.Add((reader.GetInt64(0), reader.GetString(1)));
         }
 
+        var edges = new List<(string Kind, object FromKey, string FromName, string ToName, long Line)>();
+        using (var read = _connection.CreateCommand())
+        {
+            read.CommandText = "SELECT kind, from_key, from_name, to_name, line FROM edges WHERE file_id = $d";
+            read.Parameters.AddWithValue("$d", donor.Value);
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+                edges.Add((reader.GetString(0), reader.IsDBNull(1) ? DBNull.Value : reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetInt64(4)));
+        }
+
         var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
         var donorWidth = donor.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
         using var transaction = _connection.BeginTransaction();
@@ -158,6 +172,10 @@ public sealed class CodeIndex : IDisposable
         Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
         foreach (var (line, rule) in findings)
             Execute(_connection, "INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)", ("$f", fileId), ("$l", line), ("$r", rule));
+
+        Execute(_connection, "DELETE FROM edges WHERE file_id = $f", ("$f", fileId));
+        foreach (var edge in edges)
+            Execute(_connection, "INSERT INTO edges(file_id, kind, from_key, from_name, to_name, line) VALUES ($f, $k, $fk, $fn, $tn, $l)", ("$f", fileId), ("$k", edge.Kind), ("$fk", edge.FromKey), ("$fn", edge.FromName), ("$tn", edge.ToName), ("$l", edge.Line));
 
         foreach (var row in rows)
         {
@@ -249,6 +267,80 @@ public sealed class CodeIndex : IDisposable
 
         // Keep direct members: what follows the prefix, before any parameter list, has no further dot.
         return ReadHits(command).Where(h => !MemberRemainder(h.Key, prefix.Length).Contains('.')).ToList();
+    }
+
+    private const int RelatedPerRelation = 4;
+
+    /// <summary>
+    /// Types linked to a type by base lists, DI registrations and tests, resolved by simple name against this
+    /// solution's types. A test class is linked both ways. A name that matches several types links to each.
+    /// </summary>
+    internal IReadOnlyList<RelatedSymbol> RelatedRaw(string solutionPath, string key, string name)
+    {
+        var solutionId = FindSolution(Path.GetFullPath(solutionPath));
+        if (solutionId is null || !key.StartsWith("T:", StringComparison.Ordinal))
+            return [];
+
+        var related = new List<RelatedSymbol>();
+        // Outgoing: this type's base types, and the subjects of this test class.
+        related.AddRange(TypesNamedBy(solutionId.Value, "SELECT to_name FROM edges WHERE kind = 'base' AND from_key = $key AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", key, name, "BaseOf"));
+        related.AddRange(TypesNamedBy(solutionId.Value, "SELECT to_name FROM edges WHERE kind = 'tests' AND from_key = $key AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", key, name, "TestedBy"));
+        // Incoming: types that derive from this one, what DI registers for it or as it, and the tests that name it.
+        related.AddRange(TypesByKeysFrom(solutionId.Value, "SELECT DISTINCT from_key FROM edges WHERE kind = 'base' AND to_name = $name AND from_key IS NOT NULL AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", name, "Derives"));
+        related.AddRange(TypesNamedBy(solutionId.Value, "SELECT to_name FROM edges WHERE kind = 'di' AND from_name = $name AND to_name <> $name AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", key, name, "Implementation"));
+        related.AddRange(TypesNamedBy(solutionId.Value, "SELECT from_name FROM edges WHERE kind = 'di' AND to_name = $name AND from_name <> $name AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", key, name, "Service"));
+        related.AddRange(TypesByKeysFrom(solutionId.Value, "SELECT DISTINCT from_key FROM edges WHERE kind = 'tests' AND to_name = $name AND from_key IS NOT NULL AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)", name, "Tests"));
+        return related.Where(r => r.Hit.Key != key).ToList();
+    }
+
+    private List<RelatedSymbol> TypesNamedBy(long solutionId, string edgeSql, string key, string name, string relation)
+    {
+        var names = new List<string>();
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = edgeSql;
+            command.Parameters.AddWithValue("$key", key);
+            command.Parameters.AddWithValue("$name", name);
+            command.Parameters.AddWithValue("$s", solutionId);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                names.Add(reader.GetString(0));
+        }
+
+        return names.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(n => TypesWithName(solutionId, n)).Take(RelatedPerRelation).Select(h => new RelatedSymbol(h, relation)).ToList();
+    }
+
+    private List<RelatedSymbol> TypesByKeysFrom(long solutionId, string edgeSql, string name, string relation)
+    {
+        var keys = new List<string>();
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = edgeSql;
+            command.Parameters.AddWithValue("$name", name);
+            command.Parameters.AddWithValue("$s", solutionId);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                keys.Add(reader.GetString(0));
+        }
+
+        return keys.Take(RelatedPerRelation).SelectMany(k => FindByKeysRaw(SolutionPathOf(solutionId), [k])).Select(h => new RelatedSymbol(h, relation)).ToList();
+    }
+
+    private string SolutionPathOf(long solutionId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT path FROM solutions WHERE id = $s";
+        command.Parameters.AddWithValue("$s", solutionId);
+        return (string)command.ExecuteScalar()!;
+    }
+
+    private List<SymbolHit> TypesWithName(long solutionId, string name)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = SelectSymbols + " WHERE s.name = $name COLLATE NOCASE AND s.kind IN ('class', 'interface', 'struct', 'record', 'record-struct', 'enum') AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY s.key";
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$s", solutionId);
+        return ReadHits(command);
     }
 
     /// <summary>The declaration nearest above a line in a file; used to link a literal to the code that holds it.</summary>
@@ -373,6 +465,13 @@ public sealed class CodeIndex : IDisposable
         Execute(_connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)", ("$f", fileId));
         Execute(_connection, "DELETE FROM symbols WHERE file_id = $f", ("$f", fileId));
         Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
+        Execute(_connection, "DELETE FROM edges WHERE file_id = $f", ("$f", fileId));
+        if (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var edge in EdgeExtractor.Extract(source))
+                Execute(_connection, "INSERT INTO edges(file_id, kind, from_key, from_name, to_name, line) VALUES ($f, $k, $fk, $fn, $tn, $l)", ("$f", fileId), ("$k", edge.Kind), ("$fk", (object?)edge.FromKey ?? DBNull.Value), ("$fn", edge.FromName), ("$tn", edge.ToName), ("$l", edge.Line));
+        }
+
         foreach (var finding in extracted.Findings)
             Execute(_connection, "INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)", ("$f", fileId), ("$l", finding.Line), ("$r", finding.RuleId));
 
@@ -412,7 +511,8 @@ public sealed class CodeIndex : IDisposable
         reader.Read();
         var total = (int)reader.GetInt64(0);
         var indexed = (int)reader.GetInt64(1);
-        return new Completeness(total > 0 && indexed == total ? IndexLayer.L1 : IndexLayer.L0, indexed, total, 0);
+        // Links are extracted in the same pass as symbols, so a fully parsed solution has reached L2.
+        return new Completeness(total > 0 && indexed == total ? IndexLayer.L2 : IndexLayer.L0, indexed, total, 0);
     }
 
     private static void Execute(SqliteConnection connection, string sql, params (string Name, object Value)[] parameters)

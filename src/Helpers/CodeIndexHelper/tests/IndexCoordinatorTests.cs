@@ -31,7 +31,7 @@ public sealed class IndexCoordinatorTests
         await coordinator.ReconcileAllAsync();
 
         Assert.Equal(["AlphaThing", "BetaThing"], Names(coordinator, sln, "thing").Order().ToArray());
-        Assert.Equal(IndexLayer.L1, coordinator.Query(sln, "thing", 10).Completeness.Layer);
+        Assert.Equal(IndexLayer.L2, coordinator.Query(sln, "thing", 10).Completeness.Layer);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ public sealed class CodeIndexToolsTests : IDisposable
 
         var root = doc.RootElement;
         Assert.True(root.GetProperty("ok").GetBoolean());
-        Assert.Equal("L1", root.GetProperty("completeness").GetProperty("layer").GetString());
+        Assert.Equal("L2", root.GetProperty("completeness").GetProperty("layer").GetString());
         var entries = root.GetProperty("entries").EnumerateArray().ToList();
         Assert.Equal("RingAuthenticator", entries[0].GetProperty("name").GetString());
         Assert.StartsWith("seed", entries[0].GetProperty("why")[0].GetString());

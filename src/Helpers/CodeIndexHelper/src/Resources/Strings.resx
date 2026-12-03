@@ -20,6 +20,12 @@
   <data name="WhyContains" xml:space="preserve"><value>declares {0}, which matched the query</value></data>
   <data name="WhyHoldsLiteral" xml:space="preserve"><value>holds the matched literal at line {0}</value></data>
   <data name="WhyRequested" xml:space="preserve"><value>requested by id</value></data>
+  <data name="WhyRelationBaseOf" xml:space="preserve"><value>base type of {0}</value></data>
+  <data name="WhyRelationDerives" xml:space="preserve"><value>implements or extends {0}</value></data>
+  <data name="WhyRelationImplementation" xml:space="preserve"><value>registered in DI as the implementation of {0}</value></data>
+  <data name="WhyRelationService" xml:space="preserve"><value>DI service type that {0} is registered as</value></data>
+  <data name="WhyRelationTests" xml:space="preserve"><value>tests {0}</value></data>
+  <data name="WhyRelationTestedBy" xml:space="preserve"><value>tested by {0}</value></data>
   <data name="WhyChangedSymbol" xml:space="preserve"><value>changed vs {1}: {0}</value></data>
   <data name="WhyChangedFile" xml:space="preserve"><value>in a file changed vs {0}</value></data>
 </root>

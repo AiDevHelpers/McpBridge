@@ -11,7 +11,16 @@ public enum IndexLayer
 
     /// <summary>Every file is parsed (syntax only): types, members, signatures.</summary>
     L1 = 2,
+
+    /// <summary>Every file is parsed and its links are known: base types, DI registrations and test-to-subject links, resolved by name.</summary>
+    L2 = 3,
 }
+
+/// <summary>A link found in syntax: <c>base</c> (type to base type or interface), <c>di</c> (service to implementation) or <c>tests</c> (test class to subject). Targets are simple names, resolved when queried.</summary>
+internal sealed record ExtractedEdge(string Kind, string? FromKey, string FromName, string ToName, int Line);
+
+/// <summary>A symbol linked to a seed, and how: BaseOf, Derives, Implementation, Service, Tests or TestedBy.</summary>
+internal sealed record RelatedSymbol(SymbolHit Hit, string Relation);
 
 /// <summary>Sent with every query answer so a caller knows how complete the index was.</summary>
 public sealed record Completeness(IndexLayer Layer, int FilesIndexed, int FilesTotal, int PendingEdges);

@@ -241,7 +241,7 @@ CodeIndexHelper|INSERT INTO symbols(file_id, key, key_exact, name, kind, signatu
 CodeIndexHelper|INSERT INTO symbols_fts(rowid, name_words, path_words, signature, summary, text) VALUES (last_insert_rowid(), $nw, $pw, $sig, $sum, $text)
 CodeIndexHelper|PRAGMA user_version
 CodeIndexHelper|PRAGMA user_version={SchemaVersion}
-CodeIndexHelper|DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;
+CodeIndexHelper|DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS edges; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;
 CodeIndexHelper|SELECT f.path, x.line, x.rule_id FROM findings x JOIN files f ON f.id = x.file_id WHERE x.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY f.path, x.line
 CodeIndexHelper| WHERE s.key IN ({inList}) AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.key, s.line
 CodeIndexHelper| WHERE s.kind NOT IN ('literal', 'config') AND substr(s.key, 3, $length) = $prefix AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $solution) ORDER BY s.line, s.key
@@ -256,3 +256,14 @@ CodeIndexHelper|SELECT COUNT(*), COALESCE(SUM(f.indexed_utc IS NOT NULL), 0) FRO
 CodeIndexHelper|SELECT id, path FROM files WHERE hash = $h AND indexed_utc IS NOT NULL AND id <> $f ORDER BY id
 CodeIndexHelper|SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, s.line, x.name_words, x.signature, x.summary, x.text FROM symbols s JOIN symbols_fts x ON x.rowid = s.id WHERE s.file_id = $d
 CodeIndexHelper|SELECT line, rule_id FROM findings WHERE file_id = $d
+CodeIndexHelper| WHERE s.name = $name COLLATE NOCASE AND s.kind IN ('class', 'interface', 'struct', 'record', 'record-struct', 'enum') AND s.file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s) ORDER BY s.key
+CodeIndexHelper|DELETE FROM edges WHERE file_id = $f
+CodeIndexHelper|INSERT INTO edges(file_id, kind, from_key, from_name, to_name, line) VALUES ($f, $k, $fk, $fn, $tn, $l)
+CodeIndexHelper|SELECT DISTINCT from_key FROM edges WHERE kind = 'base' AND to_name = $name AND from_key IS NOT NULL AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)
+CodeIndexHelper|SELECT DISTINCT from_key FROM edges WHERE kind = 'tests' AND to_name = $name AND from_key IS NOT NULL AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)
+CodeIndexHelper|SELECT from_name FROM edges WHERE kind = 'di' AND to_name = $name AND from_name <> $name AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)
+CodeIndexHelper|SELECT kind, from_key, from_name, to_name, line FROM edges WHERE file_id = $d
+CodeIndexHelper|SELECT path FROM solutions WHERE id = $s
+CodeIndexHelper|SELECT to_name FROM edges WHERE kind = 'base' AND from_key = $key AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)
+CodeIndexHelper|SELECT to_name FROM edges WHERE kind = 'di' AND from_name = $name AND to_name <> $name AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)
+CodeIndexHelper|SELECT to_name FROM edges WHERE kind = 'tests' AND from_key = $key AND file_id IN (SELECT file_id FROM solution_files WHERE solution_id = $s)

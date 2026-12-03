@@ -132,6 +132,9 @@ public static class CodeContextBuilder
         {
             foreach (var member in index.MembersOfRaw(solutionPath, seed.Key).Take(MembersPerType))
                 Merge(candidates, member, linked, Strings.Format("WhyMemberOf", seed.Name), isSeed: false);
+
+            foreach (var related in index.RelatedRaw(solutionPath, seed.Key, seed.Name))
+                Merge(candidates, related.Hit, linked, RelationWhy(related.Relation, seed.Name), isSeed: false);
         }
         else if (seed.Kind != "config")
         {
@@ -143,6 +146,16 @@ public static class CodeContextBuilder
             }
         }
     }
+
+    private static string RelationWhy(string relation, string seedName) => relation switch
+    {
+        "BaseOf" => Strings.Format("WhyRelationBaseOf", seedName),
+        "Derives" => Strings.Format("WhyRelationDerives", seedName),
+        "Implementation" => Strings.Format("WhyRelationImplementation", seedName),
+        "Service" => Strings.Format("WhyRelationService", seedName),
+        "Tests" => Strings.Format("WhyRelationTests", seedName),
+        _ => Strings.Format("WhyRelationTestedBy", seedName),
+    };
 
     private static void Merge(Dictionary<string, Candidate> candidates, SymbolHit hit, double score, string why, bool isSeed)
     {

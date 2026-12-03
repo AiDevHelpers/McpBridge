@@ -46,7 +46,7 @@ public sealed class CodeContextBuilderTests
         var member = pack.Entries.First(e => e.Name == "Validate");
         Assert.Contains(member.Why, w => w.Contains("RingAuthenticator"));
         Assert.True(member.Score < seed.Score);
-        Assert.Equal(IndexLayer.L1, pack.Completeness.Layer);
+        Assert.Equal(IndexLayer.L2, pack.Completeness.Layer);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class CodeContextBuilderTests
 
         Assert.Empty(pack.Entries);
         Assert.Equal(2000, pack.BudgetTokens);
-        Assert.Equal(IndexLayer.L1, pack.Completeness.Layer);
+        Assert.Equal(IndexLayer.L2, pack.Completeness.Layer);
     }
 
     [Fact]

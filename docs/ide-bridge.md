@@ -219,6 +219,10 @@ These actions are called by the MCP server's own services, not by a single tool 
   watched; empty means a solution is indexed on its first `code_context` call), `IndexDirectory` (default `%ProgramData%\AiDevHelpers\index`;
   one database per root, or per solution folder outside any root), `DebounceMilliseconds` (default 1000) and `FirstQueryMaxFiles` (default 500).
   A git `HEAD` change re-indexes the files that differ between the old and new commit; a reconcile pass on start recovers missed file events.
+  Layer L2 (reported once every file is parsed) adds links between types: base lists, DI registrations (`AddScoped<IFoo, Foo>()`, the `typeof`
+  forms, a factory lambda that constructs the type) and tests (a class with `[Fact]`, `[Test]` or `[TestMethod]` methods, or a name ending in
+  `Tests`, `Test`, `Spec` or `Specs`, linked to the types it names or constructs). Links are read from syntax and resolved by simple name when
+  queried, so a name that matches several types links to each; they are not bound by the compiler.
   Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
   The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.

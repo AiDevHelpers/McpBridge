@@ -45,7 +45,7 @@ public sealed class CodeIndexHostedServiceTests : IDisposable
         for (var i = 0; i < 100 && !done; i++)
         {
             await Task.Delay(100);
-            done = service.Coordinator!.Query(solution, "hosted thing", 5).Completeness.Layer == IndexLayer.L1;
+            done = service.Coordinator!.Query(solution, "hosted thing", 5).Completeness.Layer == IndexLayer.L2;
         }
 
         Assert.True(done, "the background indexer did not finish within 10 seconds");

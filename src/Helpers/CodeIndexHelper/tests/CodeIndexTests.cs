@@ -58,7 +58,7 @@ public sealed class CodeIndexTests
         Assert.Equal("RingAuthenticator", result.Hits[0].Name);
         Assert.Equal("T:Fixture.Auth.RingAuthenticator", result.Hits[0].Key);
         Assert.True(result.Hits[0].KeyExact);
-        Assert.Equal(IndexLayer.L1, result.Completeness.Layer);
+        Assert.Equal(IndexLayer.L2, result.Completeness.Layer);
         Assert.Equal(2, result.Completeness.FilesTotal);
         Assert.Equal(2, result.Completeness.FilesIndexed);
     }

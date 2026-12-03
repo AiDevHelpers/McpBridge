@@ -220,7 +220,7 @@ internal sealed partial class SyntaxSymbolExtractor
         return null;
     }
 
-    private static string TypeName(string name, TypeParameterListSyntax? typeParameters) =>
+    internal static string TypeName(string name, TypeParameterListSyntax? typeParameters) =>
         typeParameters is { Parameters.Count: > 0 } ? $"{name}`{typeParameters.Parameters.Count}" : name;
 
     private static string TypeKind(BaseTypeDeclarationSyntax type) => type switch
@@ -250,7 +250,7 @@ internal sealed partial class SyntaxSymbolExtractor
         return $"{modifiers}{parameter.Type?.ToString().Trim()} {parameter.Identifier.Text}".Trim();
     }
 
-    private static string Join(string left, string right) => left.Length == 0 ? right : $"{left}.{right}";
+    internal static string Join(string left, string right) => left.Length == 0 ? right : $"{left}.{right}";
 
     private static int Line(SyntaxToken token) => token.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
 }
