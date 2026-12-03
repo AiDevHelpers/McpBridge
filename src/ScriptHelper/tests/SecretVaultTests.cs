@@ -225,6 +225,74 @@ public sealed class SecretVaultTests : IDisposable
     }
 
     [Fact]
+    public void AnAclOnlyVaultUpgradesToTpmByRewrappingItsKeyAndKeepsItsSecrets()
+    {
+        var old = new FakeProtector(ProtectionMode.AclOnly, 0x5A);
+        var tpm = new FakeProtector(ProtectionMode.Tpm, 0x11);
+        SecretVault.Open(_dir, old, _ => true).Put("nuget-key", Canary);
+        SecretVault.Open(_dir, old, _ => true).Put("prod-key", "second-1", "correct horse battery");
+
+        var upgraded = SecretVault.Open(_dir, tpm, _ => true, upgradeFrom: old);
+
+        Assert.Equal(ProtectionMode.Tpm, upgraded.Mode);
+        Assert.Equal(Canary, upgraded.Get("nuget-key"));
+        Assert.Equal("second-1", upgraded.Get("prod-key", "correct horse battery"));
+        Assert.Equal("tpm", File.ReadAllText(Path.Combine(_dir, "mode")).Trim());
+        Assert.Equal(Canary, SecretVault.Open(_dir, tpm, _ => true).Get("nuget-key"));
+        Assert.Throws<CryptographicException>(() => old.Unprotect(File.ReadAllBytes(Path.Combine(_dir, "vault.key"))));
+    }
+
+    [Fact]
+    public void AfterTheUpgradeTheOldProtectorIsRefused()
+    {
+        var old = new FakeProtector(ProtectionMode.AclOnly, 0x5A);
+        var tpm = new FakeProtector(ProtectionMode.Tpm, 0x11);
+        SecretVault.Open(_dir, old, _ => true).Put("nuget-key", Canary);
+        SecretVault.Open(_dir, tpm, _ => true, upgradeFrom: old);
+
+        var error = Assert.Throws<VaultException>(() => SecretVault.Open(_dir, old, _ => true));
+
+        Assert.Contains("TPM", error.Message);
+    }
+
+    [Fact]
+    public void WithoutTheOldProtectorAnAclOnlyVaultCannotBeOpenedByTheTpmOne()
+    {
+        var old = new FakeProtector(ProtectionMode.AclOnly, 0x5A);
+        SecretVault.Open(_dir, old, _ => true).Put("nuget-key", Canary);
+
+        Assert.Throws<VaultException>(() => SecretVault.Open(_dir, new FakeProtector(ProtectionMode.Tpm, 0x11), _ => true));
+    }
+
+    [Fact]
+    public void AnUpgradeThatStoppedAfterRewrappingTheKeyCompletesOnTheNextOpen()
+    {
+        var old = new FakeProtector(ProtectionMode.AclOnly, 0x5A);
+        var tpm = new FakeProtector(ProtectionMode.Tpm, 0x11);
+        SecretVault.Open(_dir, old, _ => true).Put("nuget-key", Canary);
+        var dek = old.Unprotect(File.ReadAllBytes(Path.Combine(_dir, "vault.key")));
+        File.WriteAllBytes(Path.Combine(_dir, "vault.key"), tpm.Protect(dek));
+
+        var reopened = SecretVault.Open(_dir, tpm, _ => true, upgradeFrom: old);
+
+        Assert.Equal(Canary, reopened.Get("nuget-key"));
+        Assert.Equal("tpm", File.ReadAllText(Path.Combine(_dir, "mode")).Trim());
+    }
+
+    [Fact]
+    public void AnUpgradeFromTheWrongOldProtectorFailsAndLeavesTheVaultAlone()
+    {
+        var old = new FakeProtector(ProtectionMode.AclOnly, 0x5A);
+        SecretVault.Open(_dir, old, _ => true).Put("nuget-key", Canary);
+        var before = File.ReadAllBytes(Path.Combine(_dir, "vault.key"));
+
+        Assert.Throws<VaultException>(() => SecretVault.Open(_dir, new FakeProtector(ProtectionMode.Tpm, 0x11), _ => true, upgradeFrom: new FakeProtector(ProtectionMode.AclOnly, 0x77)));
+
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(_dir, "vault.key")));
+        Assert.Equal("acl", File.ReadAllText(Path.Combine(_dir, "mode")).Trim());
+    }
+
+    [Fact]
     public void TheMachineDpapiProtectorRoundTripsAndIsAclOnly()
     {
         var protector = new DpapiKeyProtector();
