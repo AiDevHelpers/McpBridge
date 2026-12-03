@@ -52,10 +52,94 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Code]
 // Repair: Apps & Features runs the pinned repair script. Inno writes its uninstall entry as NoRepair, so clear it and set the command
 // after that entry exists.
+// SimpleModelServer (decision D1): the installer does not ship it. After install it reads the version on port 11435 and the
+// service state, and points to the release page when SimpleModelServer is missing or older than 0.1.0.
+function SmsReportedVersion(): String;
+var
+  Http: Variant;
+  Body: String;
+  P, Q: Integer;
+begin
+  Result := '';
+  try
+    Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+    Http.SetTimeouts(2000, 2000, 2000, 2000);
+    Http.Open('GET', 'http://127.0.0.1:11435/api/version', False);
+    Http.Send('');
+    if Http.Status = 200 then
+    begin
+      Body := Http.ResponseText;
+      P := Pos('"version"', Body);
+      if P > 0 then
+      begin
+        Body := Copy(Body, P + 9, Length(Body));
+        P := Pos('"', Body);
+        Body := Copy(Body, P + 1, Length(Body));
+        Q := Pos('"', Body);
+        Result := Copy(Body, 1, Q - 1);
+      end;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+function SmsServiceInstalled(): Boolean;
+var
+  Code: Integer;
+begin
+  // sc query exits 0 when the service exists and 1060 when it does not.
+  Exec(ExpandConstant('{sys}\sc.exe'), 'query SimpleModelServer', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := Code = 0;
+end;
+
+function SmsVersionAtLeast010(Version: String): Boolean;
+var
+  Major, Minor, Patch, P: Integer;
+  S: String;
+begin
+  // Accepts "v0.1.0", "0.1.0", "0.1.0-pre"; the pre-release suffix is ignored (matches SimpleModelServerStatus).
+  S := Version;
+  if (Length(S) > 0) and ((S[1] = 'v') or (S[1] = 'V')) then S := Copy(S, 2, Length(S));
+  P := Pos('-', S);
+  if P > 0 then S := Copy(S, 1, P - 1);
+  P := Pos('.', S);
+  Major := StrToIntDef(Copy(S, 1, P - 1), 0);
+  S := Copy(S, P + 1, Length(S));
+  P := Pos('.', S);
+  Minor := StrToIntDef(Copy(S, 1, P - 1), 0);
+  Patch := StrToIntDef(Copy(S, P + 1, Length(S)), 0);
+  Result := (Major > 0) or (Minor > 1) or ((Minor = 1) and (Patch >= 0));
+end;
+
+procedure ShowSmsNotice();
+var
+  Ver, Msg: String;
+begin
+  Ver := SmsReportedVersion();
+  if (Ver <> '') and SmsVersionAtLeast010(Ver) then exit;
+
+  if Ver = '' then
+  begin
+    if SmsServiceInstalled() then
+      Msg := 'SimpleModelServer is installed but not answering on port 11435. Start it from the AiDevHelpers tray (Services page).'
+    else
+      Msg := 'SimpleModelServer is not installed. Model tools need it.';
+  end
+  else
+    Msg := 'SimpleModelServer ' + Ver + ' is older than 0.1.0. Upgrade it from the AiDevHelpers tray (Services page).';
+
+  Msg := Msg + #13#10#13#10 + 'Release page: https://github.com/AiDevHelpers/SimpleModelServer/releases/latest';
+  MsgBox(Msg, mbInformation, MB_OK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
 begin
+  if CurStep = ssDone then
+    ShowSmsNotice();
+
   if CurStep = ssPostInstall then
   begin
     Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}_is1';
