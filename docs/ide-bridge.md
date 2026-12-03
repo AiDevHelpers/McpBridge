@@ -215,6 +215,10 @@ These actions are called by the MCP server's own services, not by a single tool 
   (default). The VS options page's "IDE test runs use dotnet test with TRX" checkbox writes it. `DotnetTest` passes
   `--logger trx` to VSTest projects and `--report-xunit-trx` when a project or props file references Microsoft.Testing.Platform
   or xunit.v3. This repo's `Directory.Build.props` points `dotnet test` at `.runsettings`, which excludes `Category=Tpm`.
+- `CodeIndex` section in the MCP `appsettings.json`: `Roots` (folders scanned for `.sln` and `.slnx` files, indexed in the background and
+  watched; empty means a solution is indexed on its first `code_context` call), `IndexDirectory` (default `%ProgramData%\AiDevHelpers\index`;
+  one database per root, or per solution folder outside any root), `DebounceMilliseconds` (default 1000) and `FirstQueryMaxFiles` (default 500).
+  A git `HEAD` change re-indexes the files that differ between the old and new commit; a reconcile pass on start recovers missed file events.
 - The VS options page also edits the MCP advanced settings: verbose logging, context helper and token
   economy switches, context size limit, endpoint strategy, and endpoints. Endpoints are one per line as
   `name|url|primary|models`, and at least one must have `primary` set to `true` when the list isn't empty.

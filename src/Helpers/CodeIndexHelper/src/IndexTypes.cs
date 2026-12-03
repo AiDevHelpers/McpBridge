@@ -21,7 +21,22 @@ public sealed record SymbolHit(string Key, bool KeyExact, string Name, string Ki
 
 public sealed record QueryResult(IReadOnlyList<SymbolHit> Hits, Completeness Completeness);
 
-public sealed record IndexRunResult(int FilesParsed, int FilesSkipped);
+/// <summary>What one indexing pass did: files parsed, files skipped as unchanged, and files read and hashed (a warm run hashes none).</summary>
+public sealed record IndexRunResult(int FilesParsed, int FilesSkipped, int FilesHashed = 0);
+
+public sealed record SolutionRun(string Solution, IndexRunResult Result);
+
+public enum IndexEventKind
+{
+    ScanStarted,
+    SolutionIndexed,
+    Paused,
+    Resumed,
+    Error,
+}
+
+/// <summary>Progress from the background indexer, for the tray and logs.</summary>
+public sealed record IndexEvent(IndexEventKind Kind, string? Solution, IndexRunResult? Result, string? Message);
 
 /// <summary>A secret-like value that was kept out of the index: where it is and which rule fired, never the value.</summary>
 public sealed record IndexFinding(string FilePath, int Line, string RuleId);

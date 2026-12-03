@@ -46,6 +46,9 @@ internal sealed class TempGitRepo : IDisposable
         Directory.Delete(RepoPath, true);
     }
 
+    /// <summary>Runs a git command in the repository and fails the test when it fails.</summary>
+    public void Run(params string[] args) => Git(args);
+
     private void Git(params string[] args)
     {
         var info = new ProcessStartInfo("git") { WorkingDirectory = RepoPath, RedirectStandardOutput = true, RedirectStandardError = true };

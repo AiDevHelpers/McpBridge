@@ -15,7 +15,7 @@ internal sealed class FixtureSolution : IDisposable
 
     public string Write(string relativePath, string content)
     {
-        var full = Path.Combine(Root, relativePath);
+        var full = Path.GetFullPath(Path.Combine(Root, relativePath));
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, content);
         return full;

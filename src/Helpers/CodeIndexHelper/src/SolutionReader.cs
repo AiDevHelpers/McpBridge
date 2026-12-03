@@ -6,7 +6,7 @@ namespace AiDevHelpers.Helpers.CodeIndexHelper;
 /// <summary>Reads project and source file lists from .sln, .slnx and SDK-style .csproj files without MSBuild.</summary>
 internal static partial class SolutionReader
 {
-    private static readonly string[] SkippedFolders = ["bin", "obj", "node_modules", ".git", ".vs"];
+    internal static readonly string[] SkippedFolders = ["bin", "obj", "node_modules", ".git", ".vs"];
 
     [GeneratedRegex("^Project\\(\"[^\"]*\"\\)\\s*=\\s*\"[^\"]*\"\\s*,\\s*\"(?<path>[^\"]+\\.csproj)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SlnProject();

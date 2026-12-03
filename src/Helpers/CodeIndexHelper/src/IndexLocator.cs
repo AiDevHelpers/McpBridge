@@ -14,12 +14,29 @@ public static class IndexLocator
 
     /// <param name="solutionPath">Path of the .sln or .slnx file.</param>
     /// <param name="indexDirectory">The configured IndexDirectory, or null for the default.</param>
-    public static string DatabasePath(string solutionPath, string? indexDirectory)
+    /// <param name="roots">The configured roots: a solution under one shares that root's database. Without a match the solution's own folder is the key.</param>
+    public static string DatabasePath(string solutionPath, string? indexDirectory, IReadOnlyList<string>? roots = null)
     {
-        var folder = Path.GetDirectoryName(solutionPath) ?? solutionPath;
+        var folder = roots?.Where(r => IsUnder(solutionPath, r)).OrderByDescending(r => r.Length).FirstOrDefault()
+            ?? Path.GetDirectoryName(solutionPath) ?? solutionPath;
+        return DatabasePathForFolder(folder, indexDirectory);
+    }
+
+    /// <summary>The database of a root (or any folder) directly.</summary>
+    public static string DatabasePathForFolder(string folder, string? indexDirectory)
+    {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.TrimEnd('\\', '/').ToLowerInvariant())))[..HashLength].ToLowerInvariant();
         var label = Path.GetFileName(folder.TrimEnd('\\', '/'));
         var safe = new string(label.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
         return Path.Combine(string.IsNullOrWhiteSpace(indexDirectory) ? DefaultDirectory : indexDirectory, $"{safe}-{hash}.db");
+    }
+
+    /// <summary>True when <paramref name="path"/> is the folder itself or inside it.</summary>
+    public static bool IsUnder(string path, string folder)
+    {
+        var trimmed = folder.TrimEnd('\\', '/');
+        return path.StartsWith(trimmed + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(trimmed + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || path.Equals(trimmed, StringComparison.OrdinalIgnoreCase);
     }
 }

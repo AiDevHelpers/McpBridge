@@ -13,7 +13,7 @@ public sealed class CodeIndex : IDisposable
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS solutions (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE);
         CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, path TEXT NOT NULL COLLATE NOCASE);
-        CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT, size INTEGER, indexed_utc TEXT);
+        CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT, size INTEGER, mtime_ticks INTEGER, indexed_utc TEXT);
         CREATE TABLE IF NOT EXISTS solution_files (solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, PRIMARY KEY (solution_id, file_id));
         CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, key TEXT NOT NULL, key_exact INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, signature TEXT NOT NULL, summary TEXT, line INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file_id);
@@ -24,7 +24,7 @@ public sealed class CodeIndex : IDisposable
         """;
 
     /// <summary>Bump when the schema changes. The index can be rebuilt from source, so an older database is dropped and recreated.</summary>
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private readonly SqliteConnection _connection;
     private readonly SecretScanner _scanner = new();
@@ -51,7 +51,7 @@ public sealed class CodeIndex : IDisposable
     }
 
     /// <summary>Registers the solution (layer 0), then parses files that are new or changed (layer 1). <paramref name="maxFiles"/> caps the files parsed in this run.</summary>
-    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue)
+    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue, IReadOnlySet<string>? force = null)
     {
         var fullPath = Path.GetFullPath(solutionPath);
         if (!File.Exists(fullPath))
@@ -59,12 +59,21 @@ public sealed class CodeIndex : IDisposable
 
         var solutionId = RegisterSolution(fullPath);
 
-        int parsed = 0, skipped = 0;
-        foreach (var (fileId, path, knownHash, indexed) in FilesOf(solutionId))
+        int parsed = 0, skipped = 0, hashed = 0;
+        foreach (var (fileId, path, knownHash, indexed, knownSize, knownTicks) in FilesOf(solutionId))
         {
+            FileInfo info;
             byte[] bytes;
             try
             {
+                info = new FileInfo(path);
+                if (indexed && info.Exists && info.Length == knownSize && info.LastWriteTimeUtc.Ticks == knownTicks && force?.Contains(path) != true)
+                {
+                    // Warm path: size and modification time match what was indexed, so the file is not even read.
+                    skipped++;
+                    continue;
+                }
+
                 bytes = File.ReadAllBytes(path);
             }
             catch (IOException)
@@ -72,9 +81,11 @@ public sealed class CodeIndex : IDisposable
                 continue;
             }
 
+            hashed++;
             var hash = Convert.ToHexString(SHA256.HashData(bytes));
-            if (indexed && string.Equals(hash, knownHash, StringComparison.Ordinal))
+            if (indexed && string.Equals(hash, knownHash, StringComparison.Ordinal) && force?.Contains(path) != true)
             {
+                Execute(_connection, "UPDATE files SET size = $z, mtime_ticks = $t WHERE id = $f", ("$z", bytes.Length), ("$t", info.LastWriteTimeUtc.Ticks), ("$f", fileId));
                 skipped++;
                 continue;
             }
@@ -82,11 +93,11 @@ public sealed class CodeIndex : IDisposable
             if (parsed >= maxFiles)
                 break;
 
-            StoreFile(fileId, path, hash, bytes.Length, System.Text.Encoding.UTF8.GetString(bytes));
+            StoreFile(fileId, path, hash, bytes.Length, info.LastWriteTimeUtc.Ticks, System.Text.Encoding.UTF8.GetString(bytes));
             parsed++;
         }
 
-        return new IndexRunResult(parsed, skipped);
+        return new IndexRunResult(parsed, skipped, hashed);
     }
 
     /// <summary>Ranked symbols for a text query, scoped to a solution. Scanned again on the way out.</summary>
@@ -259,20 +270,20 @@ public sealed class CodeIndex : IDisposable
         return files.Where(f => !ignored.Contains(Path.GetFullPath(f))).ToList();
     }
 
-    private List<(long Id, string Path, string? Hash, bool Indexed)> FilesOf(long solutionId)
+    private List<(long Id, string Path, string? Hash, bool Indexed, long Size, long Ticks)> FilesOf(long solutionId)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path";
+        command.CommandText = "SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL, COALESCE(f.size, -1), COALESCE(f.mtime_ticks, -1) FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path";
         command.Parameters.AddWithValue("$s", solutionId);
-        var rows = new List<(long, string, string?, bool)>();
+        var rows = new List<(long, string, string?, bool, long, long)>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
-            rows.Add((reader.GetInt64(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetInt64(3) != 0));
+            rows.Add((reader.GetInt64(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetInt64(3) != 0, reader.GetInt64(4), reader.GetInt64(5)));
 
         return rows;
     }
 
-    private void StoreFile(long fileId, string path, string hash, int size, string source)
+    private void StoreFile(long fileId, string path, string hash, int size, long mtimeTicks, string source)
     {
         // Literals, doc comments and config values enter the index only through the scanner inside the extractors.
         var extracted = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -302,7 +313,7 @@ public sealed class CodeIndex : IDisposable
                 ("$nw", nameWords), ("$pw", pathWords), ("$sig", NameTokenizer.Join(symbol.Signature)), ("$sum", symbol.Kind is "literal" or "config" ? string.Empty : symbol.Text ?? string.Empty), ("$text", symbol.Kind is "literal" or "config" ? symbol.Text ?? string.Empty : string.Empty));
         }
 
-        Execute(_connection, "UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f", ("$h", hash), ("$z", size), ("$t", DateTime.UtcNow.ToString("O")), ("$f", fileId));
+        Execute(_connection, "UPDATE files SET hash = $h, size = $z, mtime_ticks = $m, indexed_utc = $t WHERE id = $f", ("$h", hash), ("$z", size), ("$m", mtimeTicks), ("$t", DateTime.UtcNow.ToString("O")), ("$f", fileId));
         transaction.Commit();
     }
 

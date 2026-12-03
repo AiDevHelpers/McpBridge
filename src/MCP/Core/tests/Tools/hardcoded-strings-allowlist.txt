@@ -235,7 +235,6 @@ CodeIndexHelper|INSERT OR IGNORE INTO files(path) VALUES ($p)
 CodeIndexHelper|INSERT OR IGNORE INTO solution_files(solution_id, file_id) SELECT $s, id FROM files WHERE path = $p
 CodeIndexHelper|DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id NOT IN (SELECT file_id FROM solution_files))
 CodeIndexHelper|DELETE FROM files WHERE id NOT IN (SELECT file_id FROM solution_files)
-CodeIndexHelper|SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path
 CodeIndexHelper|DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)
 CodeIndexHelper|DELETE FROM symbols WHERE file_id = $f
 CodeIndexHelper|INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, summary, line) VALUES ($f, $k, $e, $n, $kind, $sig, $sum, $line)
@@ -250,5 +249,7 @@ CodeIndexHelper| WHERE s.kind NOT IN ('literal', 'config') AND f.path = $path AN
 CodeIndexHelper|SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, f.path, s.line, 0.0 AS score FROM symbols s JOIN files f ON f.id = s.file_id
 CodeIndexHelper|DELETE FROM findings WHERE file_id = $f
 CodeIndexHelper|INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)
-CodeIndexHelper|UPDATE files SET hash = $h, size = $z, indexed_utc = $t WHERE id = $f
+CodeIndexHelper|UPDATE files SET hash = $h, size = $z, mtime_ticks = $m, indexed_utc = $t WHERE id = $f
+CodeIndexHelper|UPDATE files SET size = $z, mtime_ticks = $t WHERE id = $f
+CodeIndexHelper|SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL, COALESCE(f.size, -1), COALESCE(f.mtime_ticks, -1) FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path
 CodeIndexHelper|SELECT COUNT(*), COALESCE(SUM(f.indexed_utc IS NOT NULL), 0) FROM solution_files sf JOIN files f ON f.id = sf.file_id WHERE sf.solution_id = $s

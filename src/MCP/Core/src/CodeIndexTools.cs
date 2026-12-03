@@ -62,7 +62,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
     /// <summary>Opens the solution's database, registering and parsing a first batch of files when it is not complete yet.</summary>
     private CodeIndex OpenIndexed(string solution)
     {
-        var index = CodeIndex.Open(IndexLocator.DatabasePath(solution, options.Value.IndexDirectory));
+        var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()));
         if (index.Query(solution, string.Empty, 0).Completeness.Layer != IndexLayer.L1)
             index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles));
 
