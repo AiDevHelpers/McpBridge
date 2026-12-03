@@ -138,6 +138,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | Tools | Helper | Notes |
 |---|---|---|
 | `live_test_start`, `live_test_stop` | TestingHelper | Live testing with `dotnet watch test`. Works in Visual Studio Community, which has no Live Unit Testing. Failures reach `test_failures`, the error log and MCP log notifications. |
+| `code_context`, `get_symbol` | CodeIndexHelper | A token-budgeted view of the code relevant to a task, scoped to one `.sln` or `.slnx`: ranked matches from a SQLite full-text index, then linked code (members, declaring type, the declaration holding a matched string), each entry with the reason it is in. Replies carry a completeness record (layer and files indexed of total), so they are useful before the index is full. Secret-like values never enter the index or a reply. The index lives under `%ProgramData%\AiDevHelpers\index`; the `CodeIndex:IndexDirectory` setting moves it. |
 | `lint_check` | LintHelper | Checks a folder's lint setup: `.editorconfig` against csproj `NoWarn`, tsconfig strict mode, an ESLint flat config for TypeScript projects, deprecated TSLint, duplicate names in `Strings.resx` files, and optionally `dotnet format --verify-no-changes`. |
 | `string_scan` | LocalizationHelper | Lists multi-word string literals in a C# file or folder that should be in `Resources/Strings.resx`, with the resource key when the text is already there. Skips comments, attributes, logger calls, `Strings.cs`, and `bin` or `obj` folders. |
 | `resx_check` | LocalizationHelper | Checks each `Resources/Strings.resx` under a folder: duplicate names, keys used in code but missing, and keys never used. |
@@ -214,6 +215,13 @@ These actions are called by the MCP server's own services, not by a single tool 
   (default). The VS options page's "IDE test runs use dotnet test with TRX" checkbox writes it. `DotnetTest` passes
   `--logger trx` to VSTest projects and `--report-xunit-trx` when a project or props file references Microsoft.Testing.Platform
   or xunit.v3. This repo's `Directory.Build.props` points `dotnet test` at `.runsettings`, which excludes `Category=Tpm`.
+- `CodeIndex` section in the MCP `appsettings.json`: `Roots` (folders scanned for `.sln` and `.slnx` files, indexed in the background and
+  watched; empty means a solution is indexed on its first `code_context` call), `IndexDirectory` (default `%ProgramData%\AiDevHelpers\index`;
+  one database per root, or per solution folder outside any root), `DebounceMilliseconds` (default 1000) and `FirstQueryMaxFiles` (default 500).
+  A git `HEAD` change re-indexes the files that differ between the old and new commit; a reconcile pass on start recovers missed file events.
+  Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
+  The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
+  `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.
 - The VS options page also edits the MCP advanced settings: verbose logging, context helper and token
   economy switches, context size limit, endpoint strategy, and endpoints. Endpoints are one per line as
   `name|url|primary|models`, and at least one must have `primary` set to `true` when the list isn't empty.
