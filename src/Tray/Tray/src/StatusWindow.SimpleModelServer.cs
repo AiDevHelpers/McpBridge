@@ -62,7 +62,8 @@ public partial class StatusWindow
         SmsVersionText.Text = smsVersion ?? Strings.Get("VersionNotRunning");
         var extensions = string.Join(Environment.NewLine,
             Strings.Format("VersionVisualStudio", Record("VisualStudio")),
-            Strings.Format("VersionVsCode", Record("VsCode")));
+            Strings.Format("VersionVsCode", Record("VsCode")),
+            Strings.Format("VersionVsCodeInsiders", Record("VsCodeInsiders")));
         ExtensionsVersionsText.Text = extensions;
         var mcpVersion = await ReadMcpVersionAsync().ConfigureAwait(true);
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
