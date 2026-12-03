@@ -59,7 +59,7 @@ public sealed class CodeIndex : IDisposable
 
         var solutionId = RegisterSolution(fullPath);
 
-        int parsed = 0, skipped = 0, hashed = 0;
+        int parsed = 0, skipped = 0, hashed = 0, reused = 0;
         foreach (var (fileId, path, knownHash, indexed, knownSize, knownTicks) in FilesOf(solutionId))
         {
             FileInfo info;
@@ -93,11 +93,89 @@ public sealed class CodeIndex : IDisposable
             if (parsed >= maxFiles)
                 break;
 
+            // A file whose content another indexed file already has (a worktree's untouched files) is copied, not parsed.
+            if (force?.Contains(path) != true && TryReuse(fileId, path, hash, bytes.Length, info.LastWriteTimeUtc.Ticks))
+            {
+                reused++;
+                continue;
+            }
+
             StoreFile(fileId, path, hash, bytes.Length, info.LastWriteTimeUtc.Ticks, System.Text.Encoding.UTF8.GetString(bytes));
             parsed++;
         }
 
-        return new IndexRunResult(parsed, skipped, hashed);
+        return new IndexRunResult(parsed, skipped, hashed, reused);
+    }
+
+    /// <summary>Copies the records of an already indexed file with the same content and extension to this file. False when there is none.</summary>
+    private bool TryReuse(long fileId, string path, string hash, int size, long mtimeTicks)
+    {
+        long? donor = null;
+        using (var find = _connection.CreateCommand())
+        {
+            find.CommandText = "SELECT id, path FROM files WHERE hash = $h AND indexed_utc IS NOT NULL AND id <> $f ORDER BY id";
+            find.Parameters.AddWithValue("$h", hash);
+            find.Parameters.AddWithValue("$f", fileId);
+            using var reader = find.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(Path.GetExtension(reader.GetString(1)), Path.GetExtension(path), StringComparison.OrdinalIgnoreCase))
+                {
+                    donor = reader.GetInt64(0);
+                    break;
+                }
+            }
+        }
+
+        if (donor is null)
+            return false;
+
+        var rows = new List<(string Key, long Exact, string Name, string Kind, string Signature, object Summary, long Line, string NameWords, string Sig, string Sum, string Text)>();
+        using (var read = _connection.CreateCommand())
+        {
+            read.CommandText = "SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, s.line, x.name_words, x.signature, x.summary, x.text FROM symbols s JOIN symbols_fts x ON x.rowid = s.id WHERE s.file_id = $d";
+            read.Parameters.AddWithValue("$d", donor.Value);
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+                rows.Add((reader.GetString(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? DBNull.Value : reader.GetString(5), reader.GetInt64(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.GetString(10)));
+        }
+
+        var findings = new List<(long Line, string Rule)>();
+        using (var read = _connection.CreateCommand())
+        {
+            read.CommandText = "SELECT line, rule_id FROM findings WHERE file_id = $d";
+            read.Parameters.AddWithValue("$d", donor.Value);
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+                findings.Add((reader.GetInt64(0), reader.GetString(1)));
+        }
+
+        var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
+        var donorWidth = donor.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        using var transaction = _connection.BeginTransaction();
+        Execute(_connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)", ("$f", fileId));
+        Execute(_connection, "DELETE FROM symbols WHERE file_id = $f", ("$f", fileId));
+        Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
+        foreach (var (line, rule) in findings)
+            Execute(_connection, "INSERT INTO findings(file_id, line, rule_id) VALUES ($f, $l, $r)", ("$f", fileId), ("$l", line), ("$r", rule));
+
+        foreach (var row in rows)
+        {
+            // Literal and config keys carry the file id; point them at this file.
+            var key = row.Kind is "literal" or "config" ? $"{row.Key[0]}:{fileId}{row.Key[(2 + donorWidth)..]}" : row.Key;
+            Execute(
+                _connection,
+                "INSERT INTO symbols(file_id, key, key_exact, name, kind, signature, summary, line) VALUES ($f, $k, $e, $n, $kind, $sig, $sum, $line)",
+                ("$f", fileId), ("$k", key), ("$e", row.Exact), ("$n", row.Name), ("$kind", row.Kind), ("$sig", row.Signature), ("$sum", row.Summary), ("$line", row.Line));
+            Execute(
+                _connection,
+                "INSERT INTO symbols_fts(rowid, name_words, path_words, signature, summary, text) VALUES (last_insert_rowid(), $nw, $pw, $sig, $sum, $text)",
+                ("$nw", row.NameWords), ("$pw", pathWords), ("$sig", row.Sig), ("$sum", row.Sum), ("$text", row.Text));
+        }
+
+        Execute(_connection, "UPDATE files SET hash = $h, size = $z, mtime_ticks = $m, indexed_utc = $t WHERE id = $f", ("$h", hash), ("$z", size), ("$m", mtimeTicks), ("$t", DateTime.UtcNow.ToString("O")), ("$f", fileId));
+        transaction.Commit();
+        return true;
     }
 
     /// <summary>Ranked symbols for a text query, scoped to a solution. Scanned again on the way out.</summary>

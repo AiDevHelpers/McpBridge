@@ -14,6 +14,7 @@ internal sealed class TempGitRepo : IDisposable
         Git("config", "user.email", "test@example.com");
         Git("config", "user.name", "Test");
         Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false"); // a worktree checkout must match the main one byte for byte
     }
 
     public string RepoPath { get; }

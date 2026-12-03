@@ -20,4 +20,6 @@
   <data name="WhyContains" xml:space="preserve"><value>declares {0}, which matched the query</value></data>
   <data name="WhyHoldsLiteral" xml:space="preserve"><value>holds the matched literal at line {0}</value></data>
   <data name="WhyRequested" xml:space="preserve"><value>requested by id</value></data>
+  <data name="WhyChangedSymbol" xml:space="preserve"><value>changed vs {1}: {0}</value></data>
+  <data name="WhyChangedFile" xml:space="preserve"><value>in a file changed vs {0}</value></data>
 </root>

@@ -35,7 +35,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
             return Json(new { ok = false, error = Strings.Get("CodeIndexQueryEmpty") });
 
         using var index = OpenIndexed(solution);
-        var pack = CodeContextBuilder.Build(index, solution, query, budget);
+        var pack = CodeContextBuilder.Build(index, solution, query, budget, ChangeSetBuilder.BuildContext(SolutionFolder(solution), BaseRefFor(solution)));
         return Json(new { ok = true, pack.Completeness, pack.BudgetTokens, pack.UsedTokens, pack.Truncated, count = pack.Entries.Count, entries = pack.Entries });
     }
 
@@ -57,6 +57,44 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
         return detail is null
             ? Json(new { ok = false, error = Strings.Format("CodeIndexSymbolNotFound", id), completeness = index.Query(solution, string.Empty, 0).Completeness })
             : Json(new { ok = true, detail.Symbol, detail.Members, detail.Completeness });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("List what this worktree has changed against its base ref (committed since the merge base, uncommitted and untracked files) and the C# symbols added, removed or modified. Use it to see work in progress; code_context already ranks changed code higher.")]
+    public string CodeChanges(
+        [Description("Full path of the .sln or .slnx file whose worktree is compared")] string solution,
+        [Description("Include the symbol-level diff of changed C# files; default true")] bool symbols = true)
+    {
+        if (!ValidSolution(solution, out var error))
+            return Json(new { ok = false, error });
+
+        var folder = SolutionFolder(solution);
+        var set = ChangeSetBuilder.Build(folder, BaseRefFor(solution));
+        if (set.TopLevel is null)
+            return Json(new { ok = true, baseRef = set.BaseRef, note = Strings.Get("CodeIndexNoBase"), files = Array.Empty<object>(), symbols = Array.Empty<object>() });
+
+        var scanner = new SecretScanner();
+        var files = set.Files.Select(f => new { f.Status, path = scanner.Redact(Path.GetRelativePath(set.TopLevel, f.FullPath)) }).ToList();
+        var changes = symbols
+            ? SymbolDiff.Compute(set).Select(c => new { c.Kind, name = scanner.Redact(c.Name), c.Key, c.SymbolKind, file = scanner.Redact(Path.GetRelativePath(set.TopLevel, c.FilePath)) }).ToList()
+            : [];
+        return Json(new { ok = true, set.BaseRef, set.MergeBase, count = files.Count, files, symbols = changes });
+    }
+
+    private static string SolutionFolder(string solution) => Path.GetDirectoryName(Path.GetFullPath(solution)) ?? solution;
+
+    /// <summary>The configured base ref for a solution: a per-repository entry that covers it, else the global one.</summary>
+    private string? BaseRefFor(string solution)
+    {
+        var full = Path.GetFullPath(solution);
+        foreach (var (repo, reference) in options.Value.BaseRefs.OrderByDescending(p => p.Key.Length))
+        {
+            if (IndexLocator.IsUnder(full, Path.GetFullPath(repo)))
+                return reference;
+        }
+
+        return options.Value.BaseRef;
     }
 
     /// <summary>Opens the solution's database, registering and parsing a first batch of files when it is not complete yet.</summary>

@@ -253,3 +253,6 @@ CodeIndexHelper|UPDATE files SET hash = $h, size = $z, mtime_ticks = $m, indexed
 CodeIndexHelper|UPDATE files SET size = $z, mtime_ticks = $t WHERE id = $f
 CodeIndexHelper|SELECT f.id, f.path, f.hash, f.indexed_utc IS NOT NULL, COALESCE(f.size, -1), COALESCE(f.mtime_ticks, -1) FROM files f JOIN solution_files sf ON sf.file_id = f.id WHERE sf.solution_id = $s ORDER BY f.path
 CodeIndexHelper|SELECT COUNT(*), COALESCE(SUM(f.indexed_utc IS NOT NULL), 0) FROM solution_files sf JOIN files f ON f.id = sf.file_id WHERE sf.solution_id = $s
+CodeIndexHelper|SELECT id, path FROM files WHERE hash = $h AND indexed_utc IS NOT NULL AND id <> $f ORDER BY id
+CodeIndexHelper|SELECT s.key, s.key_exact, s.name, s.kind, s.signature, s.summary, s.line, x.name_words, x.signature, x.summary, x.text FROM symbols s JOIN symbols_fts x ON x.rowid = s.id WHERE s.file_id = $d
+CodeIndexHelper|SELECT line, rule_id FROM findings WHERE file_id = $d

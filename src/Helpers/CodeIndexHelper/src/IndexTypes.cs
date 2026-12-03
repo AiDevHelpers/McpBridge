@@ -22,7 +22,7 @@ public sealed record SymbolHit(string Key, bool KeyExact, string Name, string Ki
 public sealed record QueryResult(IReadOnlyList<SymbolHit> Hits, Completeness Completeness);
 
 /// <summary>What one indexing pass did: files parsed, files skipped as unchanged, and files read and hashed (a warm run hashes none).</summary>
-public sealed record IndexRunResult(int FilesParsed, int FilesSkipped, int FilesHashed = 0);
+public sealed record IndexRunResult(int FilesParsed, int FilesSkipped, int FilesHashed = 0, int FilesReused = 0);
 
 public sealed record SolutionRun(string Solution, IndexRunResult Result);
 

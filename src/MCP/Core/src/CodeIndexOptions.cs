@@ -14,4 +14,10 @@ public sealed class CodeIndexOptions
 
     /// <summary>Files parsed on the first query of a solution that is not fully indexed yet, so the answer is quick; the rest follows on later calls.</summary>
     public int FirstQueryMaxFiles { get; set; } = 500;
+
+    /// <summary>The ref a worktree's changes are measured against. Null or empty picks the first that exists of origin/HEAD, main, master, wip.</summary>
+    public string? BaseRef { get; set; }
+
+    /// <summary>Per-repository base refs: the repository folder (or any folder under it) to its ref. Wins over <see cref="BaseRef"/>.</summary>
+    public Dictionary<string, string> BaseRefs { get; set; } = [];
 }

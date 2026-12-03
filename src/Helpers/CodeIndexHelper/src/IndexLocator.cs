@@ -17,9 +17,28 @@ public static class IndexLocator
     /// <param name="roots">The configured roots: a solution under one shares that root's database. Without a match the solution's own folder is the key.</param>
     public static string DatabasePath(string solutionPath, string? indexDirectory, IReadOnlyList<string>? roots = null)
     {
+        solutionPath = MainEquivalent(solutionPath);
         var folder = roots?.Where(r => IsUnder(solutionPath, r)).OrderByDescending(r => r.Length).FirstOrDefault()
             ?? Path.GetDirectoryName(solutionPath) ?? solutionPath;
         return DatabasePathForFolder(folder, indexDirectory);
+    }
+
+    /// <summary>
+    /// A solution in a linked worktree maps to the same file in the main worktree, so every worktree of a repository
+    /// shares one database and unchanged files are indexed once. Other paths come back unchanged.
+    /// </summary>
+    public static string MainEquivalent(string solutionPath)
+    {
+        var folder = Path.GetDirectoryName(solutionPath);
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            return solutionPath;
+
+        var top = GitRepo.TopLevel(folder);
+        var main = top is null ? null : GitRepo.MainWorktree(top);
+        if (top is null || main is null || string.Equals(Path.GetFullPath(top).TrimEnd('\\', '/'), main.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            return solutionPath;
+
+        return Path.GetFullPath(Path.Combine(main, Path.GetRelativePath(top, solutionPath)));
     }
 
     /// <summary>The database of a root (or any folder) directly.</summary>

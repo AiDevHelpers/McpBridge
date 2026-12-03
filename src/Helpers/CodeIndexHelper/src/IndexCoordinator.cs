@@ -22,6 +22,7 @@ public sealed class IndexCoordinator : IDisposable
     private readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _headChanges = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileSystemWatcher> _watchers = [];
+    private readonly HashSet<string> _watched = new(StringComparer.OrdinalIgnoreCase);
     private Timer? _timer;
     private bool _paused;
     private bool _disposed;
@@ -51,27 +52,53 @@ public sealed class IndexCoordinator : IDisposable
     public void Start()
     {
         foreach (var root in _roots.Where(Directory.Exists))
-        {
-            var watcher = new FileSystemWatcher(root)
-            {
-                IncludeSubdirectories = true,
-                InternalBufferSize = WatcherBufferBytes,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-            };
-            watcher.Created += (_, e) => NotifyChanged(e.FullPath);
-            watcher.Changed += (_, e) => NotifyChanged(e.FullPath);
-            watcher.Deleted += (_, e) => NotifyChanged(e.FullPath);
-            watcher.Renamed += (_, e) =>
-            {
-                NotifyChanged(e.OldFullPath);
-                NotifyChanged(e.FullPath);
-            };
-            watcher.Error += (_, _) => _ = Task.Run(() => ReconcileAllAsync()); // events were dropped: reconcile everything
-            watcher.EnableRaisingEvents = true;
-            _watchers.Add(watcher);
-        }
+            Watch(root);
 
         _ = Task.Run(() => ReconcileAllAsync());
+    }
+
+    private void Watch(string folder)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_watched.Add(folder))
+                return;
+        }
+
+        var watcher = new FileSystemWatcher(folder)
+        {
+            IncludeSubdirectories = true,
+            InternalBufferSize = WatcherBufferBytes,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+        };
+        watcher.Created += (_, e) => NotifyChanged(e.FullPath);
+        watcher.Changed += (_, e) => NotifyChanged(e.FullPath);
+        watcher.Deleted += (_, e) => NotifyChanged(e.FullPath);
+        watcher.Renamed += (_, e) =>
+        {
+            NotifyChanged(e.OldFullPath);
+            NotifyChanged(e.FullPath);
+        };
+        watcher.Error += (_, _) => _ = Task.Run(() => ReconcileAllAsync()); // events were dropped: reconcile everything
+        watcher.EnableRaisingEvents = true;
+        lock (_gate)
+            _watchers.Add(watcher);
+    }
+
+    /// <summary>Linked worktrees of the repositories under the roots, when they sit outside every root.</summary>
+    private List<string> OutsideWorktrees(IEnumerable<string> solutions)
+    {
+        var found = new List<string>();
+        foreach (var top in solutions.Select(s => GitRepo.TopLevel(Path.GetDirectoryName(s)!)).Where(t => t is not null).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var tree in GitRepo.Worktrees(top!).Where(w => !w.IsMain))
+            {
+                if (Directory.Exists(tree.Path) && !_roots.Any(r => IndexLocator.IsUnder(tree.Path, r)) && !found.Contains(tree.Path, StringComparer.OrdinalIgnoreCase))
+                    found.Add(tree.Path);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>Scans every root and brings every solution up to date. Cheap when nothing changed.</summary>
@@ -87,6 +114,18 @@ public sealed class IndexCoordinator : IDisposable
                 foreach (var root in _roots)
                 {
                     foreach (var solution in RootScanner.FindSolutions(root))
+                    {
+                        RecordHead(solution);
+                        if (IndexOne(solution, null) is { } result)
+                            runs.Add(new SolutionRun(solution, result));
+                    }
+                }
+
+                // Worktrees of those repositories that live elsewhere share the database, so their unchanged files cost nothing.
+                foreach (var tree in OutsideWorktrees(runs.Select(r => r.Solution).ToList()))
+                {
+                    Watch(tree);
+                    foreach (var solution in RootScanner.FindSolutions(tree))
                     {
                         RecordHead(solution);
                         if (IndexOne(solution, null) is { } result)

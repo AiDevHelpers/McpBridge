@@ -27,6 +27,9 @@ public sealed class CodeIndexToolsTests : IDisposable
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) // git object files are read-only
+            File.SetAttributes(file, FileAttributes.Normal);
+
         Directory.Delete(_root, true);
     }
 
@@ -89,6 +92,51 @@ public sealed class CodeIndexToolsTests : IDisposable
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Contains("full path", doc.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public void CodeChangesOutsideGitSaysThereIsNoChangeSet()
+    {
+        using var doc = JsonDocument.Parse(_tools.CodeChanges(_solution));
+
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Empty(doc.RootElement.GetProperty("files").EnumerateArray());
+        Assert.Contains("No change set", doc.RootElement.GetProperty("note").GetString());
+    }
+
+    [Fact]
+    public void CodeChangesListsFilesAndSymbolsAgainstTheConfiguredBase()
+    {
+        Git("init", "-q");
+        Git("config", "user.email", "t@example.com");
+        Git("config", "user.name", "T");
+        Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
+        Git("add", "-A");
+        Git("commit", "-qm", "base");
+        Git("branch", "-M", "basebranch");
+        Git("checkout", "-qb", "work");
+        File.WriteAllText(Path.Combine(_root, "vf", "Fresh.cs"), "namespace Forensics { public class FreshThing { } }");
+        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" }));
+
+        using var doc = JsonDocument.Parse(tools.CodeChanges(_solution));
+
+        Assert.Equal("basebranch", doc.RootElement.GetProperty("baseRef").GetString());
+        Assert.Contains(doc.RootElement.GetProperty("files").EnumerateArray(), f => f.GetProperty("path").GetString()!.EndsWith("Fresh.cs", StringComparison.Ordinal) && f.GetProperty("status").GetString() == "A");
+        Assert.Contains(doc.RootElement.GetProperty("symbols").EnumerateArray(), s => s.GetProperty("name").GetString() == "FreshThing" && s.GetProperty("kind").GetString() == "Added");
+    }
+
+    private void Git(params string[] args)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in args)
+            start.ArgumentList.Add(arg);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        process.StandardOutput.ReadToEnd();
+        process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
     }
 
     [Fact]

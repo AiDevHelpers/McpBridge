@@ -36,7 +36,10 @@ public static class CodeContextBuilder
         public bool IsSeed { get; init; }
     }
 
-    public static ContextPack Build(CodeIndex index, string solutionPath, string query, int budgetTokens)
+    private const double ChangedSymbolBoost = 1.5;
+    private const double ChangedFileBoost = 1.15;
+
+    public static ContextPack Build(CodeIndex index, string solutionPath, string query, int budgetTokens, ChangeContext? changes = null)
     {
         var budget = budgetTokens <= 0 ? DefaultBudgetTokens : Math.Min(budgetTokens, MaxBudgetTokens);
         var seeds = index.QueryRaw(solutionPath, query, SeedCount);
@@ -52,6 +55,9 @@ public static class CodeContextBuilder
 
         foreach (var (seed, seedScore) in seeds.Hits.Take(ExpandedSeeds).Select(h => (h, candidates[h.Key].Score)))
             Expand(index, solutionPath, seed, seedScore, candidates);
+
+        if (changes is not null)
+            Boost(candidates.Values, changes);
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty;
         var ranked = candidates.Values
@@ -78,6 +84,24 @@ public static class CodeContextBuilder
         }
 
         return new ContextPack(packed, seeds.Completeness, budget, used, truncated);
+    }
+
+    /// <summary>Work in progress is more likely to be what the task is about: changed symbols rank up, then symbols in changed files.</summary>
+    private static void Boost(IEnumerable<Candidate> candidates, ChangeContext changes)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (changes.ChangedKeys.TryGetValue(candidate.Hit.Key, out var kind))
+            {
+                candidate.Score *= ChangedSymbolBoost;
+                candidate.Why.Add(Strings.Format("WhyChangedSymbol", kind.ToString().ToLowerInvariant(), changes.BaseRef));
+            }
+            else if (changes.ChangedFiles.Contains(candidate.Hit.FilePath))
+            {
+                candidate.Score *= ChangedFileBoost;
+                candidate.Why.Add(Strings.Format("WhyChangedFile", changes.BaseRef));
+            }
+        }
     }
 
     /// <summary>One symbol by its key, with its members when it is a type; null when the key is unknown.</summary>
