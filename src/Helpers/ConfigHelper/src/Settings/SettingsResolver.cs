@@ -104,6 +104,9 @@ public sealed class SettingsResolver
         return repo ?? SettingsFile.LoadStrategy(_globalPath) ?? "failover";
     }
 
+    /// <summary>A global text value, or <paramref name="fallback"/> when the global file does not set it. Repo files are not read.</summary>
+    public string GlobalText(string key, string fallback) => SettingsFile.LoadText(_globalPath, key) ?? fallback;
+
     private static DateTime Stamp(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
 
     private static SettingsSnapshot Merge(SettingsLayer global, SettingsLayer repo)

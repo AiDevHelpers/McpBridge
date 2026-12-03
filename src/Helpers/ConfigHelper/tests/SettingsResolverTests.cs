@@ -27,6 +27,28 @@ public sealed class SettingsResolverTests : IDisposable
     private string Missing(string name) => Path.Combine(_root, name);
 
     [Fact]
+    public void CodeWork_is_off_by_default_when_no_global_file_exists()
+    {
+        var global = Missing("cw-missing.json");
+
+        var resolver = new SettingsResolver(global, null);
+
+        Assert.False(resolver.IsEnabled(SettingKeys.CodeWorkEnabled));
+        Assert.Equal("draft", resolver.GlobalText(SettingKeys.CodeWorkDraftModelType, "draft"));
+    }
+
+    [Fact]
+    public void CodeWork_global_values_apply()
+    {
+        var global = Write("cw-global.json", "{\"codeWork.enabled\":true,\"codeWork.draftModelType\":\"main\"}");
+
+        var resolver = new SettingsResolver(global, null);
+
+        Assert.True(resolver.IsEnabled(SettingKeys.CodeWorkEnabled));
+        Assert.Equal("main", resolver.GlobalText(SettingKeys.CodeWorkDraftModelType, "draft"));
+    }
+
+    [Fact]
     public void Repo_endpoint_list_replaces_the_global_list()
     {
         var global = Write("g.json", "{\"ollama.endpoints\":[{\"name\":\"a\",\"url\":\"http://a:11434\",\"primary\":true,\"models\":[\"m1\"]},{\"name\":\"b\",\"url\":\"http://b:11434\"}]}");

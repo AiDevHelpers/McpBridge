@@ -41,7 +41,14 @@ public static class McpServiceCollectionExtensions
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
         services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
-        services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
+        services.Configure<CodeWorkOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.Enabled = settings.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkEnabled);
+            options.DraftModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDraftModelType, options.DraftModelType);
+            options.DifficultModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDifficultModelType, options.DifficultModelType);
+        });
         services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
         services.AddSingleton<CodeIndexHostedService>();
         services.AddHostedService(sp => sp.GetRequiredService<CodeIndexHostedService>());

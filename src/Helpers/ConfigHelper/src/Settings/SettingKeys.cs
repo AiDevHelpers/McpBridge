@@ -17,8 +17,17 @@ public static class SettingKeys
     /// <summary>Text value, global only (not a toggle): the model backend the tray shows, simpleModelServer or ollama.</summary>
     public const string ModelsBackend = "models.backend";
 
+    /// <summary>Server-level code_work toggle (global file only; a repo file cannot turn it on). Off until set.</summary>
+    public const string CodeWorkEnabled = "codeWork.enabled";
+
+    /// <summary>Text value, global only: the model type that drafts ordinary code_work steps.</summary>
+    public const string CodeWorkDraftModelType = "codeWork.draftModelType";
+
+    /// <summary>Text value, global only: the model type that drafts code_work steps marked difficult.</summary>
+    public const string CodeWorkDifficultModelType = "codeWork.difficultModelType";
+
     /// <summary>Every key that is not a bool toggle.</summary>
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend };
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType };
 
     public static IReadOnlyDictionary<string, bool> Defaults { get; } = new Dictionary<string, bool>(StringComparer.Ordinal)
     {
@@ -26,6 +35,7 @@ public static class SettingKeys
         [DraftGuidance] = false,
         [DebuggerTelemetry] = true,
         [InstructionStore] = true,
+        [CodeWorkEnabled] = false,
     };
 }
 
