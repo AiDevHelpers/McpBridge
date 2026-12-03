@@ -86,6 +86,8 @@ Status: revised after the Sonnet review. Awaiting approval. Builds on the archiv
 
 - Done: restart signal for aidevtools (pause, close, update, reopen, resume). Each chat has its own server process, so the state is a file every server reads: `%ProgramData%\AiDevHelpers\control\state.json` (`running`, `paused`, `closing`). A call-tool filter refuses tool calls while not running (the two `server_control_*` tools always work), and a background service pushes a log notification (`AiDevHelpers.Control`) to its chat on each change and stops the process after `closing`. `scripts/update-aidevtools.ps1` runs pause, close, update, resume and always resumes at the end. Reopening is the chat reconnecting (Claude Code: `/mcp reconnect`). Checked end to end against a real server process with a private ProgramData (pause refuses, notifications arrive, resume works, closing exits) and by 11 unit tests. Not checked: how Claude Code shows the notification, and the script's update step against the real servers.
 
+- Open: the shim's tokens are on disk as DPAPI-protected files, so any program running as the same Windows user can decrypt them. If the machine has a TPM, keep the tokens in the TPM (or memory only) instead. Check for a TPM at startup and fall back to DPAPI without one. Needs a design decision first.
+
 ## Carried-over items
 
 Fix:

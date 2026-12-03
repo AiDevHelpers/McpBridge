@@ -34,6 +34,9 @@ public sealed class TokenVault(string path, IVaultProtector protector)
     /// <summary>The lock file that serializes token use across shim processes.</summary>
     public string LockPath => path + ".lock";
 
+    /// <summary>The token file this vault reads and writes.</summary>
+    public string FilePath => path;
+
     public StoredTokens? Load()
     {
         try
@@ -129,6 +132,7 @@ public sealed class ShimAuthorizer : ITokenSource
 
         vault = _vaults.For(callerName);
         _tokens = vault.Load();
+        ShimLog.Write($"caller name={callerName ?? "(none)"} vault={vault.FilePath} token={(_tokens is null ? "none" : "loaded fp=" + ShimLog.Fingerprint(_tokens.AccessToken))}");
     }
 
     private Uri RedirectUri => new($"http://127.0.0.1:{CallbackPort}/callback");
@@ -219,9 +223,11 @@ public sealed class ShimAuthorizer : ITokenSource
 
             if (fresh is null)
             {
+                ShimLog.Write($"reauthorize refused name={DisplayName(callerName)} vault={vault.FilePath}");
                 return false;
             }
 
+            ShimLog.Write($"reauthorize approved name={DisplayName(callerName)} fp={ShimLog.Fingerprint(fresh.AccessToken)} vault={vault.FilePath}");
             _tokens = fresh;
             vault.Save(fresh);
             return true;
@@ -343,6 +349,7 @@ public sealed class ShimAuthorizer : ITokenSource
         using var response = await http.PostAsync(new Uri(server, "/token"), content, ct);
         if (!response.IsSuccessStatusCode)
         {
+            ShimLog.Write($"refresh refused status={(int)response.StatusCode} vault={vault.FilePath}");
             return false;
         }
 
@@ -354,6 +361,7 @@ public sealed class ShimAuthorizer : ITokenSource
 
         _tokens = fresh;
         vault.Save(fresh);
+        ShimLog.Write($"refreshed fp={ShimLog.Fingerprint(fresh.AccessToken)} vault={vault.FilePath}");
         return true;
     }
 
