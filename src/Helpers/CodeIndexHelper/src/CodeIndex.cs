@@ -55,7 +55,7 @@ public sealed class CodeIndex : IDisposable
     }
 
     /// <summary>Registers the solution (layer 0), then parses files that are new or changed (layer 1). <paramref name="maxFiles"/> caps the files parsed in this run.</summary>
-    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue, IReadOnlySet<string>? force = null)
+    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue, IReadOnlySet<string>? force = null, ISymbolKeySource? keySource = null)
     {
         var fullPath = Path.GetFullPath(solutionPath);
         if (!File.Exists(fullPath))
@@ -63,7 +63,7 @@ public sealed class CodeIndex : IDisposable
 
         var solutionId = RegisterSolution(fullPath);
 
-        int parsed = 0, skipped = 0, hashed = 0, reused = 0;
+        int parsed = 0, skipped = 0, hashed = 0, reused = 0, bridged = 0;
         foreach (var (fileId, path, knownHash, indexed, knownSize, knownTicks) in FilesOf(solutionId))
         {
             FileInfo info;
@@ -104,11 +104,28 @@ public sealed class CodeIndex : IDisposable
                 continue;
             }
 
-            StoreFile(fileId, path, hash, bytes.Length, info.LastWriteTimeUtc.Ticks, System.Text.Encoding.UTF8.GetString(bytes));
+            IReadOnlyList<SymbolKeyHint>? hints = null;
+            if (keySource is not null && path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    hints = keySource.GetKeys(fullPath, path);
+                }
+                catch (Exception)
+                {
+                    // The source is another component (the IDE bridge) that can fail in ways we cannot list; ask once, then keep the syntax keys for the rest of the run.
+                    keySource = null;
+                }
+            }
+
+            if (hints is not null)
+                bridged++;
+
+            StoreFile(fileId, path, hash, bytes.Length, info.LastWriteTimeUtc.Ticks, System.Text.Encoding.UTF8.GetString(bytes), hints);
             parsed++;
         }
 
-        return new IndexRunResult(parsed, skipped, hashed, reused);
+        return new IndexRunResult(parsed, skipped, hashed, reused, bridged);
     }
 
     /// <summary>Copies the records of an already indexed file with the same content and extension to this file. False when there is none.</summary>
@@ -453,12 +470,15 @@ public sealed class CodeIndex : IDisposable
         return rows;
     }
 
-    private void StoreFile(long fileId, string path, string hash, int size, long mtimeTicks, string source)
+    private void StoreFile(long fileId, string path, string hash, int size, long mtimeTicks, string source, IReadOnlyList<SymbolKeyHint>? hints = null)
     {
         // Literals, doc comments and config values enter the index only through the scanner inside the extractors.
         var extracted = path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
             ? ConfigExtractor.Extract(source, _scanner)
             : SyntaxSymbolExtractor.Extract(source, _scanner);
+        if (hints is not null)
+            extracted = extracted with { Symbols = SymbolKeys.Apply(extracted.Symbols, hints).Symbols };
+
         var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
 
         using var transaction = _connection.BeginTransaction();

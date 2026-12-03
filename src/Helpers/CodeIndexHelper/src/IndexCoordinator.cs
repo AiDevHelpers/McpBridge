@@ -27,8 +27,12 @@ public sealed class IndexCoordinator : IDisposable
     private bool _paused;
     private bool _disposed;
 
-    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null)
+    private readonly ISymbolKeySource? _keySource;
+
+    /// <param name="keySource">Optional source of exact symbol keys (the Visual Studio bridge); null keeps the keys built from syntax.</param>
+    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null, ISymbolKeySource? keySource = null)
     {
+        _keySource = keySource;
         _roots = roots.Select(Path.GetFullPath).ToList();
         _indexDirectory = indexDirectory;
         _debounce = debounce ?? TimeSpan.FromSeconds(1);
@@ -318,7 +322,7 @@ public sealed class IndexCoordinator : IDisposable
         try
         {
             var writer = WriterFor(solution);
-            var result = writer.IndexSolution(solution, int.MaxValue, force);
+            var result = writer.IndexSolution(solution, int.MaxValue, force, _keySource);
             lock (_gate)
                 _projectFolders[solution] = SolutionReader.ReadProjects(solution).Select(p => Path.GetDirectoryName(p)!).Append(Path.GetDirectoryName(solution)!).ToList();
 

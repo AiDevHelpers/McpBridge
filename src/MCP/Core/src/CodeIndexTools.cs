@@ -102,7 +102,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
     {
         var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()));
         if (index.Query(solution, string.Empty, 0).Completeness.Layer != IndexLayer.L2)
-            index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles));
+            index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles), keySource: options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
 
         return index;
     }

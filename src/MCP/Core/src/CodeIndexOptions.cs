@@ -15,6 +15,9 @@ public sealed class CodeIndexOptions
     /// <summary>Files parsed on the first query of a solution that is not fully indexed yet, so the answer is quick; the rest follows on later calls.</summary>
     public int FirstQueryMaxFiles { get; set; } = 500;
 
+    /// <summary>Use the compiler's documentation comment IDs from a Visual Studio instance that has the solution open, instead of keys built from syntax. Falls back by itself when no instance has it open.</summary>
+    public bool UseBridgeKeys { get; set; } = true;
+
     /// <summary>The ref a worktree's changes are measured against. Null or empty picks the first that exists of origin/HEAD, main, master, wip.</summary>
     public string? BaseRef { get; set; }
 

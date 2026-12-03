@@ -223,6 +223,10 @@ These actions are called by the MCP server's own services, not by a single tool 
   forms, a factory lambda that constructs the type) and tests (a class with `[Fact]`, `[Test]` or `[TestMethod]` methods, or a name ending in
   `Tests`, `Test`, `Spec` or `Specs`, linked to the types it names or constructs). Links are read from syntax and resolved by simple name when
   queried, so a name that matches several types links to each; they are not bound by the compiler.
+  `UseBridgeKeys` (default true): when a Visual Studio instance has the solution open, the index takes each declaration's documentation
+  comment ID from the bridge action `symbolKeys` (the compiler's own, so the key is exact) in place of the key it builds from syntax.
+  The bridge supplies keys only; names, signatures, literals and links still come from the index's syntax pass. With no instance open, or
+  when a call fails, the syntax keys stay, and a failed call stops the bridge being asked for the rest of that run.
   Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
   The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.

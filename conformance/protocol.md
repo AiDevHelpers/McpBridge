@@ -139,7 +139,7 @@ VS Code differences:
 - Editor and documents: `findInFiles`, `replaceInFiles`, `replaceInFile`, `listDocuments`, `saveDocument`, `closeDocument`, `undoGroup`, `listCodeElements`.
 - Solution and projects: `projectProperties`, `addProjectItem`, `removeProjectItem`, `closeSolution`, `quitInstance`, `listItemTemplates` (Visual Studio only; the VS Code bridge answers unknown action).
 - Tasks and shell services: `listTasks`, `addTask`, `clearTasks`, `setStatus`, `showInfoBar`, `writeActivityLog`, `getSetting`.
-- Roslyn: `semanticReferences`, `semanticDefinition`, `renameSymbol`.
+- Roslyn: `semanticReferences`, `semanticDefinition`, `renameSymbol`, `symbolKeys` (Visual Studio only; the VS Code bridge answers unknown action). `symbolKeys` takes `files` (full paths) and returns `{files:[{file, keys:[{key, name, line}]}]}`: the compiler documentation comment ID, the written name and the 1-based line of each declaration, for the files the open solution contains. The code index uses these keys in place of the ones it builds from syntax.
 - Events: subscription over `AiDevHelpers.VS.<pid>.events`, not a request action.
 
 `setBreakpointCondition` takes `hitCountType` with the values `always`, `equal`, `multiple` or `greaterOrEqual`.

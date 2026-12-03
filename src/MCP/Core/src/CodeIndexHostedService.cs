@@ -15,7 +15,7 @@ internal sealed class CodeIndexHostedService(IOptions<CodeIndexOptions> options)
         var settings = options.Value;
         if (settings.Roots.Length > 0)
         {
-            Coordinator = new IndexCoordinator(settings.Roots, settings.IndexDirectory, TimeSpan.FromMilliseconds(Math.Max(0, settings.DebounceMilliseconds)));
+            Coordinator = new IndexCoordinator(settings.Roots, settings.IndexDirectory, TimeSpan.FromMilliseconds(Math.Max(0, settings.DebounceMilliseconds)), settings.UseBridgeKeys ? new VsBridgeKeySource() : null);
             Coordinator.Start();
         }
 
