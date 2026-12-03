@@ -20,6 +20,9 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
+    /// <summary>Where unsaved editor text comes from; tests replace it.</summary>
+    internal IBufferSource BufferSource { get; set; } = new VsBridgeBufferSource();
+
     [McpServerTool]
     [SafeTool]
     [Description("Find the code relevant to a task in one solution: ranked matches, then linked code (members, declaring type, the declaration holding a matched string), packed to a token budget. Every entry says why it is included, and the reply says how complete the index was.")]
@@ -35,6 +38,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
             return Json(new { ok = false, error = Strings.Get("CodeIndexQueryEmpty") });
 
         using var index = OpenIndexed(solution);
+        SyncEditorBuffers(index, solution);
         var pack = CodeContextBuilder.Build(index, solution, query, budget, ChangeSetBuilder.BuildContext(SolutionFolder(solution), BaseRefFor(solution)));
         return Json(new { ok = true, pack.Completeness, pack.BudgetTokens, pack.UsedTokens, pack.Truncated, count = pack.Entries.Count, entries = pack.Entries });
     }
@@ -53,6 +57,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
             return Json(new { ok = false, error = Strings.Get("CodeIndexIdEmpty") });
 
         using var index = OpenIndexed(solution);
+        SyncEditorBuffers(index, solution);
         var detail = CodeContextBuilder.GetSymbol(index, solution, id.Trim());
         return detail is null
             ? Json(new { ok = false, error = Strings.Format("CodeIndexSymbolNotFound", id), completeness = index.Query(solution, string.Empty, 0).Completeness })
@@ -80,6 +85,42 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
             ? SymbolDiff.Compute(set).Select(c => new { c.Kind, name = scanner.Redact(c.Name), c.Key, c.SymbolKind, file = scanner.Redact(Path.GetRelativePath(set.TopLevel, c.FilePath)) }).ToList()
             : [];
         return Json(new { ok = true, set.BaseRef, set.MergeBase, count = files.Count, files, symbols = changes });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Bring the index up to date with this worktree's changes against its base ref: re-reads every changed, added and untracked file, and the unsaved text of files open in an IDE. Use it after a branch switch, a rebase or a large edit outside the IDE.")]
+    public string CodeRefresh(
+        [Description("Full path of the .sln or .slnx file whose worktree is refreshed")] string solution)
+    {
+        if (!ValidSolution(solution, out var error))
+            return Json(new { ok = false, error });
+
+        var set = ChangeSetBuilder.Build(SolutionFolder(solution), BaseRefFor(solution));
+        if (set.TopLevel is null)
+            return Json(new { ok = true, baseRef = set.BaseRef, note = Strings.Get("CodeIndexNoBase"), refreshed = 0 });
+
+        using var index = OpenIndexed(solution);
+        var changed = set.Files.Select(f => Path.GetFullPath(f.FullPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var run = index.RefreshFromBase(solution, changed, options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
+        var buffers = SyncEditorBuffers(index, solution);
+        return Json(new { ok = true, set.BaseRef, changedFiles = changed.Count, parsed = run.FilesParsed, reused = run.FilesReused, buffers, completeness = index.Query(solution, string.Empty, 0).Completeness });
+    }
+
+    /// <summary>Indexes the unsaved text open in an IDE and releases buffers that are no longer dirty. Returns the buffers indexed.</summary>
+    private int SyncEditorBuffers(CodeIndex index, string solution)
+    {
+        if (!options.Value.UseEditorBuffers)
+            return 0;
+
+        try
+        {
+            return index.SyncBuffers(solution, BufferSource.GetDirty(solution), options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            return 0;
+        }
     }
 
     private static string SolutionFolder(string solution) => Path.GetDirectoryName(Path.GetFullPath(solution)) ?? solution;

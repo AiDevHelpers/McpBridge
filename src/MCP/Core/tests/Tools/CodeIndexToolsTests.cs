@@ -126,6 +126,73 @@ public sealed class CodeIndexToolsTests : IDisposable
         Assert.Contains(doc.RootElement.GetProperty("symbols").EnumerateArray(), s => s.GetProperty("name").GetString() == "FreshThing" && s.GetProperty("kind").GetString() == "Added");
     }
 
+    private sealed class FakeBuffers(params (string Path, string Text)[] dirty) : IBufferSource
+    {
+        public List<(string Path, string Text)> Dirty { get; } = [.. dirty];
+
+        public IReadOnlyList<(string Path, string Text)> GetDirty(string solutionPath) => Dirty.ToList();
+    }
+
+    [Fact]
+    public void AnUnsavedEditorBufferAnswersCodeContextUntilItIsNoLongerDirty()
+    {
+        var file = Path.Combine(_root, "vf", "Invoice.cs");
+        var buffers = new FakeBuffers((file, "namespace Forensics { public class Receipt { } }"))
+        {
+        };
+        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index") })) { BufferSource = buffers };
+
+        Assert.Contains("Receipt", tools.CodeContext(_solution, "receipt"));
+
+        buffers.Dirty.Clear();
+
+        Assert.DoesNotContain("Receipt", tools.CodeContext(_solution, "receipt"));
+    }
+
+    [Fact]
+    public void EditorBuffersAreIgnoredWhenTurnedOff()
+    {
+        var file = Path.Combine(_root, "vf", "Invoice.cs");
+        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), UseEditorBuffers = false }))
+        {
+            BufferSource = new FakeBuffers((file, "namespace Forensics { public class Receipt { } }")),
+        };
+
+        Assert.DoesNotContain("Receipt", tools.CodeContext(_solution, "receipt"));
+    }
+
+    [Fact]
+    public void CodeRefreshRereadsChangedFilesAgainstTheBase()
+    {
+        Git("init", "-q");
+        Git("config", "user.email", "t@example.com");
+        Git("config", "user.name", "T");
+        Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
+        Git("add", "-A");
+        Git("commit", "-qm", "base");
+        Git("branch", "-M", "basebranch");
+        Git("checkout", "-qb", "work");
+        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" })) { BufferSource = new FakeBuffers() };
+        tools.CodeContext(_solution, "invoice");
+
+        File.WriteAllText(Path.Combine(_root, "vf", "Invoice.cs"), "namespace Forensics { public class Statement { } }");
+        using var doc = JsonDocument.Parse(tools.CodeRefresh(_solution));
+
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.True(doc.RootElement.GetProperty("changedFiles").GetInt32() >= 1);
+        Assert.Contains("Statement", tools.CodeContext(_solution, "statement"));
+    }
+
+    [Fact]
+    public void CodeRefreshOutsideAGitWorkTreeSaysSoAndChangesNothing()
+    {
+        using var doc = JsonDocument.Parse(_tools.CodeRefresh(_solution));
+
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(0, doc.RootElement.GetProperty("refreshed").GetInt32());
+    }
+
     private void Git(params string[] args)
     {
         var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, RedirectStandardError = true };

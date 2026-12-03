@@ -237,6 +237,11 @@ These actions are called by the MCP server's own services, not by a single tool 
   Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
   The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.
+  `UseEditorBuffers` (default true): before `code_context`, `get_symbol` and `code_refresh` answer, the server asks each running Visual Studio
+  and VS Code instance that has the solution open for its unsaved documents (bridge action `dirtyDocuments`) and indexes that text in place of
+  the file on disk. A buffer record keeps no size or time, so the next pass compares hashes: a saved file keeps its record, a closed or
+  reverted one is read from disk again. Buffer text goes through the same secret scanner as any source. `code_refresh` also re-reads every file
+  `code_changes` lists (after a branch switch, a rebase or a change made outside the IDE).
 - The VS options page also edits the MCP advanced settings: verbose logging, context helper and token
   economy switches, context size limit, endpoint strategy, and endpoints. Endpoints are one per line as
   `name|url|primary|models`, and at least one must have `primary` set to `true` when the list isn't empty.

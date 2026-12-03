@@ -136,7 +136,7 @@ VS Code differences:
 - `setStatus` text clears after a VS Code timeout. Visual Studio keeps it until replaced.
 
 - Debugger: `listProcesses`, `listDebuggedProcesses`, `listThreads`, `listStackFrames`, `listExceptions`, `setExceptionBreak`, `setBreakpointCondition`, `enableBreakpoint`, `disableBreakpoint`, `attachProcess`, `detachAll`.
-- Editor and documents: `findInFiles`, `replaceInFiles`, `replaceInFile`, `listDocuments`, `saveDocument`, `closeDocument`, `undoGroup`, `listCodeElements`.
+- Editor and documents: `findInFiles`, `replaceInFiles`, `replaceInFile`, `listDocuments`, `dirtyDocuments`, `saveDocument`, `closeDocument`, `undoGroup`, `listCodeElements`. `dirtyDocuments` takes no arguments and returns `{documents:[{file, text}]}`: the unsaved text of each open file-backed document (a buffer over 2,000,000 characters is left out). The code index pulls it before a query and indexes that text in place of the file on disk.
 - Solution and projects: `projectProperties`, `addProjectItem`, `removeProjectItem`, `closeSolution`, `quitInstance`, `listItemTemplates` (Visual Studio only; the VS Code bridge answers unknown action).
 - Tasks and shell services: `listTasks`, `addTask`, `clearTasks`, `setStatus`, `showInfoBar`, `writeActivityLog`, `getSetting`.
 - Roslyn: `semanticReferences`, `semanticDefinition`, `renameSymbol`, `symbolKeys` (Visual Studio only; the VS Code bridge answers unknown action). `symbolKeys` takes `files` (full paths) and returns `{files:[{file, keys:[{key, name, line}]}]}`: the compiler documentation comment ID, the written name and the 1-based line of each declaration, for the files the open solution contains. The code index uses these keys in place of the ones it builds from syntax.

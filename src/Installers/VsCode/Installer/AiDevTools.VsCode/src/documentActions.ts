@@ -36,6 +36,31 @@ export function shapeDocumentList(entries: readonly DocumentEntry[]): { document
     return { documents: [...entries] };
 }
 
+// Unsaved text of file-backed documents, for the code index. Untitled and virtual documents have no file to index, and a buffer
+// over the cap is left to the index's disk pass.
+export const MAX_DIRTY_TEXT_CHARS = 2_000_000;
+
+export interface DirtyDocument {
+    file: string;
+    text: string;
+}
+
+export function shapeDirtyDocuments(
+    documents: readonly { uri: { fsPath: string; scheme: string }; isDirty: boolean; getText(): string }[],
+): { documents: DirtyDocument[] } {
+    const result: DirtyDocument[] = [];
+    for (const d of documents) {
+        if (!d.isDirty || d.uri.scheme !== "file") {
+            continue;
+        }
+        const text = d.getText();
+        if (text.length <= MAX_DIRTY_TEXT_CHARS) {
+            result.push({ file: d.uri.fsPath, text });
+        }
+    }
+    return { documents: result };
+}
+
 export function dirtyPaths(documents: readonly OpenDocument[]): string[] {
     return documents.filter((d) => d.isDirty).map((d) => d.uri.fsPath);
 }
