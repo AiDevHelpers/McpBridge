@@ -16,6 +16,9 @@ public enum SimpleModelServerState
 /// <summary>Compares the version SimpleModelServer reports with the minimum this app needs.</summary>
 public static class SimpleModelServerStatus
 {
+    /// <summary>The oldest SimpleModelServer this app accepts (the pinned release in scripts/simple-model-server.json).</summary>
+    public const string MinimumVersion = "0.1.0";
+
     /// <summary>
     /// Null means nothing reports a version (Missing). A leading "v" and any pre-release suffix are ignored, so
     /// "v0.1.0" and "0.1.0-pre" count as 0.1.0. A version that cannot be read is Outdated.
