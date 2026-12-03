@@ -228,6 +228,50 @@ public sealed class IndexCoordinator : IDisposable
             writer.IndexBuffer(solution, key[(solution.Length + 1)..], text);
     }
 
+    /// <summary>True while an indexing pass is running.</summary>
+    public bool IsBusy => _work.CurrentCount == 0;
+
+    /// <summary>The folders scanned for solutions.</summary>
+    public IReadOnlyList<string> Roots => _roots;
+
+    /// <summary>Changed files and head changes queued for the next pass.</summary>
+    public int PendingCount
+    {
+        get
+        {
+            lock (_gate)
+                return _pending.Count + _headChanges.Count;
+        }
+    }
+
+    /// <summary>How complete the index is for a solution (read from its database).</summary>
+    public Completeness Completeness(string solutionPath) => Query(solutionPath, string.Empty, 0).Completeness;
+
+    /// <summary>
+    /// Parses every file of an indexed solution again, whatever its size and time say. Null when the solution is not one the coordinator
+    /// knows or the pass failed (the failure is also raised as an event).
+    /// </summary>
+    public async Task<IndexRunResult?> ReindexAsync(string solution)
+    {
+        var full = Path.GetFullPath(solution);
+        if (!Solutions.Contains(full, StringComparer.OrdinalIgnoreCase))
+            return null;
+
+        await _work.WaitAsync();
+        try
+        {
+            return await Task.Run(() =>
+            {
+                var force = WriterFor(full).FilesOfSolution(full).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                return IndexOne(full, force);
+            });
+        }
+        finally
+        {
+            _work.Release();
+        }
+    }
+
     /// <summary>Answers from a read connection of its own, so a running index pass never delays it.</summary>
     public QueryResult Query(string solutionPath, string text, int limit)
     {

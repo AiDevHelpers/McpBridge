@@ -184,6 +184,10 @@ public sealed class CodeIndex : IDisposable
         return indexed;
     }
 
+    /// <summary>The full path of every file the index holds for a solution.</summary>
+    public IReadOnlyList<string> FilesOfSolution(string solutionPath) =>
+        FilesOf(RegisterSolution(Path.GetFullPath(solutionPath))).Select(f => f.Path).ToList();
+
     /// <summary>The files this index holds for a solution that the base ref changes: re-parsed whatever their size and time say.</summary>
     public IndexRunResult RefreshFromBase(string solutionPath, IReadOnlySet<string> changedPaths, ISymbolKeySource? keySource = null) =>
         IndexSolution(solutionPath, int.MaxValue, changedPaths, keySource);

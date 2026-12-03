@@ -124,7 +124,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer)
     {
         InitializeComponent();
         DataContext = status;
@@ -200,6 +200,7 @@ public partial class StatusWindow : Window
         ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
         ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
 
+        InitializeIndexerTab(indexer);
         InitializeModelsTab();
         InitializeSimpleModelServer();
         InitializeSettingsTab();
