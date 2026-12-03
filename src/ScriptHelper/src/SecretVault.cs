@@ -50,6 +50,9 @@ public sealed partial class SecretVault
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
     private static partial Regex NameRule();
 
+    /// <summary>True when <paramref name="name"/> is a valid secret name: 1 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit.</summary>
+    public static bool IsValidName(string? name) => !string.IsNullOrEmpty(name) && NameRule().IsMatch(name);
+
     private sealed record Entry(string Kind, string? Salt, string Nonce, string Ct, string Tag);
 
     private sealed record Document(int Version, Dictionary<string, Entry> Entries);
