@@ -151,10 +151,21 @@ internal sealed class ProjectTools
         [Description("Repo-relative folder; see the tool description for the default")] string? folder = null,
         [Description("sln (default) or a short name from project_types_list type solution")] string template = "sln",
         [Description("slnx (default) or sln; only for the sln template")] string format = "slnx",
+        [Description("auto (default: the repo, then the global preferredIde, else dotnet) or dotnet. vs and vscode are not available yet.")] string backend = "auto",
         CancellationToken ct = default)
     {
+        var repoPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
+        var globalPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json"));
+        var choice = AiDevHelpers.Bridge.BackendSelection.Choose(backend, repoPreferred, globalPreferred);
+        if (choice.Error is not null)
+        {
+            return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { choice.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+        }
+
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
-        return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes = plan.Notes });
+        var notes = choice.Note is null ? plan.Notes : plan.Notes.Append(choice.Note).ToList();
+        return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes, backend = choice.Backend });
     }
 
     [McpServerTool]
