@@ -43,6 +43,18 @@ public sealed class DeElevatedLauncherTests
     }
 
     [RequiresInteractiveShellFact]
+    public void LargeOutputComesBackWhole()
+    {
+        // Well past one pipe buffer, so the readers must keep up with the child; the caller must not close their handles early.
+        var input = string.Concat(Enumerable.Repeat("line of text for the pipe\r\n", 50_000));
+        var result = _launcher.Run(Tool("findstr.exe"), ["^"], null, input, TimeSpan.FromSeconds(60));
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.False(result.TimedOut);
+        Assert.Equal(input.Length, result.StdOut.Length);
+    }
+
+    [RequiresInteractiveShellFact]
     public void TheExitCodeComesBack()
     {
         var result = _launcher.Run(Tool("findstr.exe"), ["no-such-text"], null, "abc\r\n", TimeSpan.FromSeconds(20));
