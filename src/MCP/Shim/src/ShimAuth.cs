@@ -145,7 +145,7 @@ public sealed class ShimAuthorizer : ITokenSource
 
         vault = _vaults.For(callerName);
         _tokens = vault.Load();
-        ShimLog.Write($"caller name={callerName ?? "(none)"} vault={vault.FilePath} token={(_tokens is null ? "none" : "loaded fp=" + ShimLog.Fingerprint(_tokens.AccessToken))}");
+        ShimLog.Write($"caller name={callerName ?? "(none)"} vault={vault.FilePath} token={(string.IsNullOrEmpty(_tokens?.AccessToken) ? "none" : "loaded fp=" + ShimLog.Fingerprint(_tokens.AccessToken))}");
     }
 
     private Uri RedirectUri => new($"http://127.0.0.1:{CallbackPort}/callback");
@@ -216,19 +216,28 @@ public sealed class ShimAuthorizer : ITokenSource
         await _lock.WaitAsync(ct);
         try
         {
-            await using var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct);
-            AdoptNewerVaultTokens();
-            if (_tokens is not null && await RefreshAsync(ct))
+            await using (var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct))
             {
+                AdoptNewerVaultTokens();
+                if (_tokens is not null && await RefreshAsync(ct))
+                {
+                    return true;
+                }
+            }
+
+            // One sign-in at a time per vault. The vault lock is not held while waiting for the person's approval, so other shims
+            // on this vault are not blocked behind it; a shim that waited finds the tokens the first one saved and uses them.
+            await using var signInLock = await AcquireVaultLockAsync(vault.LockPath + ".signin", ct);
+            var saved = vault.Load();
+            if (saved is not null && !string.IsNullOrEmpty(saved.AccessToken) && DateTimeOffset.UtcNow < saved.AccessExpiresUtc - TimeSpan.FromMinutes(1))
+            {
+                _tokens = saved;
                 return true;
             }
 
             // The stored client is reused, so a refused approval never adds a registration.
-            var previous = _tokens?.ClientId;
-            var name = DisplayName(callerName);
-            var clientId = previous ?? await RegisterAsync(name, ct);
+            var clientId = saved?.ClientId ?? _tokens?.ClientId ?? await RegisterAsync(DisplayName(callerName), ct);
             var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
-
             if (fresh is null)
             {
                 ShimLog.Write($"reauthorize refused name={DisplayName(callerName)} vault={vault.FilePath}");
@@ -236,8 +245,12 @@ public sealed class ShimAuthorizer : ITokenSource
             }
 
             ShimLog.Write($"reauthorize approved name={DisplayName(callerName)} fp={ShimLog.Fingerprint(fresh.AccessToken)} vault={vault.FilePath}");
-            _tokens = fresh;
-            vault.Save(fresh);
+            await using (var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct))
+            {
+                _tokens = fresh;
+                vault.Save(fresh);
+            }
+
             return true;
         }
         finally
