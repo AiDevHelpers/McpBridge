@@ -52,6 +52,17 @@ public sealed class ShimRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task AClearedRecordWithAnExpiryOfMinValueDoesNotThrow()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        var vault = new TokenVault(path, new IdentityProtector());
+        vault.Save(new StoredTokens("client-1", "", "", DateTimeOffset.MinValue));
+        var authorizer = new ShimAuthorizer(new HttpClient(new RevokedGrantServer()), Server, vault, _ => false);
+
+        Assert.Null(await authorizer.AccessTokenAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task AServerErrorOtherThanRefusalKeepsTheVault()
     {
         var path = Path.Combine(_folder, "tokens.json");

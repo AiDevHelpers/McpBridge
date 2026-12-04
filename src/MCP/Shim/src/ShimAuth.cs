@@ -157,7 +157,8 @@ public sealed class ShimAuthorizer : ITokenSource
         {
             await using var vaultLock = await AcquireVaultLockAsync(vault.LockPath, ct);
             AdoptNewerVaultTokens();
-            if (_tokens is not null && DateTimeOffset.UtcNow < _tokens.AccessExpiresUtc - TimeSpan.FromMinutes(1))
+            // Add the margin to now, not subtract it from the expiry: a cleared record expires at MinValue, and subtracting would throw.
+            if (_tokens is not null && DateTimeOffset.UtcNow.AddMinutes(1) < _tokens.AccessExpiresUtc)
             {
                 return _tokens.AccessToken;
             }
@@ -229,7 +230,7 @@ public sealed class ShimAuthorizer : ITokenSource
             // on this vault are not blocked behind it; a shim that waited finds the tokens the first one saved and uses them.
             await using var signInLock = await AcquireVaultLockAsync(vault.LockPath + ".signin", ct);
             var saved = vault.Load();
-            if (saved is not null && !string.IsNullOrEmpty(saved.AccessToken) && DateTimeOffset.UtcNow < saved.AccessExpiresUtc - TimeSpan.FromMinutes(1))
+            if (saved is not null && !string.IsNullOrEmpty(saved.AccessToken) && DateTimeOffset.UtcNow.AddMinutes(1) < saved.AccessExpiresUtc)
             {
                 _tokens = saved;
                 return true;
