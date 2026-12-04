@@ -2,6 +2,8 @@
 
 # Folder names on disk.
 # RoslynHelper protocol errors returned to the bridge caller; developer-facing, not UI text.
+# MCP tool parameter description read by clients, not UI text.
+MCP.Core|run_id returned by self_test_run_all
 RoslynHelper|Unknown or incomplete argument: {args[i]}
 RoslynHelper|Action already registered: {action}.
 RoslynHelper|No solution is loaded. Call loadSolution first.

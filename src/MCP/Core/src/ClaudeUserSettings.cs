@@ -17,6 +17,7 @@ public static class ClaudeUserSettings
     public static readonly IReadOnlyList<string> BuiltInAllow =
     [
         "mcp__AiDevHelpers__self_test_run_all",
+        "mcp__AiDevHelpers__self_test_status",
         "mcp__AiDevHelpers__self_test_list",
         "mcp__AiDevHelpers__self_test_read",
         "mcp__AiDevHelpers__test_failures",
