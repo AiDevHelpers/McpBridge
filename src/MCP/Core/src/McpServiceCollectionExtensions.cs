@@ -223,13 +223,27 @@ public static class McpServiceCollectionExtensions
                 if (approvalChannel is not null && ToolClassification.IsDangerous(toolName))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
-                    if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
+                    // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
+                    var ourRoots = context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [];
+                    var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
+                        Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
+                    var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
+                    if (ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        return new ModelContextProtocol.Protocol.CallToolResult
+                        var askingForClaude = ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
                         {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
-                        };
+                            return new ModelContextProtocol.Protocol.CallToolResult
+                            {
+                                IsError = true,
+                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
+                            };
+                        }
+
+                        if (askingForClaude)
+                        {
+                            ApprovalScope.RememberClaudeFolders(true);
+                        }
                     }
                 }
 
