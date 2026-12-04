@@ -10,6 +10,7 @@ using H.NotifyIcon;
 using System.Reactive.Concurrency;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.ScriptHelper.Core;
 
 namespace AiDevHelpers.Tray;
 
@@ -167,6 +168,13 @@ public sealed class TrayApp : IDisposable
     /// <summary>Serves approval requests from the MCP server until the tray exits.</summary>
     public Task RunApprovalsAsync() =>
         ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
+
+    /// <summary>Serves secret-use prompts from the broker until the tray exits. A failed host start leaves prompts unanswered, which deny.</summary>
+    public Task RunSecretPromptsAsync() =>
+        SecretPromptHost.RunAsync(
+            SecretPromptWire.PipeNameForCurrentUser(),
+            (display, wait) => Application.Current.Dispatcher.InvokeAsync(() => SecretPromptWindow.Ask(display, wait)).Task.Unwrap(),
+            _stop.Token);
 
     public void Dispose()
     {
