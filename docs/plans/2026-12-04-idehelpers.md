@@ -53,6 +53,25 @@ Each unit: failing test first, lite gate green, commit, push the unit branch, me
 
 Units 5 and 6 are independent after unit 4 and touch different files.
 
+## Complete unit list (2026-12-04)
+
+| Unit | Scope | State |
+|---|---|---|
+| 1 | Create IdeHelpers and ProcessHelpers repos | done |
+| 2 | Submodules in McpBridge | done |
+| 2a | Process code into ProcessHelpers | done |
+| 3 | Dotnet backend into IdeHelpers.Dotnet | done |
+| 4 | Routing into IdeHelpers.Core; backend argument | done |
+| 5a | Engines into IdeHelpers.Engines | done |
+| 5b | Vs project and the BridgeHost split (server parts stay in McpBridge) | not started |
+| 5c | newSolution bridge action; spike, docs; Strings.resx and fixtures.json | bridge and docs done; resx and fixtures open |
+| 6 | VS Code: vscode backend and newSolution case | dotnet side and TS case done; live run needs extension install approval |
+| 7a | Custom backend registry (global store) and hash verifier | done |
+| 7b | Custom backend selection by name | in progress (tests written, selection change in place) |
+| 7c | create_solution call over MCP stdio, copy-then-run, file-exists check, wiring in solution_new_plan | not started |
+| 8 | Release: README, McpBridge docs, one NuGet package AiDevHelpers.IdeHelpers | not started; publish needs approval |
+| 9 | Namespace rename to AiDevHelpers.IdeHelpers.* (after 5b) | not started |
+
 ## Risks
 
 - Moving `Vs2026/Core` and `Engines` touches the VSIX build (`BridgePackage`, `System.Text.Json` pin, `scripts/update-vs-extension.ps1`); both VS 18 instances must be reinstalled and checked.
