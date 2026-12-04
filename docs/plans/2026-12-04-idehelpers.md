@@ -27,7 +27,7 @@ Targets: `Vs` follows the VS extension host (net48, like `Vs2026/Core`); `Common
 
 Each unit: failing test first, lite gate green, commit, push the unit branch, merge to `wip`. Submodules: branch each with the same name from the same base as the superproject, and push the submodule branches first.
 
-1. **Create the repo.** `gh repo create AiDevHelpers/AiDevHelpers.IdeHelpers --public`; scaffold `AiDevHelpers.IdeHelpers.slnx`, `Directory.Build.props`, `version.json`, README, CI (copy the AgentHelpers layout), the five projects and their test projects, empty but building.
+1. **DONE 2026-12-04.** IdeHelpers on `wip` (263f470), ProcessHelpers on `wip` (824ed05), both public. Build and smoke tests green. **Create the repo.** `gh repo create AiDevHelpers/AiDevHelpers.IdeHelpers --public`; scaffold `AiDevHelpers.IdeHelpers.slnx`, `Directory.Build.props`, `version.json`, README, CI (copy the AgentHelpers layout), the five projects and their test projects, empty but building.
 2. **Submodules in McpBridge.** Add `external/IdeHelpers` and `external/AgentHelpers`; add their projects to `AiDevHelpers.slnx`; McpBridge builds against IdeHelpers by ProjectReference; AgentHelpers stays on the NuGet package.
 3. **Seam and dotnet backend.** `ISolutionBackend` and records into `Common`; `SolutionCreator`, `DotnetSolutionBackend`, `TemplateList` and `SolutionNewTests` into `Dotnet`; MCP tools in McpBridge call them. Replaces solution_new units 1 and 2.
 4. **Routing.** Move `src/Bridge` routing into `Core`; add the explicit `backend` argument (`auto|vs|vscode|dotnet|<custom>`), preference lookup (repo store, then global store, else dotnet), launch of a preferred IDE that is not running. Replaces solution_new unit 5.
