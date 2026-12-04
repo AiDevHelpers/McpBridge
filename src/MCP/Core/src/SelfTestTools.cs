@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Threading;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -68,6 +69,21 @@ internal sealed class SelfTestTools
         return markdown is null
             ? JsonSerializer.Serialize(new { ok = false, error = Strings.Format("HelperHasNoSelfTest", name) })
             : JsonSerializer.Serialize(new { ok = true, helper = name, markdown });
+    }
+
+    [McpServerTool]
+    [DangerousTool]
+    [Description("Run the full automated self-test suite with 'dotnet test' for the AiDevHelpers solution. This does not run manual IDE or live integration checks.")]
+    public static Task<string> SelfTestRunAll(
+        [Description("Full path to the AiDevHelpers repository root containing AiDevHelpers.slnx")] string root,
+        CancellationToken ct = default)
+    {
+        if (!Directory.Exists(root) || !File.Exists(Path.Combine(root, "AiDevHelpers.slnx")))
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Format("SelfTestSolutionMissing", root) }));
+        }
+
+        return TestingTools.RunTests(root, verbose: true, ct);
     }
 
     /// <summary>The embedded self-test markdown for a helper, or null when it has none.</summary>
