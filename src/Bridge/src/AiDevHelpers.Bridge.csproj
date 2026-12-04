@@ -16,6 +16,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Routing lives in IdeHelpers.Core; the namespace stays AiDevHelpers.Bridge until the rename unit. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Core\AiDevHelpers.IdeHelpers.Core.csproj" />
+  </ItemGroup>
+
   <!-- .NET Framework 4.8 lacks System.Text.Json and the records/required-member support the code uses. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- Pinned to the System.Text.Json that Visual Studio 18.12 ships (assembly 10.0.0.10). A newer package has a higher assembly
