@@ -22,7 +22,7 @@ internal sealed class ProjectTools
     {
         if (!string.Equals(type, "project", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "solution", StringComparison.OrdinalIgnoreCase))
         {
-            return Json(new { ok = false, error = "type must be project or solution" });
+            return Json(new { ok = false, error = Strings.Get("ProjectTypeInvalid") });
         }
 
         var request = new CommandRequest
