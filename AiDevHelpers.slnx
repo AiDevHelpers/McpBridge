@@ -181,4 +181,8 @@
   <Folder Name="/External/AgentHelpers/">
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers/AiDevHelpers.AgentHelpers.csproj" />
   </Folder>
+  <Folder Name="/External/ProcessHelpers/">
+    <Project Path="external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
+    <Project Path="external/ProcessHelpers/tests/AiDevHelpers.ProcessHelpers.Tests/AiDevHelpers.ProcessHelpers.Tests.csproj" />
+  </Folder>
 </Solution>
