@@ -159,6 +159,33 @@ public sealed class MultiShimTests : IDisposable
     }
 
     [Fact]
+    public async Task AfterARefusedRefreshTheNextSignInRegistersAgain()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        new TokenVault(path, new IdentityProtector()).Save(
+            new StoredTokens("client-old", "access-old", "refresh-old", DateTimeOffset.UtcNow.AddHours(-1)));
+        var server = new FirstSignInServer();
+        var shim = new ShimAuthorizer(new HttpClient(server), Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+
+        // The server refuses the stored refresh (its registration was revoked and deleted), so the shim clears it and registers again.
+        Assert.True(await shim.ReauthorizeAsync("Claude Code", CancellationToken.None));
+        Assert.Equal(1, server.Registrations);
+    }
+
+    [Fact]
+    public async Task ACleanedRecordWithAStaleClientIdRegistersInsteadOfReusingIt()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        new TokenVault(path, new IdentityProtector()).Save(
+            new StoredTokens("client-old", "", "", DateTimeOffset.MinValue));
+        var server = new FirstSignInServer();
+        var shim = new ShimAuthorizer(new HttpClient(server), Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+
+        Assert.True(await shim.ReauthorizeAsync("Claude Code", CancellationToken.None));
+        Assert.Equal(1, server.Registrations);
+    }
+
+    [Fact]
     public async Task TwoShimsWithNoApprovedClientRegisterOnce()
     {
         var path = Path.Combine(_folder, "tokens.json");
