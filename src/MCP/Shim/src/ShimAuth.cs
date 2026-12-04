@@ -237,7 +237,9 @@ public sealed class ShimAuthorizer : ITokenSource
             }
 
             // The stored client is reused, so a refused approval never adds a registration.
-            var clientId = saved?.ClientId ?? _tokens?.ClientId ?? await RegisterAsync(DisplayName(callerName), ct);
+            // A cleared record has no client id: revoking deletes the registration, so the old id no longer exists. Register again.
+            var known = new[] { saved?.ClientId, _tokens?.ClientId }.FirstOrDefault(id => !string.IsNullOrEmpty(id));
+            var clientId = known ?? await RegisterAsync(DisplayName(callerName), ct);
             var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
             if (fresh is null)
             {
@@ -379,11 +381,11 @@ public sealed class ShimAuthorizer : ITokenSource
             ShimLog.Write($"refresh refused status={(int)response.StatusCode} vault={vault.FilePath}");
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                // The server rejects the grant (revoked or spent). Drop the tokens but keep the client id, so the next sign-in reuses
-                // the registration instead of creating a new one. The empty record also tells other shims on this vault.
-                _tokens = new StoredTokens(_tokens.ClientId, "", "", DateTimeOffset.MinValue);
+                // The server rejects the grant: it was revoked, which also deleted the registration. Clear the client id and the tokens,
+                // so the next sign-in registers again. The empty record also tells other shims on this vault.
+                _tokens = new StoredTokens("", "", "", DateTimeOffset.MinValue);
                 vault.Save(_tokens);
-                ShimLog.Write($"cleared tokens after refused refresh, kept client vault={vault.FilePath}");
+                ShimLog.Write($"cleared client and tokens after refused refresh vault={vault.FilePath}");
             }
 
             return false;
