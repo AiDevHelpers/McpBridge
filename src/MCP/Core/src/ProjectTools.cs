@@ -11,6 +11,9 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class ProjectTools
 {
+    // Backend per solution_new token, set at plan time and used once at confirm: the backend name and, for vs, the instance pid.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Backend, int? Pid)> PendingBackends = new();
+
     [McpServerTool]
     [SafeTool]
     [Description("List the .NET templates the SDK offers (dotnet new list --type project, or solution for multi-project solution templates such as maui-multiproject). Optional language (C#, F#, VB) and tag filters.")]
@@ -163,7 +166,29 @@ internal sealed class ProjectTools
             return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { choice.Error }, notes = Array.Empty<string>(), backend = (string?)null });
         }
 
+        int? vsPid = null;
+        if (choice.Backend == "vs")
+        {
+            if (!string.Equals(template, "sln", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { "The vs backend creates the sln template only." }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            var target = AiDevHelpers.Bridge.VsTarget.PickEmpty(AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning());
+            if (target.Error is not null)
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { target.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            vsPid = target.Pid;
+        }
+
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
+        if (plan.Token is not null)
+        {
+            PendingBackends[plan.Token] = (choice.Backend ?? "dotnet", vsPid);
+        }
+
         var notes = choice.Note is null ? plan.Notes : plan.Notes.Append(choice.Note).ToList();
         return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes, backend = choice.Backend });
     }
@@ -176,7 +201,11 @@ internal sealed class ProjectTools
         [Description("Token returned by solution_new_plan")] string token,
         CancellationToken ct = default)
     {
-        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, new DotnetSolutionBackend(CommandSeam.Default), ct);
+        var (backendName, vsPid) = PendingBackends.TryRemove(token, out var pending) ? pending : ("dotnet", (int?)null);
+        ISolutionBackend backend = backendName == "vs" && vsPid is int pid
+            ? new VsSolutionBackend(pid)
+            : new DotnetSolutionBackend(CommandSeam.Default);
+        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
 
