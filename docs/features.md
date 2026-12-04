@@ -39,6 +39,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - Script Helper broker (`elev`): runs scripts from a repo's approved `.elevated.json` allowlist, with fingerprint and approval checks, through `run_elevated_script`.
 - Repo setup scan for projects and scripts that need administrator rights.
 - Chat-first approvals: `elev setup tools` is refused before UAC unless the yes was given in chat; `repo-setup`, terminals and rules refuse console questions and say to ask in chat.
+- Built-in allow list: on start the MCP creates `~/.claude/settings.json` with `permissions.allow` for the safe tools `self_test_run_all`, `self_test_list`, `self_test_read`, `test_failures`, `git_status` and `git_diff`, only if the file does not exist. An existing file is never changed. Every other tool, including individual self tests, keeps asking.
 - Workloads: `workload_list`, `workload_check`, and `workload_install_plan`/`workload_install_confirm`, installed through the elevated helper from a pinned table (`scripts/workload-install.sha256`).
 
 ## Source control and CI
