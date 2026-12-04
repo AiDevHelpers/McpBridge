@@ -1,0 +1,6 @@
+[submodule "external/IdeHelpers"]
+	path = external/IdeHelpers
+	url = https://github.com/AiDevHelpers/AiDevHelpers.IdeHelpers.git
+[submodule "external/AgentHelpers"]
+	path = external/AgentHelpers
+	url = https://github.com/AiDevHelpers/AgentHelpers.git

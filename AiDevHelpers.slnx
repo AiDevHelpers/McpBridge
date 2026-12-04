@@ -166,4 +166,19 @@
     <Project Path="src/Tray/Tray/src/AiDevHelpers.Tray.csproj" />
     <Project Path="src/Tray/Tray/tests/AiDevHelpers.Tray.Tests.csproj" />
   </Folder>
+  <Folder Name="/External/IdeHelpers/">
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Vsc.Tests/AiDevHelpers.IdeHelpers.Vsc.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Dotnet.Tests/AiDevHelpers.IdeHelpers.Dotnet.Tests.csproj" />
+  </Folder>
+  <Folder Name="/External/AgentHelpers/">
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers/AiDevHelpers.AgentHelpers.csproj" />
+  </Folder>
 </Solution>
