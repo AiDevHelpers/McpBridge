@@ -4,7 +4,7 @@ using Xunit;
 
 namespace AiDevHelpers.MCP.Shim.Tests;
 
-// A refused refresh (the grant was revoked) must clear the vault, so the next call signs in again instead of reusing a dead token.
+// A refused refresh (the grant was revoked) must drop the tokens but keep the client id, so the next call signs in again under the same registration.
 public sealed class ShimRecoveryTests : IDisposable
 {
     private static readonly Uri Server = new("http://127.0.0.1:5058");
@@ -35,7 +35,7 @@ public sealed class ShimRecoveryTests : IDisposable
     }
 
     [Fact]
-    public async Task ARefusedRefreshClearsTheVault()
+    public async Task ARefusedRefreshDropsTheTokensAndKeepsTheClient()
     {
         var path = Path.Combine(_folder, "tokens.json");
         var vault = new TokenVault(path, new IdentityProtector());
@@ -44,7 +44,11 @@ public sealed class ShimRecoveryTests : IDisposable
 
         Assert.Null(await authorizer.AccessTokenAsync(CancellationToken.None));
 
-        Assert.False(File.Exists(path));
+        var kept = vault.Load();
+        Assert.NotNull(kept);
+        Assert.Equal("client-1", kept!.ClientId);
+        Assert.Equal("", kept.RefreshToken);
+        Assert.Equal("", kept.AccessToken);
     }
 
     [Fact]

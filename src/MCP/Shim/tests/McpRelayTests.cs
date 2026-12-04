@@ -11,6 +11,7 @@ public sealed class McpRelayTests
 {
     private static readonly Uri Endpoint = new("http://127.0.0.1:5058/mcp");
     private const string Initialize = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
+    private const string InitializeNamed = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"claude-code\"}}}";
     private const string ListTools = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}";
     private const string Notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
 
@@ -65,18 +66,32 @@ public sealed class McpRelayTests
     }
 
     [Fact]
-    public async Task A401ReauthorizesAndRetriesOnce()
+    public async Task A401ReauthorizesAndRetriesOnceForANamedClient()
     {
         var server = new FakeServer(request => request.Headers.Authorization?.Parameter == "new"
-            ? Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}")
+            ? Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}")
             : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var tokens = new FakeTokens("old", afterReauth: "new");
+
+        var outputs = await Relay(server, tokens).ForwardAsync(InitializeNamed, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}" }, outputs);
+        Assert.Equal(1, tokens.Reauthorizations);
+        Assert.Equal("claude-code", tokens.LastCaller);
+        Assert.Equal(2, server.Seen.Count);
+    }
+
+    [Fact]
+    public async Task A401WithoutAClientNameIsRefusedWithoutAnApproval()
+    {
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
         var tokens = new FakeTokens("old", afterReauth: "new");
 
         var outputs = await Relay(server, tokens).ForwardAsync(ListTools, CancellationToken.None);
 
-        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
-        Assert.Equal(1, tokens.Reauthorizations);
-        Assert.Equal(2, server.Seen.Count);
+        Assert.Equal(0, tokens.Reauthorizations);
+        Assert.Single(outputs);
+        Assert.Contains("no client name yet", outputs[0]);
     }
 
     [Fact]

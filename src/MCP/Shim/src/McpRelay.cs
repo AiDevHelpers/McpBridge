@@ -77,6 +77,12 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
                 return await ReadAsync(first, id, emit, ct);
             }
 
+            if (CallerName is null)
+            {
+                // No client name yet: approving now would store and show an unnamed "AI client".
+                return ErrorFor(id, "The AiDevHelpers shim has no client name yet. Send initialize first.");
+            }
+
             if (!await tokens.ReauthorizeAsync(CallerName, ct))
             {
                 return ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.");

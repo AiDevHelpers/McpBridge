@@ -223,16 +223,11 @@ public sealed class ShimAuthorizer : ITokenSource
                 return true;
             }
 
+            // The stored client is reused, so a refused approval never adds a registration.
             var previous = _tokens?.ClientId;
             var name = DisplayName(callerName);
             var clientId = previous ?? await RegisterAsync(name, ct);
             var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
-            if (fresh is null && previous is not null)
-            {
-                // The stored client is gone (revoked or removed): register again and sign in once more.
-                clientId = await RegisterAsync(name, ct);
-                fresh = clientId is null ? null : await SignInAsync(clientId, ct);
-            }
 
             if (fresh is null)
             {
@@ -354,6 +349,11 @@ public sealed class ShimAuthorizer : ITokenSource
             return false;
         }
 
+        if (string.IsNullOrEmpty(_tokens.RefreshToken))
+        {
+            return false;
+        }
+
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "refresh_token",
@@ -365,10 +365,11 @@ public sealed class ShimAuthorizer : ITokenSource
             ShimLog.Write($"refresh refused status={(int)response.StatusCode} vault={vault.FilePath}");
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
-                // The server rejects the grant (revoked or spent). Clear it so the next call signs in again and gets a tray prompt.
-                vault.Delete();
-                _tokens = null;
-                ShimLog.Write($"cleared vault after refused refresh vault={vault.FilePath}");
+                // The server rejects the grant (revoked or spent). Drop the tokens but keep the client id, so the next sign-in reuses
+                // the registration instead of creating a new one. The empty record also tells other shims on this vault.
+                _tokens = new StoredTokens(_tokens.ClientId, "", "", DateTimeOffset.MinValue);
+                vault.Save(_tokens);
+                ShimLog.Write($"cleared tokens after refused refresh, kept client vault={vault.FilePath}");
             }
 
             return false;
