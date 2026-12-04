@@ -58,6 +58,7 @@ public static class McpServiceCollectionExtensions
             options.DifficultModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDifficultModelType, options.DifficultModelType);
         });
         services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
+        services.AddHostedService<ClaudeUserSettingsSeeder>();
         services.AddSingleton<CodeIndexHostedService>();
         services.AddHostedService(sp => sp.GetRequiredService<CodeIndexHostedService>());
 
