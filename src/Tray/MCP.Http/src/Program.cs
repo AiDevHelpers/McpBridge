@@ -91,6 +91,13 @@ var oauth = new OAuthEndpoints(
     tokenStore,
     new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
 
+// Every request is traced to endpoint.log after it is answered, so a failing sign-in or MCP call can be read back.
+app.Use(async (context, next) =>
+{
+    await next();
+    EndpointTrace.Write(mcpFolder, context);
+});
+
 // Host and Origin checks run first, then the bearer check on /mcp (McpGate runs them in that order).
 app.Use(async (context, next) =>
 {
