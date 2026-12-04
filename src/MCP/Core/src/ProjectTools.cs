@@ -165,7 +165,7 @@ internal sealed class ProjectTools
         [Description("Token returned by solution_new_plan")] string token,
         CancellationToken ct = default)
     {
-        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, ct);
+        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, new DotnetSolutionBackend(CommandSeam.Default), ct);
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
 
