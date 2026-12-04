@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" SetTargetFramework="TargetFramework=net48" />
     <ProjectReference Include="..\..\..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" SetTargetFramework="TargetFramework=net48" />
+    <ProjectReference Include="..\..\..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Vs\AiDevHelpers.IdeHelpers.Vs.csproj" SetTargetFramework="TargetFramework=net48" />
   </ItemGroup>
 
   <ItemGroup>
