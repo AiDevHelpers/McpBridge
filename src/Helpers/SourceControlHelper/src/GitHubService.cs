@@ -92,7 +92,7 @@ public sealed partial class GitHubService(IGhRunner gh)
                     if (protectionDoc.RootElement.ValueKind == JsonValueKind.Object && protectionDoc.RootElement.TryGetProperty("url", out _))
                     {
                         answered = true;
-                        isProtected = true;
+                        isProtected = GatesPush(protectionDoc.RootElement);
                         checks.AddRange(ProtectionChecks(protectionDoc.RootElement));
                     }
                     else if (IsNotProtected(protectionDoc.RootElement))
@@ -164,6 +164,14 @@ public sealed partial class GitHubService(IGhRunner gh)
     // gh prints the API's 404 body ("Branch not protected") and exits 1.
     private static bool IsNotProtected(JsonElement root) =>
         root.ValueKind == JsonValueKind.Object && Text(root, "message") is { } message && message.Contains("not protected", StringComparison.OrdinalIgnoreCase);
+
+    // A protection that only limits force pushes or deletions does not stop a push or merge, so it does not make the branch protected.
+    private static bool GatesPush(JsonElement root) =>
+        Present(root, "required_pull_request_reviews") || Present(root, "required_status_checks") || Present(root, "restrictions")
+        || (root.TryGetProperty("enforce_admins", out var admins) && admins.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.True);
+
+    private static bool Present(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.False);
 
     private static IEnumerable<string> ProtectionChecks(JsonElement root)
     {
