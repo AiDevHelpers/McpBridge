@@ -95,9 +95,48 @@ public sealed class TokenVault(string path, IVaultProtector protector)
 /// </summary>
 public sealed class ClientVaults(string folder, IVaultProtector protector, string parentExe)
 {
-    public TokenVault For(string? callerName)
+    public TokenVault For(string? callerName) => VaultFor(parentExe, callerName);
+
+    /// <summary>Records the program path this name was last approved from. A later path for the same name is asked for again in the tray.</summary>
+    public void Remember(string? callerName)
     {
-        var identity = parentExe.ToLowerInvariant() + "|" + (callerName ?? "").ToLowerInvariant();
+        var index = ReadIndex();
+        index[(callerName ?? "").ToLowerInvariant()] = parentExe;
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(IndexPath, JsonSerializer.Serialize(index));
+    }
+
+    /// <summary>The vault this name was approved under from a different program path, or null when there is none.</summary>
+    public TokenVault? Prior(string? callerName)
+    {
+        if (!ReadIndex().TryGetValue((callerName ?? "").ToLowerInvariant(), out var oldParent)
+            || string.Equals(oldParent, parentExe, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return VaultFor(oldParent, callerName);
+    }
+
+    private string IndexPath => Path.Combine(folder, "clients.json");
+
+    private Dictionary<string, string> ReadIndex()
+    {
+        try
+        {
+            return File.Exists(IndexPath)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(IndexPath)) ?? new()
+                : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+    }
+
+    private TokenVault VaultFor(string parent, string? callerName)
+    {
+        var identity = parent.ToLowerInvariant() + "|" + (callerName ?? "").ToLowerInvariant();
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..32];
         return new TokenVault(Path.Combine(folder, "tokens-" + key + ".json"), protector);
     }
@@ -236,10 +275,13 @@ public sealed class ShimAuthorizer : ITokenSource
                 return true;
             }
 
+            // The program moved (a new version folder): its approval is the one saved under the old path, and this approval moves it.
+            var prior = _vaults?.Prior(callerName);
+
             // The stored client is reused, so a refused approval never adds a registration.
             // A cleared record has no client id: revoking deletes the registration, so the old id no longer exists. Register again.
             // A record with no refresh token is a cleared one, whatever client id it still carries: that registration may be gone.
-            var known = new[] { saved, _tokens }
+            var known = new[] { saved, _tokens, prior?.Load() }
                 .Where(t => t is not null && !string.IsNullOrEmpty(t.RefreshToken))
                 .Select(t => t!.ClientId)
                 .FirstOrDefault(id => !string.IsNullOrEmpty(id));
@@ -256,6 +298,17 @@ public sealed class ShimAuthorizer : ITokenSource
             {
                 _tokens = fresh;
                 vault.Save(fresh);
+            }
+
+            if (_vaults is not null)
+            {
+                var old = _vaults.Prior(callerName);
+                if (old is not null && File.Exists(old.FilePath))
+                {
+                    File.Delete(old.FilePath);
+                }
+
+                _vaults.Remember(callerName);
             }
 
             return true;
