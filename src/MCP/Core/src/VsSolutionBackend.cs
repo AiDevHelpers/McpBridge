@@ -23,11 +23,11 @@ internal sealed class VsSolutionBackend(int pid) : ISolutionBackend
         var ok = root.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.True;
         if (!ok)
         {
-            var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : "Visual Studio did not create the solution.";
+            var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : Strings.Get("VsSolutionNotCreated");
             return new BackendResult(false, error);
         }
 
         var created = root.TryGetProperty("result", out var r) && r.TryGetProperty("created", out var c) && c.ValueKind == JsonValueKind.True;
-        return new BackendResult(created, created ? null : "Visual Studio reported success, but the solution file was not written.");
+        return new BackendResult(created, created ? null : Strings.Get("VsSolutionNotWritten"));
     }
 }

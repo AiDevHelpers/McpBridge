@@ -268,6 +268,10 @@ Write the complete contents of the file {1}, created from the item template {2}.
   <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
   <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
   <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
+  <data name="NoEmptyVsInstance" xml:space="preserve"><value>No running Visual Studio instance has no solution open. Launch one with no solution, then try again.</value></data>
+  <data name="VsBackendSlnOnly" xml:space="preserve"><value>The vs backend creates the sln template only.</value></data>
+  <data name="VsSolutionNotCreated" xml:space="preserve"><value>Visual Studio did not create the solution.</value></data>
+  <data name="VsSolutionNotWritten" xml:space="preserve"><value>Visual Studio reported success, but the solution file was not written.</value></data>
   <data name="ProjectTypeInvalid" xml:space="preserve"><value>type must be project or solution</value></data>
   <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
   <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
