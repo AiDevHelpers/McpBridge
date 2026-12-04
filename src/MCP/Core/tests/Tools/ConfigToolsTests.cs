@@ -23,7 +23,7 @@ public sealed class ConfigToolsTests
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal("Settings", doc.RootElement.GetProperty("kind").GetString());
         var settings = doc.RootElement.GetProperty("settings").EnumerateArray().ToList();
-        Assert.Equal(4, settings.Count);
+        Assert.Equal(5, settings.Count);
         foreach (var setting in settings)
         {
             Assert.Contains(setting.GetProperty("source").GetString(), new[] { "default", "global", "repo" });
@@ -45,7 +45,7 @@ public sealed class ConfigToolsTests
         using var doc = JsonDocument.Parse(ConfigTools.ConfigRead(path: null, settings: true));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal(4, doc.RootElement.GetProperty("settings").GetArrayLength());
+        Assert.Equal(5, doc.RootElement.GetProperty("settings").GetArrayLength());
         _ = doc.RootElement.GetProperty("problems").GetArrayLength();
     }
 
