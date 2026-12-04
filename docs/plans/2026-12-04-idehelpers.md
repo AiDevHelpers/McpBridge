@@ -51,6 +51,13 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 2. Where does the VS Code TypeScript extension code live: stays in McpBridge, or moves under IdeHelpers?
 3. Rename namespaces to `AiDevHelpers.IdeHelpers.*` in the same move, or keep old names and rename later?
 
+## Decisions after the remaining-units review (2026-12-04)
+
+- Unit 5: split BridgeHost. IdeHelpers.Vs gets only the DTE code; McpBridge keeps the server parts (BridgeServer, BridgeControl, EventHub, EventServer, OutputPaneSlice, IBridgeLogger). Split as 5a (Engines, gated by Core.Tests), 5b (Vs and the BridgeHost split), 5c (newSolution). Engines needs its own multi-target project, not Vs.
+- Unit 7: custom backends come from the user's global store only. A repo may select one by name, never define one.
+- Unit 8: the IdeHelpers package stays separate; AiDevHelpers.Bridge keeps publishing. Package id not yet confirmed; default AiDevHelpers.IdeHelpers.
+- Publishing (NuGet push, version tags, merge to main) needs explicit user approval each time.
+
 ## Review (Sonnet, read-only): findings folded in
 
 Applied without a user decision:
