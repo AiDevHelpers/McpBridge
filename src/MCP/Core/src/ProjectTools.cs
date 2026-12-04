@@ -171,16 +171,16 @@ internal sealed class ProjectTools
         {
             if (!string.Equals(template, "sln", StringComparison.OrdinalIgnoreCase))
             {
-                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { "The vs backend creates the sln template only." }, notes = Array.Empty<string>(), backend = (string?)null });
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var target = AiDevHelpers.Bridge.VsTarget.PickEmpty(AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning());
-            if (target.Error is not null)
+            var empty = AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
+            if (empty.Count == 0)
             {
-                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { target.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("NoEmptyVsInstance") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            vsPid = target.Pid;
+            vsPid = empty[0].Pid;
         }
 
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);

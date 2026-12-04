@@ -111,6 +111,9 @@
   <data name="DeleteUncovered" xml:space="preserve"><value>{0} reference(s) still use the member. Pass a callerEdits entry for each, with newText empty to remove the call.</value></data>
   <data name="MethodEditNotApplied" xml:space="preserve"><value>The workspace refused the method edit. Nothing was changed.</value></data>
   <data name="NoLocalProcess" xml:space="preserve"><value>No local process with pid {0}.</value></data>
+  <data name="SolutionPathNotAbsolute" xml:space="preserve"><value>solutionPath must be absolute.</value></data>
+  <data name="SolutionPathBadExtension" xml:space="preserve"><value>solutionPath must end in .slnx or .sln.</value></data>
+  <data name="SolutionFileExists" xml:space="preserve"><value>The solution file already exists: {0}</value></data>
   <data name="NoProjectNamed" xml:space="preserve"><value>No project named '{0}' in the open solution.</value></data>
   <data name="NoActiveDocumentToFormat" xml:space="preserve"><value>No active document to format.</value></data>
   <data name="NoActiveDocumentToCleanUp" xml:space="preserve"><value>No active document to clean up.</value></data>
