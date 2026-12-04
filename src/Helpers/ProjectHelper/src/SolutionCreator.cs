@@ -67,16 +67,8 @@ public static class SolutionCreator
         try
         {
             Directory.CreateDirectory(folderFull);
-            var arguments = bare
-                ? new List<string> { "new", BareTemplate, "--format", request.Format.ToLowerInvariant(), "-n", request.Name, "-o", folderFull }
-                : ["new", request.Template, "-n", request.Name, "-o", folderFull];
-            var created = await run(new CommandRequest
-            {
-                FileName = "dotnet",
-                Arguments = arguments,
-                WorkingDirectory = request.Root,
-                Timeout = TimeSpan.FromMinutes(5),
-            }, ct);
+            var created = await backend.CreateAsync(
+                new SolutionCreate(request.Root, request.Name, request.Template, request.Format, pending.Folder, folderFull), ct);
             var files = bare
                 ? [pending.SolutionPath!]
                 : Directory.EnumerateFiles(folderFull, "*", SearchOption.AllDirectories)

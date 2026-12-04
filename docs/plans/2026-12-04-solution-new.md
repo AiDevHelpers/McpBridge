@@ -9,10 +9,23 @@ Status: unit 1 done on `feat/solution-new`. Units 2 to 5 await approval.
 ## Units
 
 1. **dotnet backend (done).** `SolutionCreator` in ProjectHelper, tools `solution_new_plan` / `solution_new_confirm`, `type` option on `project_types_list`, tests in `SolutionNewTests`.
-2. **Backend seam.** `ISolutionBackend` (plan check stays in `SolutionCreator`; create and rollback move behind the seam). The dotnet backend is the first implementation. Tests drive the seam with a fake.
-3. **Visual Studio backend.** New bridge action `ide_new_solution` in `IdeActions.cs`: `DTE.Solution.Create` then `SaveAs` for `.sln`; `.slnx` through the `IVsSolution` save path the running VS supports. Template solutions go through `Solution2.AddFromTemplate`. Check both VS 18 instances (Community, Insiders).
-4. **VS Code backend.** The matching action in `ideActions.ts` / `projectShell.ts`, so VS Code behaves the same (VS Code has no solution API: it runs the C# Dev Kit solution command when present, else `dotnet new`).
-5. **Preference routing.** `SolutionNewConfirm` reads the preferred IDE (`PreferredIdeTools`, `ide_get_preferred`): VS preferred and an instance open, use the VS backend; VS Code preferred, use that; otherwise dotnet. The plan reports which backend it will use.
+2. **Backend seam.** `ISolutionBackend` interface and the dotnet implementation live in ProjectHelper (it references only Common and PackageHelper). `SolutionCreator` keeps the plan check; create and rollback move behind the seam. The VS and VS Code implementations live in `src/MCP/Core` and call `IdeInstanceRouter.CallAsync` (as `IdeTools.cs` does). Tests drive the seam with a fake.
+3. **Visual Studio backend.** First a spike in a live VS 18 (Community and Insiders): (a) is a VS with no solution open registered in `VsInstanceRegistry` and reachable by the router; (b) can `DTE.Solution.Create` + `SaveAs` write `.slnx`. New bridge action `newSolution` in `IdeActions.cs` (dispatch switch near line 399). If DTE writes only `.sln`, the action runs the dotnet backend for the file and then `dte.Solution.Open` (review finding 5). Register the action in `conformance/protocol.md`, `conformance/fixtures.json`, `docs/ide-bridge.md`, `mcp-tools.md`, the self-test resource, and Strings.resx.
+4. **VS Code backend.** The matching `newSolution` case in `ideActions.ts`. VS Code has no solution API, so this is the dotnet backend plus opening the folder. **Blocked on a user decision** (see Decisions): keep it, or route VS Code to dotnet and drop the unit.
+5. **Preference routing, in `src/MCP/Core`.** A new solution has no stored preference (`RepoConfig.PreferredIde` is keyed by an existing solution file). Rule: an explicit `backend` argument on `solution_new_plan` (`auto` default, `vs`, `vscode`, `dotnet`, or a registered custom backend from unit 6) wins; `auto` reads `preferredIde` from the repo settings store (`<root>/.claude/aidevhelpers.json`) first, then the global user store, else dotnet. When the preferred IDE is not running, confirm launches it (as `ide_launch_instance` does) and then creates through it. After creating through an IDE, the solution is opened in it (VS: `dte.Solution.Open`; VS Code: open the folder). The plan reports the backend it will use and whether it will launch the IDE.
+6. **Custom backend ("I have a better MCP").** A user can register another tool or MCP as the backend and name it in `backend`. **Blocked on design questions** (how McpBridge calls another MCP server; where the registration lives); asked when units 2 to 5 are done. Unit 2's seam (`ISolutionBackend`) is built so this adds an implementation, not a rewrite.
+
+## Review (Sonnet, read-only) folded in
+
+Findings 1, 2, 3 and 5 are applied above. Finding 4 is the first step of unit 3. Finding 6 (VS Code parity is weak) reverses the user's request for VS Code parity, so it goes back to the user.
+
+## Decisions
+
+- VS Code backend: user chose dotnet backend plus opening the folder in VS Code. Unit 4 is unblocked.
+- Backend override: yes, an explicit `backend` argument wins over the preference; the user also wants room for a custom "better MCP" backend (unit 6).
+- Preferred IDE not running: launch it, then create through it.
+- After create through an IDE: open the solution in it.
+- Preference source for a new solution: repo settings store first, then the global store, else dotnet.
 
 ## Open points for the user
 

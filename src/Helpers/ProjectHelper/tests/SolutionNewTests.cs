@@ -53,6 +53,60 @@ public sealed class SolutionNewTests : IDisposable
     private Task<SolutionPlanResult> PlanAsync(string name = "Foo", string? folder = null, string template = "sln") =>
         SolutionCreator.PlanAsync(new SolutionRequest(_root, name, folder, template), Run, CancellationToken.None);
 
+    private Task<SolutionConfirmResult> ConfirmAsync(string token, ISolutionBackend? backend = null) =>
+        SolutionCreator.ConfirmAsync(_root, token, Run, backend ?? new DotnetSolutionBackend(Run), CancellationToken.None);
+
+    private sealed class RecordingBackend : ISolutionBackend
+    {
+        public List<SolutionCreate> Calls { get; } = [];
+
+        public bool Succeed { get; set; } = true;
+
+        public string Name => "fake";
+
+        public Task<BackendResult> CreateAsync(SolutionCreate create, CancellationToken ct)
+        {
+            Calls.Add(create);
+            if (Succeed)
+            {
+                Directory.CreateDirectory(create.FolderFull);
+                File.WriteAllText(Path.Combine(create.FolderFull, create.Name + ".slnx"), "<Solution />\n");
+            }
+
+            return Task.FromResult(new BackendResult(Succeed, Succeed ? null : "fake failure"));
+        }
+    }
+
+    [Fact]
+    public async Task ConfirmCreatesThroughTheGivenBackend()
+    {
+        var backend = new RecordingBackend();
+        var plan = await PlanAsync(folder: "src/Foo");
+
+        var result = await ConfirmAsync(plan.Token!, backend);
+
+        Assert.True(result.Ok, result.Error);
+        var call = Assert.Single(backend.Calls);
+        Assert.Equal("Foo", call.Name);
+        Assert.Equal("sln", call.Template);
+        Assert.Equal("slnx", call.Format);
+        Assert.Equal("src/Foo", call.Folder);
+        Assert.DoesNotContain(_calls, a => a[0] == "new" && a[1] == "sln");
+    }
+
+    [Fact]
+    public async Task BackendFailureRollsBackAndReportsItsDetail()
+    {
+        var backend = new RecordingBackend { Succeed = false };
+        var plan = await PlanAsync(folder: "src/Foo");
+
+        var result = await ConfirmAsync(plan.Token!, backend);
+
+        Assert.False(result.Ok);
+        Assert.Contains("fake failure", result.Error);
+        Assert.False(Directory.Exists(Path.Combine(_root, "src")));
+    }
+
     [Fact]
     public async Task ListedSolutionTemplateIsPlannedIntoItsOwnFolder()
     {
@@ -108,7 +162,7 @@ public sealed class SolutionNewTests : IDisposable
     {
         var plan = await PlanAsync(template: "multi-app");
 
-        var result = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var result = await ConfirmAsync(plan.Token!);
 
         Assert.True(result.Ok, result.Error);
         Assert.Contains(_calls, a => a[0] == "new" && a[1] == "multi-app" && !a.Contains("--format"));
@@ -122,7 +176,7 @@ public sealed class SolutionNewTests : IDisposable
         _newExit = 2;
         var plan = await PlanAsync(template: "multi-app");
 
-        var result = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var result = await ConfirmAsync(plan.Token!);
 
         Assert.False(result.Ok);
         Assert.False(Directory.Exists(Path.Combine(_root, "Foo")));
@@ -186,7 +240,7 @@ public sealed class SolutionNewTests : IDisposable
     {
         var plan = await PlanAsync(folder: "src/Foo");
 
-        var result = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var result = await ConfirmAsync(plan.Token!);
 
         Assert.True(result.Ok, result.Error);
         Assert.True(File.Exists(Path.Combine(_root, "src", "Foo", "Foo.slnx")));
@@ -200,7 +254,7 @@ public sealed class SolutionNewTests : IDisposable
         _newExit = 2;
         var plan = await PlanAsync(folder: "src/Foo");
 
-        var result = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var result = await ConfirmAsync(plan.Token!);
 
         Assert.False(result.Ok);
         Assert.False(Directory.Exists(Path.Combine(_root, "src")) && Directory.Exists(Path.Combine(_root, "src", "Foo")));
@@ -210,9 +264,9 @@ public sealed class SolutionNewTests : IDisposable
     public async Task TokenIsSingleUse()
     {
         var plan = await PlanAsync();
-        await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        await ConfirmAsync(plan.Token!);
 
-        var again = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var again = await ConfirmAsync(plan.Token!);
 
         Assert.False(again.Ok);
     }
@@ -223,7 +277,7 @@ public sealed class SolutionNewTests : IDisposable
         var plan = await PlanAsync();
         File.WriteAllText(Path.Combine(_root, "Foo.slnx"), "<Solution />");
 
-        var result = await SolutionCreator.ConfirmAsync(_root, plan.Token!, Run, CancellationToken.None);
+        var result = await ConfirmAsync(plan.Token!);
 
         Assert.False(result.Ok);
         Assert.Empty(_calls);
