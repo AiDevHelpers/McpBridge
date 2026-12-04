@@ -785,19 +785,19 @@ public sealed class IdeActions(DTE2 dte)
     {
         if (!Path.IsPathRooted(solutionPath))
         {
-            throw new ArgumentException("solutionPath must be absolute.", nameof(solutionPath));
+            throw new ArgumentException(Strings.Get("SolutionPathNotAbsolute"), nameof(solutionPath));
         }
 
         var full = Path.GetFullPath(solutionPath);
         var ext = Path.GetExtension(full).ToLowerInvariant();
         if (ext != ".slnx" && ext != ".sln")
         {
-            throw new ArgumentException("solutionPath must end in .slnx or .sln.", nameof(solutionPath));
+            throw new ArgumentException(Strings.Get("SolutionPathBadExtension"), nameof(solutionPath));
         }
 
         if (File.Exists(full))
         {
-            throw new IOException("The solution file already exists: " + full);
+            throw new IOException(Strings.Format("SolutionFileExists", full));
         }
 
         var folder = Path.GetDirectoryName(full)!;
