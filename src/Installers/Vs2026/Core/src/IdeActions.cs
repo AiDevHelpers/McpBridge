@@ -107,6 +107,7 @@ public sealed class IdeActions(DTE2 dte)
         "outputWrite" => OutputChannelActions.Write(RequireString(args, "channel"), RequireString(args, "text")),
         "getLocals" => GetLocals(OptionalInt(args, "maxItems") ?? 100),
         "openSolution" => OpenSolution(RequireString(args, "solutionPath")),
+        "newSolution" => NewSolution(RequireString(args, "solutionPath")),
         "testHotReloadState" => TestHotReloadState(),
         "openDocument" => OpenDocument(RequireString(args, "file"), OptionalInt(args, "line")),
         "goToDefinition" => RunAtCaret(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1, "Edit.GoToDefinition"),
@@ -776,6 +777,35 @@ public sealed class IdeActions(DTE2 dte)
 
         dte.Solution.Open(solutionPath);
         return new { solution_path = solutionPath, opened = true };
+    }
+
+    // Creates a solution in an instance: DTE makes it and SaveAs writes the file. The result says whether the file exists, so a
+    // DTE that writes only .sln shows up as an error here rather than a false success.
+    private object NewSolution(string solutionPath)
+    {
+        if (!Path.IsPathRooted(solutionPath))
+        {
+            throw new ArgumentException("solutionPath must be absolute.", nameof(solutionPath));
+        }
+
+        var full = Path.GetFullPath(solutionPath);
+        var ext = Path.GetExtension(full).ToLowerInvariant();
+        if (ext != ".slnx" && ext != ".sln")
+        {
+            throw new ArgumentException("solutionPath must end in .slnx or .sln.", nameof(solutionPath));
+        }
+
+        if (File.Exists(full))
+        {
+            throw new IOException("The solution file already exists: " + full);
+        }
+
+        var folder = Path.GetDirectoryName(full)!;
+        Directory.CreateDirectory(folder);
+        dte.Solution.Create(folder, Path.GetFileNameWithoutExtension(full));
+        dte.Solution.SaveAs(full);
+        var written = File.Exists(full);
+        return new { solution_path = full, created = written, dte_wrote_file = written };
     }
 
     // Puts the caret on file:line:column, then runs one IDE command that works on the caret. The result is the IDE state after the
