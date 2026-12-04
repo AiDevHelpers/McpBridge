@@ -183,6 +183,22 @@ internal sealed class ProjectTools
             vsPid = empty[0].Pid;
         }
 
+        if (choice.Backend == "vscode")
+        {
+            if (!string.Equals(template, "sln", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsCodeBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            var pick = AiDevHelpers.Bridge.VsCodeTarget.Pick(AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning());
+            if (pick.Error is not null)
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pick.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            vsPid = pick.Pid;
+        }
+
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
         if (plan.Token is not null)
         {
@@ -202,9 +218,12 @@ internal sealed class ProjectTools
         CancellationToken ct = default)
     {
         var (backendName, vsPid) = PendingBackends.TryRemove(token, out var pending) ? pending : ("dotnet", (int?)null);
-        ISolutionBackend backend = backendName == "vs" && vsPid is int pid
-            ? new VsSolutionBackend(pid)
-            : new DotnetSolutionBackend(CommandSeam.Default);
+        ISolutionBackend backend = backendName switch
+        {
+            "vs" when vsPid is int vsId => new VsSolutionBackend(vsId),
+            "vscode" when vsPid is int codeId => new VsCodeSolutionBackend(codeId, new DotnetSolutionBackend(CommandSeam.Default)),
+            _ => new DotnetSolutionBackend(CommandSeam.Default),
+        };
         var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
