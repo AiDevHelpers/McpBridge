@@ -23,6 +23,20 @@ Status: draft, not approved. No code moved yet. Supersedes the unit layout of `2
 
 Targets: `Vs` follows the VS extension host (net48, like `Vs2026/Core`); `Common` multi-targets `netstandard2.0` or `net48;net10.0` so `Vs` and `Core` can both use it; `Core`, `Dotnet`, `Vsc` net10.0 unless `Core` must also load in the VS host (to confirm from `src/Bridge` targets).
 
+## Status (2026-12-04)
+
+- 1 Repos: done. IdeHelpers and ProcessHelpers on wip, scaffolds with standards tests.
+- 2 Submodules: done. Plus 2a (process code in ProcessHelpers).
+- 3 Dotnet backend: done. IdeHelpers.Dotnet; McpBridge ProjectHelper references it.
+- 4 Routing: done for the move (IdeHelpers.Core) and for the backend argument (auto, dotnet, vs, vscode).
+- 5a Engines: done. IdeHelpers.Engines, gated by 273 Core tests and 62 RoslynHelper tests.
+- 5b Vs and BridgeHost split: not started. Decision: split BridgeHost.
+- 5c newSolution: bridge action built and live-checked on VS 18 Community and Insiders (DTE writes .slnx). Docs registered. Strings.resx keys and fixtures.json entry still open.
+- 6 VS Code: dotnet side done (vscode backend opens the folder via newSolution). Live VS Code run waits on installing the extension (needs approval).
+- 7 Custom backend: registry (global store only) and hash verifier done, 76 Core tests. Selection of custom names, the MCP call and the copy-then-run wiring are in progress. Decisions: tool create_solution; success requires the file on disk.
+- 8 Release: not started. Package id AiDevHelpers.IdeHelpers; Bridge package stays separate. Publishing needs approval each time.
+- Namespace rename: after 5b.
+
 ## Units
 
 Each unit: failing test first, lite gate green, commit, push the unit branch, merge to `wip`. Submodules: branch each with the same name from the same base as the superproject, and push the submodule branches first.
@@ -55,7 +69,7 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 
 - Unit 5: split BridgeHost. IdeHelpers.Vs gets only the DTE code; McpBridge keeps the server parts (BridgeServer, BridgeControl, EventHub, EventServer, OutputPaneSlice, IBridgeLogger). Split as 5a (Engines, gated by Core.Tests), 5b (Vs and the BridgeHost split), 5c (newSolution). Engines needs its own multi-target project, not Vs.
 - Unit 7: custom backends come from the user's global store only. A repo may select one by name, never define one.
-- Unit 8: the IdeHelpers package stays separate; AiDevHelpers.Bridge keeps publishing. Package id not yet confirmed; default AiDevHelpers.IdeHelpers.
+- Unit 8: the IdeHelpers package stays separate; AiDevHelpers.Bridge keeps publishing. Package id: AiDevHelpers.IdeHelpers (confirmed 2026-12-04).
 - Publishing (NuGet push, version tags, merge to main) needs explicit user approval each time.
 
 ## Review (Sonnet, read-only): findings folded in
