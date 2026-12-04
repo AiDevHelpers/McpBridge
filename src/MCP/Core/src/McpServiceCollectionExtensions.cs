@@ -40,7 +40,15 @@ public static class McpServiceCollectionExtensions
     public static IMcpServerBuilder AddAiDevHelpersMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
-        services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
+        services.Configure<ModelServerOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.ModelTypes = settings.GlobalModelTypes().ToDictionary(
+                kv => kv.Key,
+                kv => new ModelTypeSetting { Target = kv.Value.Target, Model = kv.Value.Model },
+                StringComparer.OrdinalIgnoreCase);
+        });
         services.Configure<CodeWorkOptions>(options =>
         {
             var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(

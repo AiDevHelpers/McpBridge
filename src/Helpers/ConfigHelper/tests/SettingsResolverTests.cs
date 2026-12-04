@@ -49,6 +49,20 @@ public sealed class SettingsResolverTests : IDisposable
     }
 
     [Fact]
+    public void Model_types_load_from_the_global_file_and_skip_malformed_entries()
+    {
+        var global = Write("mt-global.json", "{\"modelServer.modelTypes\":{\"draft\":{\"target\":\"router\",\"model\":\"draft\"},\"bad\":{\"target\":3},\"main\":{\"target\":\"router\",\"model\":\"main\"}}}");
+        var repo = Write("mt-repo.json", "{\"modelServer.modelTypes\":{\"draft\":{\"target\":\"chat\",\"model\":\"x\"}}}");
+
+        var types = new SettingsResolver(global, repo).GlobalModelTypes();
+
+        Assert.Equal(2, types.Count);
+        Assert.Equal("router", types["draft"].Target);
+        Assert.Equal("main", types["main"].Model);
+        Assert.False(types.ContainsKey("bad"));
+    }
+
+    [Fact]
     public void Repo_endpoint_list_replaces_the_global_list()
     {
         var global = Write("g.json", "{\"ollama.endpoints\":[{\"name\":\"a\",\"url\":\"http://a:11434\",\"primary\":true,\"models\":[\"m1\"]},{\"name\":\"b\",\"url\":\"http://b:11434\"}]}");

@@ -26,8 +26,11 @@ public static class SettingKeys
     /// <summary>Text value, global only: the model type that drafts code_work steps marked difficult.</summary>
     public const string CodeWorkDifficultModelType = "codeWork.difficultModelType";
 
+    /// <summary>Object value (not a toggle), global only: model types by name, each {"target": "router" or "chat", "model": name}.</summary>
+    public const string ModelServerModelTypes = "modelServer.modelTypes";
+
     /// <summary>Every key that is not a bool toggle.</summary>
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType };
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes };
 
     public static IReadOnlyDictionary<string, bool> Defaults { get; } = new Dictionary<string, bool>(StringComparer.Ordinal)
     {
