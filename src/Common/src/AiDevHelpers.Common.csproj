@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\external\ProcessHelpers\src\AiDevHelpers.ProcessHelpers\AiDevHelpers.ProcessHelpers.csproj" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
   </ItemGroup>
 

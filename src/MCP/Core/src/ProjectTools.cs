@@ -13,16 +13,22 @@ internal sealed class ProjectTools
 {
     [McpServerTool]
     [SafeTool]
-    [Description("List the .NET project templates the SDK offers (dotnet new list --type project). Optional language (C#, F#, VB) and tag filters.")]
+    [Description("List the .NET templates the SDK offers (dotnet new list --type project, or solution for multi-project solution templates such as maui-multiproject). Optional language (C#, F#, VB) and tag filters.")]
     public static async Task<string> ProjectTypesList(
         [Description("Optional language: C#, F# or VB")] string? language = null,
         [Description("Optional tag, matched inside the tag cell, e.g. Test Project")] string? tag = null,
+        [Description("Template type: project (default) or solution")] string type = "project",
         CancellationToken ct = default)
     {
+        if (!string.Equals(type, "project", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "solution", StringComparison.OrdinalIgnoreCase))
+        {
+            return Json(new { ok = false, error = "type must be project or solution" });
+        }
+
         var request = new CommandRequest
         {
             FileName = "dotnet",
-            Arguments = ["new", "list", "--type", "project"],
+            Arguments = ["new", "list", "--type", type.ToLowerInvariant()],
             Timeout = TimeSpan.FromMinutes(2),
         };
 
@@ -134,6 +140,44 @@ internal sealed class ProjectTools
     {
         var result = await AiDevHelpers.Helpers.ProjectHelper.ProjectAdder.ConfirmAsync(root, token, CommandSeam.Default, ct);
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed, buildOutput = result.BuildOutput });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan a new solution with dotnet new. template is sln (a bare solution file, the default) or a short name from project_types_list with type solution. format (slnx default, or sln) applies to the sln template. folder is repo-relative: the repo root by default for sln, the solution name for other templates. Refuses an existing file, a non-empty template folder and a folder outside the repo. Writes nothing; returns a token for solution_new_confirm. Projects can be added to an .slnx afterwards with project_add_plan; an .sln is not supported there.")]
+    public static async Task<string> SolutionNewPlan(
+        [Description("Repo root the solution is created in")] string root,
+        [Description("Solution name, e.g. Foo.Bar")] string name,
+        [Description("Repo-relative folder; see the tool description for the default")] string? folder = null,
+        [Description("sln (default) or a short name from project_types_list type solution")] string template = "sln",
+        [Description("slnx (default) or sln; only for the sln template")] string format = "slnx",
+        [Description("auto (default: the repo, then the global preferredIde, else dotnet) or dotnet. vs and vscode are not available yet.")] string backend = "auto",
+        CancellationToken ct = default)
+    {
+        var repoPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
+        var globalPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json"));
+        var choice = AiDevHelpers.Bridge.BackendSelection.Choose(backend, repoPreferred, globalPreferred);
+        if (choice.Error is not null)
+        {
+            return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { choice.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+        }
+
+        var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
+        var notes = choice.Note is null ? plan.Notes : plan.Notes.Append(choice.Note).ToList();
+        return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes, backend = choice.Backend });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Apply a plan from solution_new_plan: runs dotnet new sln --format slnx. A failure removes any folder it created. Tokens are single use and expire after 15 minutes. Add projects afterwards with project_add_plan.")]
+    public static async Task<string> SolutionNewConfirm(
+        [Description("Repo root the plan was made for")] string root,
+        [Description("Token returned by solution_new_plan")] string token,
+        CancellationToken ct = default)
+    {
+        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, new DotnetSolutionBackend(CommandSeam.Default), ct);
+        return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
 
     [McpServerTool]

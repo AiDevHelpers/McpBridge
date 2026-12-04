@@ -21,6 +21,11 @@
   <data name="AddSolutionMissing" xml:space="preserve"><value>The solution {0} was not found or is not an .slnx file.</value></data>
   <data name="AddFolderRequired" xml:space="preserve"><value>Folder is required: the solution has no single layout to infer it from.</value></data>
   <data name="AddFolderUnsafe" xml:space="preserve"><value>The folder {0} must stay inside the repo.</value></data>
+  <data name="SolutionNewExists" xml:space="preserve"><value>The solution file {0} already exists.</value></data>
+  <data name="SolutionNewFormat" xml:space="preserve"><value>The format {0} is not supported. Use sln or slnx.</value></data>
+  <data name="SolutionNewTemplateFolder" xml:space="preserve"><value>A solution template needs its own folder. Give a folder that is not the repo root.</value></data>
+  <data name="SolutionNewTemplateNote" xml:space="preserve"><value>The template picks its own solution format; format applies only to the sln template.</value></data>
+  <data name="SolutionNewFailed" xml:space="preserve"><value>dotnet new sln failed: {0}</value></data>
   <data name="AddFolderNotEmpty" xml:space="preserve"><value>The folder {0} already has files. Choose an empty folder.</value></data>
   <data name="AddTemplateUnknown" xml:space="preserve"><value>The template {0} is not in dotnet new list.</value></data>
   <data name="AddTestVersionAsk" xml:space="preserve"><value>No existing project pins {0}. Ask the user in chat which version to use, then add it to the test project by hand or rerun with it in the standards file.</value></data>
