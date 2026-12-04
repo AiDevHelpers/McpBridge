@@ -60,6 +60,19 @@ public sealed class TokenVault(string path, IVaultProtector protector)
         }
     }
 
+    /// <summary>Removes the token file. A file that is already gone is fine.</summary>
+    public void Delete()
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing to clear if it cannot be removed; the next sign-in replaces it.
+        }
+    }
+
     public void Save(StoredTokens tokens)
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(new
@@ -350,6 +363,14 @@ public sealed class ShimAuthorizer : ITokenSource
         if (!response.IsSuccessStatusCode)
         {
             ShimLog.Write($"refresh refused status={(int)response.StatusCode} vault={vault.FilePath}");
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                // The server rejects the grant (revoked or spent). Clear it so the next call signs in again and gets a tray prompt.
+                vault.Delete();
+                _tokens = null;
+                ShimLog.Write($"cleared vault after refused refresh vault={vault.FilePath}");
+            }
+
             return false;
         }
 
