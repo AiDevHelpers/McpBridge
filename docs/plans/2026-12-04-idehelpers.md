@@ -33,7 +33,7 @@ Each unit: failing test first, lite gate green, commit, push the unit branch, me
 4. **Routing.** Move `src/Bridge` routing into `Core`; add the explicit `backend` argument (`auto|vs|vscode|dotnet|<custom>`), preference lookup (repo store, then global store, else dotnet), launch of a preferred IDE that is not running. Replaces solution_new unit 5.
 5. **Visual Studio.** Move `Vs2026/Core` and `Engines` into `Vs`; add the `newSolution` action (spike first: VS with no solution open; `.slnx` via DTE or dotnet then `dte.Solution.Open`) and register it in `conformance/`, `docs/ide-bridge.md`, `mcp-tools.md`, the self-test resource, Strings.resx. Replaces solution_new unit 3. Check Community and Insiders.
 6. **VS Code.** `Vsc` backend (dotnet backend plus open folder) and the `newSolution` case in `ideActions.ts`. Replaces solution_new unit 4.
-7. **Custom backend.** Register a user-chosen tool or MCP as a backend. Blocked on design questions (how McpBridge calls another MCP; where the registration lives; no shell strings, no elevation, allow-list by name).
+7. **Design decided 2026-12-04:** call path = existing MCP client connection; registry = both stores, repo overrides global (same lookup as preferences); allow-list = registered name plus pinned executable SHA-256. Implementation not started; blocked only on the unit's own tests. **Custom backend.** Register a user-chosen tool or MCP as a backend. Blocked on design questions (how McpBridge calls another MCP; where the registration lives; no shell strings, no elevation, allow-list by name).
 8. **Docs, release.** README for the new repo, McpBridge docs, `version.json` and the release flow for one NuGet with mixed targets.
 
 Units 5 and 6 are independent after unit 4 and touch different files.
