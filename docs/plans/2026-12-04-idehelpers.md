@@ -66,5 +66,10 @@ Decisions (user):
 - Bridge is split. `Core` takes routing and state: IdeInstanceRouter, VsInstanceRegistry, InstanceRegistry, RepoConfig, PathCompare, RoslynRouting, StartingInstances, GitWorktree if routing needs it. The server side stays in McpBridge: BridgeServer, BridgeControl, EventHub, EventServer, OutputPaneSlice, IBridgeLogger. Split the files in a unit before the move.
 - Process code (CommandRunner, CommandLine, ProcessElevation) goes into `AiDevHelpers/AiDevHelpers.ProcessHelpers` (public), referenced by McpBridge and IdeHelpers.
 
-Open:
-- Unit 1 (create the IdeHelpers and ProcessHelpers repos) waits for the user's go-ahead.
+Decisions (user, resolved open questions):
+- History: copy the current state into the new repo (no filter-repo).
+- VS Code TypeScript extension stays in McpBridge; only the .NET `Vsc` backend moves.
+- Namespaces: move with old names first; rename to `AiDevHelpers.IdeHelpers.*` in a separate mechanical unit later.
+- Unit 1 approved: create `AiDevHelpers/AiDevHelpers.IdeHelpers` and `AiDevHelpers/AiDevHelpers.ProcessHelpers` (both public) and scaffold per unit 1.
+
+Open: none.
