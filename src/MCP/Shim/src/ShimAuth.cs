@@ -238,7 +238,11 @@ public sealed class ShimAuthorizer : ITokenSource
 
             // The stored client is reused, so a refused approval never adds a registration.
             // A cleared record has no client id: revoking deletes the registration, so the old id no longer exists. Register again.
-            var known = new[] { saved?.ClientId, _tokens?.ClientId }.FirstOrDefault(id => !string.IsNullOrEmpty(id));
+            // A record with no refresh token is a cleared one, whatever client id it still carries: that registration may be gone.
+            var known = new[] { saved, _tokens }
+                .Where(t => t is not null && !string.IsNullOrEmpty(t.RefreshToken))
+                .Select(t => t!.ClientId)
+                .FirstOrDefault(id => !string.IsNullOrEmpty(id));
             var clientId = known ?? await RegisterAsync(DisplayName(callerName), ct);
             var fresh = clientId is null ? null : await SignInAsync(clientId, ct);
             if (fresh is null)
