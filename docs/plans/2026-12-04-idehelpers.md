@@ -1,0 +1,70 @@
+# IdeHelpers: one library set for all IDE-facing code
+
+Status: draft, not approved. No code moved yet. Supersedes the unit layout of `2026-12-04-solution-new.md` (its unit 1, the dotnet backend, is committed on `feat/solution-new`; units 2 to 6 are re-homed below).
+
+## Decisions so far (user)
+
+- New repo `AiDevHelpers/AiDevHelpers.IdeHelpers`, public, in the AiDevHelpers org, added to McpBridge as a submodule.
+- `AiDevHelpers/AgentHelpers` is added to McpBridge as a submodule and its projects are added to `AiDevHelpers.slnx`. McpBridge keeps consuming the NuGet package `AiDevHelpers.AgentHelpers` (1.0.4-alpha); no ProjectReference swap.
+- IdeHelpers ships as one NuGet with mixed targets.
+- Scope: all IDE code moves, including `IdeActions` and the VS Code action layer, in stages.
+- Libraries: `Common` (interfaces), `Core` (routing), `Vs`, `Vsc`, `Dotnet`.
+- The solution_new work is the first consumer; existing code like it moves under this set.
+
+## Library set
+
+| Project | Holds | Source today |
+| --- | --- | --- |
+| `AiDevHelpers.IdeHelpers.Common` | Interfaces and records: `ISolutionBackend`, `SolutionCreate`, `BackendResult`, IDE kinds, instance and routing contracts | `ProjectHelper/SolutionBackend.cs` (new); contracts in `src/Bridge` |
+| `AiDevHelpers.IdeHelpers.Core` | Routing: instance registry, `IdeInstanceRouter`, preference stores (repo then global), backend selection, launch | `src/Bridge/src` (`IdeInstanceRouter`, `VsInstanceRegistry`, `RepoConfig`, `PathCompare`, `RoslynRouting`, `StartingInstances`) |
+| `AiDevHelpers.IdeHelpers.Vs` | Visual Studio backend and the DTE action layer, item templates | `src/Installers/Vs2026/Core` (`IdeActions`, 67 files), `Vs2026/Engines` (53 files) |
+| `AiDevHelpers.IdeHelpers.Vsc` | .NET side of VS Code: protocol client, the open-folder backend | new; TS extension location is an open question |
+| `AiDevHelpers.IdeHelpers.Dotnet` | `dotnet new` backend, `SolutionCreator` plan and confirm, template list | `ProjectHelper/SolutionCreator.cs`, `SolutionBackend.cs`, `TemplateList.cs` |
+
+Targets: `Vs` follows the VS extension host (net48, like `Vs2026/Core`); `Common` multi-targets `netstandard2.0` or `net48;net10.0` so `Vs` and `Core` can both use it; `Core`, `Dotnet`, `Vsc` net10.0 unless `Core` must also load in the VS host (to confirm from `src/Bridge` targets).
+
+## Units
+
+Each unit: failing test first, lite gate green, commit, push the unit branch, merge to `wip`. Submodules: branch each with the same name from the same base as the superproject, and push the submodule branches first.
+
+1. **Create the repo.** `gh repo create AiDevHelpers/AiDevHelpers.IdeHelpers --public`; scaffold `AiDevHelpers.IdeHelpers.slnx`, `Directory.Build.props`, `version.json`, README, CI (copy the AgentHelpers layout), the five projects and their test projects, empty but building.
+2. **Submodules in McpBridge.** Add `external/IdeHelpers` and `external/AgentHelpers`; add their projects to `AiDevHelpers.slnx`; McpBridge builds against IdeHelpers by ProjectReference; AgentHelpers stays on the NuGet package.
+3. **Seam and dotnet backend.** `ISolutionBackend` and records into `Common`; `SolutionCreator`, `DotnetSolutionBackend`, `TemplateList` and `SolutionNewTests` into `Dotnet`; MCP tools in McpBridge call them. Replaces solution_new units 1 and 2.
+4. **Routing.** Move `src/Bridge` routing into `Core`; add the explicit `backend` argument (`auto|vs|vscode|dotnet|<custom>`), preference lookup (repo store, then global store, else dotnet), launch of a preferred IDE that is not running. Replaces solution_new unit 5.
+5. **Visual Studio.** Move `Vs2026/Core` and `Engines` into `Vs`; add the `newSolution` action (spike first: VS with no solution open; `.slnx` via DTE or dotnet then `dte.Solution.Open`) and register it in `conformance/`, `docs/ide-bridge.md`, `mcp-tools.md`, the self-test resource, Strings.resx. Replaces solution_new unit 3. Check Community and Insiders.
+6. **VS Code.** `Vsc` backend (dotnet backend plus open folder) and the `newSolution` case in `ideActions.ts`. Replaces solution_new unit 4.
+7. **Custom backend.** Register a user-chosen tool or MCP as a backend. Blocked on design questions (how McpBridge calls another MCP; where the registration lives; no shell strings, no elevation, allow-list by name).
+8. **Docs, release.** README for the new repo, McpBridge docs, `version.json` and the release flow for one NuGet with mixed targets.
+
+Units 5 and 6 are independent after unit 4 and touch different files.
+
+## Risks
+
+- Moving `Vs2026/Core` and `Engines` touches the VSIX build (`BridgePackage`, `System.Text.Json` pin, `scripts/update-vs-extension.ps1`); both VS 18 instances must be reinstalled and checked.
+- Namespaces: moving types changes `AiDevHelpers.Helpers.ProjectHelper` and `AiDevHelpers.Installers.Vs2026.*` names; every consumer and the conformance fixtures change with them.
+- Two repos: a McpBridge branch pins a submodule commit, so a submodule branch must be pushed before the superproject branch.
+
+## Open questions
+
+1. Keep git history of the moved files (`git filter-repo`) or copy the current state into the new repo?
+2. Where does the VS Code TypeScript extension code live: stays in McpBridge, or moves under IdeHelpers?
+3. Rename namespaces to `AiDevHelpers.IdeHelpers.*` in the same move, or keep old names and rename later?
+
+## Review (Sonnet, read-only): findings folded in
+
+Applied without a user decision:
+- Target frameworks are real, not guessed: Vs2026.Core and Installer are net48; Bridge and Engines net48;net10.0-windows; ProjectHelper and Common net10.0; MCP.Core net10.0-windows. Common and Core need net48;net10.0-windows. Dotnet and Vsc stay net10.0. Netstandard2.0 is not used.
+- Packaging: Vs is not packed into the NuGet (net48 only, VSSDK references). It ships through the VSIX as now.
+- VSIX pins: System.Text.Json 10.0.10 (Bridge; Engines with ExcludeAssets runtime) and Roslyn 5.12.0-1.26573.119 (ExcludeAssets runtime, net48 branch) must be copied into IdeHelpers, or BridgePackage stops loading. `scripts/build-vs-extension-vsix.ps1:13-14` and `update-vs-extension.ps1` need rewiring once Vs2026.Core moves; the Installer's ProjectReference to Core changes.
+- Submodule checkout is needed before any build: `git submodule update --init`. CI in McpBridge must check it out.
+- Namespaces: about 131 files use `AiDevHelpers.Installers.Vs2026.Core` and Bridge namespaces (MCP.Core 30, Bridge.Tests 13, Tray 8, RoslynHelper 11, plus docs, pkgdef and the extension ID). conformance/fixtures.json has no namespace hits. Phase it: move with old names first, then rename in its own mechanical unit (ide_rename_namespace).
+- Unit order changes: merge units 1 and 2 (repo plus submodules). Split the Engines move (pure move, gated by existing Core.Tests) from the newSolution feature. Publish IdeHelpers before McpBridge consumes a new package version, or use ProjectReference only.
+- Duplicate identity: AgentHelpers as a submodule and the NuGet AiDevHelpers.AgentHelpers have the same package id. Check that the submodule's PackageId differs before adding it to the slnx.
+- Stale copies under `.claude/worktrees` still hold old paths; the audit already flags them.
+
+Decisions (user):
+- Bridge is split. `Core` takes routing and state: IdeInstanceRouter, VsInstanceRegistry, InstanceRegistry, RepoConfig, PathCompare, RoslynRouting, StartingInstances, GitWorktree if routing needs it. The server side stays in McpBridge: BridgeServer, BridgeControl, EventHub, EventServer, OutputPaneSlice, IBridgeLogger. Split the files in a unit before the move.
+- Process code (CommandRunner, CommandLine, ProcessElevation) goes into `AiDevHelpers/AiDevHelpers.ProcessHelpers` (public), referenced by McpBridge and IdeHelpers.
+
+Open:
+- Unit 1 (create the IdeHelpers and ProcessHelpers repos) waits for the user's go-ahead.
