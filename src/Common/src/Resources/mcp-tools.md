@@ -241,7 +241,8 @@ Standards come from `.aidevhelpers/project-standards.json` (base framework, allo
 
 | Tool | Purpose |
 | --- | --- |
-| `project_types_list` | List `dotnet new` project templates, with optional language and tag filters. Read only. |
+| `project_types_list` | List `dotnet new` templates (`type` project, the default, or solution), with optional language and tag filters. Read only. |
+| `solution_new_plan` / `solution_new_confirm` | Plan, then create a solution with `dotnet new`: the bare `sln` template (`format` slnx or sln) or a short name from `project_types_list` with `type` solution. A failure removes what was created. |
 | `project_audit` | Check projects against the standards: framework (exceptions are info), properties, analyzers, test SDK, differing package versions. Read only; `ok` is false on any error. |
 | `project_fix_plan` / `project_fix_confirm` | Plan, then apply, the edits that bring projects to the standards. Confirm re-audits and builds; any failure restores every file. |
 | `project_add_plan` / `project_add_confirm` | Plan, then add a project from a template to a `.slnx`, set up to the standards. A failed build removes it and restores the solution. |
