@@ -223,5 +223,18 @@
   <data name="LogsNoFiles"><value>No log files yet. The tray writes its own log here; the service and MCP server add theirs when they are wired to this folder.</value></data>
   <data name="LogChannelInvalid"><value>Log channel names are lowercase letters only.</value></data>
   <data name="LogsNoChannel"><value>Choose a log to see its last lines.</value></data>
+  <data name="LogsPause"><value>Pause</value></data>
+  <data name="LogsResume"><value>Resume</value></data>
+  <data name="LogsClear"><value>Clear view</value></data>
+  <data name="LogsExport"><value>Export</value></data>
+  <data name="LogsRegex"><value>Regex</value></data>
+  <data name="LogsFrom"><value>From</value></data>
+  <data name="LogsTo"><value>To</value></data>
+  <data name="LogsAutoScroll"><value>Auto-scroll</value></data>
+  <data name="LogsTimeFormat"><value>yyyy-MM-dd HH:mm</value></data>
+  <data name="LogsFilterInvalid"><value>The filter is not a valid regular expression; no lines are shown.</value></data>
+  <data name="LogsFilterTimeout"><value>The regular expression took too long to match; no lines are shown. Use a simpler pattern.</value></data>
+  <data name="LogsTimeInvalid"><value>Enter the time as yyyy-MM-dd HH:mm, or leave it empty.</value></data>
+  <data name="LogsExported"><value>Exported to {0}</value></data>
 </root>
 

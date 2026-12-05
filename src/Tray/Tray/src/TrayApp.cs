@@ -135,6 +135,7 @@ public sealed class TrayApp : IDisposable
             ui);
         var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "logs");
         var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
+        traySink.Write($"run started, pid {Environment.ProcessId}");
         System.Diagnostics.Trace.Listeners.Add(new LogSinkTraceListener(traySink));
         var logsPage = new LogsViewModel(logDirectory);
         _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage);
