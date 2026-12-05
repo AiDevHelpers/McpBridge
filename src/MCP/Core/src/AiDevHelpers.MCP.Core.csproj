@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\..\Helpers\ContainerHelper\src\AiDevHelpers.Helpers.ContainerHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\FileEditHelper\src\AiDevHelpers.Helpers.FileEditHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\ModelServerHelper\src\AiDevHelpers.Helpers.ModelServerHelper.csproj" />
+    <ProjectReference Include="..\..\..\Helpers\CodeWorkHelper\src\AiDevHelpers.Helpers.CodeWorkHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\LintHelper\src\AiDevHelpers.Helpers.LintHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\LocalizationHelper\src\AiDevHelpers.Helpers.LocalizationHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\SourceControlHelper\src\AiDevHelpers.Helpers.SourceControlHelper.csproj" />

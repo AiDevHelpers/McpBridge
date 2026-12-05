@@ -93,6 +93,12 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.ServerControlService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.BridgeSettingsService>();
         services.AddSingleton(_ => new AiDevHelpers.Helpers.ModelServerHelper.OllamaHealthMonitor(new System.Net.Http.HttpClient()));
+        // The context-clean stages post to /api/generate on the configured model server (ModelServerAddress).
+        services.AddSingleton(_ => new System.Net.Http.HttpClient
+        {
+            BaseAddress = AiDevHelpers.Helpers.ModelServerHelper.ModelServerAddress.Resolve(),
+            Timeout = TimeSpan.FromSeconds(60),
+        });
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.OllamaHealthService>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>());
@@ -111,6 +117,14 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ConversationalGarbageStage>();
         services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.FormattingNormalizationStage>();
         services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
+        // intercepts.draftGuidance: advisory draft-model step for build_adaptive_context (unit 3d).
+        services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.IDraftModel>(_ =>
+            new AiDevHelpers.MCP.Core.SimpleModelInterceptor.ModelServerDraftModel(
+                AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
+        services.AddOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>();
+        services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
+        services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -309,6 +323,24 @@ public static class McpServiceCollectionExtensions
                         context.Params?.Arguments,
                         new AiDevHelpers.MCP.Core.ContextClean.ContextCleanerPromptCleaner(cleaner),
                         taskType => repoRoot is null ? null : optimizer?.TryInjectRelevantDoc(repoRoot, taskType),
+                        ct).ConfigureAwait(false);
+                }
+
+                return await next(context, ct);
+            }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.draftGuidance: after context cleaning, advise on the cleaned prompt (TokenSaver's step 2).
+                var advisor = context.Services?.GetService<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
+                var draftRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (advisor is not null
+                    && AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.ShouldIntercept(context.Params?.Name)
+                    && AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.Enabled(draftRoot))
+                {
+                    _ = await AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.ApplyAsync(
+                        context.Params?.Name,
+                        context.Params?.Arguments,
+                        (prompt, token) => advisor.TryAdviseAsync(prompt, token),
                         ct).ConfigureAwait(false);
                 }
 
