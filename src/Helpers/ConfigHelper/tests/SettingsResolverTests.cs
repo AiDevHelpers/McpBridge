@@ -27,6 +27,26 @@ public sealed class SettingsResolverTests : IDisposable
     private string Missing(string name) => Path.Combine(_root, name);
 
     [Fact]
+    public void Moved_skill_toggles_default_on_when_no_file_exists()
+    {
+        var resolver = new SettingsResolver(Missing("skills-missing.json"), null);
+
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillAdaptiveContext));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillProcessTools));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillWslTools));
+    }
+
+    [Fact]
+    public void Moved_skill_toggle_turned_off_in_repo_hides_only_that_skill()
+    {
+        var repo = Write("skills-repo.json", "{\"skills.wslTools\": false}");
+        var resolver = new SettingsResolver(Missing("skills-global-missing.json"), repo);
+
+        Assert.False(resolver.IsEnabled(SettingKeys.SkillWslTools));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillProcessTools));
+    }
+
+    [Fact]
     public void CodeWork_is_off_by_default_when_no_global_file_exists()
     {
         var global = Missing("cw-missing.json");

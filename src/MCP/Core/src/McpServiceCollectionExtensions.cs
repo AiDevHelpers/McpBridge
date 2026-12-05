@@ -293,7 +293,6 @@ public static class McpServiceCollectionExtensions
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
             .WithTools<ContainerTools>()
-            .WithTools<WslTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()
             .WithTools<PreferredIdeTools>()
@@ -309,10 +308,24 @@ public static class McpServiceCollectionExtensions
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
-            .WithTools<DotnetDiagTools>()
-            .WithTools<ManagedProcessTools>();
+            .WithTools<DotnetDiagTools>();
 
-        mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
+        var skills = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillAdaptiveContext))
+        {
+            mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
+        }
+
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillProcessTools))
+        {
+            mcpBuilder.WithTools<ManagedProcessTools>();
+        }
+
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillWslTools))
+        {
+            mcpBuilder.WithTools<WslTools>();
+        }
 
         if (instructionSkillEnabled)
         {

@@ -8,6 +8,15 @@ public static class SettingKeys
     public const string DebuggerTelemetry = "intercepts.debuggerTelemetry";
     public const string InstructionStore = "skills.instructionStore";
 
+    /// <summary>Skill toggle: build_adaptive_context. On unless turned off.</summary>
+    public const string SkillAdaptiveContext = "skills.adaptiveContext";
+
+    /// <summary>Skill toggle: process_list and process_kill (ManagedProcessTools). On unless turned off.</summary>
+    public const string SkillProcessTools = "skills.processTools";
+
+    /// <summary>Skill toggle: the WSL tools (wsl_status, wsl_health, wsl_run, wsl_do, wsl_debug_setup). On unless turned off.</summary>
+    public const string SkillWslTools = "skills.wslTools";
+
     /// <summary>List-valued key (not a toggle): the Ollama endpoints. A repo list replaces the global list.</summary>
     public const string OllamaEndpoints = "ollama.endpoints";
 
@@ -41,6 +50,9 @@ public static class SettingKeys
         [DraftGuidance] = false,
         [DebuggerTelemetry] = true,
         [InstructionStore] = true,
+        [SkillAdaptiveContext] = true,
+        [SkillProcessTools] = true,
+        [SkillWslTools] = true,
         [CodeWorkEnabled] = false,
     };
 }
