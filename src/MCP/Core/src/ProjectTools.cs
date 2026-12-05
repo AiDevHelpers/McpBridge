@@ -157,7 +157,7 @@ internal sealed class ProjectTools
         [Description("Repo-relative folder; see the tool description for the default")] string? folder = null,
         [Description("sln (default) or a short name from project_types_list type solution")] string template = "sln",
         [Description("slnx (default) or sln; only for the sln template")] string format = "slnx",
-        [Description("auto (default: the repo, then the global preferredIde, else dotnet) or dotnet. vs and vscode are not available yet.")] string backend = "auto",
+        [Description("auto (default: the repo, then the global preferredIde, else dotnet), dotnet, vs or vscode. vs and vscode need the sln template and a running IDE with no solution open.")] string backend = "auto",
         CancellationToken ct = default)
     {
         var repoPreferred = AiDevHelpers.IdeHelpers.Core.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
