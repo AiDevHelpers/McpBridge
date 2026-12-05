@@ -12,6 +12,8 @@ using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.ScriptHelper.Core;
 
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
+
 namespace AiDevHelpers.Tray;
 
 /// <summary>The tray icon, its menu, the Status window, toasts, and the approval pipe. Lives for the whole tray session.</summary>
@@ -121,7 +123,17 @@ public sealed class TrayApp : IDisposable
                 Directory.CreateDirectory(folder);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
             });
-        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage);
+        var configPage = new ConfigViewModel(
+            ConfigFeed.Watch(
+                () => ConfigTargets.Plan(
+                    ValidInstances().Select(instance => instance.SolutionPath).OfType<string>(),
+                    SettingsLocations.Global(),
+                    new AiDevHelpers.Helpers.ConfigHelper.ConfigPathOptions()),
+                TimeSpan.FromMilliseconds(500),
+                TimeSpan.FromSeconds(30),
+                TaskPoolScheduler.Default),
+            ui);
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage);
         StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
