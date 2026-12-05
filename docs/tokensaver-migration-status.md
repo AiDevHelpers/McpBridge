@@ -25,6 +25,7 @@ Status as of 2026-12-05. Source: `docs/plans/2026-11-29-tokensaver-migration-and
 ## Partly migrated
 
 - `build_adaptive_context`: the segment index is not ported. Its reply says so (`AdaptiveContextUnavailable`). The segment-index tools (`analyze_context_segmentation`, `record_context_session`) were dropped, not ported.
+- Context-clean intercept (unit 3b): a call-tool filter cleans the `prompt` of `build_adaptive_context` when `intercepts.contextClean` is on, then adds the task-type instruction doc. The cleaner pipeline is ported without its semantic relevance stage (Ollama embeddings) and without the calibration service; those stay in TokenSaver until a later unit decides them. The advisory draft-model step is unit 3d.
 - Skill toggles (`skills.*`) gate tool registration at startup, from the global file only. The tray "restart pending" notice is not built.
 
 ## Dropped (decided 2026-12-05, without asking, per the user's instruction)

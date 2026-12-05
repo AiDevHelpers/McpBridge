@@ -80,6 +80,7 @@ Rules:
   <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
   <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
   <data name="DebuggerDiagnosticsCleared" xml:space="preserve"><value>All captured problems and events have been cleared</value></data>
+  <data name="ContextOverLimit" xml:space="preserve"><value>Context {0} tokens exceeds limit of {1}.</value></data>
   <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
   <data name="ProcessKilled" xml:space="preserve"><value>Killed process {0} ({1}) and its child processes.</value></data>
   <data name="EmbeddedResourceNotFound" xml:space="preserve"><value>Embedded resource '{0}' not found. Available: </value></data>

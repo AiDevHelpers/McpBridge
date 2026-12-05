@@ -98,6 +98,19 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>());
         services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerProblemCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>());
+        services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new AiDevHelpers.MCP.Core.ContextClean.ContextHelperConfig()));
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.PromptAssessor>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.StrippingHealthAnalyzer>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.DeduplicationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.LogStrippingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.CodeBlockCollapsingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ConversationSummarizationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ToolCallCompressionStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.TokenBudgetStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ChunkingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ConversationalGarbageStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.FormattingNormalizationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -280,6 +293,26 @@ public static class McpServiceCollectionExtensions
                 }
 
                 return result;
+            }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.contextClean: clean build_adaptive_context's prompt before the tool runs (TokenSaver's step 1).
+                var cleaner = context.Services?.GetService<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
+                var repoRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (cleaner is not null
+                    && AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.ShouldIntercept(context.Params?.Name)
+                    && AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.Enabled(repoRoot))
+                {
+                    var optimizer = context.Services?.GetService<AiDevHelpers.MCP.Core.Instructions.InstructionOptimizerService>();
+                    _ = await AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.ApplyAsync(
+                        context.Params?.Name,
+                        context.Params?.Arguments,
+                        new AiDevHelpers.MCP.Core.ContextClean.ContextCleanerPromptCleaner(cleaner),
+                        taskType => repoRoot is null ? null : optimizer?.TryInjectRelevantDoc(repoRoot, taskType),
+                        ct).ConfigureAwait(false);
+                }
+
+                return await next(context, ct);
             }))
             .WithResources<McpDocumentationResources>()
             .WithTools<IdeTools>()
