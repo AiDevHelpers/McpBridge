@@ -71,13 +71,16 @@ Each unit: finish, run its gate, commit, then the next unit. Units B to E depend
 - Follows the existing rule: AiDevHelpers branch first (already on `wip`), then TokenSaver. Changelog entry in both repos.
 - Real-client check (Claude Code over HTTP): each moved tool called once, plus the intercept toggles from unit 4. Record results. This check cannot run in this session; ask the user to run it or to give a client.
 
+## Decisions (user, 2026-12-05)
+
+1. Savings store (step D): reuse an existing AiDevHelpers store. No new database file.
+2. Embeddings (step B): Ollama at `http://localhost:11435`, the TokenSaver default, through the existing Ollama path.
+3. Everything is ported and TokenSaver is archived. This replaces step F's reference question: TokenSaver does not keep a build against AiDevHelpers. Step F becomes "port complete, TokenSaver archived". Step G becomes the archive step plus the changelog and the real-client check.
+
 ## Open items
 
-1. Savings store: AiDevHelpers has no database for `token_savings`. Choose one: a new SQLite file under `%ProgramData%\AiDevHelpers`, or reuse an existing AiDevHelpers store. Decide before step D.
-2. Semantic index embeddings: confirm the embedding model and the Ollama endpoint AiDevHelpers should use (the TokenSaver default is `http://localhost:11435`).
-3. `SemanticQualitySelfTest`: port or drop (step B).
-4. Package source for AiDevHelpers libraries in the TokenSaver build (step F): project reference or published package.
-5. Dropped earlier and still dropped: `calibration`, `manage_plan status`, segment index tools (see the 2026-11-29 plan).
+1. `SemanticQualitySelfTest`: port or drop (step B). Not yet decided.
+2. Dropped earlier and still dropped: `calibration`, `manage_plan status`, segment index tools (see the 2026-11-29 plan).
 
 ## Verification
 
