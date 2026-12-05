@@ -262,3 +262,27 @@ Tokens from the plan tools are single use and expire after 15 minutes. Plan tool
 The full test procedure is available as `docs://ide-bridge/mcp-self-test`.
 
 The bridge's own diagnostics are written to the Visual Studio Output pane named `AiDevHelpers IDE Bridge`. The MCP log tools expose that pane as the `vsout:AiDevHelpers IDE Bridge` channel while the IDE instance is connected; use `LogChannels` to confirm availability before querying it.
+
+## Ported from TokenSaver (unit 2b)
+
+These tools moved from TokenSaver. Names and arguments follow the code; a `skills.*` toggle hides the group at startup where one exists.
+
+| Tool | Purpose |
+| --- | --- |
+| `process_list` | Processes this MCP server started that are still running, with label, age, and whether they respond. Gated by `skills.processTools`. |
+| `process_kill` | Kill a process this MCP server started, and its children. Refuses any pid the server did not start. Gated by `skills.processTools`. |
+| `build_watch` | Read lines appended to a build log since `sinceLine`; returns `new_lines` and `last_line`. Raw lines, no model summary. |
+| `run_tests` | Run `dotnet test` in a folder. Returns PASS, or on failure a model summary with the raw output (capped). `verbose` returns only the raw output. |
+| `lint_fix` | Run `dotnet format --verify-no-changes` in a folder and group the findings by rule. Returns the raw output, capped, when no model answers. |
+| `fix_code` | Automated fix: `enable-analysis` (writes the managed IDE0005 block into `.editorconfig`; plan unless `confirm`) or `format` (one file through the open Visual Studio instance; needs `path` and `confirm`). |
+| `diff_summarize` | Per-file added and deleted lines and totals for a git diff, with a model summary when `modelType` or `model` is given. Diffs over 15,000 characters are cut. `path` must stay inside the repo. |
+| `model_generate` | Generate text (non-streaming) from `modelType` or `model`, not both. A router type runs on the router; a chat type returns `handoff=true`. |
+| `model_chat` | Chat (non-streaming) with `role` and `content` messages, from `modelType` or `model`, not both. A chat type returns `handoff=true`. Reply capped at 20,000 characters. |
+| `clean_and_chat` | Clean a prompt (trim, strip control characters, 20,000 character limit) and send it with the 20 most recent history entries. A chat type returns `handoff=true`. |
+| `model_route` | Resolve a model type from the `ModelServer:ModelTypes` settings to its target (router or chat) and model. Does not call the router. |
+| `build_adaptive_context` | Plan which context segments to load for a prompt within a token budget. Returns the segments as path patterns. Gated by `skills.adaptiveContext`. No segment index. |
+| `code_work_start` | Save a plan (JSON array of `{id, project, file, template}`) under `.aidevhelpers/code-work`. With `confirm` true, create each file from its Visual Studio item template. Off unless `codeWork.enabled` is set. |
+| `code_work_continue` | Draft one plan step's file content on the local draft model (router type). Writes nothing. Returns the content and a token for `code_work_confirm`. |
+| `code_work_confirm` | Write a drafted step to its file through `file_edit`, backed up first. Needs the token from `code_work_continue`; an empty or missing file is refused. |
+| `code_work_execute` | Run the next action for one plan step: create from template, draft, or wait for confirm. One step per call. |
+| `self_test_run_all` | Start the full `dotnet test` self-test suite for the AiDevHelpers solution in the background. Returns a `run_id`; poll `self_test_status`. Does not run manual IDE or live checks. |
