@@ -1,6 +1,7 @@
 // The streamable-HTTP MCP server (unit 1a of docs/plans/2026-11-26-tray-service.md). Loopback only. Host and Origin are checked.
 // The tools are the same as the stdio server's. /mcp needs a bearer token (McpGate); the listener is bound to 127.0.0.1 only.
 using System.Reflection;
+using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.MCP.Http;
@@ -15,6 +16,8 @@ if (!ServeSwitch.IsRequested(args))
 }
 
 var builder = WebApplication.CreateBuilder(ServeSwitch.Without(args));
+// The MCP server's own log: %ProgramData%\AiDevHelpers\logs\mcp-*.log, bounded retention (unit 9).
+builder.Logging.AddLogFileSink(LogFolders.Default, "mcp");
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();

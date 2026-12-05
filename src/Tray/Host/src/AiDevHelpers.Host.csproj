@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Helpers\LogSink\src\AiDevHelpers.Helpers.LogSink.csproj" />
     <ProjectReference Include="..\..\..\Helpers\WindowsSession\src\AiDevHelpers.Helpers.WindowsSession.csproj" />
     <ProjectReference Include="..\..\..\Updates\src\AiDevHelpers.Updates.csproj" />
   </ItemGroup>

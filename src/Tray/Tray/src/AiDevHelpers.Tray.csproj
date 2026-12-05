@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\..\ScriptHelper\src\AiDevHelpers.ScriptHelper.Core.csproj" />
     <ProjectReference Include="..\..\Contracts\AiDevHelpers.Tray.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Helpers\ConfigHelper\src\AiDevHelpers.Helpers.ConfigHelper.csproj" />
+    <ProjectReference Include="..\..\..\Helpers\LogSink\src\AiDevHelpers.Helpers.LogSink.csproj" />
   </ItemGroup>
 
   <ItemGroup>
