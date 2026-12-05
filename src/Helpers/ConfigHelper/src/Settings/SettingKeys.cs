@@ -32,6 +32,9 @@ public static class SettingKeys
     /// <summary>Every key that is not a bool toggle.</summary>
     public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes };
 
+    /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
+    public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };
+
     public static IReadOnlyDictionary<string, bool> Defaults { get; } = new Dictionary<string, bool>(StringComparer.Ordinal)
     {
         [ContextClean] = true,
