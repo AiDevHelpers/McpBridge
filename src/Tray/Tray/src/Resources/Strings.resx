@@ -205,5 +205,15 @@
   <data name="IndexerFiles"><value>{0} of {1}</value></data>
   <data name="IndexerRestartNote"><value>Root, index folder and base ref changes apply when the MCP server starts.</value></data>
   <data name="IndexerCommandFailed"><value>No MCP server accepted the command.</value></data>
+  <data name="TabConfig"><value>Config</value></data>
+  <data name="ConfigColLabel"><value>File</value></data>
+  <data name="ConfigColPath"><value>Path</value></data>
+  <data name="ConfigColStatus"><value>Status</value></data>
+  <data name="ConfigStatusReadable"><value>Read</value></data>
+  <data name="ConfigStatusMissing"><value>Not found</value></data>
+  <data name="ConfigStatusRefused"><value>Not read</value></data>
+  <data name="ConfigEmpty"><value>No settings files to show. Open a solution to see its repo files.</value></data>
+  <data name="ConfigSecretsNote"><value>Secret values are masked. This page is read-only; change settings on the Settings tab.</value></data>
+  <data name="ConfigSelectHint"><value>Select a file to see its contents.</value></data>
 </root>
 
