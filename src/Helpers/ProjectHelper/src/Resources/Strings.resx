@@ -58,4 +58,9 @@ public sealed class SeedTest
   <data name="AuditTestSdkMissing" xml:space="preserve"><value>Test project does not reference Microsoft.NET.Test.Sdk.</value></data>
   <data name="AuditVersionsDiffer" xml:space="preserve"><value>{0} is pinned to different versions across projects; {1} is the chosen version ({2}).</value></data>
   <data name="TemplateOptionsHeaderMissing" xml:space="preserve"><value>dotnet new --help did not print a Template options section.</value></data>
+  <data name="TemplateOptionUnknown" xml:space="preserve"><value>Template option '{0}' is not one this template declares.</value></data>
+  <data name="TemplateOptionReserved" xml:space="preserve"><value>Template option '{0}' is reserved: the add tool sets it.</value></data>
+  <data name="TemplateOptionBadChoice" xml:space="preserve"><value>Template option '{0}' must be one of: {1}.</value></data>
+  <data name="TemplateOptionBadBool" xml:space="preserve"><value>Template option '{0}' must be true or false.</value></data>
+  <data name="TemplateOptionUnsafe" xml:space="preserve"><value>Template option '{0}' has an empty value or one that starts with '-'.</value></data>
 </root>
