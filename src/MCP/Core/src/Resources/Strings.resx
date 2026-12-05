@@ -98,6 +98,9 @@ Rules:
   <data name="WatchNotStarted" xml:space="preserve"><value>dotnet watch test did not start.</value></data>
   <data name="NoLiveTesting" xml:space="preserve"><value>No live testing is running for this solution.</value></data>
   <data name="IdeAlreadyRunning" xml:space="preserve"><value>{0} is already running</value></data>
+  <data name="CustomBackendReportedError" xml:space="preserve"><value>{0} reported an error.</value></data>
+  <data name="CustomBackendNoSolutionFile" xml:space="preserve"><value>{0} reported success, but no solution file was written.</value></data>
+  <data name="VsCodeSolutionNotOpened" xml:space="preserve"><value>VS Code did not open the solution folder.</value></data>
   <data name="ElevNotFound" xml:space="preserve"><value>elev.exe not found next to the MCP server ({0}).</value></data>
   <data name="ElevDidNotStart" xml:space="preserve"><value>elev.exe did not start.</value></data>
   <data name="ElevTimedOut" xml:space="preserve"><value>elev.exe did not finish within the time limit.</value></data>

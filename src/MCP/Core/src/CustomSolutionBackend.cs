@@ -50,14 +50,14 @@ internal sealed class CustomSolutionBackend(CustomBackendEntry entry) : ISolutio
 
             if (result.IsError == true)
             {
-                return new BackendResult(false, $"{entry.Name} reported an error.");
+                return new BackendResult(false, Strings.Format("CustomBackendReportedError", entry.Name));
             }
 
             var ext = string.Equals(create.Format, "sln", StringComparison.OrdinalIgnoreCase) ? "sln" : "slnx";
             var written = string.Equals(create.Template, "sln", StringComparison.OrdinalIgnoreCase)
                 ? File.Exists(Path.Combine(create.FolderFull, create.Name + "." + ext))
                 : Directory.Exists(create.FolderFull) && Directory.EnumerateFiles(create.FolderFull, "*.sln*", SearchOption.AllDirectories).Any();
-            return new BackendResult(written, written ? null : $"{entry.Name} reported success, but no solution file was written.");
+            return new BackendResult(written, written ? null : Strings.Format("CustomBackendNoSolutionFile", entry.Name));
         }
         finally
         {

@@ -29,7 +29,7 @@ internal sealed class VsCodeSolutionBackend(int pid, ISolutionBackend dotnet) : 
         var ok = root.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.True;
         if (!ok)
         {
-            var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : "VS Code did not open the solution folder.";
+            var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : Strings.Get("VsCodeSolutionNotOpened");
             return new BackendResult(false, error);
         }
 
