@@ -30,6 +30,14 @@
   <data name="AddTemplateUnknown" xml:space="preserve"><value>The template {0} is not in dotnet new list.</value></data>
   <data name="AddTestVersionAsk" xml:space="preserve"><value>No existing project pins {0}. Ask the user in chat which version to use, then add it to the test project by hand or rerun with it in the standards file.</value></data>
   <data name="AddLanguageUnsupported" xml:space="preserve"><value>The template {0} does not support {1}.</value></data>
+  <data name="AddWorkloadMissing" xml:space="preserve"><value>The workload {0} is not installed. Confirm its install first, then confirm the add.</value></data>
+  <data name="AddWorkloadFirst" xml:space="preserve"><value>The template {0} is listed only after its workload is installed. Install the workload, then plan the add again.</value></data>
+  <data name="AddWorkloadsUnreadable" xml:space="preserve"><value>Could not read the installed workloads (dotnet workload list), so the template's workload cannot be checked.</value></data>
+  <data name="TemplateSourceInvalid" xml:space="preserve"><value>Give a NuGet package id (optionally id::version), an absolute local folder or .nupkg path, or an https git URL.</value></data>
+  <data name="TemplateSourceMissing" xml:space="preserve"><value>The local template source does not exist.</value></data>
+  <data name="TemplateSourceUnknownToken" xml:space="preserve"><value>The token is unknown, expired or was already used. Plan the template install again.</value></data>
+  <data name="TemplateSourceChanged" xml:space="preserve"><value>The local template source changed after the plan. Plan the install again.</value></data>
+  <data name="TemplateSourceFailed" xml:space="preserve"><value>dotnet new install failed: {0}</value></data>
   <data name="SlnxAlreadyListed" xml:space="preserve"><value>The solution already lists {0}.</value></data>
   <data name="SeedTestSource" xml:space="preserve"><value>using Xunit;
 

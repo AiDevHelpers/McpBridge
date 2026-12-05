@@ -13,6 +13,12 @@ internal sealed class FakeDotnet
 
     public string? HelpText { get; set; }
 
+    /// <summary>Overrides the dotnet new list output; null uses the fixture.</summary>
+    public string? ListText { get; set; }
+
+    /// <summary>The dotnet workload list output. Default: the fixture, which has android and ios installed.</summary>
+    public string WorkloadListText { get; set; } = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "workload-list.txt"));
+
     public List<IReadOnlyList<string>> NewCalls { get; } = [];
 
     public RunCommand Run => (request, ct) => Task.FromResult(Handle(request));
@@ -27,7 +33,12 @@ internal sealed class FakeDotnet
 
         if (args[0] == "new" && args[1] == "list")
         {
-            return new CommandResult { StdOut = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "dotnet-new-list.txt")) };
+            return new CommandResult { StdOut = ListText ?? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "dotnet-new-list.txt")) };
+        }
+
+        if (args[0] == "workload")
+        {
+            return new CommandResult { StdOut = WorkloadListText };
         }
 
         if (args[0] == "new")
@@ -154,12 +165,15 @@ public sealed class ProjectAddTests : IDisposable
     }
 
     [Fact]
-    public async Task UnknownTemplateIsRefused()
+    public async Task UnknownTemplateAsksForAUserChoiceAndWritesNothing()
     {
         var plan = await PlanAsync(template: "no-such-template");
 
         Assert.Null(plan.Token);
-        Assert.NotEmpty(plan.Errors);
+        Assert.True(plan.NeedsUserChoice);
+        Assert.Equal("no-such-template", plan.TemplateName);
+        Assert.Empty(plan.Errors);
+        Assert.Empty(_dotnet.NewCalls);
     }
 
     [Fact]

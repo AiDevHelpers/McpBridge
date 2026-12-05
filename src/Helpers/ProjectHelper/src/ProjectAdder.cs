@@ -58,7 +58,7 @@ public static class ProjectAdder
     public static async Task<AddPlanResult> PlanAsync(AddRequest request, RunCommand run, CancellationToken ct)
     {
         var plan = (await BuildAsync(request, run, ct)) with { TemplateName = request.Template };
-        if (plan.Errors.Count > 0 || plan.ProjectPath is null)
+        if (plan.NeedsUserChoice || plan.Errors.Count > 0 || plan.ProjectPath is null)
         {
             return plan;
         }
@@ -91,6 +91,12 @@ public static class ProjectAdder
         if (again.Errors.Count > 0)
         {
             return Fail(string.Join(" ", again.Errors));
+        }
+
+        if (again.MissingWorkloads is { Count: > 0 } notInstalled)
+        {
+            Tokens[token] = pending;
+            return Fail(Strings.Format("AddWorkloadMissing", string.Join(", ", notInstalled)));
         }
 
         if (again.ProjectPath != pending.ProjectPath
@@ -222,8 +228,41 @@ public static class ProjectAdder
         var template = templates.Ok
             ? templates.Items.FirstOrDefault(t => string.Equals(t.ShortName, request.Template, StringComparison.OrdinalIgnoreCase))
             : null;
+        var source = templates.Ok ? TemplateSource.Resolve(request.Template, templates.Items) : null;
+        if (template is null && source?.Kind == TemplateSourceKind.Unknown)
+        {
+            return new AddPlanResult(null, null, null, [], TemplateStubs, errors, notes, NeedsUserChoice: true, TemplateName: request.Template);
+        }
+
+        var required = WorkloadCheck.ForProjectType(request.Template);
+        IReadOnlyList<string> missing = [];
+        if (required.Count > 0)
+        {
+            var workloadList = await run(new CommandRequest
+            {
+                FileName = "dotnet",
+                Arguments = ["workload", "list"],
+                Timeout = TimeSpan.FromMinutes(2),
+            }, ct);
+            var installedWorkloads = workloadList.Success ? DotnetWorkloadParser.ParseInstalled(workloadList.StdOut) : null;
+            if (installedWorkloads is { Ok: true })
+            {
+                missing = WorkloadCheck.Missing(required, installedWorkloads.Items.Select(w => w.Id));
+            }
+            else
+            {
+                errors.Add(Strings.Get("AddWorkloadsUnreadable"));
+            }
+        }
+
         if (template is null)
         {
+            if (missing.Count > 0 && errors.Count == 0)
+            {
+                return new AddPlanResult(null, null, null, [], TemplateStubs, errors, [Strings.Format("AddWorkloadFirst", request.Template)],
+                    MissingWorkloads: missing, TemplateName: request.Template);
+            }
+
             errors.Add(Strings.Format("AddTemplateUnknown", request.Template));
         }
         else if (!template.Languages.Contains(request.Language, StringComparer.OrdinalIgnoreCase))
@@ -291,7 +330,7 @@ public static class ProjectAdder
                 Strings.Format("FixDescAddPackage", package, choice.Version, projectPath)));
         }
 
-        return new AddPlanResult(null, projectPath, framework, edits, TemplateStubs, errors, notes, templateArguments);
+        return new AddPlanResult(null, projectPath, framework, edits, TemplateStubs, errors, notes, templateArguments, MissingWorkloads: missing);
     }
 
     private static AddPlanResult Failed(string message) => new(null, null, null, [], TemplateStubs, [message], []);

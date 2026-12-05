@@ -58,7 +58,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - Errors: `error_ingest`, `error_list`, `error_snapshot`, `error_changes` with suppression.
 - Diagnostics: `dotnet_diag` wraps dotnet-dump, stack, counters, gcdump, trace and symbol.
 - Build environment: `build_env` lists Visual Studio installs with MSBuild and VSSDK targets.
-- Projects: `project_types_list`, `project_audit`, `project_fix_plan`/`confirm`, `project_add_plan`/`confirm`, `project_add_test_plan`/`confirm`. Standards in `.aidevhelpers/project-standards.json`. With no pinned Test SDK or runner, the test-project plan asks the user in chat for the version.
+- Projects: `project_types_list`, `project_audit`, `project_fix_plan`/`confirm`, `project_add_plan`/`confirm`, `project_add_test_plan`/`confirm`. Standards in `.aidevhelpers/project-standards.json`. With no pinned Test SDK or runner, the test-project plan asks the user in chat for the version. Template options (`templateOptions`) are validated against `dotnet new <template> --help`. A template whose workload is missing gets the workload install in the same plan (its own yes); a template nobody provides asks the user for a source (`template_install_plan`/`template_install_confirm`).
 
 ## Configuration and extensions
 

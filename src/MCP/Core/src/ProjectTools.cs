@@ -146,9 +146,26 @@ internal sealed class ProjectTools
     {
         var request = new AiDevHelpers.Helpers.ProjectHelper.AddRequest(root, solution, template, name, folder, solutionFolder, language, framework, packages ?? []);
         var plan = await AiDevHelpers.Helpers.ProjectHelper.ProjectAdder.PlanAsync(request, CommandSeam.Default, ct);
+        string? workloadError = null;
+        string? workloadCommand = null;
+        if (plan.MissingWorkloads is { Count: > 0 } missing)
+        {
+            if (missing.Count > 1)
+            {
+                workloadError = Strings.Format("AddMultipleWorkloads", string.Join(", ", missing));
+            }
+            else
+            {
+                var install = Installs.Plan(missing[0], []);
+                workloadError = install.Ok ? null : install.Error;
+                workloadCommand = install.Plan?.Command;
+                plan = plan with { WorkloadToken = install.Plan?.Token };
+            }
+        }
+
         return Json(new
         {
-            ok = plan.Errors.Count == 0,
+            ok = plan.Errors.Count == 0 && !plan.NeedsUserChoice && workloadError is null,
             token = plan.Token,
             projectPath = plan.ProjectPath,
             framework = plan.Framework,
@@ -160,19 +177,38 @@ internal sealed class ProjectTools
             needsUserChoice = plan.NeedsUserChoice,
             missingWorkloads = plan.MissingWorkloads ?? [],
             workloadToken = plan.WorkloadToken,
+            workloadCommand,
+            workloadNote = workloadCommand is null ? null : Strings.Get("WorkloadNeedsAdmin"),
+            workloadError,
         });
     }
 
     [McpServerTool]
     [SafeTool]
-    [Description("Apply a plan from project_add_plan: creates the project with dotnet new, removes template stubs, applies the edits, lists the project in the solution, and builds it with -warnaserror. A failed build removes what was created and restores the solution. Tokens are single use and expire after 15 minutes.")]
+    [Description("Apply a plan from project_add_plan: creates the project with dotnet new, removes template stubs, applies the edits, lists the project in the solution, and builds it with -warnaserror. A failed build removes what was created and restores the solution. When project_add_plan returned a missing workload, pass its workloadToken from workload_install_plan: the workload install runs first (elevated) and nothing else runs if it fails. Tokens are single use and expire after 15 minutes.")]
     public static async Task<string> ProjectAddConfirm(
         [Description("Repo root that holds .aidevhelpers/project-standards.json")] string root,
         [Description("Token returned by project_add_plan")] string token,
+        [Description("Workload token from workload_install_plan; required when project_add_plan reported a missing workload")] string? workloadToken = null,
         CancellationToken ct = default)
     {
+        var workloadInstalled = false;
+        if (workloadToken is not null)
+        {
+            var install = await Installs.ConfirmAsync(workloadToken, ct);
+            if (!install.Ok)
+            {
+                return Json(new { ok = false, error = install.Error, changed = Array.Empty<string>(), buildOutput = (string?)null, workloadInstalled = false });
+            }
+
+            workloadInstalled = true;
+        }
+
         var result = await AiDevHelpers.Helpers.ProjectHelper.ProjectAdder.ConfirmAsync(root, token, CommandSeam.Default, ct);
-        return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed, buildOutput = result.BuildOutput });
+        var error = result.Ok || !workloadInstalled || result.Error is null
+            ? result.Error
+            : result.Error + " " + Strings.Get("AddWorkloadStays");
+        return Json(new { ok = result.Ok, error, changed = result.Changed, buildOutput = result.BuildOutput, workloadInstalled });
     }
 
     [McpServerTool]
@@ -432,6 +468,35 @@ internal sealed class ProjectTools
     {
         var outcome = await Installs.ConfirmAsync(token, ct);
         return Json(new { ok = outcome.Ok, message = outcome.Message, error = outcome.Error, exitCode = outcome.ExitCode, output = outcome.Output });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan installing a template source with dotnet new install: a NuGet package id (optionally id::version), an absolute local folder or .nupkg, or an https git URL. Writes nothing. Show the user the exact command and the trust note, and wait for a yes; returns a token for template_install_confirm.")]
+    public static Task<string> TemplateInstallPlan(
+        [Description("Package id, absolute local path, or https git URL")] string source)
+    {
+        var outcome = AiDevHelpers.Helpers.ProjectHelper.TemplateSourceInstall.Plan(source);
+        return Task.FromResult(Json(new
+        {
+            ok = outcome.Ok,
+            error = outcome.Error,
+            token = outcome.Plan?.Token,
+            command = outcome.Plan?.Command,
+            form = outcome.Plan?.Form.ToString(),
+            note = outcome.Ok ? Strings.Get("TemplateSourceTrust") : null,
+        }));
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Run a template install planned by template_install_plan. Runs dotnet new install for the planned source only. Single use; expires after 15 minutes.")]
+    public static async Task<string> TemplateInstallConfirm(
+        [Description("Token returned by template_install_plan")] string token,
+        CancellationToken ct = default)
+    {
+        var outcome = await AiDevHelpers.Helpers.ProjectHelper.TemplateSourceInstall.ConfirmAsync(token, CommandSeam.Default, ct);
+        return Json(new { ok = outcome.Ok, error = outcome.Error, output = outcome.Output });
     }
 
     /// <summary>Runs vswhere from the Visual Studio Installer folder and parses its JSON.</summary>

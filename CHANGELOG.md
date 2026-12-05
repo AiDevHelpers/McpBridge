@@ -1,5 +1,13 @@
 # Changelog
 
+## Template options and workload gating (unreleased)
+
+- `project_add_plan` takes `templateOptions` (name/value map), checked against `dotnet new <template> --help` for the language before `dotnet new` runs. Reserved names and dash-prefixed values are refused.
+- `project_types_list` reports `available` and `missingWorkloads` per project template, from `dotnet workload list`. Workload-provided templates that the SDK does not list (such as `ios`) appear with `source` `WorkloadProvided`.
+- A template whose workload is missing returns `missingWorkloads` and a `workloadToken` from the plan. `project_add_confirm` takes `workloadToken` and runs the elevated install first; a failed install writes nothing.
+- A template that is neither listed nor provided by a known workload returns `needsUserChoice` and writes nothing.
+- New `template_install_plan`/`template_install_confirm` for `dotnet new install` from a package id, local path or https git URL, with its own yes.
+
 ## IDE progress events (unreleased)
 
 - Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
