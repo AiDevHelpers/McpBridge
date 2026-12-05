@@ -97,13 +97,26 @@ public sealed class SecretPromptHostTests
 
             await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await client.ConnectAsync(5000);
-            using var writer = new StreamWriter(client, new System.Text.UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-            using var reader = new StreamReader(client, System.Text.Encoding.UTF8, false, 1024, leaveOpen: true);
-            await writer.WriteLineAsync("{\"kind\":\"something-else\"}");
-            var reply = await reader.ReadLineAsync();
+            var line = System.Text.Encoding.UTF8.GetBytes("{\"kind\":\"something-else\"}\n");
+            await client.WriteAsync(line);
+            await client.FlushAsync();
             await serving;
 
-            Assert.Null(reply);
+            // The tray disposes the pipe once it has served a request (RunAsync does this). With no reply written, the asker reads
+            // nothing. Disposing here stands in for that, so the read does not wait on a pipe nothing will write to.
+            server.Dispose();
+            var buffer = new byte[64];
+            int read;
+            try
+            {
+                read = await client.ReadAsync(buffer);
+            }
+            catch (IOException)
+            {
+                read = 0;
+            }
+
+            Assert.Equal(0, read);
         }
     }
 }
