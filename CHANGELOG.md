@@ -1,5 +1,11 @@
 # Changelog
 
+## Tray Logs page (unreleased)
+
+- The tray writes its own log to `%ProgramData%\AiDevHelpers\logs\tray-yyyyMMdd-NNNNNN.log`. Lines are one per message, CR and LF are escaped, long lines are cut, secret-looking JSON values are masked, and the oldest files are deleted beyond ten.
+- The Logs tab picks a channel (Host, MCP and Tray files found in that folder), shows its last 2000 lines, and filters them by text. It has Refresh and Open folder buttons.
+- Not yet: the Host and MCP file sinks, the Windows Event Log channel, IDE log roots, live tail, regex and time-range filters, and export.
+
 ## Tray Config page (unreleased)
 
 - The tray's Config tab lists the settings files: the global settings, the user settings (VS Code `settings.json` or Visual Studio `CurrentSettings.vssettings`), and for each open solution its repo `.aidevhelpers/config.json` and `.vsconfig` when present.
