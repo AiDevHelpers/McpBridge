@@ -60,6 +60,10 @@
               <Ellipse Width="12" Height="12" Margin="6,0,6,0" Fill="{Binding StateBrush}"/>
               <TextBlock Text="{Binding State}"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock x:Name="McpVersionLabel" FontWeight="Bold"/>
+              <TextBlock x:Name="McpVersionText"/>
+            </StackPanel>
           <WrapPanel>
             <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
@@ -94,14 +98,22 @@
         </Border>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
         <StackPanel>
-        <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>        <TextBlock x:Name="ExtensionsVersionsText" Margin="0,0,0,6" TextWrapping="Wrap"/>
+        <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock x:Name="ExtensionsVersionsText" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
         </StackPanel>
         </Border>
-        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+        <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="UpdatesTab">
+      <StackPanel Margin="8">
+        <TextBlock x:Name="UpdatesVersionsHeading" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,4"/>
+        <TextBlock x:Name="UpdatesVersionsText" TextWrapping="Wrap"/>
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,8,0,8">
         <local:ServicePage Title="{Binding InstallTitle}" HeadingLevel="1">
           <local:ServicePage.Details>
            <StackPanel>
@@ -127,13 +139,6 @@
           </local:ServicePage.Details>
         </local:ServicePage>
         </Border>
-        <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
-      </StackPanel>
-    </TabItem>
-    <TabItem x:Name="UpdatesTab">
-      <StackPanel Margin="8">
-        <TextBlock x:Name="UpdatesVersionsHeading" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,4"/>
-        <TextBlock x:Name="UpdatesVersionsText" TextWrapping="Wrap"/>
         <TextBlock x:Name="UpdatesTodoText" Margin="0,12,0,0" TextWrapping="Wrap" FontStyle="Italic"/>
       </StackPanel>
     </TabItem>

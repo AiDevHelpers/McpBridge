@@ -118,6 +118,7 @@ if (-not $sddl.Contains($grant)) {
 
 
 & sc.exe start $serviceName | Out-Null
-Write-ActionResult $true "installed $serviceName at $target"
-Write-Output "installed $serviceName at $target"
+$verb = if ($existing) { 'updated' } else { 'installed' }
+Write-ActionResult $true "$verb $serviceName at $target"
+Write-Output "$verb $serviceName at $target"
 exit 0

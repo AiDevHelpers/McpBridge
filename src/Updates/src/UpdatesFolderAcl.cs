@@ -20,6 +20,7 @@ public static class UpdatesFolderAcl
         security.AddAccessRule(Allow(WellKnownSidType.LocalSystemSid, FileSystemRights.FullControl));
         security.AddAccessRule(Allow(WellKnownSidType.BuiltinAdministratorsSid, FileSystemRights.FullControl));
         security.AddAccessRule(Allow(WellKnownSidType.BuiltinUsersSid, FileSystemRights.ReadAndExecute));
+
         new DirectoryInfo(folder).SetAccessControl(security);
     }
 

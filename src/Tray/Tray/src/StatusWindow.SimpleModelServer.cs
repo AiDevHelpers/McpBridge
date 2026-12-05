@@ -38,6 +38,7 @@ public partial class StatusWindow
         _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
         SmsVersionLabel.Text = Strings.Get("VersionLabel") + " ";
+        McpVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         UpdatesTab.Header = Strings.Get("TabUpdates");
         UpdatesVersionsHeading.Text = Strings.Get("VersionsSection");
         UpdatesTodoText.Text = Strings.Get("UpdatesTodo");
@@ -66,6 +67,7 @@ public partial class StatusWindow
             Strings.Format("VersionVsCodeInsiders", Record("VsCodeInsiders")));
         ExtensionsVersionsText.Text = extensions;
         var mcpVersion = await ReadMcpVersionAsync().ConfigureAwait(true);
+        McpVersionText.Text = mcpVersion ?? Strings.Get("VersionNotRunning");
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
             Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),
             Strings.Format("VersionMcpServer", mcpVersion ?? Strings.Get("VersionNotRunning")),

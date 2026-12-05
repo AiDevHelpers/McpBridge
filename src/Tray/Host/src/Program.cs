@@ -54,7 +54,8 @@ builder.Services.AddHostedService(sp => new StartupUpdateService(
     updatesRoot,
     UpdatesFolderAcl.Apply,
     sp.GetRequiredService<ILogger<StartupUpdateService>>(),
-    allowDev));
+    allowDev,
+    () => ServiceRecovery.EnsureFailureFlag("AiDevHelpers")));
 builder.Services.AddHostedService<McpSupervisor>();
 
 // The tray watchdog: keeps one tray running in each logged-on session. The tray exe sits beside the Host (Tray:Exe is unit 10).
