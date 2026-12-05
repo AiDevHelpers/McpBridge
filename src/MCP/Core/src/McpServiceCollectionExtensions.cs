@@ -94,6 +94,10 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.BridgeSettingsService>();
         services.AddSingleton(_ => new AiDevHelpers.Helpers.ModelServerHelper.OllamaHealthMonitor(new System.Net.Http.HttpClient()));
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.OllamaHealthService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>());
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerProblemCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>());
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -281,6 +285,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<IdeTools>()
             .WithTools<ConfigTools>()
             .WithTools<ErrorTools>()
+            .WithTools<AiDevHelpers.MCP.Core.Tools.DebuggerAnalysisTools>()
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()

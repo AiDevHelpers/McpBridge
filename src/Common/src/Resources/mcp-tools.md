@@ -286,3 +286,10 @@ These tools moved from TokenSaver. Names and arguments follow the code; a `skill
 | `code_work_confirm` | Write a drafted step to its file through `file_edit`, backed up first. Needs the token from `code_work_continue`; an empty or missing file is refused. |
 | `code_work_execute` | Run the next action for one plan step: create from template, draft, or wait for confirm. One step per call. |
 | `self_test_run_all` | Start the full `dotnet test` self-test suite for the AiDevHelpers solution in the background. Returns a `run_id`; poll `self_test_status`. Does not run manual IDE or live checks. |
+| `get_captured_problems` | Captured problems as JSON with file breakdown and statistics. Read-only. |
+| `get_problems_by_file` | Captured problems grouped by file. Read-only. |
+| `get_problems_by_severity` | Captured problems grouped by severity. Read-only. |
+| `get_problem_summary` | Totals and affected files for captured problems. Read-only. |
+| `get_debug_events` | Captured debug events with stats. Read-only. |
+| `get_high_priority_issues` | Up to 50 captured errors and fatals, newest first. Read-only. |
+| `clear_all_diagnostics` | Clears all captured problems and debug events. Dangerous: discards the captured data. |
