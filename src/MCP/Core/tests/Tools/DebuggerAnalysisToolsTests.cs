@@ -223,7 +223,8 @@ public sealed class DebuggerAnalysisToolsTests
         public IReadOnlyList<DebuggerEvent> GetAllEvents(int? limitCount = null) => [];
 
         public IReadOnlyList<DebuggerEvent> QueryEvents(DebuggerEventType? eventType = null, DebugSeverity? severity = null, string? clientName = null,
-            string? toolName = null, DateTime? startTime = null, DateTime? endTime = null, int? limitCount = null)
+            string? toolName = null, DateTime? startTime = null, DateTime? endTime = null, int? limitCount = null,
+            long? sinceSeq = null)
         {
             LastQueryEventType = eventType;
             LastQueryToolName = toolName;

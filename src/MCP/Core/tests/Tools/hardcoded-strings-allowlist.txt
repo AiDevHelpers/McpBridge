@@ -344,3 +344,19 @@ MCP.Core|I don'?t have feelings\b.*?[.!?]
 MCP.Core|Sorry for\b.*?[.!?]
 MCP.Core|Please note that\s+
 MCP.Core|Keep in mind that\s+
+
+# Draft-model intent keywords: matched against the user's prompt, not shown to users.
+MCP.Core|new class
+MCP.Core|new method
+MCP.Core|new file
+MCP.Core|new interface
+MCP.Core|new service
+MCP.Core|add feature
+MCP.Core|add support
+MCP.Core|add an
+MCP.Core|why does
+MCP.Core|show me
+MCP.Core|what are
+MCP.Core|tell me
+# Debug log line for a patch parse failure: developer-facing.
+MCP.Core|ParsePatchOperations failed: {ex.Message}

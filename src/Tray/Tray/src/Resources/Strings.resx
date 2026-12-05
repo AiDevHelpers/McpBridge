@@ -205,5 +205,36 @@
   <data name="IndexerFiles"><value>{0} of {1}</value></data>
   <data name="IndexerRestartNote"><value>Root, index folder and base ref changes apply when the MCP server starts.</value></data>
   <data name="IndexerCommandFailed"><value>No MCP server accepted the command.</value></data>
+  <data name="TabConfig"><value>Config</value></data>
+  <data name="ConfigColLabel"><value>File</value></data>
+  <data name="ConfigColPath"><value>Path</value></data>
+  <data name="ConfigColStatus"><value>Status</value></data>
+  <data name="ConfigStatusReadable"><value>Read</value></data>
+  <data name="ConfigStatusMissing"><value>Not found</value></data>
+  <data name="ConfigStatusRefused"><value>Not read</value></data>
+  <data name="ConfigEmpty"><value>No settings files to show. Open a solution to see its repo files.</value></data>
+  <data name="ConfigSecretsNote"><value>Secret values are masked. This page is read-only; change settings on the Settings tab.</value></data>
+  <data name="ConfigSelectHint"><value>Select a file to see its contents.</value></data>
+  <data name="TabLogs"><value>Logs</value></data>
+  <data name="LogsChannelLabel"><value>Log</value></data>
+  <data name="LogsSearchLabel"><value>Filter</value></data>
+  <data name="LogsRefresh"><value>Refresh</value></data>
+  <data name="LogsOpenFolder"><value>Open folder</value></data>
+  <data name="LogsNoFiles"><value>No log files yet. The tray writes its own log here; the service and MCP server add theirs when they are wired to this folder.</value></data>
+  <data name="LogChannelInvalid"><value>Log channel names are lowercase letters only.</value></data>
+  <data name="LogsNoChannel"><value>Choose a log to see its last lines.</value></data>
+  <data name="LogsPause"><value>Pause</value></data>
+  <data name="LogsResume"><value>Resume</value></data>
+  <data name="LogsClear"><value>Clear view</value></data>
+  <data name="LogsExport"><value>Export</value></data>
+  <data name="LogsRegex"><value>Regex</value></data>
+  <data name="LogsFrom"><value>From</value></data>
+  <data name="LogsTo"><value>To</value></data>
+  <data name="LogsAutoScroll"><value>Auto-scroll</value></data>
+  <data name="LogsTimeFormat"><value>yyyy-MM-dd HH:mm</value></data>
+  <data name="LogsFilterInvalid"><value>The filter is not a valid regular expression; no lines are shown.</value></data>
+  <data name="LogsFilterTimeout"><value>The regular expression took too long to match; no lines are shown. Use a simpler pattern.</value></data>
+  <data name="LogsTimeInvalid"><value>Enter the time as yyyy-MM-dd HH:mm, or leave it empty.</value></data>
+  <data name="LogsExported"><value>Exported to {0}</value></data>
 </root>
 

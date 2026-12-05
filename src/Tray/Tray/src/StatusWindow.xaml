@@ -258,6 +258,59 @@
         </GroupBox>
       </StackPanel>
     </TabItem>
+    <TabItem x:Name="ConfigTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="ConfigSecretsNote" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="ConfigGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" MinWidth="560" SelectionChanged="ConfigGrid_SelectionChanged">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="ConfigLabelColumn" Binding="{Binding Label}"/>
+            <DataGridTextColumn x:Name="ConfigPathColumn" Binding="{Binding Path}"/>
+            <DataGridTextColumn x:Name="ConfigStatusColumn" Binding="{Binding StatusText}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="2" x:Name="ConfigEmptyText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="3" x:Name="ConfigSelectHint" Margin="0,8,0,4"/>
+        <TextBox Grid.Row="4" x:Name="ConfigContentBox" IsReadOnly="True" FontFamily="Consolas" MinHeight="140" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="LogsTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock x:Name="LogsChannelLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <ComboBox x:Name="LogsChannelBox" Width="160" Margin="0,0,12,0" SelectionChanged="LogsChannel_SelectionChanged"/>
+          <TextBlock x:Name="LogsSearchLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsSearchBox" Width="260" Margin="0,0,12,0" TextChanged="LogsSearch_TextChanged"/>
+          <Button x:Name="LogsRefreshButton" Click="LogsRefresh_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsOpenFolderButton" Click="LogsOpenFolder_Click" Padding="10,3"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+          <CheckBox x:Name="LogsRegexBox" VerticalAlignment="Center" Margin="0,0,12,0" Click="LogsFilterOption_Click"/>
+          <TextBlock x:Name="LogsFromLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsFromBox" Width="130" Margin="0,0,12,0" LostFocus="LogsTime_LostFocus"/>
+          <TextBlock x:Name="LogsToLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsToBox" Width="130" Margin="0,0,12,0" LostFocus="LogsTime_LostFocus"/>
+          <Button x:Name="LogsPauseButton" Click="LogsPause_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsClearButton" Click="LogsClear_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsExportButton" Click="LogsExport_Click" Padding="10,3" Margin="0,0,12,0"/>
+          <CheckBox x:Name="LogsAutoScrollBox" VerticalAlignment="Center" IsChecked="True"/>
+        </StackPanel>
+        <ListBox Grid.Row="2" x:Name="LogsList" FontFamily="Consolas" MinHeight="240" MinWidth="560" SelectionMode="Extended"/>
+        <TextBlock Grid.Row="3" x:Name="LogsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
   </TabControl>
   </Grid>
 </Window>

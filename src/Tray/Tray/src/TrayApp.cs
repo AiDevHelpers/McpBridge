@@ -12,6 +12,8 @@ using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.ScriptHelper.Core;
 
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
+
 namespace AiDevHelpers.Tray;
 
 /// <summary>The tray icon, its menu, the Status window, toasts, and the approval pipe. Lives for the whole tray session.</summary>
@@ -121,7 +123,22 @@ public sealed class TrayApp : IDisposable
                 Directory.CreateDirectory(folder);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
             });
-        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage);
+        var configPage = new ConfigViewModel(
+            ConfigFeed.Watch(
+                () => ConfigTargets.Plan(
+                    ValidInstances().Select(instance => instance.SolutionPath).OfType<string>(),
+                    SettingsLocations.Global(),
+                    new AiDevHelpers.Helpers.ConfigHelper.ConfigPathOptions()),
+                TimeSpan.FromMilliseconds(500),
+                TimeSpan.FromSeconds(30),
+                TaskPoolScheduler.Default),
+            ui);
+        var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "logs");
+        var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
+        traySink.Write($"run started, pid {Environment.ProcessId}");
+        System.Diagnostics.Trace.Listeners.Add(new LogSinkTraceListener(traySink));
+        var logsPage = new LogsViewModel(logDirectory);
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage);
         StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);

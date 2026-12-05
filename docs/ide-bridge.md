@@ -115,7 +115,7 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
 | `get_problems_by_file` | DebuggerAnalysisTools | Captured problems grouped by file, with per-file error and warning counts. Read-only. |
 | `get_problems_by_severity` | DebuggerAnalysisTools | Captured problems grouped by severity. Read-only. |
 | `get_problem_summary` | DebuggerAnalysisTools | Totals, affected files and problem counts by type for the captured problems. Read-only. |
-| `get_debug_events` | DebuggerAnalysisTools | Captured debug events (tool executions, exceptions, state changes, metrics) with stats. Read-only. |
+| `get_debug_events` | DebuggerAnalysisTools | Captured debug events (one per MCP tool call, plus exceptions) with stats. Pass `sinceSeq` to page oldest-first from a cursor; each row carries `seq` and the reply carries `nextSeq`. Read-only. |
 | `get_high_priority_issues` | DebuggerAnalysisTools | Up to 50 captured errors and fatals, newest first. Read-only. |
 | `clear_all_diagnostics` | DebuggerAnalysisTools | Clears all captured problems and debug events. Dangerous: it discards the captured data. |
 | `diff_summarize` | SourceControlTools | Per-file added and deleted lines and totals for a git diff, from `git.exe` (`--numstat`). `path` must stay inside the repo. With `modelType` or `model`, also a summary from the router (or a handoff to chat for a chat type); diffs over 15,000 characters are cut and flagged. Ported from TokenSaver DevLoop. |

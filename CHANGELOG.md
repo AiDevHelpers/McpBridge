@@ -8,6 +8,18 @@
 - A template that is neither listed nor provided by a known workload returns `needsUserChoice` and writes nothing.
 - New `template_install_plan`/`template_install_confirm` for `dotnet new install` from a package id, local path or https git URL, with its own yes.
 
+## Tray Logs page (unreleased)
+
+- The tray writes its own log to `%ProgramData%\AiDevHelpers\logs\tray-yyyyMMdd-NNNNNN.log`. Lines are one per message, CR and LF are escaped, long lines are cut, secret-looking JSON values are masked, and the oldest files are deleted beyond ten.
+- The Logs tab picks a channel (Host, MCP and Tray files found in that folder), shows its last 2000 lines, and filters them by text. It has Refresh and Open folder buttons.
+- Not yet: the Host and MCP file sinks, the Windows Event Log channel, IDE log roots, live tail, regex and time-range filters, and export.
+
+## Tray Config page (unreleased)
+
+- The tray's Config tab lists the settings files: the global settings, the user settings (VS Code `settings.json` or Visual Studio `CurrentSettings.vssettings`), and for each open solution its repo `.aidevhelpers/config.json` and `.vsconfig` when present.
+- Each file's contents are shown read-only with secret values masked. A file outside the allowed folders is shown as not read. The page refreshes when a watched folder changes and on a 30-second timer, so a newly opened solution appears.
+- The tab does not write files; use the Settings tab to change toggles.
+>
 ## IDE progress events (unreleased)
 
 - Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
