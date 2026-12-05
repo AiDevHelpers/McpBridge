@@ -20,7 +20,8 @@ public sealed record AddRequest(
     string? Framework,
     IReadOnlyList<string> Packages,
     string? ProjectReference = null,
-    bool SeedTest = false);
+    bool SeedTest = false,
+    IReadOnlyDictionary<string, string>? TemplateOptions = null);
 
 /// <summary>The plan: what will be created, edited and removed. <see cref="Token"/> is null when there are errors.</summary>
 public sealed record AddPlanResult(
@@ -30,7 +31,8 @@ public sealed record AddPlanResult(
     IReadOnlyList<FixAction> Edits,
     IReadOnlyList<string> Stubs,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<string>? TemplateArguments = null);
 
 public sealed record AddConfirmResult(bool Ok, string? Error, IReadOnlyList<string> Changed, string? BuildOutput);
 
@@ -47,7 +49,7 @@ public static class ProjectAdder
     private static readonly Regex NamePattern = new(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$", RegexOptions.CultureInvariant);
     private static readonly ConcurrentDictionary<string, Pending> Tokens = new();
 
-    private sealed record Pending(AddRequest Request, string ProjectPath, IReadOnlyList<string> EditIds, string SolutionHash, DateTime Expires);
+    private sealed record Pending(AddRequest Request, string ProjectPath, IReadOnlyList<string> EditIds, string SolutionHash, DateTime Expires, IReadOnlyList<string> Arguments);
 
     public static async Task<AddPlanResult> PlanAsync(AddRequest request, RunCommand run, CancellationToken ct)
     {
@@ -63,7 +65,8 @@ public static class ProjectAdder
             plan.ProjectPath,
             plan.Edits.Select(a => a.Id).ToList(),
             Hash(File.ReadAllBytes(SolutionFull(request))),
-            DateTime.UtcNow + Lifetime);
+            DateTime.UtcNow + Lifetime,
+            plan.TemplateArguments ?? Array.Empty<string>());
         return plan with { Token = token };
     }
 
@@ -87,6 +90,7 @@ public static class ProjectAdder
         }
 
         if (again.ProjectPath != pending.ProjectPath
+            || !(again.TemplateArguments ?? Array.Empty<string>()).SequenceEqual(pending.Arguments)
             || !again.Edits.Select(a => a.Id).SequenceEqual(pending.EditIds)
             || Hash(File.ReadAllBytes(SolutionFull(request))) != pending.SolutionHash)
         {
@@ -105,7 +109,7 @@ public static class ProjectAdder
             var created = await run(new CommandRequest
             {
                 FileName = "dotnet",
-                Arguments = ["new", request.Template, "-n", request.Name, "-o", folder, "--language", request.Language, "-f", again.Framework!],
+                Arguments = CreateArguments(request, folder, again.Framework!, pending.Arguments),
                 WorkingDirectory = request.Root,
                 Timeout = TimeSpan.FromMinutes(5),
             }, ct);
@@ -223,6 +227,28 @@ public static class ProjectAdder
             errors.Add(Strings.Format("AddLanguageUnsupported", request.Template, request.Language));
         }
 
+        IReadOnlyList<string> templateArguments = Array.Empty<string>();
+        if (template is not null && request.TemplateOptions is { Count: > 0 })
+        {
+            var help = await run(new CommandRequest
+            {
+                FileName = "dotnet",
+                Arguments = ["new", request.Template, "--help", "--language", request.Language],
+                Timeout = TimeSpan.FromMinutes(2),
+            }, ct);
+            var declared = TemplateOptionParser.Parse(help.StdOut);
+            if (!declared.Ok)
+            {
+                errors.Add(declared.Error ?? string.Empty);
+            }
+            else
+            {
+                var validated = TemplateOptions.Validate(declared.Items, request.TemplateOptions);
+                errors.AddRange(validated.Errors);
+                templateArguments = validated.Arguments;
+            }
+        }
+
         var framework = request.Framework ?? standards.BaseFramework;
         foreach (var result in FrameworkGuard.Check(projectPath, [framework], standards, ProjectStandardsFile.FilePath(root)).Where(r => r.Status == GuardStatus.Refused))
         {
@@ -261,10 +287,18 @@ public static class ProjectAdder
                 Strings.Format("FixDescAddPackage", package, choice.Version, projectPath)));
         }
 
-        return new AddPlanResult(null, projectPath, framework, edits, TemplateStubs, errors, notes);
+        return new AddPlanResult(null, projectPath, framework, edits, TemplateStubs, errors, notes, templateArguments);
     }
 
     private static AddPlanResult Failed(string message) => new(null, null, null, [], TemplateStubs, [message], []);
+
+    /// <summary>The dotnet new arguments: the fixed set, then the validated template options. Nothing else from a caller reaches the command.</summary>
+    private static string[] CreateArguments(AddRequest request, string folder, string framework, IReadOnlyList<string> templateArguments)
+    {
+        var arguments = new List<string> { "new", request.Template, "-n", request.Name, "-o", folder, "--language", request.Language, "-f", framework };
+        arguments.AddRange(templateArguments);
+        return arguments.ToArray();
+    }
 
     /// <summary>Packages every existing test project references, minus the test SDK and the standard analyzers: the repo's test runner.</summary>
     private static IReadOnlyList<string> TestRunnerPackages(string root, ProjectStandards standards)

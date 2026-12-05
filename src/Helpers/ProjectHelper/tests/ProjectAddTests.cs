@@ -11,11 +11,20 @@ internal sealed class FakeDotnet
 {
     public int BuildExit { get; set; }
 
+    public string? HelpText { get; set; }
+
+    public List<IReadOnlyList<string>> NewCalls { get; } = [];
+
     public RunCommand Run => (request, ct) => Task.FromResult(Handle(request));
 
     private CommandResult Handle(CommandRequest request)
     {
         var args = request.Arguments;
+        if (args.Contains("--help"))
+        {
+            return new CommandResult { StdOut = HelpText ?? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "blazor-help.txt")) };
+        }
+
         if (args[0] == "new" && args[1] == "list")
         {
             return new CommandResult { StdOut = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "dotnet-new-list.txt")) };
@@ -23,6 +32,7 @@ internal sealed class FakeDotnet
 
         if (args[0] == "new")
         {
+            NewCalls.Add(args);
             var name = Value(args, "-n");
             var folder = Value(args, "-o");
             Directory.CreateDirectory(folder);
