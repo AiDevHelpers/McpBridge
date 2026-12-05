@@ -215,5 +215,13 @@
   <data name="ConfigEmpty"><value>No settings files to show. Open a solution to see its repo files.</value></data>
   <data name="ConfigSecretsNote"><value>Secret values are masked. This page is read-only; change settings on the Settings tab.</value></data>
   <data name="ConfigSelectHint"><value>Select a file to see its contents.</value></data>
+  <data name="TabLogs"><value>Logs</value></data>
+  <data name="LogsChannelLabel"><value>Log</value></data>
+  <data name="LogsSearchLabel"><value>Filter</value></data>
+  <data name="LogsRefresh"><value>Refresh</value></data>
+  <data name="LogsOpenFolder"><value>Open folder</value></data>
+  <data name="LogsNoFiles"><value>No log files yet. The tray writes its own log here; the service and MCP server add theirs when they are wired to this folder.</value></data>
+  <data name="LogChannelInvalid"><value>Log channel names are lowercase letters only.</value></data>
+  <data name="LogsNoChannel"><value>Choose a log to see its last lines.</value></data>
 </root>
 
