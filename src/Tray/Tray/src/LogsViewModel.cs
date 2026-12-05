@@ -40,15 +40,58 @@ public sealed class LogsViewModel : ObservableObject
 
     private readonly IEventLogSource? _eventLog;
 
-    public LogsViewModel(string directory, IEventLogSource? eventLog = null)
+    private readonly Func<IReadOnlyList<string>>? _ideLogRoots;
+
+    /// <param name="directory">The folder the sinks write to.</param>
+    /// <param name="eventLog">The Event Log reader; null hides that channel.</param>
+    /// <param name="ideLogRoots">The exthost folders the running IDE windows report; null hides the IDE channels.</param>
+    public LogsViewModel(string directory, IEventLogSource? eventLog = null, Func<IReadOnlyList<string>>? ideLogRoots = null)
     {
         _directory = directory;
         _eventLog = eventLog;
+        _ideLogRoots = ideLogRoots;
         Channels = new ObservableCollection<string>(LogFiles.Channels(directory));
         if (eventLog is not null)
         {
             Channels.Add(EventLogChannel);
         }
+
+        RefreshIdeChannels();
+    }
+
+    /// <summary>Adds the IDE channels that appeared and drops the ones that went, keeping the selected one.</summary>
+    private void RefreshIdeChannels()
+    {
+        if (_ideLogRoots is null)
+        {
+            return;
+        }
+
+        var wanted = IdeLogChannels.Files(_ideLogRoots()).Select(file => IdeLogChannels.Prefix + file).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var stale in Channels.Where(c => c.StartsWith(IdeLogChannels.Prefix, StringComparison.Ordinal) && !wanted.Contains(c) && c != SelectedChannel).ToList())
+        {
+            Channels.Remove(stale);
+        }
+
+        foreach (var channel in wanted.OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Channels.Contains(channel))
+            {
+                Channels.Add(channel);
+            }
+        }
+    }
+
+    /// <summary>The files a channel reads, oldest first. An IDE channel is one file, and only while the guard accepts it.</summary>
+    private IReadOnlyList<string> FilesOf(string channel)
+    {
+        if (!channel.StartsWith(IdeLogChannels.Prefix, StringComparison.Ordinal))
+        {
+            return LogFiles.Find(_directory, channel);
+        }
+
+        var file = _ideLogRoots is null ? null : IdeLogChannels.Resolve(channel, _ideLogRoots());
+        return file is null || !File.Exists(file) ? [] : [file];
     }
 
     /// <summary>The folder the channels were read from.</summary>
@@ -139,6 +182,7 @@ public sealed class LogsViewModel : ObservableObject
         _maxLines = maxLines;
         _tailFile = null;
         _tailOffset = 0;
+        RefreshIdeChannels();
         if (_eventLog is not null && SelectedChannel == EventLogChannel)
         {
             _all = _eventLog.ReadRecent(maxLines).ToList();
@@ -154,7 +198,7 @@ public sealed class LogsViewModel : ObservableObject
             return;
         }
 
-        var files = LogFiles.Find(_directory, SelectedChannel);
+        var files = FilesOf(SelectedChannel);
         for (var i = files.Count - 1; i >= 0 && lines.Count < maxLines; i--)
         {
             var newest = i == files.Count - 1;
@@ -188,7 +232,7 @@ public sealed class LogsViewModel : ObservableObject
             return;
         }
 
-        var files = LogFiles.Find(_directory, SelectedChannel).ToList();
+        var files = FilesOf(SelectedChannel).ToList();
         if (files.Count == 0)
         {
             return;

@@ -25,7 +25,7 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 6 | IDE Instances page | Code done on `wip`: 6.1 to 6.7, the 6.6 tab, the open-file column and the 6.9 close with confirm; not verified on screen; lite gate IDE steps and manual checklist open |
 | 7 | Config page | Done in code and tests on `feat/tray-unit7-config`: read-only files with masked content, watched; visual check not run |
 | 8 | Services page | Done in code, on `wip` (PR #148 and follow-ups); elevated install, uninstall and extension install not run |
-| 9 | Logs and log viewer | Partly done on `feat/tray-unit9-logs`: tray file sink with rolling and redaction, Logs tab (channels, last lines, text filter). Not done: Host and MCP file sinks, Event Log channel, IDE log roots, live tail, regex and time filters, export, and the 100k-line timing target |
+| 9 | Logs and log viewer | Done in code and tests on `feat/tray-unit9-logs`: tray, Host and MCP file sinks with rolling and redaction, Event Log channel, IDE `LogRoots` channels (guarded by `PathGuard`), live tail, regex and time filters, export, 100k-line load under 1 s. Visual check not run |
 | 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
 | 10b | Updater delivery | Code done on `wip` (units 1 to 7); signing key, a run of `release-package.yml` in the `release` environment, and a real update on the service not verified |
 | 11a | About page and per-client scoped tokens | Not started |
