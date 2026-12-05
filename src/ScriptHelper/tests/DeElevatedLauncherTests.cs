@@ -113,7 +113,7 @@ public sealed class DeElevatedLauncherTests
         Assert.Throws<ArgumentException>(() => _launcher.Run("findstr.exe", [], null, null, TimeSpan.FromSeconds(5)));
     }
 
-    [RequiresElevatedShellFact]
+    [RequiresElevatedShellFact, Trait("Category", "Admin")]
     public void AnElevatedParentLaunchesAChildThatIsNotElevated()
     {
         Assert.True(DeElevatedLauncher.IsElevated());
