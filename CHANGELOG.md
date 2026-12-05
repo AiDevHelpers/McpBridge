@@ -1,5 +1,11 @@
 # Changelog
 
+## Tray Config page (unreleased)
+
+- The tray's Config tab lists the settings files: the global settings, the user settings (VS Code `settings.json` or Visual Studio `CurrentSettings.vssettings`), and for each open solution its repo `.aidevhelpers/config.json` and `.vsconfig` when present.
+- Each file's contents are shown read-only with secret values masked. A file outside the allowed folders is shown as not read. The page refreshes when a watched folder changes and on a 30-second timer, so a newly opened solution appears.
+- The tab does not write files; use the Settings tab to change toggles.
+
 ## IDE progress events (unreleased)
 
 - Visual Studio sends `projectBuildBegin` and `projectBuildDone` for each project in a build (`ok` on done). They are in the default `ide_read_events` scope. VS Code does not send them yet.
