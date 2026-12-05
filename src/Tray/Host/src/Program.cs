@@ -13,6 +13,12 @@ using Microsoft.Extensions.Logging;
 var builder = Host.CreateApplicationBuilder(args);
 // The Host's own log: %ProgramData%\AiDevHelpers\logs\host-*.log, bounded retention (unit 9).
 builder.Logging.AddLogFileSink(LogFolders.Default, "host");
+// Warnings and errors also go to the Windows Application log under the AiDevHelpers source (the Host runs as SYSTEM, so it can create the source).
+builder.Logging.AddEventLog(settings =>
+{
+    settings.SourceName = "AiDevHelpers";
+    settings.Filter = (_, level) => level >= LogLevel.Warning;
+});
 builder.Services.AddWindowsService(options => options.ServiceName = "AiDevHelpers");
 builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
