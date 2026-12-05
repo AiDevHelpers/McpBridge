@@ -50,12 +50,35 @@ internal sealed class ProjectTools
             return Json(new { ok = false, error = parsed.Error });
         }
 
-        var items = TemplateList.Filter(parsed.Items, language, tag);
+        var filtered = TemplateList.Filter(parsed.Items, language, tag);
+        if (!string.Equals(type, "project", StringComparison.OrdinalIgnoreCase))
+        {
+            return Json(new { ok = true, count = filtered.Count, items = filtered.Select(t => new { t.Name, t.ShortName, t.Languages, t.Tags }) });
+        }
+
+        var workloads = await CommandSeam.Default(new CommandRequest { FileName = "dotnet", Arguments = ["workload", "list"], Timeout = TimeSpan.FromMinutes(2) }, ct);
+        var installedParsed = workloads.Success ? DotnetWorkloadParser.ParseInstalled(workloads.StdOut) : null;
+        var installed = installedParsed is { Ok: true } ? installedParsed.Items.Select(w => w.Id).ToList() : null;
+        var unlistedAllowed = language is null && tag is null;
+        var entries = TemplateAvailability.Evaluate(parsed.Items, installed)
+            .Where(e => e.Info is null ? unlistedAllowed : filtered.Any(f => f.ShortName == e.ShortName))
+            .ToList();
         return Json(new
         {
             ok = true,
-            count = items.Count,
-            items = items.Select(t => new { t.Name, t.ShortName, t.Languages, t.Tags }),
+            workloadsKnown = installed is not null,
+            count = entries.Count,
+            items = entries.Select(e => new
+            {
+                Name = e.Info?.Name ?? e.ShortName,
+                e.ShortName,
+                Languages = e.Info?.Languages ?? Array.Empty<string>(),
+                Tags = e.Info?.Tags ?? Array.Empty<string>(),
+                Source = e.Source.ToString(),
+                Available = e.Available,
+                e.RequiredWorkloads,
+                e.MissingWorkloads,
+            }),
         });
     }
 
