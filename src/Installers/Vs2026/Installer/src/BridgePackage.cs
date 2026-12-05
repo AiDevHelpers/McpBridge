@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio;

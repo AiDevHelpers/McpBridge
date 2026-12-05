@@ -6,7 +6,7 @@ using AiDevHelpers.Helpers.LogHelper.Models;
 using AiDevHelpers.Helpers.LogHelper.Services;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.MCP.Core.Services.LogSources;
-using VsInstance = AiDevHelpers.Bridge.VsInstance;
+using VsInstance = AiDevHelpers.IdeHelpers.Core.VsInstance;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services.LogSources;

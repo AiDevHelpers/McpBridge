@@ -206,7 +206,7 @@ public static class McpServiceCollectionExtensions
                         mapping.Args["root"] = toolsetLock.RepoRoot;
                     }
 
-                    var reply = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
+                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
                     return new ModelContextProtocol.Protocol.CallToolResult
                     {
                         Content =

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // here with the plan unit that will add it (or with "unsupported" and a reason). A unit removes its entries
 // from `planned` when it lands. The lists come from the source files, so a new VS action fails this test
 // until it is placed here.
-const vsSource = readFileSync(new URL("../../../../Vs2026/Core/src/IdeActions.cs", import.meta.url), "utf8");
+const vsSource = readFileSync(new URL("../../../../../../external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/IdeActions.cs", import.meta.url), "utf8");
 const vsCodeSource = readFileSync(new URL("./ideActions.ts", import.meta.url), "utf8");
 
 // Mode values inside the C# dispatch (not actions).

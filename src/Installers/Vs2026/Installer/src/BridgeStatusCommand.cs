@@ -1,4 +1,4 @@
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using AiDevHelpers.Bridge;
 using System;
 using System.ComponentModel.Design;

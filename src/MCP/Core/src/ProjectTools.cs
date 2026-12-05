@@ -15,7 +15,7 @@ internal sealed class ProjectTools
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Backend, int? Pid)> PendingBackends = new();
 
     // A verified custom backend chosen at plan time, used once at confirm.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AiDevHelpers.Bridge.CustomBackendEntry> PendingCustom = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AiDevHelpers.IdeHelpers.Core.CustomBackendEntry> PendingCustom = new();
 
     [McpServerTool]
     [SafeTool]
@@ -160,16 +160,16 @@ internal sealed class ProjectTools
         [Description("auto (default: the repo, then the global preferredIde, else dotnet) or dotnet. vs and vscode are not available yet.")] string backend = "auto",
         CancellationToken ct = default)
     {
-        var repoPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
-        var globalPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(
+        var repoPreferred = AiDevHelpers.IdeHelpers.Core.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
+        var globalPreferred = AiDevHelpers.IdeHelpers.Core.PreferredIdeFile.Read(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json"));
         var globalSettings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json");
-        var registry = AiDevHelpers.Bridge.CustomBackendRegistry.Parse(File.Exists(globalSettings) ? File.ReadAllText(globalSettings) : "{}");
+        var registry = AiDevHelpers.IdeHelpers.Core.CustomBackendRegistry.Parse(File.Exists(globalSettings) ? File.ReadAllText(globalSettings) : "{}");
         var customEntry = registry.Entries.FirstOrDefault(e => string.Equals(e.Name, backend.Trim(), StringComparison.OrdinalIgnoreCase));
-        var choice = AiDevHelpers.Bridge.BackendSelection.Choose(backend, repoPreferred, globalPreferred, registry.Entries.Select(e => e.Name).ToList());
+        var choice = AiDevHelpers.IdeHelpers.Core.BackendSelection.Choose(backend, repoPreferred, globalPreferred, registry.Entries.Select(e => e.Name).ToList());
         if (choice.Backend is not null && customEntry is not null && string.Equals(choice.Backend, customEntry.Name, StringComparison.OrdinalIgnoreCase))
         {
-            var pinned = AiDevHelpers.Bridge.CustomBackendVerifier.Verify(customEntry.Command, customEntry.Sha256);
+            var pinned = AiDevHelpers.IdeHelpers.Core.CustomBackendVerifier.Verify(customEntry.Command, customEntry.Sha256);
             if (!pinned.Ok)
             {
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pinned.Error }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -188,7 +188,7 @@ internal sealed class ProjectTools
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var empty = AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
+            var empty = AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
             if (empty.Count == 0)
             {
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("NoEmptyVsInstance") }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -204,7 +204,7 @@ internal sealed class ProjectTools
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsCodeBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var pick = AiDevHelpers.Bridge.VsCodeTarget.Pick(AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning());
+            var pick = AiDevHelpers.IdeHelpers.Core.VsCodeTarget.Pick(AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning());
             if (pick.Error is not null)
             {
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pick.Error }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -408,7 +408,7 @@ internal sealed class ProjectTools
     }
 
     /// <summary>Runs vswhere from the Visual Studio Installer folder and parses its JSON.</summary>
-    private static async Task<(bool ok, List<VsInstance>? items, string? error)> RunVswhere(string[] arguments, CancellationToken ct)
+    private static async Task<(bool ok, List<AiDevHelpers.Helpers.ProjectHelper.VsInstance>? items, string? error)> RunVswhere(string[] arguments, CancellationToken ct)
     {
         var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft Visual Studio", "Installer", "vswhere.exe");
         var args = arguments.Concat(["-format", "json"]).ToList();

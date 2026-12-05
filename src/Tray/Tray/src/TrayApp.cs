@@ -199,8 +199,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.Bridge.VsInstance> ValidInstances() =>
-        AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning()
+    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);

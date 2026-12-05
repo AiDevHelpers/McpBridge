@@ -185,7 +185,4 @@
   <Folder Name="/External/IdeHelpers.Engines/">
     <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
   </Folder>
-  <Folder Name="/External/IdeHelpers.Vs/">
-    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
-  </Folder>
 </Solution>
