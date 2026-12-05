@@ -133,6 +133,10 @@ internal sealed class ProjectTools
             notes = plan.Notes,
             edits = plan.Edits.Select(a => new { a.Id, a.Description }),
             stubs = plan.Stubs,
+            templateName = plan.TemplateName,
+            needsUserChoice = plan.NeedsUserChoice,
+            missingWorkloads = plan.MissingWorkloads ?? [],
+            workloadToken = plan.WorkloadToken,
         });
     }
 

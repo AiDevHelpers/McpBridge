@@ -32,7 +32,11 @@ public sealed record AddPlanResult(
     IReadOnlyList<string> Stubs,
     IReadOnlyList<string> Errors,
     IReadOnlyList<string> Notes,
-    IReadOnlyList<string>? TemplateArguments = null);
+    IReadOnlyList<string>? TemplateArguments = null,
+    bool NeedsUserChoice = false,
+    string? TemplateName = null,
+    IReadOnlyList<string>? MissingWorkloads = null,
+    string? WorkloadToken = null);
 
 public sealed record AddConfirmResult(bool Ok, string? Error, IReadOnlyList<string> Changed, string? BuildOutput);
 
@@ -53,7 +57,7 @@ public static class ProjectAdder
 
     public static async Task<AddPlanResult> PlanAsync(AddRequest request, RunCommand run, CancellationToken ct)
     {
-        var plan = await BuildAsync(request, run, ct);
+        var plan = (await BuildAsync(request, run, ct)) with { TemplateName = request.Template };
         if (plan.Errors.Count > 0 || plan.ProjectPath is null)
         {
             return plan;
