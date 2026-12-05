@@ -68,7 +68,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.Equal([_root], scanner.Roots);
         Assert.Contains("pendingProjects", text);
         Assert.Contains("\"live\"", text);
-        Assert.Contains("elev repo-setup " + _root, text);
+        Assert.Contains("scripthelper repo-setup " + _root, text);
         // The branches named by the repo's own files are the ones asked about, without duplicates.
         Assert.Contains(gh.Calls, c => c.Contains("branches/main/protection"));
         Assert.Contains(gh.Calls, c => c.Contains("branches/dev/protection"));

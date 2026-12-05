@@ -45,7 +45,7 @@ internal sealed class TerminalSessionTools
         "tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; " +
         "timeoutSeconds optional, default 60), list (open sessions), close (end sessionId), types (read only: the terminal types " +
         "installed on this machine, which the helper and Windows Terminal know, and install hints; a type with missing=true is installed but " +
-        "not registered, so ask the user to run 'elev terminals setup').")]
+        "not registered, so ask the user to run 'scripthelper terminals setup').")]
     public async Task<string> TerminalSession(
         string action = "list",
         string? launchMode = null,
