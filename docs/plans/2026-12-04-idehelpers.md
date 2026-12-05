@@ -72,6 +72,13 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 | 8 | Release: README, McpBridge docs, one NuGet package AiDevHelpers.IdeHelpers | not started; publish needs approval |
 | 9 | Namespace rename to AiDevHelpers.IdeHelpers.* (after 5b) | not started |
 
+## Final state (2026-12-05)
+
+- 5b: done. IdeHelpers.Vs holds the DTE actions; McpBridge's VS host keeps BridgeHost. VSIX rebuilt and installed; live newSolution passed.
+- 9: done. Namespaces follow the project names. Live newSolution passed after the rename.
+- 8: README done in IdeHelpers. Not published: the NuGet push, version tags and merge to main need your approval.
+- Not run: the Tray and MCP.Core test suites (they compile); the custom backend stdio call (no test server); the VS Code live newSolution after the rename.
+
 ## Risks
 
 - Moving `Vs2026/Core` and `Engines` touches the VSIX build (`BridgePackage`, `System.Text.Json` pin, `scripts/update-vs-extension.ps1`); both VS 18 instances must be reinstalled and checked.
