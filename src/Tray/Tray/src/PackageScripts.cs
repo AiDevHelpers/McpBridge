@@ -1,7 +1,7 @@
 namespace AiDevHelpers.Tray;
 
 /// <summary>
-/// Script names as the installed package holds them: at its root, next to the manifest (installer/package.elevated.json). elev runs only a
+/// Script names as the installed package holds them: at its root, next to the manifest (installer/package.elevated.json). scripthelper runs only a
 /// script whose path matches the manifest entry, so the names here and there must agree.
 /// </summary>
 public static class PackageScripts

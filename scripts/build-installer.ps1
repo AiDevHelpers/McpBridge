@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Path $extensions -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix') -Destination $extensions -Force
 Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\aidevhelpers-vscode.vsix') -Destination $extensions -Force
 
-# elev reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
+# scripthelper reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
 Copy-Item -LiteralPath (Join-Path $repo 'installer\package.elevated.json') -Destination (Join-Path $pkg '.elevated.json') -Force
 
 $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
