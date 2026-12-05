@@ -84,7 +84,7 @@ public sealed class SettingsTabModelTests : IDisposable
     [Fact]
     public void Every_key_has_a_label_resource()
     {
-        foreach (var key in SettingKeys.Defaults.Keys)
+        foreach (var key in SettingKeys.Defaults.Keys.Where(key => !SettingKeys.GlobalOnlyToggles.Contains(key)))
         {
             Assert.False(string.IsNullOrEmpty(SettingsTabModel.LabelResource(key)));
         }

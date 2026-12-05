@@ -42,7 +42,7 @@ public sealed class SettingsTabModel
 
         // Global-only keys (codeWork.*) are not per-repo toggles, so this tab does not list them.
         return SettingKeys.Defaults.Keys
-            .Where(key => key != SettingKeys.CodeWorkEnabled)
+            .Where(key => !SettingKeys.GlobalOnlyToggles.Contains(key))
             .OrderBy(key => key, StringComparer.Ordinal)
             .Select(key => new SettingRow(
                 key,
