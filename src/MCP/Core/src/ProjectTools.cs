@@ -235,6 +235,7 @@ internal sealed class ProjectTools
         [Description("Token returned by solution_new_plan")] string token,
         CancellationToken ct = default)
     {
+<<<<<<< Updated upstream
         var (backendName, vsPid) = PendingBackends.TryRemove(token, out var pending) ? pending : ("dotnet", (int?)null);
         var customForConfirm = PendingCustom.TryRemove(token, out var customEntry) ? customEntry : null;
         ISolutionBackend backend = customForConfirm is not null ? new CustomSolutionBackend(customForConfirm) : backendName switch
@@ -244,6 +245,9 @@ internal sealed class ProjectTools
             _ => new DotnetSolutionBackend(CommandSeam.Default),
         };
         var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);
+=======
+        var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, new DotnetSolutionBackend(CommandSeam.Default), ct);
+>>>>>>> Stashed changes
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
 
