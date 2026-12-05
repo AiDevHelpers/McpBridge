@@ -1,6 +1,15 @@
 # solution_new: dotnet, Visual Studio and VS Code backends
 
-Status: unit 1 done on `feat/solution-new`. Units 2 to 5 await approval.
+Status (checked against wip, 2026-12-05): units 1, 2, 4 and 6 are in code and have tests; unit 3 has the VS backend and bridge action but no live-VS spike is recorded; unit 5 has the `backend` argument and preference read but no IDE launch and no open-after-create. See Verification below.
+
+## Verification (2026-12-05)
+
+- Unit 1: `SolutionCreator` and `solution_new_plan` / `solution_new_confirm` on wip; `SolutionNewTests` in IdeHelpers.Dotnet.Tests.
+- Unit 2: `ISolutionBackend` lives in IdeHelpers.Dotnet (not ProjectHelper as planned); `SolutionNewTests` drives it with a `RecordingBackend` fake.
+- Unit 3: `VsSolutionBackend` calls `newSolution`; the bridge action is in IdeHelpers.Vs `IdeActions.cs`; registered in `conformance/protocol.md`, `conformance/fixtures.json`, `docs/ide-bridge.md`, `mcp-tools.md`. Not verified: the live VS 18 spike (Community and Insiders) that decides `.slnx` support.
+- Unit 4: `VsCodeSolutionBackend` plus the `newSolution` case in `ideActions.ts`.
+- Unit 5: `backend` argument and the repo, then global `preferredIde` read in `ProjectTools`. Not done: launching a non-running preferred IDE, and opening the solution in the IDE after create. The `backend` description still says "vs and vscode are not available yet", and `mcp-tools.md` lists only `dotnet` and `vs`.
+- Unit 6: `CustomSolutionBackend` and `CustomBackendRegistry` on wip; `ProjectTools` routes a named custom backend.
 
 ## Goal
 
