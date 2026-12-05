@@ -8,11 +8,18 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 |---|---|
 | 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
 | 1 AiDevHelpers settings store | Done. Store, resolver, writer and tray tab are in wip (`src/Helpers/ConfigHelper/src/Settings/`, `docs/Host-MCP/settings-store-contract.md`). Acceptance tests pass: ConfigHelper 31/31, tray settings 10/10. |
-| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (17 other tool classes) not started. Decided 2026-12-01: Ollama endpoints are ported (2b-1 next: list-valued settings key, then the registry port); ManageConfig is read-only over MCP; toggle changes apply on restart with a tray notice, so hot registration is not needed. |
+| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (other tool classes): mostly ported, see the 2b status below. Decided 2026-12-01: ManageConfig is read-only over MCP; toggle changes apply on restart with a tray notice, so hot registration is not needed. |
+
+2b status (checked against wip e8deaf3, 2026-12-05):
+- Done: `ollama.endpoints` setting (2b-1), Ollama registry, health monitor and `list_ollama_endpoints`; process list/kill; DevLoop tools (run_tests, lint_fix, container_*, diff_summarize, build_watch); WSL tools; `code_work_*`; `edit_file`; `check_code`/`fix_code`; `clean_and_chat`; `model_route`.
+- Not ported: the six `get_*` debugger-analysis tools and `clear_all_diagnostics` (into `ErrorTools`); `manage_config` and `calibration` reads (into `ConfigTools`); `manage_plan` (into `CodeWorkTools`); `analyze_context_segmentation` and `record_context_session`.
+- Toggles: only `skills.instructionStore` exists. The other moved groups have no `skills.*` key yet.
+- Docs: `src/Common/src/Resources/mcp-tools.md` lacks rows for most ported tools listed above; `DocsMatchCodeTests` checks `docs/ide-bridge.md` and `conformance/protocol.md`, not `mcp-tools.md`.
+- Remaining sub-units: 2b-B errors (may depend on unit 3 capture), 2b-C config, 2b-D manage_plan, 2b-E adaptive-context remainder (needs a decision on the segment index), 2b-F toggles.
 | 3 Intercepts in AiDevHelpers | Not started |
 | 4 Clean up TokenSaver | Not started |
 
-Implemented: unit 1 and the unit 2a instruction store. Units 2b onward, 3 and 4 are not started. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
+Implemented: unit 1, the unit 2a instruction store, and most of 2b (see 2b status above). Remaining 2b sub-units, 3 and 4 are not done. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
 
 ## Decisions (user, 2026-11-29)
 
