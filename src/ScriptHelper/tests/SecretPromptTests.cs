@@ -86,16 +86,24 @@ public sealed class SecretPromptTests
         var serving = Task.Run(async () =>
         {
             await server.WaitForConnectionAsync();
-            using (var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true))
-            using (var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true })
+            try
             {
+                using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
+                using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
                 var line = (await reader.ReadLineAsync())!;
                 var reply = answer(line, SecretPromptWire.DecodeRequest(line));
                 if (reply is not null)
                     await writer.WriteLineAsync(reply);
             }
-
-            server.Dispose();
+            catch (IOException)
+            {
+                // The asker closes its end as soon as it has its reply, so flushing or disposing here can hit a broken pipe.
+                // The tests assert on what the asker returned, not on this side of the pipe.
+            }
+            finally
+            {
+                server.Dispose();
+            }
         });
         await Task.Yield();
         return (name, serving);
