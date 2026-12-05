@@ -75,6 +75,9 @@ public sealed class SettingsTabModel
         SettingKeys.DraftGuidance => "SettingLabelDraftGuidance",
         SettingKeys.DebuggerTelemetry => "SettingLabelDebuggerTelemetry",
         SettingKeys.InstructionStore => "SettingLabelInstructionStore",
+        SettingKeys.SkillAdaptiveContext => "SettingLabelSkillAdaptiveContext",
+        SettingKeys.SkillProcessTools => "SettingLabelSkillProcessTools",
+        SettingKeys.SkillWslTools => "SettingLabelSkillWslTools",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "No label for this setting."),
     };
 }
