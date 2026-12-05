@@ -111,8 +111,12 @@ public sealed class DeElevatedLauncher : IChildLauncher
             CloseHandle(process.Thread);
             Close(handles, inRead, outWrite, errWrite);
 
+            // The readers own their pipe handles now and close them when they finish. Run must not close them: a reader that has
+            // not started yet would otherwise read a closed handle.
             var output = Task.Run(() => ReadCapped(outRead));
             var error = Task.Run(() => ReadCapped(errRead));
+            handles.Remove(outRead);
+            handles.Remove(errRead);
             Task.Run(() => WriteAndClose(inWrite, stdin));
 
             var finished = WaitForSingleObject(process.Process, (uint)Math.Min(int.MaxValue, (long)timeout.TotalMilliseconds)) == WaitObject0;
@@ -229,20 +233,32 @@ public sealed class DeElevatedLauncher : IChildLauncher
         }
     }
 
+    /// <summary>Reads a child's pipe to its end and closes the handle. A read that fails returns what was read, never an exception.</summary>
     private static string ReadCapped(IntPtr handle)
     {
-        using var stream = new FileStream(new SafeFileHandle(handle, ownsHandle: false), FileAccess.Read, 4096, isAsync: false);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var text = new StringBuilder();
-        var buffer = new char[4096];
-        int read;
-        while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+        try
         {
-            if (text.Length < HardReadLimit)
-                text.Append(buffer, 0, Math.Min(read, HardReadLimit - text.Length));
-        }
+            using var stream = new FileStream(new SafeFileHandle(handle, ownsHandle: false), FileAccess.Read, 4096, isAsync: false);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var text = new StringBuilder();
+            var buffer = new char[4096];
+            int read;
+            while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (text.Length < HardReadLimit)
+                    text.Append(buffer, 0, Math.Min(read, HardReadLimit - text.Length));
+            }
 
-        return text.ToString();
+            return text.ToString();
+        }
+        catch (IOException)
+        {
+            return string.Empty;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
     }
 
     private static void WriteAndClose(IntPtr handle, string? text)

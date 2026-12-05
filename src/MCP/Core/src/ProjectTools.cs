@@ -14,6 +14,9 @@ internal sealed class ProjectTools
     // Backend per solution_new token, set at plan time and used once at confirm: the backend name and, for vs, the instance pid.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Backend, int? Pid)> PendingBackends = new();
 
+    // A verified custom backend chosen at plan time, used once at confirm.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AiDevHelpers.Bridge.CustomBackendEntry> PendingCustom = new();
+
     [McpServerTool]
     [SafeTool]
     [Description("List the .NET templates the SDK offers (dotnet new list --type project, or solution for multi-project solution templates such as maui-multiproject). Optional language (C#, F#, VB) and tag filters.")]
@@ -160,7 +163,18 @@ internal sealed class ProjectTools
         var repoPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
         var globalPreferred = AiDevHelpers.Bridge.PreferredIdeFile.Read(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json"));
-        var choice = AiDevHelpers.Bridge.BackendSelection.Choose(backend, repoPreferred, globalPreferred);
+        var globalSettings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "aidevhelpers.json");
+        var registry = AiDevHelpers.Bridge.CustomBackendRegistry.Parse(File.Exists(globalSettings) ? File.ReadAllText(globalSettings) : "{}");
+        var customEntry = registry.Entries.FirstOrDefault(e => string.Equals(e.Name, backend.Trim(), StringComparison.OrdinalIgnoreCase));
+        var choice = AiDevHelpers.Bridge.BackendSelection.Choose(backend, repoPreferred, globalPreferred, registry.Entries.Select(e => e.Name).ToList());
+        if (choice.Backend is not null && customEntry is not null && string.Equals(choice.Backend, customEntry.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            var pinned = AiDevHelpers.Bridge.CustomBackendVerifier.Verify(customEntry.Command, customEntry.Sha256);
+            if (!pinned.Ok)
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pinned.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+        }
         if (choice.Error is not null)
         {
             return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { choice.Error }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -183,10 +197,30 @@ internal sealed class ProjectTools
             vsPid = empty[0].Pid;
         }
 
+        if (choice.Backend == "vscode")
+        {
+            if (!string.Equals(template, "sln", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsCodeBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            var pick = AiDevHelpers.Bridge.VsCodeTarget.Pick(AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning());
+            if (pick.Error is not null)
+            {
+                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pick.Error }, notes = Array.Empty<string>(), backend = (string?)null });
+            }
+
+            vsPid = pick.Pid;
+        }
+
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
         if (plan.Token is not null)
         {
             PendingBackends[plan.Token] = (choice.Backend ?? "dotnet", vsPid);
+            if (customEntry is not null && string.Equals(choice.Backend, customEntry.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                PendingCustom[plan.Token] = customEntry;
+            }
         }
 
         var notes = choice.Note is null ? plan.Notes : plan.Notes.Append(choice.Note).ToList();
@@ -202,9 +236,13 @@ internal sealed class ProjectTools
         CancellationToken ct = default)
     {
         var (backendName, vsPid) = PendingBackends.TryRemove(token, out var pending) ? pending : ("dotnet", (int?)null);
-        ISolutionBackend backend = backendName == "vs" && vsPid is int pid
-            ? new VsSolutionBackend(pid)
-            : new DotnetSolutionBackend(CommandSeam.Default);
+        var customForConfirm = PendingCustom.TryRemove(token, out var customEntry) ? customEntry : null;
+        ISolutionBackend backend = customForConfirm is not null ? new CustomSolutionBackend(customForConfirm) : backendName switch
+        {
+            "vs" when vsPid is int vsId => new VsSolutionBackend(vsId),
+            "vscode" when vsPid is int codeId => new VsCodeSolutionBackend(codeId, new DotnetSolutionBackend(CommandSeam.Default)),
+            _ => new DotnetSolutionBackend(CommandSeam.Default),
+        };
         var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }

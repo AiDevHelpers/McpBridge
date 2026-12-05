@@ -115,9 +115,6 @@
   </Folder>
   <Folder Name="/Installers/" />
   <Folder Name="/Installers/Vs2026/" />
-  <Folder Name="/Installers/Vs2026/Engines/">
-    <Project Path="src/Installers/Vs2026/Engines/src/AiDevHelpers.Installers.Vs2026.Engines.csproj" />
-  </Folder>
   <Folder Name="/Installers/Vs2026/Core/">
     <Project Path="src/Installers/Vs2026/Core/src/AiDevHelpers.Installers.Vs2026.Core.csproj" />
     <Project Path="src/Installers/Vs2026/Core/tests/AiDevHelpers.Installers.Vs2026.Core.Tests.csproj" />
@@ -184,5 +181,11 @@
   <Folder Name="/External/ProcessHelpers/">
     <Project Path="external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
     <Project Path="external/ProcessHelpers/tests/AiDevHelpers.ProcessHelpers.Tests/AiDevHelpers.ProcessHelpers.Tests.csproj" />
+  </Folder>
+  <Folder Name="/External/IdeHelpers.Engines/">
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
+  </Folder>
+  <Folder Name="/External/IdeHelpers.Vs/">
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
   </Folder>
 </Solution>
