@@ -1,0 +1,86 @@
+# Port TokenSaver "stay" tools to AiDevHelpers and drop the old packages
+
+Follow-up to `docs/plans/2026-11-29-tokensaver-migration-and-toggles.md` (unit 4). That plan marked a set of TokenSaver tools as **stay**. The user decided (2026-12-05) to port them to AiDevHelpers libraries instead of dropping them, and that no TokenSaver host code may depend on the old `AiDevTools.TokenSaver.*` or `AiDevHelpers.AgentHelpers` 1.0.4-alpha packages.
+
+## Goal
+
+`TokenSaver.Host` builds and runs with no `AiDevTools.TokenSaver.*` package references and no `AiDevHelpers.AgentHelpers` 1.0.4-alpha reference. Every tool it still serves is implemented by AiDevHelpers libraries. The stay tools keep their names and behaviour unless a step below says otherwise.
+
+## Current state (2026-12-05)
+
+- Host `TokenSaver.MCP.csproj` references 15 `AiDevTools.TokenSaver.*` packages (1.0.4-alpha and 1.0.6-alpha) and `AiDevHelpers.AgentHelpers` 1.0.4-alpha.
+- Unit 4 removed the intercept middleware, the debugger interceptor, `SimpleModelServerInterceptorService`, their tests and their wiring, in worktree `F:\aidevhelpers\TokenSaver-wt\unit4-cleanup` (branch `unit4-tokensaver-cleanup`). That work is uncommitted and does not build yet, because the packages above cannot be restored.
+- The local package feed `F:\aidevhelpers\nuget-packages` holds only Common 1.0.6-alpha packages. Nothing was packed into it.
+
+## Stay tools to port
+
+Sizes are line counts of the TokenSaver host tool file.
+
+| TokenSaver tool(s) | Host file (lines) | Core/Common services it uses | AiDevHelpers target |
+|---|---|---|---|
+| `agent_config` | `AccuracyTestTools.cs` (281) | per-agent prompt and temperature settings | new `AgentConfigTools` |
+| `context_diag` | `ContextDiagnosticsTools.cs` (494) | ContextHelper pipeline, Pipeline stages | new `ContextDiagTools` on the ported ContextHelper (unit 3b) |
+| `help` | `HelpTools.cs` (77) | TokenSaver tool registry | new `HelpTools` built from AiDevHelpers' own tool list |
+| `index_files_changed` | `IndexChangeTools.cs` (53) | `WorkspaceIndexService` | new `SemanticIndexTools` (step B) |
+| `index_repo`, `index_pause`, `index_status`, `semantic_grep` | `SemanticIndexTools.cs` (349) | `WorkspaceIndexService` (760 lines), `SemanticSearchService`, `SemanticIndexBackgroundTrigger`, `SemanticQualitySelfTest` | `SemanticIndexTools` (step B) |
+| `session_snapshot`, `session_restore` | `SessionTools.cs` (144) | context blobs under `.tokensaver\sessions` | `SessionTools` (step C) |
+| `token_budget`, `token_savings_report`, `worth_keeping` | `TokenEconomyTools.cs` (173) | `SavingsTracker` (138), `TokenSavingsEntity` | `TokenEconomyTools` (step D) |
+| `build_concise_context`, `context_hygiene`, `set_agent_preference`, `register_mcp_providers`, `clean_and_chat` (partial), `list_ollama_endpoints` (partial) | `LocalModelHelperTools.cs` (697) | `BuildConciseContextPrompt`, `ContextHygieneReport`, Ollama registry | split: context tools to `ContextDiagTools` (step C); Ollama tools to `ModelServerTools` (step E) |
+| `model_route` (partial) | `TokenEconomyTools.cs` | model routing | `ModelServerTools` (already has `model_route`; keep one) |
+| `adaptive` set (`build_adaptive_context`, `analyze_context_segmentation`, `record_context_session`) | `AdaptiveContextLoaderTools.cs` (296) | segment index | `build_adaptive_context` already runs in AiDevHelpers (unit 2). The two segment tools were dropped in 2b-E and stay dropped. |
+
+Record each tool's decision (port, merge or drop) in the table above before its step starts. Any change to the table is a plan change: stop and ask.
+
+## Units
+
+Each unit: finish, run its gate, commit, then the next unit. Units B to E depend on A. Unit F needs B to E. Do not reorder.
+
+### A. Inventory and mapping (read-only)
+- For each stay tool: list the Core and Common types it calls, the database tables it reads or writes, and any Ollama or file-system dependency.
+- Write the result into this file's table. Commit. No code changes.
+- Gate: the table names an AiDevHelpers target and a step for every row.
+
+### B. Semantic index
+- Port `WorkspaceIndexService`, `SemanticSearchService`, `SemanticIndexBackgroundTrigger` and the index data they use into AiDevHelpers. Embedding calls go through `ModelServerTools` / the existing Ollama path, not a new client.
+- Tools: `index_repo`, `index_pause`, `index_status`, `semantic_grep`, `index_files_changed`.
+- Drop `SemanticQualitySelfTest` only if it is not run at startup. Otherwise port it.
+- Gate: unit tests for index build, incremental change and search on a fixture repo; `semantic_grep` returns hits for a known symbol.
+
+### C. Sessions and context diagnostics
+- Port session snapshot and restore (`.tokensaver\sessions` becomes the AiDevHelpers session folder; keep the file format or document the change).
+- Port `context_diag`, `agent_config`, and the context tools from `LocalModelHelperTools` (`build_concise_context`, `context_hygiene`, `set_agent_preference`, `register_mcp_providers`).
+- Gate: tests for snapshot round-trip and restore; diagnostics output compared with the TokenSaver output on one fixture.
+
+### D. Token economy and help
+- Port `SavingsTracker` and the savings table. AiDevHelpers has no savings store today. Confirm the database approach with the user before writing the schema (open item 1).
+- Port `token_budget`, `token_savings_report`, `worth_keeping`.
+- Port `help` from AiDevHelpers' own tool registry (no TokenSaver list).
+- Gate: a savings write is read back by `token_savings_report`; `help` lists every tool registered by the host.
+
+### E. Ollama and model tools
+- Port `list_ollama_endpoints` and `clean_and_chat` into `ModelServerTools`. Keep one `model_route`.
+- Gate: existing `ModelServerTools` tests pass; the two tools answer on a live Ollama endpoint (check, do not assume).
+
+### F. Drop the old packages
+- In `TokenSaver.MCP.csproj` and the test project: remove every `AiDevTools.TokenSaver.*` and `AiDevHelpers.AgentHelpers` 1.0.4-alpha reference. Add AiDevHelpers project or package references in their place (`ProjectReference` to the AiDevHelpers source, or a published AiDevHelpers package with a current version: decide in step F, record the choice).
+- Remove TokenSaver's `Common` 1.0.6-alpha references too. Use the AiDevHelpers equivalents (`ContextCleanerService` is already ported in unit 3b).
+- Delete the TokenSaver copies of every tool and service moved in B to E.
+- Gate: `dotnet build` and `dotnet test` on `TokenSaver.slnx` with no NU1101 errors; `grep` finds no `AiDevTools.TokenSaver` in `*.csproj` files.
+
+### G. Cut-over
+- Follows the existing rule: AiDevHelpers branch first (already on `wip`), then TokenSaver. Changelog entry in both repos.
+- Real-client check (Claude Code over HTTP): each moved tool called once, plus the intercept toggles from unit 4. Record results. This check cannot run in this session; ask the user to run it or to give a client.
+
+## Open items
+
+1. Savings store: AiDevHelpers has no database for `token_savings`. Choose one: a new SQLite file under `%ProgramData%\AiDevHelpers`, or reuse an existing AiDevHelpers store. Decide before step D.
+2. Semantic index embeddings: confirm the embedding model and the Ollama endpoint AiDevHelpers should use (the TokenSaver default is `http://localhost:11435`).
+3. `SemanticQualitySelfTest`: port or drop (step B).
+4. Package source for AiDevHelpers libraries in the TokenSaver build (step F): project reference or published package.
+5. Dropped earlier and still dropped: `calibration`, `manage_plan status`, segment index tools (see the 2026-11-29 plan).
+
+## Verification
+
+- Each unit's gate above. Full gate in AiDevHelpers before its merge (`.claude/reference/full-gate.md`).
+- No `AiDevTools.TokenSaver` or `AiDevHelpers.AgentHelpers` 1.0.4-alpha references remain in the TokenSaver repo after step F.
+- Real-client check at G, recorded in this file.
