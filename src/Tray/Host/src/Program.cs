@@ -10,10 +10,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
-// Dev mode only: enable-dev-updates.ps1 writes this file (admin-owned, beside the Host). It is not part of the shipped installer.
-builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Updates.json"), optional: true, reloadOnChange: false);
-bool allowDevPackages = builder.Configuration.GetValue<bool>("Updates:AllowDevPackages");
-string[] devWriterSids = builder.Configuration["Updates:DevWriterSid"] is { Length: > 0 } devSid ? [devSid] : [];
 builder.Services.AddWindowsService(options => options.ServiceName = "AiDevHelpers");
 builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
@@ -27,7 +23,15 @@ builder.Services.AddSingleton<IMcpProcessControl>(sp => new UpdateHold(
 string updatesRoot = Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "updates");
 string installDir = AppContext.BaseDirectory;
 var http = new HttpClient();
-var verifier = new UpdatePackageVerifier(new Ed25519PackageSignatureVerifier([ReleaseSigningKeys.Current()]));
+// Debug builds only: a dev key from machine-only config (updates\keys\dev-public.key) admits dev packages. Release builds never do.
+#if DEBUG
+PackageSigningKey? devKey = DevSigningKey.Load(Path.Combine(updatesRoot, "keys", "dev-public.key"));
+#else
+PackageSigningKey? devKey = null;
+#endif
+bool allowDev = devKey is not null;
+var verifier = new UpdatePackageVerifier(new Ed25519PackageSignatureVerifier(
+    devKey is null ? [ReleaseSigningKeys.Current()] : [ReleaseSigningKeys.Current(), devKey]));
 builder.Services.AddSingleton<IStagedUpdateInstaller>(sp => new StagedUpdateInstaller(
     verifier,
     new UpdateApplier(sp.GetRequiredService<ILogger<UpdateApplier>>()),
@@ -40,7 +44,7 @@ builder.Services.AddSingleton<IStagedUpdateInstaller>(sp => new StagedUpdateInst
 builder.Services.AddSingleton<IGitHubReleaseSource>(new GitHubReleaseClient(http, "AiDevHelpers", "McpBridge"));
 builder.Services.AddSingleton<IUpdateDownloader>(sp => new UpdateDownloader(
     http,
-    new UpdateStager(updatesRoot, verifier, allowDevPackages: false, HostVersion.Current, sp.GetRequiredService<ILogger<UpdateStager>>()),
+    new UpdateStager(updatesRoot, verifier, allowDevPackages: allowDev, HostVersion.Current, sp.GetRequiredService<ILogger<UpdateStager>>()),
     updatesRoot));
 
 // Hosted services start in this order, each start awaited: the startup install runs before the supervisor starts MCP.Http.
@@ -48,9 +52,9 @@ builder.Services.AddHostedService(sp => new StartupUpdateService(
     sp.GetRequiredService<IStagedUpdateInstaller>(),
     HostVersion.Current,
     updatesRoot,
-    folder => UpdatesFolderAcl.Apply(folder, devWriterSids),
+    UpdatesFolderAcl.Apply,
     sp.GetRequiredService<ILogger<StartupUpdateService>>(),
-    allowDevPackages,
+    allowDev,
     () => ServiceRecovery.EnsureFailureFlag("AiDevHelpers")));
 builder.Services.AddHostedService<McpSupervisor>();
 
@@ -77,7 +81,7 @@ builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     HostVersion.Current,
     Environment.Exit,
     sp.GetRequiredService<ILogger<StagedUpdateWatcher>>(),
-    allowDevPackages: allowDevPackages));
+    allowDevPackages: allowDev));
 await builder.Build().RunAsync();
 
 /// <summary>Starts a process in a logged-on user's session. A test replaces it with a fake.</summary>

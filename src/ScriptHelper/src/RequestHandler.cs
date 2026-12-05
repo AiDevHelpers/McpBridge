@@ -26,7 +26,7 @@ public sealed class RequestHandler
 {
     private static readonly TimeSpan RunTimeout = TimeSpan.FromMinutes(5);
 
-    // Shorter than the 10 minutes elev waits for an answer, so the broker always answers first.
+    // Shorter than the 10 minutes scripthelper waits for an answer, so the broker always answers first.
     private static readonly TimeSpan VisibleTimeout = TimeSpan.FromMinutes(9);
 
     private readonly ProjectRegistry _registry;

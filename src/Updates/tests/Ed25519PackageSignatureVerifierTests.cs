@@ -130,6 +130,41 @@ public sealed class Ed25519PackageSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public async Task DevSignedPackageAcceptedWhenDevKeyIsListedWithReleaseKey()
+    {
+        var (_, releasePub) = NewKey();
+        var (dev, devPub) = NewKey();
+        string dir = WriteManifest(ManifestJson);
+        File.WriteAllBytes(Path.Combine(dir, UpdateManifest.FileName + ".sig"), Sign(dev, ManifestJson));
+        var verifier = new Ed25519PackageSignatureVerifier(
+        [
+            new PackageSigningKey("release", releasePub, Active: true),
+            new PackageSigningKey("dev", devPub, Active: true),
+        ]);
+
+        bool ok = await verifier.VerifyAsync(dir, Manifest(), CancellationToken.None);
+
+        Assert.True(ok);
+    }
+
+    [Fact]
+    public async Task DevSignedPackageRejectedWithoutDevKey()
+    {
+        var (_, releasePub) = NewKey();
+        var (dev, _) = NewKey();
+        string dir = WriteManifest(ManifestJson);
+        File.WriteAllBytes(Path.Combine(dir, UpdateManifest.FileName + ".sig"), Sign(dev, ManifestJson));
+        var verifier = new Ed25519PackageSignatureVerifier(
+        [
+            new PackageSigningKey("release", releasePub, Active: true),
+        ]);
+
+        bool ok = await verifier.VerifyAsync(dir, Manifest(), CancellationToken.None);
+
+        Assert.False(ok);
+    }
+
+    [Fact]
     public void KeyListNeedsAnActiveKey()
     {
         var (_, pub) = NewKey();

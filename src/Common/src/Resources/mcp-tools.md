@@ -151,6 +151,15 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `bookmark_remove` | Remove a Visual Studio bookmark by id. |
 | `bookmark_set` | Set a Visual Studio bookmark at a line. file must be a full path; line is 1-based; name is optional. |
 
+## Code context
+
+| Tool | Purpose |
+| --- | --- |
+| `code_context` | Find the code relevant to a task in one solution: ranked matches, then linked code (members, declaring type, the declaration holding a matched string), packed to a token budget. Every entry says why it is included, and the reply says how complete the index was. |
+| `code_changes` | List what this worktree has changed against its base ref (committed since the merge base, uncommitted and untracked files) and the C# symbols added, removed or modified. Use it to see work in progress; code_context already ranks changed code higher. |
+| `code_refresh` | Bring the index up to date with this worktree's changes against its base ref: re-reads every changed, added and untracked file, and the unsaved text of files open in an IDE. Use it after a branch switch, a rebase or a large edit outside the IDE. |
+| `get_symbol` | Get one symbol from the index by its id (the key in a code_context entry), with its members when it is a type. |
+
 ## File edit
 
 | Tool | Purpose |
@@ -202,7 +211,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `config_read` | Read a config file with secret values redacted. The file must lie under the solution folder, the project folder, the user profile, AppData, or a Remote Debugger search root. |
 | `config_resolve` | Resolve the real path of a config file. Kinds: RemoteDebugger, LaunchSettings, AppSettings, UserSettings, SolutionSettings. LaunchSettings and AppSettings need projectPath. SolutionSettings needs solutionPath. |
 | `pr_checks` | Status of each CI check of a pull request, read through the GitHub CLI (gh). Read only. bucket is pass, fail, pending, skipping or cancel. Use it instead of waiting in a loop. |
-| `repo_setup` | Repo setup, read only. action 'scan': find projects and launch scripts in the repo that need administrator rights (app.manifest requireAdministrator, elevation markers in the scripts a launch or debug configuration runs), the repo's CI branches and checks, instruction files, hooks and CODEOWNERS, and what GitHub says protects the branches (live, through gh; 'checked: false' means gh could not answer, not that nothing is protected). action 'status': the elevated list, this user's mode (listed, always, never), the recorded rules and what is still pending. repoPath is any folder inside the repo. Nothing is changed: ask the user, then have them run 'elev repo-setup <repo>'. |
+| `repo_setup` | Repo setup, read only. action 'scan': find projects and launch scripts in the repo that need administrator rights (app.manifest requireAdministrator, elevation markers in the scripts a launch or debug configuration runs), the repo's CI branches and checks, instruction files, hooks and CODEOWNERS, and what GitHub says protects the branches (live, through gh; 'checked: false' means gh could not answer, not that nothing is protected). action 'status': the elevated list, this user's mode (listed, always, never), the recorded rules and what is still pending. repoPath is any folder inside the repo. Nothing is changed: ask the user, then have them run 'scripthelper repo-setup <repo>'. |
 
 ## Server, live tests and self-test
 
@@ -224,7 +233,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `output_write` | Write text to a named output channel. The IDE is the ide argument, or the one stored for the channel. Visual Studio and VS Code channels can be written; they cannot be read back through this tool. |
 | `run_elevated_script` | Run an approved debug script elevated through the Script Helper broker. projectRoot is the folder with the .elevated.json manifest; script is the path relative to it; args are passed to the script in order. Returns the exit code and output, or a refusal reason. |
 | `script_run` | Run a script from a repo (.ps1, .cmd, .bat, .sh, .py, .js) with the interpreter that fits it: PowerShell 7 or 5.1 from #Requires, cmd, Git Bash, Python or Node. Output is captured, the run is stopped after the timeout or after a stretch with no output, and arguments are passed as data with no shell in between. repoPath is a folder inside the repo; script is a path inside it. The result says which interpreter ran and why. When 'advice' is present the script looks stuck (it keeps failing or hangs): ask the user, and only if they agree call again with interactive true, which runs it in a visible terminal tab on their desktop so they see prompts and errors the script does not report (not elevated). With elevated true as well, an approved PowerShell script from the repo's .elevated.json runs elevated in a visible window through the Script Helper broker, and the transcript comes back; an unapproved script is refused. If the interpreter is missing, the result says how to get it; nothing is installed. |
-| `terminal_session` | Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser (visible on the user's desktop, default) or ServiceAccount (headless, under the service account) and a first tab; elevated=true opens the session with UAC so its tabs run as administrator; tabName optional), tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; timeoutSeconds optional, default 60), list (open sessions), close (end sessionId), types (read only: the terminal types installed on this machine, which the helper and Windows Terminal know, and install hints; a type with missing=true is installed but not registered, so ask the user to run 'elev terminals setup'). |
+| `terminal_session` | Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser (visible on the user's desktop, default) or ServiceAccount (headless, under the service account) and a first tab; elevated=true opens the session with UAC so its tabs run as administrator; tabName optional), tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; timeoutSeconds optional, default 60), list (open sessions), close (end sessionId), types (read only: the terminal types installed on this machine, which the helper and Windows Terminal know, and install hints; a type with missing=true is installed but not registered, so ask the user to run 'scripthelper terminals setup'). |
 
 ## Projects
 
@@ -232,7 +241,8 @@ Standards come from `.aidevhelpers/project-standards.json` (base framework, allo
 
 | Tool | Purpose |
 | --- | --- |
-| `project_types_list` | List `dotnet new` project templates, with optional language and tag filters. Read only. |
+| `project_types_list` | List `dotnet new` templates (`type` project, the default, or solution), with optional language and tag filters. Read only. |
+| `solution_new_plan` / `solution_new_confirm` | Plan, then create a solution: the bare `sln` template (`format` slnx or sln) or a short name from `project_types_list` with `type` solution. A failure removes what was created. `backend` is `auto` (default: the repo's, then the global `preferredIde`, else dotnet), `dotnet`, or `vs`. `vs` creates the bare `sln` template in a running Visual Studio instance with no solution open (through the `newSolution` bridge action); it refuses when none is open or the template is not `sln`. `vscode` is not available yet. |
 | `project_audit` | Check projects against the standards: framework (exceptions are info), properties, analyzers, test SDK, differing package versions. Read only; `ok` is false on any error. |
 | `project_fix_plan` / `project_fix_confirm` | Plan, then apply, the edits that bring projects to the standards. Confirm re-audits and builds; any failure restores every file. |
 | `project_add_plan` / `project_add_confirm` | Plan, then add a project from a template to a `.slnx`, set up to the standards. A failed build removes it and restores the solution. |
@@ -252,3 +262,27 @@ Tokens from the plan tools are single use and expire after 15 minutes. Plan tool
 The full test procedure is available as `docs://ide-bridge/mcp-self-test`.
 
 The bridge's own diagnostics are written to the Visual Studio Output pane named `AiDevHelpers IDE Bridge`. The MCP log tools expose that pane as the `vsout:AiDevHelpers IDE Bridge` channel while the IDE instance is connected; use `LogChannels` to confirm availability before querying it.
+
+## Ported from TokenSaver (unit 2b)
+
+These tools moved from TokenSaver. Names and arguments follow the code; a `skills.*` toggle hides the group at startup where one exists.
+
+| Tool | Purpose |
+| --- | --- |
+| `process_list` | Processes this MCP server started that are still running, with label, age, and whether they respond. Gated by `skills.processTools`. |
+| `process_kill` | Kill a process this MCP server started, and its children. Refuses any pid the server did not start. Gated by `skills.processTools`. |
+| `build_watch` | Read lines appended to a build log since `sinceLine`; returns `new_lines` and `last_line`. Raw lines, no model summary. |
+| `run_tests` | Run `dotnet test` in a folder. Returns PASS, or on failure a model summary with the raw output (capped). `verbose` returns only the raw output. |
+| `lint_fix` | Run `dotnet format --verify-no-changes` in a folder and group the findings by rule. Returns the raw output, capped, when no model answers. |
+| `fix_code` | Automated fix: `enable-analysis` (writes the managed IDE0005 block into `.editorconfig`; plan unless `confirm`) or `format` (one file through the open Visual Studio instance; needs `path` and `confirm`). |
+| `diff_summarize` | Per-file added and deleted lines and totals for a git diff, with a model summary when `modelType` or `model` is given. Diffs over 15,000 characters are cut. `path` must stay inside the repo. |
+| `model_generate` | Generate text (non-streaming) from `modelType` or `model`, not both. A router type runs on the router; a chat type returns `handoff=true`. |
+| `model_chat` | Chat (non-streaming) with `role` and `content` messages, from `modelType` or `model`, not both. A chat type returns `handoff=true`. Reply capped at 20,000 characters. |
+| `clean_and_chat` | Clean a prompt (trim, strip control characters, 20,000 character limit) and send it with the 20 most recent history entries. A chat type returns `handoff=true`. |
+| `model_route` | Resolve a model type from the `ModelServer:ModelTypes` settings to its target (router or chat) and model. Does not call the router. |
+| `build_adaptive_context` | Plan which context segments to load for a prompt within a token budget. Returns the segments as path patterns. Gated by `skills.adaptiveContext`. No segment index. |
+| `code_work_start` | Save a plan (JSON array of `{id, project, file, template}`) under `.aidevhelpers/code-work`. With `confirm` true, create each file from its Visual Studio item template. Off unless `codeWork.enabled` is set. |
+| `code_work_continue` | Draft one plan step's file content on the local draft model (router type). Writes nothing. Returns the content and a token for `code_work_confirm`. |
+| `code_work_confirm` | Write a drafted step to its file through `file_edit`, backed up first. Needs the token from `code_work_continue`; an empty or missing file is refused. |
+| `code_work_execute` | Run the next action for one plan step: create from template, draft, or wait for confirm. One step per call. |
+| `self_test_run_all` | Start the full `dotnet test` self-test suite for the AiDevHelpers solution in the background. Returns a `run_id`; poll `self_test_status`. Does not run manual IDE or live checks. |

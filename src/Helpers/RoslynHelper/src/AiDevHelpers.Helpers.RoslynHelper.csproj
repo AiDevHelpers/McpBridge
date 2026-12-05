@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" />
-    <ProjectReference Include="..\..\..\Installers\Vs2026\Engines\src\AiDevHelpers.Installers.Vs2026.Engines.csproj" />
+    <ProjectReference Include="..\..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" />
     <ProjectReference Include="..\..\RoslynHelper.Shared\src\AiDevHelpers.Helpers.RoslynHelper.Shared.csproj" />
   </ItemGroup>
 </Project>

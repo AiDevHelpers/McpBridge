@@ -8,7 +8,7 @@ the broker runs only scripts that were approved for exactly the bytes it runs.
 
 | Executable | Runs as | Purpose |
 |---|---|---|
-| `elev.exe` | unelevated | The one helper exe. Runs approved scripts (`run`) and reads status (`verify`, `repo-scan`). Setup verbs that need administrator rights relaunch it elevated once, with one UAC prompt. |
+| `scripthelper.exe` | unelevated | The one helper exe. Runs approved scripts (`run`) and reads status (`verify`, `repo-scan`). Setup verbs that need administrator rights relaunch it elevated once, with one UAC prompt. |
 | `scripthelper-broker.exe` | elevated, started hidden | Answers requests from the queue, heartbeat, stop, audit. |
 
 All shared data lives under `%ProgramData%\AiDevHelpers\script-helper`, which Administrators
@@ -35,12 +35,12 @@ Put this in the project root. Only listed scripts can run, and only with listed 
 
 ## Setup (once per project)
 
-Run from any shell. The setup commands that need administrator rights relaunch `elev` elevated
+Run from any shell. The setup commands that need administrator rights relaunch `scripthelper` elevated
 once, with one UAC prompt, and the confirmations are answered in that elevated window:
 
 ```
-elev register C:\path\to\repo
-elev approve C:\path\to\repo scripts/debug/attach.ps1
+scripthelper register C:\path\to\repo
+scripthelper approve C:\path\to\repo scripts/debug/attach.ps1
 ```
 
 `approve` shows the script path, every file it pulls in, the fingerprint and the allowlist hash,
@@ -49,8 +49,8 @@ then waits for `y`. The approval is refused if the script or manifest changes la
 For a caller that asks the person itself (for example an AI that shows the prompt in chat):
 
 ```
-elev approve C:\path\to\repo scripts/debug/attach.ps1 --prepare
-elev approve C:\path\to\repo scripts/debug/attach.ps1 --confirm <fingerprint> <allowlistHash>
+scripthelper approve C:\path\to\repo scripts/debug/attach.ps1 --prepare
+scripthelper approve C:\path\to\repo scripts/debug/attach.ps1 --confirm <fingerprint> <allowlistHash>
 ```
 
 `--confirm` writes the approval only if the script and manifest still hash to the values the
@@ -59,11 +59,11 @@ person was shown.
 ## Verify, scan and allow-all
 
 ```
-elev verify C:\path\to\repo
-elev review C:\path\to\repo
-elev scan-launch C:\path\to\repo
-elev allow-all C:\path\to\repo
-elev allow-script C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
+scripthelper verify C:\path\to\repo
+scripthelper review C:\path\to\repo
+scripthelper scan-launch C:\path\to\repo
+scripthelper allow-all C:\path\to\repo
+scripthelper allow-script C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
 ```
 
 - `verify` is read only. It prints the status as JSON (exit 0 all approved, 1 some are not, 2 no
@@ -82,20 +82,20 @@ elev allow-script C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
   `.aidevhelpers/user.json` only points at the approval. A repo file alone, or a global `allowAll`, grants nothing.
 - `allow-script` records a user allow for one script and its exact arguments, without changing the repo. See User allows.
 
-## Repo setup, rules, terminals and tools (unelevated `elev` verbs)
+## Repo setup, rules, terminals and tools (unelevated `scripthelper` verbs)
 
 These run locally, need no broker and no elevation, and ask from the console, never from arguments.
 
-- `elev repo-scan <repo>` prints, as JSON, projects and launch scripts that need administrator rights, the repo's CI branches and checks, instruction files, hooks and what is already recorded. It writes nothing.
-- `elev repo-setup <repo>` asks per project whether to list it in `.aidevhelpers/elevation.json` (committed), once whether this repo should always launch elevated (`user.json`, per user), and whether to record the CI branches and checks as protected branches and required checks in `.aidevhelpers/repo-rules.json`. A no is remembered per user.
-- `elev rules override <repo> <id>` allows one git write that a rule refused, for 10 minutes.
-- `elev terminals scan` and `elev terminals setup [--all]` list the terminal types on the machine and, per type, register it for the helper and add a Windows Terminal profile (text insert, `.bak` backup) after a yes.
-- `elev tools` (elevated, one UAC prompt) writes `install-tool.ps1` and its allowlist into the install folder, registers it and asks to approve it; `elev install-tool <name>` then runs it through the broker for `pwsh`, `gitbash`, `python` or `node` (winget). The MCP `tool_install` tool uses it after the user's yes.
+- `scripthelper repo-scan <repo>` prints, as JSON, projects and launch scripts that need administrator rights, the repo's CI branches and checks, instruction files, hooks and what is already recorded. It writes nothing.
+- `scripthelper repo-setup <repo>` asks per project whether to list it in `.aidevhelpers/elevation.json` (committed), once whether this repo should always launch elevated (`user.json`, per user), and whether to record the CI branches and checks as protected branches and required checks in `.aidevhelpers/repo-rules.json`. A no is remembered per user.
+- `scripthelper rules override <repo> <id>` allows one git write that a rule refused, for 10 minutes.
+- `scripthelper terminals scan` and `scripthelper terminals setup [--all]` list the terminal types on the machine and, per type, register it for the helper and add a Windows Terminal profile (text insert, `.bak` backup) after a yes.
+- `scripthelper tools` (elevated, one UAC prompt) writes `install-tool.ps1` and its allowlist into the install folder, registers it and asks to approve it; `scripthelper install-tool <name>` then runs it through the broker for `pwsh`, `gitbash`, `python` or `node` (winget). The MCP `tool_install` tool uses it after the user's yes.
 
 ## Running a script
 
 ```
-elev run C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
+scripthelper run C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
 ```
 
 `run` does the missing prerequisites itself, each at most once:
@@ -106,13 +106,13 @@ elev run C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
   user allow (see User allows). The repo is not changed.
 - A script listed in `.elevated.json` but not yet approved is approved, with the console showing what is approved.
 
-The first run of a session starts the broker for you: `elev` checks the heartbeat, and if the broker is silent it starts the installed
+The first run of a session starts the broker for you: `scripthelper` checks the heartbeat, and if the broker is silent it starts the installed
 broker hidden with one UAC prompt, waits for it to answer, and reuses it afterwards. A declined prompt is not repeated for a minute, and a
-broker outside the install folder is refused, never started over. `elev` then waits up to 10 minutes for the answer.
+broker outside the install folder is refused, never started over. `scripthelper` then waits up to 10 minutes for the answer.
 
 ## Running a script in a visible window
 
-`elev run C:\path\to\repo scripts/debug/attach.ps1 --visible` asks the broker for the same approved script, but in a normal pwsh window on your desktop. The broker runs it through a fixed wrapper under a transcript, with the arguments read from a JSON file, and keeps the window open after a failure so the error can be read; press Enter to close. The transcript comes back as the output. All the usual checks (owner, allowlist, fingerprint, approval) run first, and the run stops after 9 minutes. The MCP `script_run` tool uses it for `interactive: true, elevated: true`.
+`scripthelper run C:\path\to\repo scripts/debug/attach.ps1 --visible` asks the broker for the same approved script, but in a normal pwsh window on your desktop. The broker runs it through a fixed wrapper under a transcript, with the arguments read from a JSON file, and keeps the window open after a failure so the error can be read; press Enter to close. The transcript comes back as the output. All the usual checks (owner, allowlist, fingerprint, approval) run first, and the run stops after 9 minutes. The MCP `script_run` tool uses it for `interactive: true, elevated: true`.
 
 ## Running the broker
 
@@ -124,7 +124,7 @@ once, elevated and hidden:
 Start-Process -FilePath "$env:ProgramData\AiDevHelpers\script-helper\bin\scripthelper-broker.exe" -Verb RunAs -WindowStyle Hidden
 ```
 
-`elev` refuses a broker that runs from anywhere else, or from a folder that ordinary users can
+`scripthelper` refuses a broker that runs from anywhere else, or from a folder that ordinary users can
 write to.
 
 It stops after 30 minutes with no requests, or when you ask it to:
@@ -138,8 +138,8 @@ Stops are recorded in `script-helper\logs\audit.log`.
 ## User allows
 
 A user allow lets one script run for this user without an entry in the repo's `.elevated.json`.
-It is a per-user signed allow file in the admin-only data root. Only `elev` writes it, and only
-after a yes from the user: from `elev run` (the prompt above) or from `elev allow-script`. Both need
+It is a per-user signed allow file in the admin-only data root. Only `scripthelper` writes it, and only
+after a yes from the user: from `scripthelper run` (the prompt above) or from `scripthelper allow-script`. Both need
 administrator rights.
 
 The entry pins the script's fingerprint and its exact arguments. The broker consults it when the
@@ -170,7 +170,7 @@ Not blocked:
 ## Self test
 
 `tests/e2e/Run-EndToEnd.ps1` builds the two executables, runs the setup commands, starts the broker hidden,
-runs `elev run` on an approved script and an unlisted one, stops the broker, and checks the audit log.
+runs `scripthelper run` on an approved script and an unlisted one, stops the broker, and checks the audit log.
 It points `ProgramData` at a temp folder, so real Script Helper data is untouched. Run it from an
 elevated PowerShell 7 shell.
 
@@ -180,6 +180,6 @@ elevated PowerShell 7 shell.
   read access to the admin's queue folder, write access to it, and read access to the admin's
   results folder.
 
-McpBridge exposes the same path as the `runElevatedScript` tool (`src/MCP/Core`). It runs `elev.exe`
-from the server's folder, so copy `elev.exe` there. The tool does not approve anything: a person
-still approves each script with `elev approve`.
+McpBridge exposes the same path as the `runElevatedScript` tool (`src/MCP/Core`). It runs `scripthelper.exe`
+from the server's folder, so copy `scripthelper.exe` there. The tool does not approve anything: a person
+still approves each script with `scripthelper approve`.

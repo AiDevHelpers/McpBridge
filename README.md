@@ -31,6 +31,18 @@ Standalone MCP server and IDE integrations for Visual Studio and VS Code. The se
 - `src/Helpers/PackageHelper` — NuGet, pip and npm package setup checks.
 - `src/Helpers/GateHelper` — the full gate, from the repo reference file or the detected stack.
 
+## Setup
+
+Clone with submodules, including nested ones. `external/IdeHelpers` contains its own `external/ProcessHelpers` submodule, so a plain `git submodule update --init` leaves it empty and the build fails with `AiDevHelpers.Common.Processes` not found.
+
+```powershell
+git clone https://github.com/AiDevHelpers/McpBridge.git
+cd McpBridge
+git submodule update --init --recursive
+```
+
+In an existing checkout or worktree, run the last line.
+
 ## Documentation
 
 - [Features](docs/features.md)

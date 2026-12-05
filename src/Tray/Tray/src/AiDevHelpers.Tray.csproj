@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\MCP\Core\src\AiDevHelpers.MCP.Core.csproj" />
     <ProjectReference Include="..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" />
+    <ProjectReference Include="..\..\..\ScriptHelper\src\AiDevHelpers.ScriptHelper.Core.csproj" />
     <ProjectReference Include="..\..\Contracts\AiDevHelpers.Tray.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Helpers\ConfigHelper\src\AiDevHelpers.Helpers.ConfigHelper.csproj" />
   </ItemGroup>

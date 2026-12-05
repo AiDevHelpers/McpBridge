@@ -169,6 +169,60 @@
         <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="IndexerTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+          <TextBlock x:Name="IndexerStateText" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="IndexerQueueText" TextWrapping="Wrap"/>
+          <TextBlock x:Name="IndexerErrorText" TextWrapping="Wrap" Foreground="Firebrick"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+          <Button x:Name="IndexerPauseButton" Click="IndexerPause_Click" Padding="10,3" Margin="0,0,8,0"/>
+          <Button x:Name="IndexerResumeButton" Click="IndexerResume_Click" Padding="10,3" Margin="0,0,8,0"/>
+          <Button x:Name="IndexerOpenFolderButton" Click="IndexerOpenFolder_Click" Padding="10,3"/>
+        </StackPanel>
+        <DataGrid Grid.Row="2" x:Name="IndexerGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="120" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="IndexerSolutionColumn" Binding="{Binding Solution}"/>
+            <DataGridTextColumn x:Name="IndexerLayerColumn" Binding="{Binding Layer}"/>
+            <DataGridTextColumn x:Name="IndexerFilesColumn" Binding="{Binding FilesText}"/>
+            <DataGridTemplateColumn x:Name="IndexerReindexColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding ReindexText}" Click="IndexerReindex_Click" Padding="8,2"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+          <TextBlock x:Name="IndexerRootsLabel" FontWeight="Bold"/>
+          <ListBox x:Name="IndexerRootsList" MinHeight="50" MaxHeight="90" Margin="0,4,0,4"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBox x:Name="IndexerRootBox" Width="320" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerAddRootButton" Click="IndexerAddRoot_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerRemoveRootButton" Click="IndexerRemoveRoot_Click" Padding="10,3"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock x:Name="IndexerIndexDirLabel" Width="100" VerticalAlignment="Center"/>
+            <TextBox x:Name="IndexerIndexDirBox" Width="320"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <TextBlock x:Name="IndexerBaseRefLabel" Width="100" VerticalAlignment="Center"/>
+            <TextBox x:Name="IndexerBaseRefBox" Width="180" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerSaveButton" Click="IndexerSave_Click" Padding="10,3"/>
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Grid.Row="4" x:Name="IndexerMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="ModelsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">

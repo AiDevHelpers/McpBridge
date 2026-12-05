@@ -17,7 +17,7 @@ public sealed class ElevClientRunnerTests
     [Fact]
     public async Task MissingElevIsRefusedWithoutRunningAnything()
     {
-        var runner = new ElevClientRunner(@"C:\does\not\exist\elev.exe", @"C:\pkg");
+        var runner = new ElevClientRunner(@"C:\does\not\exist\scripthelper.exe", @"C:\pkg");
 
         var result = await runner.RunAsync("scripts/service-install.ps1", [], CancellationToken.None);
 

@@ -26,9 +26,8 @@ if (-not $SourceFolder -or -not (Test-Path -LiteralPath (Join-Path $SourceFolder
 }
 
 $serviceName = 'AiDevHelpers'
-# An existing service is an in-place upgrade: it is stopped, the files are replaced, and it is started again. Its registration,
-# restart policy and user grant stay as they are.
-$existing = [bool](Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
+# An existing service is updated in place: it keeps its registration and its grant, and its files are replaced below.
+$existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 if (Test-Path -LiteralPath $target) {
@@ -65,14 +64,29 @@ function Write-ActionResult([bool]$Ok, [string]$Message) {
     catch { Write-Warning "could not write the result file: $_" }
 }
 
-# A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
+# The service holds its files open while it runs. Stop it before an in-place update copies over them.
 if ($existing) {
-    Stop-Service -Name $serviceName -Force -ErrorAction Stop
-    (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+    $existing.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
 }
-Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
 
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
+# Keep a copy of the package under ProgramData, so the repair script can restore an altered file without the installer. Only
+# Administrators and SYSTEM may write there, because repair runs elevated and copies from it.
+$repairRoot = Join-Path $env:ProgramData 'AiDevHelpers\repair'
+if (Test-Path -LiteralPath $repairRoot) { Remove-Item -LiteralPath $repairRoot -Recurse -Force }
+New-Item -ItemType Directory -Path $repairRoot | Out-Null
+$repairAcl = Get-Acl -LiteralPath $repairRoot
+$repairAcl.SetAccessRuleProtection($true, $false)
+foreach ($sid in @('S-1-5-32-544', 'S-1-5-18')) {
+    $repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+}
+$repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-545'), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+Set-Acl -LiteralPath $repairRoot -AclObject $repairAcl -ErrorAction Stop
+Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $repairRoot -Recurse -Force -ErrorAction Stop
 $hostExe = Join-Path $target 'AiDevHelpers.Host.exe'
 
 if (-not $existing) {
@@ -83,18 +97,25 @@ if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe create failed with 
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
 # failureflag makes a non-zero exit run those actions. The in-place update exits with code 1 to restart on the new files.
 & sc.exe failureflag $serviceName 1 | Out-Null
-# Let the installing user start, stop, reconfigure and query the service without UAC (unit 8.3). The grant is that user's SID only,
-# added to the service's DACL before the existing entries' SACL part. Uninstall removes the service, and the grant goes with it.
-$installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$grant = "(A;;RPWPDCLCCCLORC;;;$installer)"
+}
+
+# Members of the AiDevTools group can start, stop, reconfigure and query the service without UAC (unit 8.3). The installing
+# user joins the group, and the group's SID gets the ACE, so the grant is not tied to one account. Runs on fresh installs and
+# in-place upgrades; the ACE is added only when it is missing. Uninstall removes the service and the grant with it.
+& net.exe localgroup AiDevTools /add | Out-Null
+& net.exe localgroup AiDevTools ([Security.Principal.WindowsIdentity]::GetCurrent().Name) /add | Out-Null
+$groupSid = (New-Object System.Security.Principal.NTAccount 'AiDevTools').Translate([System.Security.Principal.SecurityIdentifier]).Value
+$grant = "(A;;RPWPDCLCCCLORC;;;$groupSid)"
 $sddl = (& sc.exe sdshow $serviceName | Where-Object { $_ -match '^D:' } | Select-Object -First 1)
 if (-not $sddl) { Write-ActionResult $false 'sc.exe sdshow returned no security descriptor.'; Write-Error 'sc.exe sdshow returned no security descriptor.'; exit 5 }
 $sddl = $sddl.Trim()
-$sacl = $sddl.IndexOf('S:(')
-$newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
-& sc.exe sdset $serviceName $newSddl | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
+if (-not $sddl.Contains($grant)) {
+    $sacl = $sddl.IndexOf('S:(')
+    $newSddl = if ($sacl -ge 0) { $sddl.Substring(0, $sacl) + $grant + $sddl.Substring($sacl) } else { $sddl + $grant }
+    & sc.exe sdset $serviceName $newSddl | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe sdset failed with $LASTEXITCODE."; Write-Error "sc.exe sdset failed with $LASTEXITCODE."; exit 5 }
 }
+
 
 & sc.exe start $serviceName | Out-Null
 $verb = if ($existing) { 'updated' } else { 'installed' }

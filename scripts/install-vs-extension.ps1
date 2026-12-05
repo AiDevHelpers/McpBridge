@@ -2,7 +2,7 @@
 <#
 Installs the prebuilt AiDevHelpers IDE Bridge VSIX into every Visual Studio 18 instance. This is the packaged counterpart of
 update-vs-extension.ps1, which builds from the repo; this one ships next to the VSIX and builds nothing. The tray runs it with
-pwsh -File as the signed-in user (not through elev). Visual Studio must be closed: refuse rather than stop it.
+pwsh -File as the signed-in user (not through scripthelper). Visual Studio must be closed: refuse rather than stop it.
 #>
 [CmdletBinding()]
 param(

@@ -64,7 +64,7 @@ A reply that does not arrive within 60 seconds is an error, so a stalled bridge 
 | `openDocument` | `file`, optional `line` (1-based) | `{file, line, opened}` | Missing file is an error. VS Code reveals the line. |
 | `goToDefinition`, `findAllReferences` | `file`, `line` (1-based), optional `column` (1-based) | `{file, line, column, command, caret_line, caret_column, active_file}` | Places the caret, then runs the IDE command: VS `Edit.GoToDefinition` / `Edit.FindAllReferences`; VS Code `editor.action.revealDefinition` / `references-view.findReferences`. Results show in the IDE, not in the reply. |
 | `formatSolution` | none | `{formatted, files}` | Formats every `.cs` file under the workspace (VS: the solution folder), saving each one. Skips bin, obj, .git, node_modules and TestResults. |
-| `openSolution` | `solutionPath` | `{solution_path, opened}` (VS) | VS Code opens the solution's folder. The MCP tool `ide_open_solution` launches devenv instead of using this action. |
+| `openSolution` | `solutionPath` | `{solution_path, opened}` (VS) | VS Code opens the solution's folder. The MCP tool `ide_open_solution` launches devenv instead of using this action. || `newSolution` | `solutionPath` (absolute, `.slnx` or `.sln`, must not exist) | `{solution_path, created, dte_wrote_file}` (VS) | VS only so far. DTE creates the solution and SaveAs writes the file; `created` is true when the file exists. Live-checked on VS 18 Community and Insiders with no solution open (2026-12-04): DTE wrote a `.slnx`. |
 | `bookmarkList` | none | array of `{id, file, line, name}` | VS only. Reads native markers from open documents. |
 | `bookmarkGet` | `id` (`file|line`) | one bookmark, or null | VS only. |
 | `bookmarkSet` | `file`, `line`, optional `name` | the bookmark | VS only. `name` is not stored by VS and comes back null. |
@@ -136,10 +136,10 @@ VS Code differences:
 - `setStatus` text clears after a VS Code timeout. Visual Studio keeps it until replaced.
 
 - Debugger: `listProcesses`, `listDebuggedProcesses`, `listThreads`, `listStackFrames`, `listExceptions`, `setExceptionBreak`, `setBreakpointCondition`, `enableBreakpoint`, `disableBreakpoint`, `attachProcess`, `detachAll`.
-- Editor and documents: `findInFiles`, `replaceInFiles`, `replaceInFile`, `listDocuments`, `saveDocument`, `closeDocument`, `undoGroup`, `listCodeElements`.
+- Editor and documents: `findInFiles`, `replaceInFiles`, `replaceInFile`, `listDocuments`, `dirtyDocuments`, `saveDocument`, `closeDocument`, `undoGroup`, `listCodeElements`. `dirtyDocuments` takes no arguments and returns `{documents:[{file, text}]}`: the unsaved text of each open file-backed document (a buffer over 2,000,000 characters is left out). The code index pulls it before a query and indexes that text in place of the file on disk.
 - Solution and projects: `projectProperties`, `addProjectItem`, `removeProjectItem`, `closeSolution`, `quitInstance`, `listItemTemplates` (Visual Studio only; the VS Code bridge answers unknown action).
 - Tasks and shell services: `listTasks`, `addTask`, `clearTasks`, `setStatus`, `showInfoBar`, `writeActivityLog`, `getSetting`.
-- Roslyn: `semanticReferences`, `semanticDefinition`, `renameSymbol`.
+- Roslyn: `semanticReferences`, `semanticDefinition`, `renameSymbol`, `symbolKeys` (Visual Studio only; the VS Code bridge answers unknown action). `symbolKeys` takes `files` (full paths) and returns `{files:[{file, keys:[{key, name, line}]}]}`: the compiler documentation comment ID, the written name and the 1-based line of each declaration, for the files the open solution contains. The code index uses these keys in place of the ones it builds from syntax.
 - Events: subscription over `AiDevHelpers.VS.<pid>.events`, not a request action.
 
 `setBreakpointCondition` takes `hitCountType` with the values `always`, `equal`, `multiple` or `greaterOrEqual`.

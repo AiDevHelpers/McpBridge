@@ -10,6 +10,7 @@ using H.NotifyIcon;
 using System.Reactive.Concurrency;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.ScriptHelper.Core;
 
 namespace AiDevHelpers.Tray;
 
@@ -97,7 +98,7 @@ public sealed class TrayApp : IDisposable
             () => serviceState,
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
-                new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
+                new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
                 PackageScripts.ServiceInstall,
                 PackageScripts.ServiceUninstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
@@ -112,7 +113,16 @@ public sealed class TrayApp : IDisposable
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services, _clients);
+        _indexerPage = new IndexerViewModel(
+            new IndexerClient(),
+            IndexerSettingsFile.DefaultPath(),
+            folder =>
+            {
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
+            });
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage);
+        StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
@@ -159,6 +169,13 @@ public sealed class TrayApp : IDisposable
     public Task RunApprovalsAsync() =>
         ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
 
+    /// <summary>Serves secret-use prompts from the broker until the tray exits. A failed host start leaves prompts unanswered, which deny.</summary>
+    public Task RunSecretPromptsAsync() =>
+        SecretPromptHost.RunAsync(
+            SecretPromptWire.PipeNameForCurrentUser(),
+            (display, wait) => Application.Current.Dispatcher.InvokeAsync(() => SecretPromptWindow.Ask(display, wait)).Task.Unwrap(),
+            _stop.Token);
+
     public void Dispose()
     {
         _stop.Cancel();
@@ -182,8 +199,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.Bridge.VsInstance> ValidInstances() =>
-        AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning()
+    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);
@@ -207,6 +224,33 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshClientsAsync();
         timer.Start();
         _ = RefreshClientsAsync();
+    }
+
+    private readonly IndexerViewModel _indexerPage;
+    private bool _indexerRefreshing;
+
+    /// <summary>Keeps the Indexer page current on a timer; a refresh that is still running is not started again.</summary>
+    private void StartIndexerPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += async (_, _) =>
+        {
+            if (_indexerRefreshing)
+            {
+                return;
+            }
+
+            _indexerRefreshing = true;
+            try
+            {
+                await _indexerPage.RefreshAsync();
+            }
+            finally
+            {
+                _indexerRefreshing = false;
+            }
+        };
+        timer.Start();
     }
 
     private bool _clientsRefreshing;
