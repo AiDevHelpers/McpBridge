@@ -35,10 +35,20 @@ public sealed class LogsViewModel : ObservableObject
 
     private readonly record struct Chunk(List<string> Lines, long Offset);
 
-    public LogsViewModel(string directory)
+    /// <summary>The channel that reads the Windows Event Log instead of a file. It is listed only when an event source is given.</summary>
+    public const string EventLogChannel = "eventlog";
+
+    private readonly IEventLogSource? _eventLog;
+
+    public LogsViewModel(string directory, IEventLogSource? eventLog = null)
     {
         _directory = directory;
+        _eventLog = eventLog;
         Channels = new ObservableCollection<string>(LogFiles.Channels(directory));
+        if (eventLog is not null)
+        {
+            Channels.Add(EventLogChannel);
+        }
     }
 
     /// <summary>The folder the channels were read from.</summary>
@@ -129,6 +139,13 @@ public sealed class LogsViewModel : ObservableObject
         _maxLines = maxLines;
         _tailFile = null;
         _tailOffset = 0;
+        if (_eventLog is not null && SelectedChannel == EventLogChannel)
+        {
+            _all = _eventLog.ReadRecent(maxLines).ToList();
+            ApplyFilter();
+            return;
+        }
+
         var lines = new List<string>();
         if (string.IsNullOrEmpty(SelectedChannel))
         {
@@ -166,7 +183,7 @@ public sealed class LogsViewModel : ObservableObject
     /// </summary>
     public void Tick()
     {
-        if (Paused || string.IsNullOrEmpty(SelectedChannel))
+        if (Paused || string.IsNullOrEmpty(SelectedChannel) || SelectedChannel == EventLogChannel)
         {
             return;
         }
