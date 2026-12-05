@@ -2,13 +2,13 @@
 
 Single implementation plan (merges the old plan and resume note). Branch from `wip`. Cross-repo: TokenSaver (`F:\aidevhelpers\TokenSaver`, branch `add-root-version-json`, clean except untracked `.vs/`) is the source; this repo is the target. Per repo rules, branch each repo with the same name and push the target branch first. No PR to `wip` unless the user asks.
 
-## Status (2026-12-03)
+## Status (2026-12-05)
 
 | Unit | Status |
 |---|---|
 | 0 Classify (GATE) | Done. Signed off by user 2026-11-29 (table in commit b426704). Instruction store move (2a) kept despite the stay classification. |
 | 1 AiDevHelpers settings store | Done. Store, resolver, writer and tray tab are in wip (`src/Helpers/ConfigHelper/src/Settings/`, `docs/Host-MCP/settings-store-contract.md`). Acceptance tests pass: ConfigHelper 31/31, tray settings 10/10. |
-| 2 Move skills | In progress. 2a (instruction store) is in wip and gated by `skills.instructionStore` at startup. `build_adaptive_context` is ported without the segment index. 2b (other tool classes): mostly ported, see the 2b status below. Decided 2026-12-01: ManageConfig is read-only over MCP; toggle changes apply on restart with a tray notice, so hot registration is not needed. |
+| 2 Move skills | 2a done. 2b done except 2b-B, which is deferred to unit 3 (user choice 2026-12-05). `build_adaptive_context` is ported without the segment index. See the 2b status below. Decided 2026-12-01: ManageConfig is read-only over MCP; toggle changes apply on restart with a tray notice, so hot registration is not needed. |
 
 2b status (checked against wip e8deaf3, 2026-12-05):
 - Done: `ollama.endpoints` setting (2b-1), Ollama registry, health monitor and `list_ollama_endpoints`; process list/kill; DevLoop tools (run_tests, lint_fix, container_*, diff_summarize, build_watch); WSL tools; `code_work_*`; `edit_file`; `check_code`/`fix_code`; `clean_and_chat`; `model_route`.
@@ -16,11 +16,11 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 - `analyze_context_segmentation` and `record_context_session`: dropped in 2b-E (2026-12-05). They read TokenSaver's segment index, which AiDevHelpers does not port; `build_adaptive_context` already runs without it. Decision taken without asking.
 - Toggles (2b-F, 2026-12-05): `skills.adaptiveContext`, `skills.processTools` and `skills.wslTools` gate their tools at startup (default on). `skills.instructionStore` already gated. Startup reads the global file only, so a repo file can't turn these off at registration; the settings view still shows repo values. Not done: the tray's "restart pending" notice.
 - Docs: `src/Common/src/Resources/mcp-tools.md` lacks rows for most ported tools listed above; `DocsMatchCodeTests` checks `docs/ide-bridge.md` and `conformance/protocol.md`, not `mcp-tools.md`.
-- Remaining sub-units: 2b-B errors (may depend on unit 3 capture), 2b-C config, 2b-D manage_plan, 2b-E adaptive-context remainder (needs a decision on the segment index), 2b-F toggles.
+- Open: 2b-B (six `get_*` debugger tools and `clear_all_diagnostics`), deferred to unit 3 because they read the capture pipeline. Tray "restart pending" notice for toggles. `mcp-tools.md` rows for ported tools. Setup: `git submodule update --init --recursive` (IdeHelpers has a nested ProcessHelpers submodule).
 | 3 Intercepts in AiDevHelpers | Not started |
 | 4 Clean up TokenSaver | Not started |
 
-Implemented: unit 1, the unit 2a instruction store, and most of 2b (see 2b status above). Remaining 2b sub-units, 3 and 4 are not done. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
+Implemented: unit 1, the unit 2a instruction store, and unit 2b except 2b-B (see 2b status above). Units 3 and 4 are not done. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
 
 ## Decisions (user, 2026-11-29)
 
