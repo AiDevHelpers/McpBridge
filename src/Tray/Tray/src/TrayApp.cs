@@ -10,6 +10,7 @@ using H.NotifyIcon;
 using System.Reactive.Concurrency;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.ScriptHelper.Core;
 
 namespace AiDevHelpers.Tray;
 
@@ -20,6 +21,7 @@ public sealed class TrayApp : IDisposable
     private const string ServiceName = "AiDevHelpers";
 
     private readonly TaskbarIcon _icon;
+    private readonly ContextMenu _trayMenu;
     private readonly StatusViewModel _status;
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
@@ -77,10 +79,12 @@ public sealed class TrayApp : IDisposable
             }
         };
 
+        // The menu is opened by hand on right-click, from the owner window below. H.NotifyIcon's own popup closes as soon as it
+        // opens, because its owner window never has focus.
+        _trayMenu = BuildMenu();
         _icon = new TaskbarIcon
         {
             ToolTipText = "AiDevHelpers",
-            ContextMenu = BuildMenu(),
             Icon = _icons[TrayIconState.Disconnected],
         };
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
@@ -94,7 +98,7 @@ public sealed class TrayApp : IDisposable
             () => serviceState,
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
-                new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
+                new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
                 PackageScripts.ServiceInstall,
                 PackageScripts.ServiceUninstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
@@ -109,7 +113,16 @@ public sealed class TrayApp : IDisposable
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services, _clients);
+        _indexerPage = new IndexerViewModel(
+            new IndexerClient(),
+            IndexerSettingsFile.DefaultPath(),
+            folder =>
+            {
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
+            });
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage);
+        StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
@@ -135,18 +148,33 @@ public sealed class TrayApp : IDisposable
             Height = 0,
             WindowStyle = WindowStyle.None,
             ShowInTaskbar = false,
-            ShowActivated = false,
+            // Must be activatable: a window that never takes focus closes its context menu as soon as it opens.
+            ShowActivated = true,
             Left = -32000,
             Top = -32000,
         };
         _menuOwner.Show();
-        _icon.TrayRightMouseUp += (_, _) => _menuOwner.Activate();
+        _icon.TrayRightMouseUp += (_, _) =>
+        {
+            _menuOwner.Activate();
+            _trayMenu.PlacementTarget = _menuOwner;
+            _trayMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            // Open after the mouse-up has been fully handled, so the shell does not take the focus back and close the menu.
+            Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => _trayMenu.IsOpen = true);
+        };
         _icon.ForceCreate();
     }
 
     /// <summary>Serves approval requests from the MCP server until the tray exits.</summary>
     public Task RunApprovalsAsync() =>
         ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
+
+    /// <summary>Serves secret-use prompts from the broker until the tray exits. A failed host start leaves prompts unanswered, which deny.</summary>
+    public Task RunSecretPromptsAsync() =>
+        SecretPromptHost.RunAsync(
+            SecretPromptWire.PipeNameForCurrentUser(),
+            (display, wait) => Application.Current.Dispatcher.InvokeAsync(() => SecretPromptWindow.Ask(display, wait)).Task.Unwrap(),
+            _stop.Token);
 
     public void Dispose()
     {
@@ -171,8 +199,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.Bridge.VsInstance> ValidInstances() =>
-        AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning()
+    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);
@@ -196,6 +224,33 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshClientsAsync();
         timer.Start();
         _ = RefreshClientsAsync();
+    }
+
+    private readonly IndexerViewModel _indexerPage;
+    private bool _indexerRefreshing;
+
+    /// <summary>Keeps the Indexer page current on a timer; a refresh that is still running is not started again.</summary>
+    private void StartIndexerPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += async (_, _) =>
+        {
+            if (_indexerRefreshing)
+            {
+                return;
+            }
+
+            _indexerRefreshing = true;
+            try
+            {
+                await _indexerPage.RefreshAsync();
+            }
+            finally
+            {
+                _indexerRefreshing = false;
+            }
+        };
+        timer.Start();
     }
 
     private bool _clientsRefreshing;

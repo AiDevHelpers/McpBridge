@@ -73,6 +73,39 @@ public sealed class SettingsWriterTests : IDisposable
     }
 
     [Fact]
+    public void Toggle_writes_keep_the_ollama_and_backend_values()
+    {
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, """
+            {
+              "ollama.endpoints": [ { "name": "main", "url": "http://h:11434", "primary": true } ],
+              "ollama.strategy": "roundrobin",
+              "models.backend": "ollama"
+            }
+            """);
+
+        SettingsWriter.Set(path, SettingKeys.ContextClean, false);
+
+        Assert.Equal("roundrobin", SettingsFile.LoadStrategy(path));
+        Assert.Equal("ollama", SettingsFile.LoadText(path, SettingKeys.ModelsBackend));
+        Assert.Single(SettingsFile.LoadEndpoints(path).Endpoints!);
+        Assert.False(SettingsFile.Load(path).Values[SettingKeys.ContextClean]);
+    }
+
+    [Fact]
+    public void Clear_on_a_text_key_removes_only_that_key()
+    {
+        var path = Path.Combine(_root, "config.json");
+        SettingsWriter.SetText(path, SettingKeys.ModelsBackend, "ollama");
+        SettingsWriter.SetText(path, SettingKeys.OllamaStrategy, "explicit");
+
+        SettingsWriter.Clear(path, SettingKeys.ModelsBackend);
+
+        Assert.Null(SettingsFile.LoadText(path, SettingKeys.ModelsBackend));
+        Assert.Equal("explicit", SettingsFile.LoadStrategy(path));
+    }
+
+    [Fact]
     public void No_temp_file_is_left_behind()
     {
         var path = Path.Combine(_root, "config.json");

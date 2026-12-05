@@ -19,11 +19,16 @@ namespace AiDevHelpers.MCP.Core;
 /// <summary>Registers the IDE bridge MCP tools, resources and terminal services with a host.</summary>
 public static class McpServiceCollectionExtensions
 {
+    /// <summary>Adds the tray-edited indexer settings file as the last source, so what the tray sets wins. A missing file is fine.</summary>
+    public static IConfigurationBuilder AddIndexerSettings(this IConfigurationBuilder configuration) =>
+        configuration.AddJsonFile(Services.IndexerSettingsFile.DefaultPath(), optional: true, reloadOnChange: false);
+
     /// <summary>
     /// Adds the bridge MCP server with a stdio transport (what the AiDevHelpers.MCP exe uses).
     /// </summary>
     public static IHostApplicationBuilder AddAiDevHelpersMcp(this IHostApplicationBuilder builder)
     {
+        builder.Configuration.AddIndexerSettings();
         builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithStdioServerTransport();
         return builder;
     }
@@ -35,8 +40,27 @@ public static class McpServiceCollectionExtensions
     public static IMcpServerBuilder AddAiDevHelpersMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
-        services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
-        services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
+        services.Configure<ModelServerOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.ModelTypes = settings.GlobalModelTypes().ToDictionary(
+                kv => kv.Key,
+                kv => new ModelTypeSetting { Target = kv.Value.Target, Model = kv.Value.Model },
+                StringComparer.OrdinalIgnoreCase);
+        });
+        services.Configure<CodeWorkOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.Enabled = settings.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkEnabled);
+            options.DraftModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDraftModelType, options.DraftModelType);
+            options.DifficultModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDifficultModelType, options.DifficultModelType);
+        });
+        services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
+        services.AddHostedService<ClaudeUserSettingsSeeder>();
+        services.AddSingleton<CodeIndexHostedService>();
+        services.AddHostedService(sp => sp.GetRequiredService<CodeIndexHostedService>());
 
         // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
         services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
@@ -68,6 +92,8 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.TestMonitorService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.ServerControlService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.BridgeSettingsService>();
+        services.AddSingleton(_ => new AiDevHelpers.Helpers.ModelServerHelper.OllamaHealthMonitor(new System.Net.Http.HttpClient()));
+        services.AddHostedService<AiDevHelpers.MCP.Core.Services.OllamaHealthService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -180,7 +206,7 @@ public static class McpServiceCollectionExtensions
                         mapping.Args["root"] = toolsetLock.RepoRoot;
                     }
 
-                    var reply = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
+                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
                     return new ModelContextProtocol.Protocol.CallToolResult
                     {
                         Content =
@@ -198,13 +224,30 @@ public static class McpServiceCollectionExtensions
                 if (approvalChannel is not null && ToolClassification.IsDangerous(toolName))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
-                    if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
+                    // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
+                    // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
+                    var ourRoots = (context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
+                        .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
+                        .ToList();
+                    var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
+                        Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
+                    var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
+                    if (ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        return new ModelContextProtocol.Protocol.CallToolResult
+                        var askingForClaude = ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
                         {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
-                        };
+                            return new ModelContextProtocol.Protocol.CallToolResult
+                            {
+                                IsError = true,
+                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
+                            };
+                        }
+
+                        if (askingForClaude)
+                        {
+                            ApprovalScope.RememberClaudeFolders(true);
+                        }
                     }
                 }
 
@@ -241,6 +284,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
+            .WithTools<CodeIndexTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()

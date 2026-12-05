@@ -14,6 +14,7 @@ import {
     refuseDirtySolution,
     requireOpenDocument,
     sameFile,
+    shapeDirtyDocuments,
     shapeDocumentList,
 } from "./documentActions.js";
 import { OutputBuffer } from "./vendor/core/index.js";
@@ -601,6 +602,18 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             return { folder, opened: true, note: "VS Code opens the solution folder; .sln files are not opened." };
         }
 
+        case "newSolution": {
+            // VS Code has no solution API. The .NET side creates the file with dotnet; this opens its folder.
+            const solutionPath = requireString(args, "solutionPath");
+            if (!fs.existsSync(solutionPath)) {
+                throw new Error(t("solutionFileNotFound", solutionPath));
+            }
+
+            const folder = path.dirname(solutionPath);
+            await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(folder), false);
+            return { solution_path: solutionPath, folder, created: true, opened: true };
+        }
+
         case "continuousTestingStart":
             await vscode.commands.executeCommand("testing.startContinuousRun");
             continuousOn = true;
@@ -777,6 +790,9 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             return shapeDocumentList(
                 vscode.workspace.textDocuments.map((d) => ({ fullName: d.uri.fsPath, saved: !d.isDirty, readOnly: isReadOnlyOnDisk(d.uri) })),
             );
+
+        case "dirtyDocuments":
+            return shapeDirtyDocuments(vscode.workspace.textDocuments);
 
         case "saveDocument": {
             const file = requireString(args, "file");

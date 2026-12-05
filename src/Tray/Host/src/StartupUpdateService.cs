@@ -12,7 +12,8 @@ public sealed class StartupUpdateService(
     Func<string> runningVersion,
     string updatesRoot,
     Action<string> lockFolder,
-    ILogger<StartupUpdateService> log) : IHostedService
+    ILogger<StartupUpdateService> log,
+    bool allowDevPackages = false) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -28,7 +29,7 @@ public sealed class StartupUpdateService(
 
         try
         {
-            StagedInstallResult result = installer.InstallNewestAsync(runningVersion(), allowDevPackages: false, cancellationToken).GetAwaiter().GetResult();
+            StagedInstallResult result = installer.InstallNewestAsync(runningVersion(), allowDevPackages, cancellationToken).GetAwaiter().GetResult();
             log.LogInformation("Startup update check: {Outcome} {Message}", result.Outcome, result.Message);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

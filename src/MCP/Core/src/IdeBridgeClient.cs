@@ -52,7 +52,7 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
             var seconds = options.Value.ActionTimeoutSeconds;
             var current = $"{autoDismiss}|{seconds}";
 
-            foreach (var instance in AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning())
+            foreach (var instance in AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning())
             {
                 if (_sent.TryGetValue(instance.Pid, out var last) && last == current)
                 {
@@ -63,7 +63,7 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
                 {
                     using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                     limit.CancelAfter(SendLimit);
-                    await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(
+                    await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
                         "configure",
                         new { autoDismissDialogs = autoDismiss, actionTimeoutSeconds = seconds },
                         solutionPath: null,

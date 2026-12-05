@@ -193,15 +193,14 @@ var elevatedStep = Verb("elevated-step", "Runs one setup step in an elevated pro
     }
 
     // Registration is decided in chat before the elevated copy starts. The copy never asks on its console.
-    var steps = pr.UnmatchedTokens.ToList();
-    var approved = steps.Remove("--approved-in-chat");
-    if (steps.Count > 0 && steps[0] == "register" && !approved)
+    var (steps, approved) = ElevatedStepArgs.Split(pr.UnmatchedTokens);
+    if (steps.Length > 0 && steps[0] == "register" && !approved)
     {
         Console.Error.WriteLine("refused: register needs the person's yes in chat first (--approved-in-chat).");
         return 1;
     }
 
-    var exit = SetupHost.Run(steps.ToArray(), pr.GetValue(allowNoTpm), confirmRegister: false);
+    var exit = SetupHost.Run(steps, pr.GetValue(allowNoTpm), confirmRegister: false);
     if (exit != 0 && !Console.IsInputRedirected)
     {
         // This window closes when the process ends, so a failure would vanish before it could be read.

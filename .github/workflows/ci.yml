@@ -14,13 +14,15 @@ jobs:
   build-and-test:
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
-    # nuget.config reads the GitHub Packages token from this variable (AiDevHelpers.AgentHelpers feed).
+    # nuget.config reads the GitHub Packages tokens from these variables (AiDevHelpers.AgentHelpers and SperryDev feeds).
     env:
       AIDEVHELPERS_NUGET_TOKEN: ${{ secrets.AIDEVHELPERS_PACKAGES_TOKEN }}
+      SPERRYDEV_NUGET_TOKEN: ${{ secrets.SPERRYDEV_PACKAGES_TOKEN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0   # the VSIX version is the commit count
+          submodules: recursive
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -29,6 +31,7 @@ jobs:
       - name: Restore
         env:
           AIDEVHELPERS_NUGET_TOKEN: ${{ secrets.AIDEVHELPERS_PACKAGES_TOKEN }}
+          SPERRYDEV_NUGET_TOKEN: ${{ secrets.SPERRYDEV_PACKAGES_TOKEN }}
         run: dotnet restore AiDevHelpers.slnx
 
       - name: Build
@@ -56,7 +59,7 @@ jobs:
           Write-Output "procdump at $exe"
 
       - name: Test
-        run: dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual&Category!=RealTimer" --blame-crash --blame-crash-dump-type full
+        run: dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual" --blame-crash --blame-crash-dump-type full
 
       - name: Upload crash evidence
         if: failure()
@@ -97,6 +100,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -136,6 +142,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -155,6 +163,7 @@ jobs:
           dotnet pack src/Helpers/ExtensionsHelper/src/AiDevHelpers.Helpers.ExtensionsHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/TestingHelper/src/AiDevHelpers.Helpers.TestingHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/BookmarkHelper/src/AiDevHelpers.Helpers.BookmarkHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
+          dotnet pack src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/CodeWorkHelper/src/AiDevHelpers.Helpers.CodeWorkHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/ModelServerHelper/src/AiDevHelpers.Helpers.ModelServerHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/FileEditHelper/src/AiDevHelpers.Helpers.FileEditHelper.csproj -c Release -o artifacts -p:Version="$VERSION"          dotnet pack src/Helpers/ContainerHelper/src/AiDevHelpers.Helpers.ContainerHelper.csproj -c Release -o artifacts -p:Version="$VERSION"          dotnet pack src/Helpers/WslHelper/src/AiDevHelpers.Helpers.WslHelper.csproj -c Release -o artifacts -p:Version="$VERSION"

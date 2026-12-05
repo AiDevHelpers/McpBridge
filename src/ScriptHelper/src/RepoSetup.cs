@@ -31,7 +31,7 @@ public sealed record RepoDecisions(
     string? Mode = null);
 
 /// <summary>
-/// The repo setup helper for the unelevated <c>elev</c> client. <see cref="Scan"/> only reads. <see cref="Setup"/> creates the
+/// The repo setup helper for the unelevated <c>scripthelper</c> client. <see cref="Scan"/> only reads. <see cref="Setup"/> creates the
 /// <c>.aidevhelpers</c> files and asks the person, from the console, about each project; nothing is listed or changed without a yes,
 /// and the questions never come from arguments, so a caller cannot answer for the person.
 /// </summary>
@@ -320,14 +320,14 @@ public static class RepoSetup
 }
 
 /// <summary>
-/// The <c>elev</c> verbs that run locally: they need no broker, no elevation and no ScriptHelper configuration.
+/// The <c>scripthelper</c> verbs that run locally: they need no broker, no elevation and no ScriptHelper configuration.
 /// <c>--repo-scan &lt;root&gt;</c> prints the scan as JSON; <c>repo-setup &lt;root&gt;</c> is the interactive setup.
 /// </summary>
 public static class ElevLocalCommands
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
-    public const string Usage = "usage:\n  elev --repo-scan <repoRoot>\n  elev repo-setup <repoRoot>\n  elev repo-apply <repoRoot> <decisionsJson>\n  elev rules override <repoRoot> <requestId>\n  elev terminals scan\n  elev terminals setup [--all]";
+    public const string Usage = "usage:\n  scripthelper --repo-scan <repoRoot>\n  scripthelper repo-setup <repoRoot>\n  scripthelper repo-apply <repoRoot> <decisionsJson>\n  scripthelper rules override <repoRoot> <requestId>\n  scripthelper terminals scan\n  scripthelper terminals setup [--all]";
 
     /// <summary>True when the first argument is a local verb; <paramref name="exit"/> then holds the exit code.</summary>
     public static bool TryRun(string[] args, TextWriter output, IConfirmer confirmer, out int exit, TerminalServices? terminals = null)

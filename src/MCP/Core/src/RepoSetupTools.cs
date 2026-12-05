@@ -10,7 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>
 /// MCP surface for repo setup. It reads only: it never creates the <c>.aidevhelpers</c> files and never applies a decision. The person
-/// decides in the console with <c>elev repo-setup</c>, so the agent cannot list a project, record a rule or change a mode on their
+/// decides in the console with <c>scripthelper repo-setup</c>, so the agent cannot list a project, record a rule or change a mode on their
 /// behalf. The one thing it may write is the cached live GitHub policy, and only into a repo that already has an <c>.aidevhelpers</c> folder.
 /// </summary>
 [McpServerToolType]
@@ -26,7 +26,7 @@ internal sealed class RepoSetupTools(IElevScanner scanner, GitHubService gitHub)
         "instruction files, hooks and CODEOWNERS, and what GitHub says protects the branches (live, through gh; 'checked: false' means gh " +
         "could not answer, not that nothing is protected). action 'status': the elevated list, this user's mode (listed, always, never), " +
         "the recorded rules and what is still pending. repoPath is any folder inside the repo. Nothing is changed: ask the user, then have " +
-        "them run 'elev repo-setup <repo>'.")]
+        "them run 'scripthelper repo-setup <repo>'.")]
     public async Task<string> RepoSetup(string repoPath, string action = "status", string decisions = "", CancellationToken ct = default)
     {
         var root = ResolveRepo(repoPath);
@@ -40,7 +40,7 @@ internal sealed class RepoSetupTools(IElevScanner scanner, GitHubService gitHub)
             return Strings.Get("RepoSetupUnknownAction");
         }
 
-        // Only the person can choose; this action records a choice the AI has been told by them, after a yes in chat. elev validates every
+        // Only the person can choose; this action records a choice the AI has been told by them, after a yes in chat. scripthelper validates every
         // name against the scan and writes nothing if one is not pending.
         if (action == "apply")
         {

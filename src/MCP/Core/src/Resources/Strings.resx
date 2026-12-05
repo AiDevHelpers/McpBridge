@@ -12,6 +12,13 @@
   <data name="PausedNotice" xml:space="preserve"><value>aidevtools is pausing for an update{0}. Stop calling its tools and wait for the resume signal.</value></data>
   <data name="ClosingNotice" xml:space="preserve"><value>aidevtools is closing for an update{0}. Reconnect after the resume signal.</value></data>
   <data name="BookmarkNotFound" xml:space="preserve"><value>Bookmark '{0}' was not found.</value></data>
+  <data name="CodeIndexSolutionInvalid" xml:space="preserve"><value>solution must be the full path of an existing .sln or .slnx file: {0}</value></data>
+  <data name="CodeIndexQueryEmpty" xml:space="preserve"><value>query is empty. Describe the task in a few words.</value></data>
+  <data name="IndexerPipeNoUser" xml:space="preserve"><value>The indexer admin pipe needs the current user's SID, and Windows did not give one.</value></data>
+  <data name="CodeIndexNoBase" xml:space="preserve"><value>No change set: the solution is not in a git work tree, or the base ref does not exist. Set CodeIndex:BaseRef or CodeIndex:BaseRefs.</value></data>
+  <data name="BridgeKeysFailed" xml:space="preserve"><value>The Visual Studio bridge did not return symbol keys.</value></data>
+  <data name="CodeIndexIdEmpty" xml:space="preserve"><value>id is empty. Use the key of a code_context entry.</value></data>
+  <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
   <data name="BookmarkRefused" xml:space="preserve"><value>The IDE refused '{0}'.</value></data>
   <data name="UnknownConfigKind" xml:space="preserve"><value>Unknown config kind '{0}'. Use RemoteDebugger, LaunchSettings, AppSettings, UserSettings or SolutionSettings.</value></data>
   <data name="DebuggingStarted" xml:space="preserve"><value>Debugging started in {0}</value></data>
@@ -91,9 +98,12 @@ Rules:
   <data name="WatchNotStarted" xml:space="preserve"><value>dotnet watch test did not start.</value></data>
   <data name="NoLiveTesting" xml:space="preserve"><value>No live testing is running for this solution.</value></data>
   <data name="IdeAlreadyRunning" xml:space="preserve"><value>{0} is already running</value></data>
-  <data name="ElevNotFound" xml:space="preserve"><value>elev.exe not found next to the MCP server ({0}).</value></data>
-  <data name="ElevDidNotStart" xml:space="preserve"><value>elev.exe did not start.</value></data>
-  <data name="ElevTimedOut" xml:space="preserve"><value>elev.exe did not finish within the time limit.</value></data>
+  <data name="CustomBackendReportedError" xml:space="preserve"><value>{0} reported an error.</value></data>
+  <data name="CustomBackendNoSolutionFile" xml:space="preserve"><value>{0} reported success, but no solution file was written.</value></data>
+  <data name="VsCodeSolutionNotOpened" xml:space="preserve"><value>VS Code did not open the solution folder.</value></data>
+  <data name="ElevNotFound" xml:space="preserve"><value>scripthelper.exe not found next to the MCP server ({0}).</value></data>
+  <data name="ElevDidNotStart" xml:space="preserve"><value>scripthelper.exe did not start.</value></data>
+  <data name="ElevTimedOut" xml:space="preserve"><value>scripthelper.exe did not finish within the time limit.</value></data>
   <data name="ScriptHelperNeedsArgs" xml:space="preserve"><value>Error: runElevatedScript needs projectRoot and script.</value></data>
   <data name="ScriptHelperError" xml:space="preserve"><value>Error: {0}</value></data>
   <data name="SolutionFileMissing" xml:space="preserve"><value>Solution file not found.</value></data>
@@ -104,10 +114,10 @@ Rules:
   <data name="RepoSettingsUnreadable" xml:space="preserve"><value>Could not read the repo settings file {0}: {1} The global settings are used.</value></data>
   <data name="GlobalAllowAllIgnored" xml:space="preserve"><value>Ignored allowAll in the global settings: it can only be requested by a repo's .aidevhelpers/settings.json.</value></data>
   <data name="RepoAllowlistUnapproved" xml:space="preserve"><value>The repo {0} lists {1} elevated script(s) you have not approved on this machine: {2}. Run "setup verify {0}" in an elevated shell to review and approve them.</value></data>
-  <data name="RepoElevationFound" xml:space="preserve"><value>The repo {0} has {1} project(s) that need administrator rights to run or debug: {2}. Run "elev repo-setup {0}" to choose which ones launch elevated.</value></data>
+  <data name="RepoElevationFound" xml:space="preserve"><value>The repo {0} has {1} project(s) that need administrator rights to run or debug: {2}. Run "scripthelper repo-setup {0}" to choose which ones launch elevated.</value></data>
   <data name="RepoSetupNeedsRepo" xml:space="preserve"><value>Error: repoPath must be a folder inside a git repo.</value></data>
   <data name="RepoSetupUnknownAction" xml:space="preserve"><value>Error: action must be scan or status.</value></data>
-  <data name="RepoSetupNextStep" xml:space="preserve"><value>Nothing was changed. Ask the user which projects should launch elevated, then have them run: elev repo-setup {0}</value></data>
+  <data name="RepoSetupNextStep" xml:space="preserve"><value>Nothing was changed. Ask the user which projects should launch elevated, then have them run: scripthelper repo-setup {0}</value></data>
   <data name="RepoSetupScanFailed" xml:space="preserve"><value>Error: the repo scan failed: {0}</value></data>
   <data name="ScriptHungSilent" xml:space="preserve"><value>it printed nothing for {0} seconds and was stopped</value></data>
   <data name="ScriptHungTimeout" xml:space="preserve"><value>it ran for the whole {0} second limit and was stopped</value></data>
@@ -117,7 +127,7 @@ Rules:
   <data name="ScriptRunUnsupported" xml:space="preserve"><value>Error: {0}.</value></data>
   <data name="ScriptRunMissingInterpreter" xml:space="preserve"><value>Error: {0} is needed to run this script but is not installed. {1}</value></data>
   <data name="ScriptRunAdvice" xml:space="preserve"><value>This script looks stuck: {0}. Ask the user whether to run it in a visible terminal so they can see errors it does not report; if they agree, call script_run again with interactive set to true.</value></data>
-  <data name="ScriptRunTerminalNote" xml:space="preserve"><value>The {0} terminal type is not registered for this user. Ask them to run: elev terminals setup</value></data>
+  <data name="ScriptRunTerminalNote" xml:space="preserve"><value>The {0} terminal type is not registered for this user. Ask them to run: scripthelper terminals setup</value></data>
   <data name="ScriptRunInteractiveUnavailable" xml:space="preserve"><value>Error: running in a visible terminal is not available in this server.</value></data>
   <data name="IdeNeedsElevatedRelaunch" xml:space="preserve"><value>This solution needs administrator rights ({0}), but the Visual Studio instance (pid {1}) is not elevated. Ask the user. If they agree, call ide_launch_instance again with relaunchElevated true: it saves every document, closes the instance and starts it elevated (one UAC prompt).</value></data>
   <data name="IdeUacDeclined" xml:space="preserve"><value>The elevated launch was cancelled at the UAC prompt.</value></data>
@@ -214,6 +224,7 @@ Rules:
   <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
   <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
   <data name="ModelSelectorInvalid" xml:space="preserve"><value>Give either modelType or model, not both and not neither.</value></data>
+  <data name="OllamaStrategyInvalid" xml:space="preserve"><value>ollama.strategy must be failover, roundrobin or explicit, not '{0}'.</value></data>
   <data name="HandoffPrompt" xml:space="preserve"><value>Use the model '{0}' for this request:
 
 {1}</value></data>
@@ -260,6 +271,11 @@ Write the complete contents of the file {1}, created from the item template {2}.
   <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
   <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
   <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
+  <data name="NoEmptyVsInstance" xml:space="preserve"><value>No running Visual Studio instance has no solution open. Launch one with no solution, then try again.</value></data>
+  <data name="VsBackendSlnOnly" xml:space="preserve"><value>The vs backend creates the sln template only.</value></data>
+  <data name="VsSolutionNotCreated" xml:space="preserve"><value>Visual Studio did not create the solution.</value></data>
+  <data name="VsSolutionNotWritten" xml:space="preserve"><value>Visual Studio reported success, but the solution file was not written.</value></data>
+  <data name="ProjectTypeInvalid" xml:space="preserve"><value>type must be project or solution</value></data>
   <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
   <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
   <data name="FolderIndexStale" xml:space="preserve"><value>docs/folder-index.md is stale; run code_index(action: 'table').</value></data>
@@ -301,8 +317,14 @@ This file was auto-generated by TokenSaver because no CLAUDE.md existed yet for 
   <data name="DevLoopLintInstruction" xml:space="preserve"><value>Group these lint findings by rule: rule, count, one representative file:line. Plain text.</value></data>
   <data name="DevLoopLintClean" xml:space="preserve"><value>Clean - no remaining lint issues.</value></data>
   <data name="DevLoopLintNotRun" xml:space="preserve"><value>Could not run dotnet format in '{0}': {1}</value></data>
+  <data name="SelfTestSolutionMissing" xml:space="preserve"><value>AiDevHelpers.slnx was not found in {0}.</value></data>
+  <data name="UnknownSelfTestRun" xml:space="preserve"><value>No self-test run has the id {0}. It may have finished and been returned already.</value></data>
+  <data name="SelfTestRunFailed" xml:space="preserve"><value>The self-test run stopped before it reported a result.</value></data>
   <data name="DevLoopFolderMissing" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="DevLoopModelUnavailable" xml:space="preserve"><value>The local model did not answer, so the raw output is shown.</value></data>
   <data name="DevLoopTruncated" xml:space="preserve"><value>[truncated: {0} more characters]</value></data>
   <data name="DevLoopTestsTimedOut" xml:space="preserve"><value>dotnet test in '{0}' did not finish and was killed.</value></data>
+  <data name="VsCodeBackendSlnOnly" xml:space="preserve">
+    <value>The vscode backend creates the sln template only.</value>
+  </data>
 </root>

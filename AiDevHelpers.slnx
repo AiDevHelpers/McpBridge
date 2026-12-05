@@ -56,6 +56,11 @@
     <Project Path="src/Helpers/TestingHelper/tests/AiDevHelpers.Helpers.TestingHelper.Tests.csproj" />
   </Folder>
   <Folder Name="/Helpers/" />
+  <Folder Name="/Helpers/CodeIndexHelper/">
+    <Project Path="src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj" />
+    <Project Path="src/Helpers/CodeIndexHelper/tests/AiDevHelpers.Helpers.CodeIndexHelper.Tests.csproj" />
+    <Project Path="src/Helpers/CodeIndexHelper/eval/AiDevHelpers.Helpers.CodeIndexHelper.Eval.csproj" />
+  </Folder>
   <Folder Name="/Helpers/BookmarkHelper/">
     <Project Path="src/Helpers/BookmarkHelper/src/AiDevHelpers.Helpers.BookmarkHelper.csproj" />
     <Project Path="src/Helpers/BookmarkHelper/tests/AiDevHelpers.Helpers.BookmarkHelper.Tests.csproj" />
@@ -110,9 +115,6 @@
   </Folder>
   <Folder Name="/Installers/" />
   <Folder Name="/Installers/Vs2026/" />
-  <Folder Name="/Installers/Vs2026/Engines/">
-    <Project Path="src/Installers/Vs2026/Engines/src/AiDevHelpers.Installers.Vs2026.Engines.csproj" />
-  </Folder>
   <Folder Name="/Installers/Vs2026/Core/">
     <Project Path="src/Installers/Vs2026/Core/src/AiDevHelpers.Installers.Vs2026.Core.csproj" />
     <Project Path="src/Installers/Vs2026/Core/tests/AiDevHelpers.Installers.Vs2026.Core.Tests.csproj" />
@@ -160,5 +162,27 @@
   <Folder Name="/Tray/Tray/">
     <Project Path="src/Tray/Tray/src/AiDevHelpers.Tray.csproj" />
     <Project Path="src/Tray/Tray/tests/AiDevHelpers.Tray.Tests.csproj" />
+  </Folder>
+  <Folder Name="/External/IdeHelpers/">
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj" />
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Vsc.Tests/AiDevHelpers.IdeHelpers.Vsc.Tests.csproj" />
+    <Project Path="external/IdeHelpers/tests/AiDevHelpers.IdeHelpers.Dotnet.Tests/AiDevHelpers.IdeHelpers.Dotnet.Tests.csproj" />
+  </Folder>
+  <Folder Name="/External/AgentHelpers/">
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers/AiDevHelpers.AgentHelpers.csproj" />
+  </Folder>
+  <Folder Name="/External/ProcessHelpers/">
+    <Project Path="external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
+    <Project Path="external/ProcessHelpers/tests/AiDevHelpers.ProcessHelpers.Tests/AiDevHelpers.ProcessHelpers.Tests.csproj" />
+  </Folder>
+  <Folder Name="/External/IdeHelpers.Engines/">
+    <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
   </Folder>
 </Solution>

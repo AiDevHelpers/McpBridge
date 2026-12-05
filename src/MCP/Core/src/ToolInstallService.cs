@@ -75,7 +75,7 @@ public sealed class ToolInstallService(IElevInstaller installer, ITerminalProbe 
         if (result.ExitCode == 0)
             return new InstallOutcome(true, Strings.Format("InstallDone", plan.Display), null, plan, 0, Tail(result.Output));
 
-        // elev.exe prints "refused: <reason>" when the broker would not run it, for example before "setup tools" was done.
+        // scripthelper.exe prints "refused: <reason>" when the broker would not run it, for example before "setup tools" was done.
         var refused = result.Output.Contains("refused:", StringComparison.Ordinal);
         var error = Strings.Format("InstallFailed", result.ExitCode, Tail(result.Output)) + (refused ? " " + Strings.Get("InstallHelperMissing") : string.Empty);
         return new InstallOutcome(false, null, error, plan, result.ExitCode, Tail(result.Output));

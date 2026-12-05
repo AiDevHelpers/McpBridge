@@ -33,6 +33,7 @@ else
     builder.WebHost.ConfigureKestrel(kestrel =>
         kestrel.Listen(System.Net.IPAddress.Loopback, port, listen => listen.UseHttps(pfxPath, password)));
 }
+builder.Configuration.AddIndexerSettings();
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).
@@ -90,6 +91,13 @@ var oauth = new OAuthEndpoints(
     tokenStore,
     new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
 
+// Every request is traced to endpoint.log after it is answered, so a failing sign-in or MCP call can be read back.
+app.Use(async (context, next) =>
+{
+    await next();
+    EndpointTrace.Write(mcpFolder, context);
+});
+
 // Host and Origin checks run first, then the bearer check on /mcp (McpGate runs them in that order).
 app.Use(async (context, next) =>
 {
@@ -124,7 +132,8 @@ app.MapGet("/healthz", () => Results.Json(new
 {
     ok = true,
     pid = Environment.ProcessId,
-    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
+    version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
+        ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),
     sessions = sessions.Count,
 }));
 // Discovery and sign-in. These are open by design (McpGate exempts them); the Host and Origin checks above still run first.

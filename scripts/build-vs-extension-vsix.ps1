@@ -59,7 +59,7 @@ $patched = [regex]::Replace($original, '(<Identity [^>]*?Version=")[^"]*(")', "`
 Write-Host "VSIX version $version" -ForegroundColor Cyan
 try {
     [IO.File]::WriteAllText($sourceManifest, $patched)
-    & $MSBuildPath $Project "/t:Build;CreateVsixContainer" /restore "/p:Configuration=$Configuration" "/p:VsSdkTargetsPath=$($vsSdkTargets.FullName)" /verbosity:minimal
+    & $MSBuildPath $Project "/t:Build;CreateVsixContainer" /restore "/p:Configuration=$Configuration" "/p:VsSdkTargetsPath=$($vsSdkTargets.FullName)" "/p:InformationalVersion=$version" /verbosity:minimal
     if ($LASTEXITCODE -ne 0) {
         throw "MSBuild failed for $Project with exit code $LASTEXITCODE."
     }

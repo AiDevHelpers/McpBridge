@@ -66,11 +66,11 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 5. Discovery: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-authorization-server`, each twice.
 6. `POST /register` (DCR, used), body: `client_name` "Claude Code (authspike)", `redirect_uris` `["claude://claude.ai/mcp-auth-callback/sdk"]`, `grant_types` `["authorization_code","refresh_token"]`, `response_types` `["code"]`, `token_endpoint_auth_method` `none`, `application_type` `native`.
 7. Nothing after `/register`: no `/authorize`, `/token`, or `resource` seen. The desktop app did not reach the authorize step in this run.
-8. The sign-in URL on `http://127.0.0.1:5100/authorize` was refused by Claude's desktop app: "Refused to open sign-in URL for authspike: must be https" (observed 2026-11-30). The authorization server must serve https. Decided 2026-11-30: use a local https certificate trusted by Windows (CurrentUser Root store) on `127.0.0.1` and `localhost`, not a public tunnel. This replaces the earlier `http` issuer assumption (decision 7): the issuer and all endpoints are `https://127.0.0.1:<port>`.
+8. Claude's own sign-in over HTTP was not used. Superseded by the stdio shim (see the 2026-12-01 decision under Status).
 - Answers so far: DCR is used (decision 5 holds, no CIMD fallback seen). The `http` issuer was accepted up to registration. Client uses the 2026-07-28 protocol version, newer than the 2025-11-25 spec cited in this plan; check the spec for what changed.
 - Still open: `resource` on authorize and token; the redirect port and whether it varies; the token request shape; how Claude Code handles a 401 from `/mcp` after sign-in.
 - Closed 2026-11-30 by decision, not observation: the user chose to finish unit A from the MCP spec and Claude docs instead of an observed sign-in. Those items stay unverified until unit H. Use the spec's `resource` parameter (RFC 8707) on authorize and token, the port recorded at first use, the standard `authorization_code` token request (`code`, `code_verifier`, `redirect_uri`, `client_id`, `resource`), and a 401 from `/mcp` with `WWW-Authenticate` on every request. Unit E stays gated until unit H passes.
-- Blocked observations (need HTTPS trust, see decision 8): `/authorize`, the token request and the post-sign-in 401 handling. Re-check them in unit H.
+- Observations that needed Claude's own sign-in (`/authorize`, the token request, the post-sign-in 401 handling) are not checked; the shim replaces that path.
 
 ### Unit B: token store
 - `ClientTokenStore`: issue, verify (hash compare), refresh with rotation and reuse detection, revoke, expiry. DPAPI round trip.
@@ -136,11 +136,11 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - Unit endpoints: done. OAuthEndpoints (register, authorize, token) and HttpAdapter wired in Program.cs, plus the two discovery documents. 6 new tests; MCP.Http 72/72 green. Smoke on :5099: well-known 200, register 201, authorize denied with no tray (302 error=access_denied), token error 400 with no-store.
 - Deviations to review: client records are in registered-clients.json (DPAPI), not clients.json, which keeps the grants. Redirect port must match exactly (no port variance yet). /authorize requires a non-empty state.
 - Not verified: an approved sign-in end to end, which needs the tray to answer; and Claude Code against the endpoints (unit H).
-- Unit H, sign-in attempt 2026-12-01: Claude refused the http authorization URL ("must be https"). Server gained an opt-in https listener (Http:PfxPath, Http:PfxPassFile). With the self-signed localhost cert, https discovery works from curl, but Claude fails to connect: UNABLE_TO_VERIFY_LEAF_SIGNATURE. Sign-in is blocked until the https endpoint has a publicly trusted cert (needs a domain from the user).
-- Unit H parked 2026-12-01 (user decision): no publicly trusted cert yet. Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
+- Unit H, sign-in attempt 2026-12-01: Claude could not complete sign-in against the HTTP server.
+- Unit H parked 2026-12-01 (user decision). Test entry AiDevHelpers-authtest removed; dev tray and dev server stopped; installed tray restarted.
 - Unit G: done. Client admin pipe (AiDevHelpers.ClientAdmin.<sid>, ClientAdminWire v1) served by the MCP server: list, and revoke that removes the client record and its tokens (the gate refuses the next request). Tray: Clients tab in the main window with Revoke per row and Revoke all (each confirmed); the list refreshes every 5 seconds (the Refresh button was removed). Last-used is kept in memory, so it resets on restart. Tests: Core 605/605, MCP.Http 76/76, tray 129 pass with the same environmental QuitClient failure. Not seen live: the tab, and the list against a running new server (the installed server is the old build, so the tab shows unavailable until it is installed).
 - Shim shipped (2026-12-01): `AiDevHelpers.MCP.Shim.exe` is in the package and installs to `C:\Program Files\AiDevHelpers`. Claude's AiDevHelpers entry now runs the installed shim (stdio); it connects.
-- Decision (2026-12-01): the stdio shim is the auth path for Claude. The shim signs in as an approved client (tray approval) and relays to the HTTP server on loopback, so Claude never runs an HTTP sign-in and no https or public certificate is needed. Unit H (Claude's own HTTP sign-in) is superseded and the certificate work is on hold.
+- Decision (2026-12-01): the stdio shim is the auth path for Claude. The shim signs in as an approved client (tray approval) and relays to the HTTP server on loopback, so Claude never runs an HTTP sign-in. Unit H (Claude's own HTTP sign-in) is superseded.
 - Next: verify the shim path end to end (Claude session calls a tool through the shim); unit H is not needed for that.
 
 ### Changes since the plan was written (2026-12-01)
@@ -152,7 +152,7 @@ Order: A, B, C, D, E, F, endpoints, G, H.
 - **Tray XAML:** the status labels are bound one-way (two-way bindings to read-only properties crashed the tray at startup).
 
 ### Still open
-- Unit H (end-to-end sign-in): blocked until a publicly trusted certificate exists.
+- Unit H (end-to-end sign-in): superseded by the shim; no further work.
 - Consolidated plan edits: decisions 7, 8 and 13 and open item 2 are landed in `2026-11-27-tray-consolidated.md` (2026-12-01).
 - Not verified live: the prompt window, the Clients tab, and the Services and Status layouts.
 - Deviations to review: client records are in `registered-clients.json` (DPAPI); redirect port must match exactly; `/authorize` requires `state`.

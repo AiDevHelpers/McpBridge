@@ -33,6 +33,10 @@ jobs:
           if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "tag '$tag' is not vMAJOR.MINOR.PATCH" }
           "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
 
+      - name: Fetch the pinned SimpleModelServer installer
+        shell: pwsh
+        run: ./scripts/fetch-simple-model-server.ps1
+
       - name: Build package
         shell: pwsh
         run: ./scripts/build-package.ps1 -Version '${{ steps.version.outputs.version }}'

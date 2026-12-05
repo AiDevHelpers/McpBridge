@@ -125,7 +125,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: one test project (.csproj) to run instead of the whole solution. Uses dotnet test.")] string? project = null,
         [Description("Optional: seconds to wait for a Test Explorer run to finish (1 to 3600). Overrides eventFilter.waitSeconds for this call.")] int? waitSeconds = null,
         [Description("Optional: seconds between progress notices while tests run (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
-        [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 120).")] int? stallSeconds = null,
         [Description("Optional: project events to report while the run goes: projectBuildBegin, projectBuildDone. Default both.")] string[]? progressEvents = null,
         CancellationToken ct = default,
         RequestContext<CallToolRequestParams>? context = null)
@@ -364,7 +364,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         [Description("Optional: seconds between progress notices while the build runs (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
-        [Description("Optional: seconds without activity before a notice says the build is stalled (10 to 3600, default 60).")] int? stallSeconds = null,
+        [Description("Optional: seconds without activity before a notice says the build is stalled (10 to 3600, default 120).")] int? stallSeconds = null,
         [Description("Optional: project events to report while the build runs: projectBuildBegin, projectBuildDone. Default both.")] string[]? progressEvents = null,
         CancellationToken ct = default,
         RequestContext<CallToolRequestParams>? context = null)
@@ -903,6 +903,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("closeSolution", new { saveFirst, confirm }, solutionPath, ct, ide, instancePid);
+    [McpServerTool]
+    [SafeTool]
+    [Description("Quit a Visual Studio instance gracefully: saves any unsaved documents, then closes VS. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true.")]
+    public Task<string> IdeQuitInstance(
+        [Description("Set true to apply the change. Default false returns the plan only.")] bool confirm = false,
+        [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        CancellationToken ct = default) =>
+        IdeInstanceRouter.CallAsync("quitInstance", new { confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
