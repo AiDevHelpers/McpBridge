@@ -110,6 +110,9 @@
   <data name="SettingLabelDraftGuidance"><value>Draft-model guidance</value></data>
   <data name="SettingLabelDebuggerTelemetry"><value>Debugger telemetry</value></data>
   <data name="SettingLabelInstructionStore"><value>Instruction store skill</value></data>
+  <data name="SettingLabelSkillAdaptiveContext"><value>Adaptive context skill</value></data>
+  <data name="SettingLabelSkillProcessTools"><value>Process tools skill</value></data>
+  <data name="SettingLabelSkillWslTools"><value>WSL tools skill</value></data>
   <data name="TabModels"><value>Models</value></data>
   <data name="ModelsBackendLabel"><value>Model backend</value></data>
   <data name="ModelBackendSimpleModelServer"><value>SimpleModelServer</value></data>
