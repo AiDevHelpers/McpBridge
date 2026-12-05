@@ -138,7 +138,10 @@ public sealed class TrayApp : IDisposable
         var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
         traySink.Write($"run started, pid {Environment.ProcessId}");
         System.Diagnostics.Trace.Listeners.Add(new LogSinkTraceListener(traySink));
-        var logsPage = new LogsViewModel(logDirectory, new WindowsEventLogSource());
+        var logsPage = new LogsViewModel(
+            logDirectory,
+            new WindowsEventLogSource(),
+            () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
         _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage);
         StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
