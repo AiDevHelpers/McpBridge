@@ -57,4 +57,5 @@ public sealed class SeedTest
   <data name="AuditAnalyzerMissing" xml:space="preserve"><value>Required analyzer package {0} is not referenced.</value></data>
   <data name="AuditTestSdkMissing" xml:space="preserve"><value>Test project does not reference Microsoft.NET.Test.Sdk.</value></data>
   <data name="AuditVersionsDiffer" xml:space="preserve"><value>{0} is pinned to different versions across projects; {1} is the chosen version ({2}).</value></data>
+  <data name="TemplateOptionsHeaderMissing" xml:space="preserve"><value>dotnet new --help did not print a Template options section.</value></data>
 </root>
