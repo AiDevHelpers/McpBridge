@@ -16,7 +16,7 @@ public interface IBrokerPing
 public sealed record ClientResult(bool Ok, string Reason, int? ExitCode, string Stdout, string Stderr);
 
 /// <summary>
-/// The `elev` client: ping the broker, submit one request under the caller's SID, wait for the
+/// The `scripthelper` client: ping the broker, submit one request under the caller's SID, wait for the
 /// answer. A script is never sent to a broker that did not answer the ping.
 /// </summary>
 public sealed class ScriptClient

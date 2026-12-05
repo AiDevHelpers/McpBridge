@@ -109,7 +109,7 @@ public sealed class RepoSetupCheckerTests
     [Fact]
     public async Task AScannerThatThrows_IsContained()
     {
-        var scanner = new FakeScanner(_ => throw new InvalidOperationException("elev missing"));
+        var scanner = new FakeScanner(_ => throw new InvalidOperationException("scripthelper missing"));
         var checker = Checker(scanner, () => [@"C:\r1\a.sln"], []);
 
         checker.CheckOnce(CancellationToken.None);
