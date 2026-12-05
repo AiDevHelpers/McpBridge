@@ -26,7 +26,7 @@ public interface IDebuggerEventCapture
 
     IReadOnlyList<DebuggerEvent> QueryEvents(DebuggerEventType? eventType = null, DebugSeverity? severity = null,
         string? clientName = null, string? toolName = null, DateTime? startTime = null, DateTime? endTime = null,
-        int? limitCount = null);
+        int? limitCount = null, long? sinceSeq = null);
 
     DebuggerEventStats GetEventStats();
 
@@ -43,7 +43,8 @@ public sealed record DebuggerEvent(
     TimeSpan? Duration,
     Dictionary<string, object> Data,
     string? StackTrace,
-    string? SessionId);
+    string? SessionId,
+    long Seq = 0);
 
 public sealed record DebuggerCallerInfo(string? ClientName, string? ClientVersion, string? ModelHint, string? IdeType);
 

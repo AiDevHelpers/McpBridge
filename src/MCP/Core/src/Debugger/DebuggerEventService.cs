@@ -15,6 +15,7 @@ internal sealed class DebuggerEventService : IDebuggerEventCapture
     private readonly int _maxEventsInMemory;
     private readonly ConcurrentQueue<DebuggerEvent> _eventBuffer;
     private readonly object _capacityLock = new();
+    private long _lastSeq;
 
     public DebuggerEventService(ILogger<DebuggerEventService> logger, int maxEventsInMemory = 10000)
     {
@@ -158,7 +159,8 @@ internal sealed class DebuggerEventService : IDebuggerEventCapture
         string? toolName = null,
         DateTime? startTime = null,
         DateTime? endTime = null,
-        int? limitCount = null)
+        int? limitCount = null,
+        long? sinceSeq = null)
     {
         var filtered = _eventBuffer.Where(e =>
             (eventType == null || e.EventType == eventType)
@@ -166,12 +168,17 @@ internal sealed class DebuggerEventService : IDebuggerEventCapture
             && (string.IsNullOrEmpty(clientName) || e.CallerInfo.ClientName == clientName)
             && (string.IsNullOrEmpty(toolName) || e.ToolName == toolName)
             && (startTime == null || e.Timestamp >= startTime)
-            && (endTime == null || e.Timestamp <= endTime))
+            && (endTime == null || e.Timestamp <= endTime)
+            && (sinceSeq == null || e.Seq > sinceSeq))
             .ToList();
 
         if (limitCount.HasValue && limitCount > 0)
         {
-            filtered = filtered.TakeLast(limitCount.Value).ToList();
+            // With a cursor, the page is the oldest events after it, so the caller can continue from nextSeq without gaps.
+            // Without one, the newest events are returned, as before.
+            filtered = sinceSeq.HasValue
+                ? filtered.Take(limitCount.Value).ToList()
+                : filtered.TakeLast(limitCount.Value).ToList();
         }
 
         return filtered.AsReadOnly();
@@ -202,6 +209,7 @@ internal sealed class DebuggerEventService : IDebuggerEventCapture
 
     private void EnqueueEvent(DebuggerEvent evt)
     {
+        evt = evt with { Seq = Interlocked.Increment(ref _lastSeq) };
         _eventBuffer.Enqueue(evt);
 
         lock (_capacityLock)

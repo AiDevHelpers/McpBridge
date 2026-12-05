@@ -36,6 +36,7 @@ Status as of 2026-12-05. Source: `docs/plans/2026-11-29-tokensaver-migration-and
 
 ## Not migrated (still in TokenSaver)
 
+- Debugger telemetry (unit 3c): a call-tool filter records one debugger event per MCP tool call (name, client, duration, error result or exception) when `intercepts.debuggerTelemetry` is on. Events carry a sequence number; `get_debug_events` takes `sinceSeq` as a cursor. The SSE and metrics HTTP endpoints are dropped (no consumers; they would expose the capture store without auth). TokenSaver's JSONL log writer is not ported yet; its location is open.
 - **Debugger analysis** (unit 2b-B, deferred to unit 3 by user choice): `get_captured_problems`, `get_problems_by_file`, `get_problems_by_severity`, `get_problem_summary`, `get_debug_events`, `get_high_priority_issues`, `clear_all_diagnostics`. They read the debugger capture pipeline.
 - **Intercepts** (unit 3): `ContextInterceptMiddleware`, `SimpleModelServerInterceptorService`, `DebuggerContextInterceptor`. They must run after the tools they act on move.
 - **Clean-up** (unit 4): delete the TokenSaver intercepts, config keys, tests, the VS extension, and `mcpServerProcess.ts` settings.

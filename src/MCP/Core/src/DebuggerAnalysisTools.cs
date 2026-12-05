@@ -149,7 +149,8 @@ internal sealed class DebuggerAnalysisTools
         [Description("Minimum severity: Info, Warning, Error, Fatal")] string? severity = null,
         [Description("Filter by client name")] string? clientName = null,
         [Description("Filter by tool name")] string? toolName = null,
-        [Description("Maximum number of events to return")] int? limitCount = null)
+        [Description("Maximum number of events to return")] int? limitCount = null,
+        [Description("Cursor: return only events with a seq greater than this, oldest first. Pass the nextSeq of the previous call to read on without gaps.")] long? sinceSeq = null)
     {
         DebuggerEventType? eventTypeEnum = null;
         if (eventType != null)
@@ -168,12 +169,14 @@ internal sealed class DebuggerAnalysisTools
             severity: severityEnum,
             clientName: clientName,
             toolName: toolName,
-            limitCount: limitCount ?? 1000);
+            limitCount: limitCount ?? 1000,
+            sinceSeq: sinceSeq);
 
         var stats = _eventCapture.GetEventStats();
         var result = new
         {
             timestamp = DateTime.UtcNow,
+            nextSeq = events.Count > 0 ? events[^1].Seq : sinceSeq ?? 0,
             stats = new
             {
                 totalEvents = stats.TotalEventCount,
@@ -186,6 +189,7 @@ internal sealed class DebuggerAnalysisTools
             events = events.Select(e => new
             {
                 id = e.Id.ToString("N"),
+                seq = e.Seq,
                 timestamp = e.Timestamp,
                 type = e.EventType.ToString(),
                 severity = e.Severity.ToString(),

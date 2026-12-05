@@ -290,6 +290,6 @@ These tools moved from TokenSaver. Names and arguments follow the code; a `skill
 | `get_problems_by_file` | Captured problems grouped by file. Read-only. |
 | `get_problems_by_severity` | Captured problems grouped by severity. Read-only. |
 | `get_problem_summary` | Totals and affected files for captured problems. Read-only. |
-| `get_debug_events` | Captured debug events with stats. Read-only. |
+| `get_debug_events` | Captured debug events with stats; `sinceSeq` pages oldest-first from a cursor (rows carry `seq`, reply carries `nextSeq`). Read-only. |
 | `get_high_priority_issues` | Up to 50 captured errors and fatals, newest first. Read-only. |
 | `clear_all_diagnostics` | Clears all captured problems and debug events. Dangerous: discards the captured data. |

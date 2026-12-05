@@ -314,6 +314,23 @@ public static class McpServiceCollectionExtensions
 
                 return await next(context, ct);
             }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.debuggerTelemetry: one timed ToolExecution event per tool call; a thrown exception is recorded and rethrown.
+                var capture = context.Services?.GetService<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>();
+                var repoRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (capture is null || !AiDevHelpers.MCP.Core.Debugger.DebuggerCallTelemetry.Enabled(repoRoot))
+                {
+                    return await next(context, ct);
+                }
+
+                return await AiDevHelpers.MCP.Core.Debugger.DebuggerCallTelemetry.RunAsync(
+                    capture,
+                    context.Params?.Name ?? string.Empty,
+                    context.Server.ClientInfo?.Name,
+                    async () => await next(context, ct),
+                    result => result.IsError == true);
+            }))
             .WithResources<McpDocumentationResources>()
             .WithTools<IdeTools>()
             .WithTools<ConfigTools>()
