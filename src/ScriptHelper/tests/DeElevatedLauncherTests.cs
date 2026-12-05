@@ -83,7 +83,7 @@ public sealed class DeElevatedLauncherTests
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15));
     }
 
-    [RequiresInteractiveShellFact]
+    [RequiresInteractiveShellFact, Trait("Category", "Admin")]
     public void TheParentEnvironmentIsNotInherited()
     {
         Environment.SetEnvironmentVariable("AIDEV_SPIKE_CANARY", "should-not-reach-the-child");
