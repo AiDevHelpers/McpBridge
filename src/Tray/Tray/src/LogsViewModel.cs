@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using AiDevHelpers.Helpers.ConfigHelper;
+using AiDevHelpers.Helpers.LogSink;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;

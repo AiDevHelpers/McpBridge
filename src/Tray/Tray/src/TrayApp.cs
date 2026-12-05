@@ -13,6 +13,7 @@ using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.ScriptHelper.Core;
 
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
+using AiDevHelpers.Helpers.LogSink;
 
 namespace AiDevHelpers.Tray;
 
@@ -133,7 +134,7 @@ public sealed class TrayApp : IDisposable
                 TimeSpan.FromSeconds(30),
                 TaskPoolScheduler.Default),
             ui);
-        var logDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "logs");
+        var logDirectory = LogFolders.Default;
         var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
         traySink.Write($"run started, pid {Environment.ProcessId}");
         System.Diagnostics.Trace.Listeners.Add(new LogSinkTraceListener(traySink));

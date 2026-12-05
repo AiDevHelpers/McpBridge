@@ -1,3 +1,4 @@
+using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.Tray;
 using Xunit;
 

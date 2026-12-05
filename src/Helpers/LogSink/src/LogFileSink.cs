@@ -2,7 +2,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using AiDevHelpers.Helpers.ConfigHelper;
 
-namespace AiDevHelpers.Tray;
+namespace AiDevHelpers.Helpers.LogSink;
 
 /// <summary>
 /// Writes one channel's log to <c>{channel}-{yyyyMMdd}-{seq}.log</c> under a folder. Each message is one line: CR and LF are written as
@@ -37,7 +37,7 @@ public sealed class LogFileSink : IDisposable
         _path = OpenPath();
     }
 
-    /// <summary>Appends one message as a line. Never throws for a write failure: logging must not break the tray.</summary>
+    /// <summary>Appends one message as a line. Never throws for a write failure: logging must not break the process.</summary>
     public void Write(string message)
     {
         lock (_gate)
@@ -60,7 +60,7 @@ public sealed class LogFileSink : IDisposable
             }
             catch (IOException)
             {
-                // A locked or full disk drops the line; the tray keeps running.
+                // A locked or full disk drops the line; the process keeps running.
             }
             catch (UnauthorizedAccessException)
             {
@@ -121,7 +121,7 @@ public sealed class LogFileSink : IDisposable
     }
 }
 
-/// <summary>Sends the tray's Trace output to a sink, so Trace.TraceWarning and similar calls reach the tray log.</summary>
+/// <summary>Sends a process's System.Diagnostics.Trace output to a sink, so Trace.TraceWarning and similar calls reach the log.</summary>
 public sealed class LogSinkTraceListener : System.Diagnostics.TraceListener
 {
     private readonly LogFileSink _sink;

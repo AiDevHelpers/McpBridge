@@ -2,6 +2,7 @@
 // (unit 2 of docs/plans/2026-11-26-tray-service.md). It installs signed updates (unit 10b) only from the admin-only updates folder,
 // and only after the package's signature and hashes verify against the release key.
 using System.Diagnostics;
+using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.Helpers.WindowsSession;
 using AiDevHelpers.Host;
 using AiDevHelpers.Updates;
@@ -10,6 +11,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
+// The Host's own log: %ProgramData%\AiDevHelpers\logs\host-*.log, bounded retention (unit 9).
+builder.Logging.AddLogFileSink(LogFolders.Default, "host");
 builder.Services.AddWindowsService(options => options.ServiceName = "AiDevHelpers");
 builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
