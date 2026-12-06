@@ -55,6 +55,9 @@ if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-install.ps1
 & $scripthelper approve $Target 'service-uninstall.ps1' --approved-in-chat
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-uninstall.ps1 failed with $LASTEXITCODE."; exit 5 }
 
+& $scripthelper approve $Target 'set-tool-policy.ps1' --approved-in-chat
+if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve set-tool-policy.ps1 failed with $LASTEXITCODE."; exit 5 }
+
 & $scripthelper verify $Target
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
 
