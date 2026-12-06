@@ -29,7 +29,7 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
 | 10b | Updater delivery | Code done on `wip` (units 1 to 7); signing key, a run of `release-package.yml` in the `release` environment, and a real update on the service not verified |
 | 11a | About page and per-category tool policy (replaces per-client scoped tokens; `2026-12-05-tray-unit11a-about-and-categories.md`) | Done in code and tests on `feat/tray-unit11a-about-categories`: tool categories, allow/request/deny policy in the call filter and `tools/list`, pinned elevated `set-tool-policy.ps1`, Policy tab with `/healthz` read-back, About page with diagnostics copy. Not run: the elevated apply, the tabs on screen, a real client seeing a hidden category |
-| 11b | Packaging, end to end, full gate | Not started |
+| 11b | Packaging, end to end, full gate | Run 2026-12-05 on `wip`: full gate green incl. Tpm (6/6 elevated); install 0.1.0-e2e, tray up, VS launched through the bridge (VS Code already running), `/healthz` policy block live, dev-signed 1.0.9 staged and applied (319 written, 351 removed), uninstall removed the service, reinstall done. Not checked: tray showing disconnected after a stop (the tray was not watched), the stdio-only client check after uninstall, a real client seeing a hidden category, the Policy and About tabs on screen. Found: `gate-tpm.ps1` passes when UAC is cancelled; submodules need LF (`core.autocrlf` false) for `dotnet format`; one elevated instance wanted so one UAC prompt covers a run |
 
 ## Open items
 
