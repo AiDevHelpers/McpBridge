@@ -39,8 +39,6 @@ Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ig
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\service-install.ps1"" -SourceFolder ""{tmp}\pkg"""; StatusMsg: "Installing the AiDevHelpers service..."; Flags: runhidden waituntilterminated
-Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vs-extension.ps1"""; Components: vs2026; StatusMsg: "Installing the Visual Studio extension..."; Flags: runasoriginaluser waituntilterminated
-Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vscode-extension.ps1"""; Components: vscode; StatusMsg: "Installing the VS Code extension..."; Flags: runasoriginaluser waituntilterminated
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
@@ -133,6 +131,17 @@ begin
   MsgBox(Msg, mbInformation, MB_OK);
 end;
 
+// Runs one optional extension install as the signed-in user, in a visible window, and moves the progress bar to ToPercent.
+procedure RunExtensionStep(Script, Status: String; ToPercent: Integer);
+var
+  ResultCode: Integer;
+begin
+  WizardForm.StatusLabel.Caption := Status;
+  if not ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not start ' + Script);
+  WizardForm.ProgressGauge.Position := ToPercent;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
@@ -145,5 +154,17 @@ begin
     Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}_is1';
     RegWriteDWordValue(HKLM, Key, 'NoRepair', 0);
     RegWriteStringValue(HKLM, Key, 'RepairPath', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{commonpf}') + '\AiDevHelpers\service-repair.ps1"');
+
+    // Files and the service take the first 60% of the bar; each optional extension takes 20%.
+    WizardForm.ProgressGauge.Max := 100;
+    WizardForm.ProgressGauge.Position := 60;
+    if WizardIsComponentSelected('vs2026') then
+      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 80)
+    else
+      WizardForm.ProgressGauge.Position := 80;
+    if WizardIsComponentSelected('vscode') then
+      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 100)
+    else
+      WizardForm.ProgressGauge.Position := 100;
   end;
 end;
