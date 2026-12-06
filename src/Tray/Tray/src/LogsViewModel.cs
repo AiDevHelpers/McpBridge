@@ -28,6 +28,10 @@ public sealed class LogsViewModel : ObservableObject
     private bool _paused;
     private string? _filterError;
     private int _maxLines = 2000;
+    private string? _minLevel;
+
+    // The level codes the sink writes, lowest first. A line's code sits at a fixed place after its 23-character timestamp.
+    private static readonly string[] LevelCodes = ["TRC", "DBG", "INF", "WRN", "ERR", "CRT"];
 
     // The tail position: the file being followed and the byte offset just past its last complete line.
     private string? _tailFile;
@@ -157,6 +161,31 @@ public sealed class LogsViewModel : ObservableObject
                 ApplyFilter();
             }
         }
+    }
+
+    /// <summary>The lowest level shown, as its three-letter code (for example WRN). Null shows every line. Lines with no level code are hidden while a level is set.</summary>
+    public string? MinLevel
+    {
+        get => _minLevel;
+        set
+        {
+            if (SetProperty(ref _minLevel, value))
+            {
+                ApplyFilter();
+            }
+        }
+    }
+
+    /// <summary>The level code a sink line carries (TRC to CRT), or null when the line has none.</summary>
+    public static string? LevelOf(string line)
+    {
+        if (line.Length < 28 || line[23] != ' ' || line[27] != ' ')
+        {
+            return null;
+        }
+
+        var code = line.Substring(24, 3);
+        return Array.IndexOf(LevelCodes, code) >= 0 ? code : null;
     }
 
     /// <summary>When true, <see cref="Tick"/> reads nothing new; the view holds still.</summary>
@@ -336,6 +365,15 @@ public sealed class LogsViewModel : ObservableObject
 
     private bool Matches(string line, Regex? regex)
     {
+        if (MinLevel is { } min)
+        {
+            var level = LevelOf(line);
+            if (level is null || Array.IndexOf(LevelCodes, level) < Array.IndexOf(LevelCodes, min))
+            {
+                return false;
+            }
+        }
+
         if (From is not null || To is not null)
         {
             if (!TryStamp(line, out var stamp))
