@@ -183,3 +183,10 @@ elevated PowerShell 7 shell.
 McpBridge exposes the same path as the `runElevatedScript` tool (`src/MCP/Core`). It runs `scripthelper.exe`
 from the server's folder, so copy `scripthelper.exe` there. The tool does not approve anything: a person
 still approves each script with `scripthelper approve`.
+
+## Fewer prompts (worktrees and `approve-all`)
+
+- **Worktrees.** The broker registers a linked worktree of a registered repo on its first request, with no prompt, when the main repo's own `.git\worktrees\<name>\gitdir` file names the worktree's `.git` file and the requester is the main repo's owner. It reads files only (no git is run), and refuses a clone, a submodule, a forged `.git` file, and any path through a junction or symbolic link. The worktree gets its own project id: approvals are not shared, so each script still needs approving in a new worktree (see `approve-all`).
+- **`scripthelper approve-all <repo> --approved-in-chat`** approves every script in the repo's `.elevated.json` that is not approved, in one elevated step (one UAC prompt). List the scripts for the person and get the yes in chat first; the status of each script (including `Changed` since its last approval) is printed before the approvals are written.
+- **`gate-tpm.ps1`** is listed in `.elevated.json` (`-Root *`): through the broker it runs with no extra prompt, and it fails when the elevated run did not happen or ran no tests.
+- A setup step that did not finish names the command to run after the person agrees in chat.

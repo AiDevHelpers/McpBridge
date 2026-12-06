@@ -65,8 +65,8 @@ In a fresh worktree of a registered repo: no UAC for register or approve, one ye
 ## Status
 
 - U1 gate-tpm: done. Red run recorded (5 of 5 failed); `Resolve-GateExit` + `-Root`, manifest entry, repinned; live run through the broker passed 6 of 6 with no prompt after the one approve. Timeout and output cap not changed (run takes 25 s).
-- U2 worktree inherit: not started
+- U2 worktree inherit: done as auto-registration only (broker, files only, own project id, approvals not shared). Red run: compile failure on FindOrAdopt; 11 tests green.
 - U3: dropped
-- U4 approve --all: not started
+- U4 approve-all: done as `approve-all <repo> --approved-in-chat` (verb + SetupCli, one UAC). Red run: 3 of 4 failed. Not run live: the installed broker is the old build.
 - U5 refusal text: done. `RunStepHint` gives the exact command when a setup step did not finish; the `elev terminals setup` hint was only in the older installed server (repo already says `scripthelper terminals setup`).
-- U6 docs, self test, archive: not started
+- U6 docs: done (README, SelfTest, CLAUDE.md). Not verified live: worktree adoption and approve-all against a running new broker; two ScriptHelper tests (`LaunchScriptScannerTests.AScriptNamedTwice_IsReportedOnce`, `ProcessScriptRunnerTests...timed_out`, `DeElevatedLauncherTests.LargeOutputComesBackWhole`, `ProcessVisibleRunnerTests.TheWrapper_BindsNamedParameters...`) fail under full-suite load and pass alone.
