@@ -1,3 +1,4 @@
+using AiDevHelpers.MCP.Core.Services;
 using System.Reflection;
 using ModelContextProtocol.Server;
 using Xunit;
@@ -6,12 +7,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Services;
 
 public sealed class ToolCategoryCoverageTests
 {
-    /// <summary>The category names a tool may use. Unit 2 reads the same list for the policy file.</summary>
-    private static readonly string[] Known =
-    [
-        "ide-read", "ide-edit", "ide-debug", "code-index", "code-work", "files", "git", "build-test", "process-exec",
-        "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "server-control", "other",
-    ];
+    private static readonly IReadOnlyList<string> Known = ToolCatalog.Categories;
 
     private static IEnumerable<(Type Type, MethodInfo Method)> Tools() =>
         typeof(McpServiceCollectionExtensions).Assembly.GetTypes()

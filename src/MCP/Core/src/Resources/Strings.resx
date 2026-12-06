@@ -352,4 +352,10 @@ Please implement this directly.</value></data>
   <data name="DraftErrorsFooter" xml:space="preserve"><value>The remaining changes could not be applied automatically. Review the errors above and apply the changes manually or provide corrected instructions.</value></data>
   <data name="DraftPatchDescription" xml:space="preserve"><value>Draft model auto-generated</value></data>
   <data name="DraftModelNoText" xml:space="preserve"><value>The draft model returned no text.</value></data>
+  <data name="PolicyNotObject" xml:space="preserve"><value>The policy file is not a JSON object.</value></data>
+  <data name="PolicyCategoriesNotObject" xml:space="preserve"><value>The policy file's categories is not an object.</value></data>
+  <data name="PolicyUnknownCategories" xml:space="preserve"><value>Unknown categories ignored: {0}</value></data>
+  <data name="PolicyParseFailed" xml:space="preserve"><value>The policy file does not parse: {0}</value></data>
+  <data name="PolicyUnreadable" xml:space="preserve"><value>The policy file cannot be read: {0}</value></data>
+  <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
 </root>

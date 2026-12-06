@@ -28,7 +28,7 @@ Replaces the "per-client scoped tokens" half of 11a (decided 2026-12-05). The se
 | # | Unit | Done when |
 |---|---|---|
 | 1 (done) | `ToolCategoryAttribute`, coverage test, then the attribute on every class and method; the attributes in code are the class-to-category table | Coverage test red with the attribute unused, green after; `DocsMatchCodeTests` and `mcp-tools.md` still pass |
-| 2 | `ToolPolicy` (read, defaults, decide, last-good, name map), pure | Tests: defaults, each mode, `CodeExecution` asks under `allow`, malformed or unreadable file does not widen, unknown name is strict, `server-control` not deniable |
+| 2 (done) | `ToolPolicy` (read, defaults, decide, last-good, name map), pure | Tests: defaults, each mode, `CodeExecution` asks under `allow`, malformed or unreadable file does not widen, unknown name is strict, `server-control` not deniable |
 | 3 | Gate, `tools/list` filter and `list_changed` use `ToolPolicy` | Tests: deny refuses a hidden tool called directly, including the toolset `file_edit` path; request asks inside roots; no channel and request refuses; allow keeps the scope rule; today's `ServerControlTests` and approval tests unchanged |
 | 4 | `set-tool-policy.ps1`, pin, manifest, installer list, `PackageScripts`, ACL writer | Script rejects unknown categories and modes; admin-only folder check (`IsAdminOnly`); pin test; no elevated run in CI |
 | 5 | `/healthz` policy read-back and the tray Policy tab (`PolicyViewModel`) | VM tests: loads, edits, applies through a fake runner, shows the read-back; localized strings |
