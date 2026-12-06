@@ -13,7 +13,7 @@ public interface IUnitOfWork
     Task<T> ExecuteAsync<T>(Func<IUnitOfWorkContext, CancellationToken, Task<T>> work, CancellationToken ct = default);
 
     /// <summary>No transaction and no write gate. Inside a write it sees the ambient context.</summary>
-    Task<T> ReadAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken ct = default);
+    Task<T> ReadAsync<T>(Func<IUnitOfWorkContext, CancellationToken, Task<T>> read, CancellationToken ct = default);
 
     /// <summary>For statements SQLite refuses inside a transaction (VACUUM, wal_checkpoint). Not allowed inside a unit of work.</summary>
     Task ExecuteWithoutTransactionAsync(Func<CancellationToken, Task> work, CancellationToken ct = default);

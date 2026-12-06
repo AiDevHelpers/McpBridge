@@ -64,6 +64,7 @@
     <Project Path="src/Helpers/Data/Common/src/AiDevHelpers.Data.Common.csproj" />
     <Project Path="src/Helpers/Data/Common/tests/AiDevHelpers.Data.Common.Tests.csproj" />
     <Project Path="src/Helpers/Data/Database/src/AiDevHelpers.Data.Database.csproj" />
+    <Project Path="src/Helpers/Data/Database/tests/AiDevHelpers.Data.Database.Tests.csproj" />
     <Project Path="src/Helpers/Data/Database.Sqlite/src/AiDevHelpers.Data.Database.Sqlite.csproj" />
     <Project Path="src/Helpers/Data/Core/src/AiDevHelpers.Data.Core.csproj" />
   </Folder>

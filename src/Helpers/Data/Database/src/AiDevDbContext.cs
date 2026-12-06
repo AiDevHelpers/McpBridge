@@ -1,0 +1,17 @@
+using AiDevHelpers.Data.Common;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace AiDevHelpers.Data.Database;
+
+/// <summary>The one main context: every DbSet lives here. Provider-neutral; the caller chooses the provider.</summary>
+public sealed class AiDevDbContext(DbContextOptions<AiDevDbContext> options) : DbContext(options), IUnitOfWorkContext
+{
+    public DbSet<StorageProbe> Probes => Set<StorageProbe>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AiDevDbContext).Assembly);
+    }
+}
+

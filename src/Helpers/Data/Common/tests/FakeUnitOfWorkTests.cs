@@ -21,7 +21,7 @@ public sealed class FakeUnitOfWorkTests
     {
         IUnitOfWork uow = new FakeUnitOfWork();
 
-        string text = await uow.ReadAsync(_ => Task.FromResult("ok"));
+        string text = await uow.ReadAsync((_, _) => Task.FromResult("ok"));
 
         Assert.Equal("ok", text);
     }
@@ -48,8 +48,8 @@ public sealed class FakeUnitOfWorkTests
         public Task<T> ExecuteAsync<T>(Func<IUnitOfWorkContext, CancellationToken, Task<T>> work, CancellationToken ct = default) =>
             work(new FakeContext(), ct);
 
-        public Task<T> ReadAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken ct = default) =>
-            read(ct);
+        public Task<T> ReadAsync<T>(Func<IUnitOfWorkContext, CancellationToken, Task<T>> read, CancellationToken ct = default) =>
+            read(new FakeContext(), ct);
 
         public Task ExecuteWithoutTransactionAsync(Func<CancellationToken, Task> work, CancellationToken ct = default) =>
             work(ct);
