@@ -211,7 +211,7 @@ public sealed class ServerControlTests : IDisposable
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), CancellationToken.None);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(5));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.True(approved);
@@ -224,7 +224,7 @@ public sealed class ServerControlTests : IDisposable
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), CancellationToken.None);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(5));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.False(approved);

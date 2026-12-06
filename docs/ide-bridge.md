@@ -400,7 +400,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 
 ## Semantic index
 
-The semantic index embeds 60-line windows of a repo's text files through the model server (`EmbedModel` in the `SemanticIndex` settings, default `nomic-embed-text`). Its database is `aidev.db` in the AiDevHelpers data folder.
+The semantic index embeds 60-line windows of a repo's text files through the model server (`EmbedModel` in the `SemanticIndex` settings, default `qwen3-embedding:0.6b`, the embed model in the model server config). Its database is `aidev.db` in the AiDevHelpers data folder.
 
 | Tool | What it does |
 |---|---|
