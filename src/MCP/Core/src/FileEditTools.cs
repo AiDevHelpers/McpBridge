@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Plain-text file edits confined to a workspace root, with a backup before every write.</summary>
+[ToolCategory("files")]
 [McpServerToolType]
 internal sealed class FileEditTools
 {

@@ -131,9 +131,10 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/healthz", () => Results.Json(new
+app.MapGet("/healthz", (ToolPolicyStore policy) => Results.Json(new
 {
     ok = true,
+    policy = policy.Status(),
     pid = Environment.ProcessId,
     version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
         ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),

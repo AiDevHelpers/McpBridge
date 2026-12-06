@@ -8,4 +8,5 @@ public static class PackageScripts
 {
     public const string ServiceInstall = "service-install.ps1";
     public const string ServiceUninstall = "service-uninstall.ps1";
+    public const string SetToolPolicy = "set-tool-policy.ps1";
 }

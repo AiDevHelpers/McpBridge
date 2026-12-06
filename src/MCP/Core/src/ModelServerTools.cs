@@ -11,6 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Reads the SimpleModelServer router's status and capacity over HTTP, and generates or chats with the models a model type routes to.
 /// A model type is resolved from the <c>ModelServer:ModelTypes</c> settings; a <c>chat</c> type hands the request back to the calling chat.
 /// </summary>
+[ToolCategory("models")]
 [McpServerToolType]
 internal sealed class ModelServerTools(IOptions<ModelServerOptions> options)
 {

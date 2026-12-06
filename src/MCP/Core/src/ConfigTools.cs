@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Finds real config file paths and reads them with secrets redacted. Reads are limited to allowed roots.</summary>
+[ToolCategory("config")]
 [McpServerToolType]
 internal sealed class ConfigTools
 {

@@ -169,6 +169,70 @@
         <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="AboutTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+          <TextBlock x:Name="AboutVersionText" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock x:Name="AboutBuiltText" Margin="0,2,0,0"/>
+        </StackPanel>
+        <DataGrid Grid.Row="1" x:Name="AboutGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="AboutComponentColumn" Binding="{Binding Name}"/>
+            <DataGridTextColumn x:Name="AboutVersionColumn" Binding="{Binding VersionText}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+          <ItemsControl x:Name="AboutLinks">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock><Hyperlink NavigateUri="{Binding Url}" RequestNavigate="AboutLink_Navigate"><Run Text="{Binding Label, Mode=OneWay}"/></Hyperlink></TextBlock>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="AboutOpenLogsButton" Click="AboutOpenLogs_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="AboutCopyButton" Click="AboutCopy_Click" Padding="10,3"/>
+          </StackPanel>
+          <TextBlock x:Name="AboutMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="PolicyTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="PolicyIntroText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="PolicyGrid" AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="200" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="PolicyCategoryColumn" Binding="{Binding Category}" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="PolicyToolsColumn" Binding="{Binding ToolCount}" IsReadOnly="True"/>
+            <DataGridTemplateColumn x:Name="PolicyModeColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox ItemsSource="{x:Static local:PolicyRow.ModeChoices}" SelectedItem="{Binding Mode, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" MinWidth="100"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn x:Name="PolicyServerColumn" Binding="{Binding Applied}" IsReadOnly="True"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="PolicyApplyButton" Click="PolicyApply_Click" Padding="10,3"/>
+          </StackPanel>
+          <TextBlock x:Name="PolicyMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PolicyServerText" Margin="0,4,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="IndexerTab">
       <Grid Margin="8">
         <Grid.RowDefinitions>

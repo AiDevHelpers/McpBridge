@@ -11,6 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// A token-budgeted view of the code relevant to a task, with linked code and the reason each piece is in. The index
 /// answers at once from whatever is indexed (every response says how complete it was) and never holds secrets.
 /// </summary>
+[ToolCategory("code-index")]
 [McpServerToolType]
 internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
 {

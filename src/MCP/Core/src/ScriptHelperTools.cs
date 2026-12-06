@@ -110,6 +110,7 @@ internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScann
 ///     MCP surface for Script Helper: runs an allowlisted script elevated through the running broker.
 ///     The script must be listed in the project's .elevated.json and approved by a person.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class ScriptHelperTools
 {

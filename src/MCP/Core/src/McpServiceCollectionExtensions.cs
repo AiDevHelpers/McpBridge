@@ -139,6 +139,8 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton(_ => new AiDevHelpers.Helpers.SourceControlHelper.GitHubService(new AiDevHelpers.Helpers.SourceControlHelper.ProcessGhRunner()));
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.RepoOpenService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.EventAutoSubscribeService>();
+        services.AddSingleton(_ => new ToolPolicyStore(ToolPolicyStore.DefaultPath));
+        services.AddHostedService<ToolPolicyWatcher>();
 
         // Caller-aware formatting (AiDevHelpers.AgentHelpers): the model adapter and client adapter for each caller.
         services.AddAgentHelpers()
@@ -152,6 +154,13 @@ public static class McpServiceCollectionExtensions
 
         var mcpBuilder = services
             .AddMcpServer()
+            .WithRequestFilters(filters => filters.AddListToolsFilter(next => async (context, ct) =>
+            {
+                // A denied category's tools are left out of the list. The call-side refusal below is the real control.
+                var result = await next(context, ct);
+                ToolPolicyFilter.HideDenied(result, (context.Services?.GetService<ToolPolicyStore>()?.Current()) ?? ToolPolicy.Defaults);
+                return result;
+            }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
                 // Remember this chat's server so a control change can be pushed to it, and refuse calls while not running.
@@ -166,6 +175,13 @@ public static class McpServiceCollectionExtensions
                         IsError = true,
                         Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = refusal }],
                     };
+                }
+
+                // The policy comes first, before any shortcut below (the IDE file_edit path included), so a denied or requested tool cannot skip it.
+                var (policyResult, promptedByPolicy) = await ToolPolicyFilter.CheckAsync(context, ct);
+                if (policyResult is not null)
+                {
+                    return policyResult;
                 }
 
                 // A token planned in another chat session cannot be confirmed here.
@@ -252,7 +268,7 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
-                if (approvalChannel is not null && ToolClassification.IsDangerous(toolName))
+                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.IsDangerous(toolName))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
@@ -439,4 +455,14 @@ public sealed class SafeToolAttribute : Attribute
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class DangerousToolAttribute : Attribute
 {
+}
+
+/// <summary>
+/// The policy category of an MCP tool. On a tool class it sets the default for every tool in it; on a tool method it overrides the class.
+/// Every registered tool must resolve to a category, and the server's per-category mode (allow, request, deny) applies to it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
+public sealed class ToolCategoryAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
 }

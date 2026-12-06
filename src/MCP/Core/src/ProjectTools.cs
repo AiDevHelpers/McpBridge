@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Project templates, project audit, and the add and fix tools for .NET projects. Writes are two-step and need approval.</summary>
+[ToolCategory("other")]
 [McpServerToolType]
 internal sealed class ProjectTools
 {

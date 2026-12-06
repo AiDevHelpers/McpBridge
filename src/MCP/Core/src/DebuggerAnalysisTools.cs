@@ -9,6 +9,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// MCP tools for querying captured errors, problems, and debug events as JSON.
 /// Used for code analysis, error tracking, and debugging.
 /// </summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class DebuggerAnalysisTools
 {

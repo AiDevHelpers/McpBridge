@@ -11,6 +11,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Lists the helpers with their versions and reads each helper's embedded self-test markdown (Q4: full self test).</summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class SelfTestTools
 {

@@ -12,6 +12,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// fix_code: automated fixes. enable-analysis writes a managed block into the repo's .editorconfig through file_edit (backed up, idempotent).
 /// format asks the Visual Studio bridge to format the document the file is open as. The other operations refuse and name the existing tool.
 /// </summary>
+[ToolCategory("code-work")]
 [McpServerToolType]
 internal sealed class FixCodeTools
 {

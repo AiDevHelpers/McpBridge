@@ -12,7 +12,7 @@ if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
 
 # The service scripts travel with the package. Each keeps its own committed pin, so the copies must match the pinned files.
 $pkg = Join-Path $repo 'artifacts\package'
-foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'service-repair.ps1', 'service-repair.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256') {
+foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'service-repair.ps1', 'service-repair.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256', 'set-tool-policy.ps1', 'set-tool-policy.sha256') {
     Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
 }
 

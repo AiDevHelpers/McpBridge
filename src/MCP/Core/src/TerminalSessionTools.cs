@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 ///     MCP surface for terminal sessions. A session's launchMode decides where its terminal runs: InteractiveUser
 ///     shows it on the logged-on user's desktop, ServiceAccount runs it headless under the host's own account.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class TerminalSessionTools
 {

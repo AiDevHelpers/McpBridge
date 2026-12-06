@@ -14,6 +14,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 ///     Common IDE actions for any running IDE instance. Every result names the IDE and instance that answered
 ///     (<c>ide</c>, <c>instance_pid</c>, <c>solution_path</c>), so the caller always knows what it acted on.
 /// </summary>
+[ToolCategory("ide-read")]
 [McpServerToolType]
 internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? elevRunner = null)
 {
@@ -58,6 +59,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: worktree folder the open instance must be in. Default: the worktree of solutionPath.")] string? expectedWorktree = null) =>
         InstanceCheck.Apply(IdeInstanceRouter.ListInstances(), solutionPath, expectedBranch, expectedWorktree);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Set the startup project of the solution in an IDE instance. " +
@@ -89,6 +91,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Full path of the .sln")] string solutionPath,
         CancellationToken ct = default) => _opener.OpenAsync(solutionPath, ct);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Start debugging the solution in an IDE instance. Pass solutionPath when several instances are open.")]
@@ -101,6 +104,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             ? Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new { ok = false, error = refusal }))
             : IdeInstanceRouter.CallAsync("startDebugging", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Stop debugging in an IDE instance. Pass solutionPath when several instances are open.")]
@@ -111,6 +115,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
@@ -163,6 +168,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return Timed(() => RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct));
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Format every C# file of the solution with the IDE's Format Document command, saving each one. Opens each file.")]
@@ -283,6 +289,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
@@ -305,6 +312,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             : IdeTestRunService.GetLatestResult(solution);
     }
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Get the counts of the newest finished Test Explorer run, read from the Visual Studio Tests output pane. " +
@@ -345,6 +353,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("clearOutput", new { pane }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Format the active document in an IDE instance. Pass solutionPath when several instances are open.")]
@@ -355,6 +364,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
@@ -405,6 +415,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return WithWarnings(JsonSerializer.Serialize(new { ok = true, pid = reply.RootElement.GetProperty("instance_pid").GetInt32(), summary }), warnings);
     }
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Read build errors and warnings from an IDE instance's Error List (the last build's results).")]
@@ -416,6 +427,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("getBuildDiagnostics", new { severity }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Run Visual Studio's Code Cleanup on the active document of an IDE instance.")]
@@ -438,6 +450,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("getOutput", new { pane, maxLines }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Read local variables in the current stack frame of an IDE instance. The debugger must be stopped at a breakpoint.")]
@@ -471,6 +484,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listConfigurations", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Set the active build configuration (e.g. Debug or Release) of an IDE instance's solution.")]
@@ -482,6 +496,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("setConfiguration", new { configuration }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Clean the solution in an IDE instance using the active configuration.")]
@@ -492,6 +507,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("clean", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("build-test")]
     [McpServerTool]
     [SafeTool]
     [Description("Publish the startup project of an IDE instance with the IDE's publish command, using the active configuration.")]
@@ -502,6 +518,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("publish", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("process-exec")]
     [McpServerTool]
     [DangerousTool]
     [Description("Kill a process that an IDE instance started for clean or publish. Refuses any other process id.")]
@@ -513,6 +530,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("killProcess", new { pid }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("process-exec")]
     [McpServerTool]
     [SafeTool]
     [Description("Launch a Visual Studio instance with a solution open. Reuses an instance that already has it open. " +
@@ -525,6 +543,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated);
 
+    [ToolCategory("process-exec")]
     [McpServerTool]
     [DangerousTool]
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
@@ -534,6 +553,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Set a breakpoint at a file and line in an IDE instance.")]
@@ -546,6 +566,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("setBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Remove breakpoints at a file and line in an IDE instance.")]
@@ -558,6 +579,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("removeBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List breakpoints set in an IDE instance.")]
@@ -568,6 +590,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listBreakpoints", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Step the debugger in an IDE instance: 'over', 'into', or 'out'. The debugger must be stopped at a breakpoint.")]
@@ -579,6 +602,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("step", new { mode }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Get the debugger mode (design, run, or break) and the current function in an IDE instance.")]
@@ -589,6 +613,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("debugState", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Evaluate an expression in the current stack frame of an IDE instance. The debugger must be stopped at a breakpoint.")]
@@ -600,6 +625,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("evaluate", new { expression }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a watch expression to an IDE instance's watch list. Watches are kept by the extension, not the Watch window.")]
@@ -611,6 +637,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("addWatch", new { expression }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Remove a watch expression from an IDE instance's watch list.")]
@@ -622,6 +649,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("removeWatch", new { expression }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List an IDE instance's watch expressions with their current values (when stopped at a breakpoint).")]
@@ -632,6 +660,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listWatches", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("process-exec")]
     [McpServerTool]
     [SafeTool]
     [Description("List the processes the IDE's debugger can attach to (local processes), with pid and name. Read-only.")]
@@ -642,6 +671,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listProcesses", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List the processes the IDE's debugger is currently attached to. Read-only.")]
@@ -652,6 +682,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listDebuggedProcesses", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List the threads of the debugged process with their ids, and the current thread. Empty unless the debugger is in break mode. Read-only.")]
@@ -662,6 +693,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listThreads", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List the debugger's exception settings, grouped as the debugger groups them, with break-when-thrown and break-when-user-unhandled. Read-only.")]
@@ -673,6 +705,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listExceptions", new { group }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("List the stack frames of the current thread (index, function, return type). Empty unless the debugger is in break mode. Read-only.")]
@@ -683,6 +716,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listStackFrames", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Set the condition, hit-count type, or hit count of the breakpoint(s) at a file and line. Re-adds the breakpoint, so hit counts reset. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -699,6 +733,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("setBreakpointCondition", new { file, line, condition, hitCountType, hitCount, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Enable the breakpoint(s) at a file and line. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -712,6 +747,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("enableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Disable the breakpoint(s) at a file and line. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -725,6 +761,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("disableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -737,6 +774,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("attachProcess", new { pid, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Detach the debugger from every attached process. Without confirm it only lists what would be detached. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -763,6 +801,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("findInFiles", new { pattern, matchCase, useRegex, scope, project }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Replace text in files (solution, project, or open documents). Without confirm it only counts matches per file and writes nothing. Open documents with unsaved changes are skipped. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -790,6 +829,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Save an open document. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -815,6 +855,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("closeDocument", new { file, discardChanges, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Apply several range edits in one IDE undo group, so they undo as one step. Each edit gives start and end line and column (1-based) and new text. Without confirm it lists the edits. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -864,6 +905,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listItemTemplates", new { filter, language, limit }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a file to a project: mode fromFile adds an existing file; mode fromNew creates one from a template path (find one with ide_list_item_templates). Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -879,6 +921,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("addProjectItem", new { project, file, mode, template, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Remove a file from a project. The file stays on disk. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -903,6 +946,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("closeSolution", new { saveFirst, confirm }, solutionPath, ct, ide, instancePid);
+    [ToolCategory("process-exec")]
     [McpServerTool]
     [SafeTool]
     [Description("Quit a Visual Studio instance gracefully: saves any unsaved documents, then closes VS. Without confirm it lists the dirty documents and the plan. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -1026,6 +1070,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("semanticDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Rename the symbol at a file position everywhere in the solution, using Roslyn. Without confirm it only lists the files that would change. Show the plan to the user and get their yes before setting confirm to true.")]
@@ -1041,6 +1086,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("renameSymbol", new { file, line, newName, column, confirm }, solutionPath, ct, ide, instancePid);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Replace one C# method using Roslyn, with checks. The method at the position is replaced by newMethodText (one full method declaration). The edit is refused if it adds compile errors, or if the signature changes and any reference (from ide_semantic_references) has no entry in callerEdits. Each caller edit names a reference by file, line and column and gives the text that replaces the invocation (or the bare name for a method group or nameof). A signature change on a method that overrides, implements or is overridden is refused. If the method has a /// doc comment, its param, typeparam and returns tags are updated to the new signature in the comment's own layout; a new parameter needs its text in docs (the tool never invents text), and newSummary replaces the summary when the purpose changed. Roslyn cannot see reflection, strings, XAML or projects outside the solution, so also search the name with ide_find_in_files. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the method (or the affected test projects when none do) with coverage and returns each test's status and the method's line coverage in test_run; pass runTests false to skip. Visual Studio only.")]
@@ -1066,6 +1112,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Convert a member's shape, using Roslyn, with checks. kind \"field-to-property\" turns the private field at a line into an auto property of the same accessibility, with the name's first letter upper-cased and underscores dropped, and redirects its uses to the property; refused for a static, readonly, const or multi-variable field, a name clash, or a use passed by ref or out. kind \"null-guards\" adds an if (p == null) throw ArgumentNullException check for each reference-typed parameter at the top of the method's block body. kind \"expression-to-block\" and \"block-to-expression\" convert a method's body between => e; and a block of one return. kind \"var-to-explicit\" and \"explicit-to-var\" change a local declaration's type when the initializer has exactly that type. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1086,6 +1133,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Delete the unused members and types that ide_find_unused reported and a person confirmed, in one change, using Roslyn, with checks. items is an array of {file, line, kind}, kind \"member\" (default) or \"type\". Each item is deleted with the checked delete rules (no references left, tests that call it refused unless named). The first refusal stops the whole change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1102,6 +1150,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Edit the XML doc comment of the method at a line, using Roslyn, with no code change. summary replaces the summary text; docs gives {tag, name, text} entries for param, typeparam or returns tags, each replacing that tag's text in the comment's own layout. Text is never invented: a tag not given keeps its text. Refused when the method has no doc comment. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1135,6 +1184,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Extract an interface from the class or struct at a line, using Roslyn, with checks. members names its public, non-static methods and properties, which become the interface's members as signatures. The interface is written to I<interfaceName>.cs beside the type's file and the type adds it to its base list. Refused for a member that is not public and non-static, a name already taken, or an interface already implemented. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1154,6 +1204,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Extract an expression into a named local or constant, using Roslyn, with checks. expression is its exact text, which must occur once on the line. kind \"variable\" declares var name = expression; before the statement that uses it and uses the name; kind \"constant\" declares const with the expression's type, and needs an expression the compiler folds to a constant. Refused for an expression inside a lambda or anonymous method, one not in a block statement, or a text that occurs more than once. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1174,6 +1225,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Inline a method, using Roslyn, with checks: each call is replaced by the method's body with the arguments substituted, and the method is deleted. Only a value-returning, non-async method whose body is one return expression or an expression body is inlined. Refused for a recursive method, a method that overrides, implements or is overridden, an interface member, params, ref or out parameters, a reference that is not a plain call, and an argument that is not a literal or name where its parameter is used twice. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1192,6 +1244,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Extract a run of whole statements in one block into a new private method, using Roslyn, with checks. The parameters are the variables the run reads from outside it; the return value is the one variable it writes that is used after it. The statements are replaced by a call and the new method goes after the enclosing method. Refused for more than one value used after the run, for return, yield, break or continue in it, for a range that is not whole statements of one block, or for a name already taken. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1227,6 +1280,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Apply a code action listed by ide_list_code_actions at a line, with the standard checks. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1245,6 +1299,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Move the named members of a partial class, struct or record's part at a line into a new part in a new file named Type.<suffix>.cs beside the part's file, using Roslyn, with checks. The new part repeats the type's access modifiers, keyword and name, and copies the file's usings and namespace. Refused for a member name that is not in the part, or a file that already exists. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1264,6 +1319,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Merge the parts of a partial class, struct or record into the part at a line, using Roslyn, with checks. The other parts' members move to the end of that part, their usings the part's file lacks are added, and their declarations are removed; a part that was alone in its file takes the file with it. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1281,6 +1337,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Change a file's layout, using Roslyn, with checks. action \"split\" moves the top-level type at line out of a file that holds several types into its own file named after it, beside the original, with the original's usings and namespace. action \"rename\" renames a file that holds exactly one type to that type's name. Refused when the target file exists. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1299,6 +1356,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Move a method, property or field to another type in the solution, using Roslyn, with checks. toType is the destination type's name (or its full display name when the simple name is ambiguous). The member's text and doc comment move to the end of the destination. References qualified by the source type's name are renamed to the destination; other references need a callerEdits entry each. Refused for an override, implementation or implemented member, and for a move that stops compiling in its new place. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1321,6 +1379,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add Equals, GetHashCode or ToString to the class, struct or record that contains a line, using Roslyn, with checks. kind is \"equals\", \"hashcode\" or \"tostring\"; members names the fields and properties it uses. Refused when the type already declares that member. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1340,6 +1399,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a constructor to the class, struct or record that contains a line, using Roslyn, with checks. members names the fields and properties it takes and assigns (in order); each parameter is the member name with the first letter lower-cased. accessibility defaults to public. Refused for a member with no setter, an unknown member, or a constructor that already takes the same parameter types. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1359,6 +1419,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Change the modifiers and base list of the class, struct or record at a line, using Roslyn, with checks. modifiers replaces the whole set, such as \"public sealed\" or \"internal static partial\"; for a partial type it must include partial and applies to every part. baseList replaces the base class and interfaces of the part at the line, such as [\"Base\", \"IDisposable\"]. Adding abstract or static is refused while the type is used. Narrowing access and other breaking uses are refused by the checks. Attributes, type parameters and constraints are not changed. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1382,6 +1443,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add stubs to the class, struct or record that contains a line, using Roslyn, with checks. mode \"interface\" stubs every member of its interfaces that nothing implements yet; mode \"override\" overrides the members named in members (virtual or abstract members of its base classes). explicit true writes the interface stubs as explicit implementations. Each stub throws System.NotImplementedException. The stubs go at the end of the type. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1402,6 +1464,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a new type (class, struct, record, interface, enum or delegate) in its own file beside anchorFile, using Roslyn, with checks. declaration is the type's full C# text without a doc comment or usings. The file takes the anchor's project and namespace unless namespace is given. usings, summary and attributes are written around the declaration in the file's own layout. Refused when a type of the same name exists or a file is already at the path. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1424,6 +1487,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a method, property, event or indexer to an interface, using Roslyn, with checks. declaration is its full C# text. Every type that implements the interface would lack the member, so the reply lists each implementer and the change is refused while there are any. Without confirm it only returns the checks. Visual Studio only.")]
@@ -1442,6 +1506,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add a member to an enum, using Roslyn, with checks. name is the member's name and value an optional constant expression. The member goes after the last member, in the enum's own comma layout. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1461,6 +1526,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Change the value of the enum member at a line, using Roslyn, with checks. A [Flags] enum's values are bits, and an enum that looks persisted (it has attributes, or is public) may be stored by number, so those refuse a value change unless allowValueChange is true. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1480,6 +1546,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return reply;
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Change a method's parameter list with Roslyn, and rewrite every call site to match, with checks. parameters is the new list in order, each {declaration, fromOld, valueForCallers}: declaration is the parameter as written in the new signature (such as \"int b\" or \"CancellationToken ct = default\"); fromOld is the index of the old parameter it keeps (omit it for a new parameter); valueForCallers is the argument every existing call gets for a new parameter (an expression, or default). A new parameter without a default needs valueForCallers. A removed parameter's argument is dropped only when it has no side effects. Calls it cannot rewrite (method groups, delegates, constructors, attributes, params) refuse the change and are listed as uncovered. A method that overrides, implements or is overridden is refused. The doc comment's param tags follow, as in ide_edit_method, and docs needs an entry for each new parameter when the method has a doc comment. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the method with coverage; pass runTests false to skip. Visual Studio only.")]
@@ -1503,6 +1570,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add one parameter to a method and thread it up its callers, using Roslyn, with checks. declaration is the parameter as written (for example \"CancellationToken ct = default\"). Each call passes the caller's own parameter of the same type when it has one; a caller within depth levels gets the parameter too and passes it on; any call above that passes valueAtTop (a literal or expression such as CancellationToken.None). depth defaults to 1 (the direct callers). Every method it changes is listed in the reply. Overrides, implementations, params methods and calls that cannot be rewritten refuse the change. Doc comments are not updated (the reply warns). Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the method with coverage; pass runTests false to skip. Visual Studio only.")]
@@ -1525,6 +1593,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add one C# method to the type that contains a line, using Roslyn, with checks. The new method goes at the end of the type, or after the member at afterLine. If neighbouring methods have /// doc comments, the new one gets a doc comment in the same layout from newSummary and docs (a {tag, name, text} entry for each parameter, type parameter and a non-void return); the tool never invents text and warns when it is missing. The file is formatted, a new compile error refuses the edit, and new warnings and notices are returned. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the method (or the affected test projects when none do) with coverage and returns each test's status and the method's line coverage in test_run; pass runTests false to skip. Visual Studio only.")]
@@ -1548,6 +1617,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add an overload of the method at a line, using Roslyn, with checks. The overload has the same name, goes after the method's last overload, and gets a doc comment like the original's (newSummary and docs supply the text; the tool never invents it). It is refused if it changes which method any existing call binds to, if the file then has a new compile error, or if its signature matches an existing method. The file is formatted and new warnings and notices are returned. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the method (or the affected test projects when none do) with coverage and returns each test's status and the method's line coverage in test_run; pass runTests false to skip. Visual Studio only.")]
@@ -1570,6 +1640,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("TDD step 1: add a test and the method it tests, then run the test to show it red. The method goes into the type at methodFile:methodLine; give it without a body (ending in ;) and it is added as a stub that throws NotImplementedException, so the test compiles and fails. The test goes into the class at testFile:testLine (testMethodText includes its attribute). The two must be in different files. Both are formatted and checked like ide_add_method. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied the new test runs with coverage and tdd.status says red (failed, as wanted), green (it passed before the method existed, so it may not test anything) or not_run. Visual Studio only.")]
@@ -1595,6 +1666,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct, MethodTestRunner.TddRed).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("TDD step 2: replace the body of a test, then run it and return its result. newBody is a block or the statements of the new body; the test's attribute and signature stay. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied the test runs, and tdd.status says red or green. Give targetFile and targetLine (a line inside the method under test) to also get that method's line coverage. Then implement the method with ide_edit_method, which runs the tests that call it. Visual Studio only.")]
@@ -1628,6 +1700,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         await IdeInstanceRouter.CallAsync("listUnused", new { project, includePublic }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Delete one C# member (method, property, field, event, constructor, operator, indexer, enum member or interface member) using Roslyn, with checks. Refused while any reference remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the call, use an empty value only where that leaves valid code). Refused when the member overrides or implements another member, when an interface member has implementers, and when tests call it unless their names are given in deleteTests (those tests are not deleted). Removes the member and its doc comment. A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1649,6 +1722,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Delete one C# type (class, struct, interface, record or enum, top-level or nested) using Roslyn, with checks. Refused while any reference outside the type remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the reference). Refused while tests call it unless their names are in deleteTests (those tests are not deleted). With deleteFile true, the file is deleted too when the type was its only declaration (SDK-style projects only). A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
@@ -1671,6 +1745,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Rename a namespace across the solution, using Roslyn, with checks. The namespace and every namespace under it change: each declaration, using, qualified name, alias and cref that spells it out. It is refused if the name is not a valid dotted name, if no source file declares the namespace, if it is also declared in a referenced assembly, if a type in it would collide with a type already in the new namespace, if a declaration is a block nested inside another namespace block, or if code names it relative to an enclosing namespace (those references need callerEdits entries with file, line, column and newText). Strings that still mention the old name are listed in string_mentions and not changed. A new compile error refuses the change; new warnings and notices are returned. When the project's folders follow its namespaces, files that no longer match are warned about, or moved when moveFiles is true (SDK-style projects only; ask the user first). Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the affected test projects. Visual Studio only.")]
@@ -1691,6 +1766,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Move one top-level type to another namespace, using Roslyn, with checks. The type's declaration moves, every qualified use is rewritten, and code that used the type by its simple name gets a using for the new namespace; the moved type gets the usings it used to have implicitly, and usings of the old namespace that nothing needs any more are removed. It is refused if the new name is not valid, the type is nested or in the global namespace, its file also declares other types (or a partial part's file does), a type of that name already exists in the new namespace, or code names the type relative to an enclosing namespace (those need callerEdits entries). A new compile error refuses the change. The same moveFiles rule as ide_rename_namespace applies. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the affected test projects. Visual Studio only.")]
@@ -1712,6 +1788,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Add one or more fields or properties to the type that contains a line, using Roslyn, with checks. For an indexer, an event, an event field or a delegate, give its full C# text as declaration (only that one member; name and type are optional and unused). For each field or property you give its name, type, accessibility (always required: public, internal, protected, private, protected internal or private protected) and how it is backed: auto ({ get; set; }), field (a private backing field and a property over it), readonly-field, field-only (a plain field) or expression (a get-only property computed from initializer). Also setter (set, init, none, or \"private set\" style), required, initializer, attributes (for example \"Required\" or \"JsonProperty(\\\"x\\\")\") and summary. They go after the type's last field or property, in its layout, with doc comments in the neighbours' style when they have them. The file is formatted, a new compile error refuses the change, and new warnings and notices are returned. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the type's members, if any. Visual Studio only.")]
@@ -1727,6 +1804,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         await IdeInstanceRouter.CallAsync("addMember", new { file, line, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
 
+    [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]
     [Description("Change an existing field or property, whatever its accessibility, using Roslyn, with checks. Set only what changes: newType, accessibility, setter (set, init, none, \"private set\" style), required, backing (auto or field: swap between an auto property and a property over a private field), addAttributes, removeAttributes, newSummary, or newName. Every reference is checked: a change to the type, accessibility, setter or required needs a callerEdits entry (file, line, column from ide_semantic_references, and newText for the invocation or name) for each reference, or it is refused; a rename updates its references itself and must be a call of its own; attribute, backing and summary changes touch no reference. A change on a property that overrides or implements another member is refused. A new compile error refuses the change. The file is formatted and new warnings and notices are returned. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Once applied it runs the tests that call the member, with coverage. Visual Studio only.")]
@@ -1831,6 +1909,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return JsonSerializer.Serialize(new { ok = true, pid = instancePid });
     }
 
+    [ToolCategory("ide-debug")]
     [McpServerTool]
     [SafeTool]
     [Description("Change the break-when-thrown and/or break-when-user-unhandled setting of one debugger exception. Without confirm it only returns the change. Show the plan to the user and get their yes before setting confirm to true.")]

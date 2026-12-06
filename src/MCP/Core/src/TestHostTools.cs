@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Lists test host processes (testhost.exe) that a finished or hung run left behind, and stops them. Two steps, like git_plan:
 /// the list returns a token, and the stop runs only with that token, once, after the user agreed in chat.
 /// </summary>
+[ToolCategory("build-test")]
 [McpServerToolType]
 internal sealed class TestHostTools
 {

@@ -9,6 +9,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>WSL distributions: status, health, bash commands, debug-target setup, and plain-language requests planned by the local model.</summary>
+[ToolCategory("containers-wsl")]
 [McpServerToolType]
 internal sealed class WslTools
 {
