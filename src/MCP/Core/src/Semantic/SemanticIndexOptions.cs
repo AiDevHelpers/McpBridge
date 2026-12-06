@@ -4,5 +4,5 @@ namespace AiDevHelpers.MCP.Core.Semantic;
 public sealed class SemanticIndexOptions
 {
     /// <summary>Embedding model name on the model server (Ollama at the ModelServerAddress).</summary>
-    public string EmbedModel { get; set; } = "nomic-embed-text";
+    public string EmbedModel { get; set; } = "qwen3-embedding:0.6b";
 }
