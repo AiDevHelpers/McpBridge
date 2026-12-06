@@ -65,7 +65,7 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 | 5a | Engines into IdeHelpers.Engines | done |
 | 5b | Vs project and the BridgeHost split (server parts stay in McpBridge) | not started |
 | 5c | newSolution bridge action; spike, docs; Strings.resx and fixtures.json | done (resx keys and fixtures entry are on wip) |
-| 6 | VS Code: vscode backend and newSolution case | dotnet side and TS case done; live run needs extension install approval |
+| 6 | VS Code: vscode backend and newSolution case | dotnet side and TS case done; extension 0.1.0 installed into VS Code and Insiders from wip (2026-12-06). Live newSolution not run: MCP server not connected in that session |
 | 7a | Custom backend registry (global store) and hash verifier | done |
 | 7b | Custom backend selection by name | done (BackendSelection tests, 80 IdeHelpers Core tests green) |
 | 7c | create_solution call over MCP stdio, copy-then-run, file-exists check, wiring in solution_new_plan | done. Missing-file and wrong-pin guards (6430d8b) and a live stdio test against a published TestBackend (6ec2242) are on wip |
