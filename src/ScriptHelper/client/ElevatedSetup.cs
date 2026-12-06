@@ -16,8 +16,8 @@ internal static class ElevatedSetup
 
         // Already elevated (a script run by the broker): the flag is consumed here, as the elevated copy does, and the person's yes
         // in chat replaces the console question.
-        var (steps, approved) = ElevatedStepArgs.Split(setupArgs);
-        return SetupHost.Run(steps, allowNoTpm, confirmRegister: !approved);
+        var (steps, confirmRegister) = ElevatedStepArgs.ForRunningElevated(setupArgs);
+        return SetupHost.Run(steps, allowNoTpm, confirmRegister);
     }
 }
 
