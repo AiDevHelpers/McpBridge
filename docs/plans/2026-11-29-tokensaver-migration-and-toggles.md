@@ -17,10 +17,10 @@ Single implementation plan (merges the old plan and resume note). Branch from `w
 - Toggles (2b-F, 2026-12-05): `skills.adaptiveContext`, `skills.processTools` and `skills.wslTools` gate their tools at startup (default on). `skills.instructionStore` already gated. Startup reads the global file only, so a repo file can't turn these off at registration; the settings view still shows repo values. Not done: the tray's "restart pending" notice.
 - Docs: `src/Common/src/Resources/mcp-tools.md` lacks rows for most ported tools listed above; `DocsMatchCodeTests` checks `docs/ide-bridge.md` and `conformance/protocol.md`, not `mcp-tools.md`.
 - Open: 2b-B (six `get_*` debugger tools and `clear_all_diagnostics`), deferred to unit 3 because they read the capture pipeline. Tray "restart pending" notice for toggles. `mcp-tools.md` rows for ported tools. Setup: `git submodule update --init --recursive` (IdeHelpers has a nested ProcessHelpers submodule).
-| 3 Intercepts in AiDevHelpers | Not started |
-| 4 Clean up TokenSaver | Not started |
+| 3 Intercepts in AiDevHelpers | Done: 3a capture stores and tools, 3b context-clean filter, 3c debugger telemetry, 3d draft-model interceptor (on `wip`). |
+| 4 Clean up TokenSaver | In progress, blocked. Intercept removal is uncommitted in `F:\aidevhelpers\TokenSaver-wt\unit4-cleanup` and does not build until the old TokenSaver packages are replaced. Continues under `docs/plans/2026-12-05-tokensaver-port-stay-tools.md`. |
 
-Implemented: unit 1, the unit 2a instruction store, and unit 2b except 2b-B (see 2b status above). Units 3 and 4 are not done. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
+Implemented: unit 1, the unit 2a instruction store, unit 2b except 2b-B (see 2b status above), and unit 3. Unit 4 is in progress. Plan reviewed twice by read-only Sonnet agents; findings are marked (R#). Plan branch: `plan/tokensaver-migration-review-edits` (checkout `F:\aidevhelpers\wip`), pushed.
 
 ## Decisions (user, 2026-11-29)
 

@@ -8,6 +8,9 @@ Follow-up to `docs/plans/2026-11-29-tokensaver-migration-and-toggles.md` (unit 4
 
 ## Current state (2026-12-05)
 
+- Unit A (inventory): started. The per-tool constructor and entry-point survey is done; the table below is not yet filled in, and nothing is committed for A.
+- Units B to G: not started.
+
 - Host `TokenSaver.MCP.csproj` references 15 `AiDevTools.TokenSaver.*` packages (1.0.4-alpha and 1.0.6-alpha) and `AiDevHelpers.AgentHelpers` 1.0.4-alpha.
 - Unit 4 removed the intercept middleware, the debugger interceptor, `SimpleModelServerInterceptorService`, their tests and their wiring, in worktree `F:\aidevhelpers\TokenSaver-wt\unit4-cleanup` (branch `unit4-tokensaver-cleanup`). That work is uncommitted and does not build yet, because the packages above cannot be restored.
 - The local package feed `F:\aidevhelpers\nuget-packages` holds only Common 1.0.6-alpha packages. Nothing was packed into it.
