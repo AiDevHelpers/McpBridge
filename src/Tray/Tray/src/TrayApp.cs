@@ -143,7 +143,23 @@ public sealed class TrayApp : IDisposable
             new WindowsEventLogSource(),
             () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
         _policyPage = new PolicyViewModel(new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder), PackageScripts.SetToolPolicy);
-        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage, _policyPage);
+        var about = AboutInfo.Read(packageFolder);
+        _window = new StatusWindow(
+            _status,
+            _instances,
+            _services,
+            _clients,
+            _indexerPage,
+            configPage,
+            logsPage,
+            _policyPage,
+            about,
+            () => AboutDiagnostics.Build(
+                about,
+                serviceState,
+                _instances.Rows.ToList(),
+                Environment.UserName,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         _window.PolicyApplied += () => _ = RefreshPolicyAsync();
         StartPolicyPolling();
         StartIndexerPolling();
