@@ -19,6 +19,12 @@ internal sealed class CustomSolutionBackend(CustomBackendEntry entry) : ISolutio
         Directory.CreateDirectory(dir);
         try
         {
+            var source = CustomBackendVerifier.Verify(entry.Command, entry.Sha256);
+            if (!source.Ok)
+            {
+                return new BackendResult(false, source.Error);
+            }
+
             var copy = Path.Combine(dir, Path.GetFileName(entry.Command));
             File.Copy(entry.Command, copy);
             var verified = CustomBackendVerifier.Verify(copy, entry.Sha256);
