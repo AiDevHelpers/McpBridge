@@ -13,7 +13,7 @@ public static class ElevatedStepArgs
     {
         var steps = tokens.ToList();
         var approved = steps.Contains(ApprovedInChat);
-        if (steps.Count == 0 || steps[0] != "approve")
+        if (steps.Count == 0 || (steps[0] != "approve" && steps[0] != "approve-all"))
         {
             steps.Remove(ApprovedInChat);
         }
