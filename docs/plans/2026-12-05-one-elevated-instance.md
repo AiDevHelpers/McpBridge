@@ -42,3 +42,31 @@ In a fresh worktree of a registered repo: no UAC for register or approve, one ye
 ## Open
 
 - Whether `approve --all` also needs to show script diffs when a script changed since its last approval.
+
+## Review findings (Sonnet, read-only, 2026-12-05)
+
+- **Units 2 and 3 are held for the user.** (1) The broker queue folder gives the owner Modify rights, and the broker trusts the folder SID alone (`RequesterFolders.cs:30-37`, `RequestQueue.cs:93-110`), so a signed `register` or `approve` request would let any unelevated process of the same user register a folder and approve its own script. The signer lives inside the broker, so a client cannot sign, and `--approved-in-chat` is only a CLI flag. Today the UAC prompt is the barrier. Chat consent needs a channel the agent cannot write (a broker-owned prompt, or a nonce shown only to the person). (2) Inheriting by git common dir breaks the approval binding (ProjectId, root path, allowlist hash, version: `ApprovalStore.cs:107-115`), and a forged `.git` file can point at a registered repo. Safe form: the broker resolves `git rev-parse --git-common-dir`, requires the registered root's `.git/worktrees/<n>/gitdir` to point back at the candidate and the same owner SID, resolves reparse points first, and binds approvals per worktree root and allowlist hash.
+- **Unit 1.** The broker runs a staged copy, so `$PSScriptRoot` in `gate-tpm.ps1` is the stage folder: add a `-Root *` arg and list the pin under `pins`; raise the 5-minute timeout and 64 KB output cap for this script; drop the non-elevated branch (no shim); repin after the edit. The false pass is in the script, not `gate_run`: a cancelled `Start-Process -Verb RunAs` leaves `$process` null and `exit $null` is 0. Fix in the script (`-ErrorAction Stop`, non-zero when no process) and require a test-run summary with a non-zero count.
+- **Unit 4.** Reuse `ApproveUnsigned` and `AllowlistVerifier` (`ApprovalCommands.cs:105-125`). Show a diff when a script changed since its approval.
+- **Unit 5.** The stale string is `scripthelper terminals setup` in `Strings.resx:132` and `TerminalSessionTools.cs:49`, not `elev`. `RunFlow.Classify` matches refusal text by substring (`RunFlow.cs:39-60`), so change the text and the classifier together, with `RunFlowTests.cs:63-124`.
+- **Missing:** audit-log entries for broker-side register and approve; revoke of an inherited approval. The "fall back to the current elevated relaunch" line in unit 3 is a compat path: ask before keeping it.
+
+## Order after the review
+
+1, 5 first (no design question). 4 after 3. 2 and 3 wait for the user's answers on consent and inheritance.
+
+## Decisions after the review (user, 2026-12-05)
+
+- **Unit 3 is dropped.** `register` and `approve` keep their UAC prompt (the barrier against a same-user process); no broker requests for them, so no fallback question remains.
+- **Unit 4 stays, one UAC for the whole manifest.** `approve <repo> --all` approves every script in `.elevated.json` in one elevated step after one yes in chat that lists the scripts and shows a diff for any script changed since its last approval. Reuses `ApproveUnsigned` and `AllowlistVerifier`.
+- **Unit 2 stays as the broker-verified form.** The broker resolves `git rev-parse --git-common-dir`, requires the registered root's `.git/worktrees/<n>/gitdir` to point back at the candidate and the same owner SID, resolves reparse points first, and binds approvals per worktree root and allowlist hash. A forged `.git` file, a changed `.elevated.json`, a submodule, and a junction are each refused (tests). A worktree still needs its first approval of a changed script.
+- **Done when (revised):** in a fresh worktree of a registered repo there is no register step; one UAC covers `approve --all`; `gate-tpm` runs through the broker with no extra prompt.
+
+## Status
+
+- U1 gate-tpm: done. Red run recorded (5 of 5 failed); `Resolve-GateExit` + `-Root`, manifest entry, repinned; live run through the broker passed 6 of 6 with no prompt after the one approve. Timeout and output cap not changed (run takes 25 s).
+- U2 worktree inherit: not started
+- U3: dropped
+- U4 approve --all: not started
+- U5 refusal text: done. `RunStepHint` gives the exact command when a setup step did not finish; the `elev terminals setup` hint was only in the older installed server (repo already says `scripthelper terminals setup`).
+- U6 docs, self test, archive: not started
