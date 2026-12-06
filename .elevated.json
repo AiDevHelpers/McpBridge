@@ -1,6 +1,7 @@
 {
   "scripts": [
     { "path": "scripts/service-install.ps1", "args": ["-SourceFolder", "*"], "pins": ["scripts/service-install.sha256"] },
-    { "path": "scripts/service-uninstall.ps1", "pins": ["scripts/service-uninstall.sha256"] }
+    { "path": "scripts/service-uninstall.ps1", "pins": ["scripts/service-uninstall.sha256"] },
+    { "path": "scripts/dev-update-stage.ps1", "args": ["-KeyDir", "*", "-PackageDir", "*", "-Version", "*"], "pins": ["scripts/dev-update-stage.sha256"] }
   ]
 }
