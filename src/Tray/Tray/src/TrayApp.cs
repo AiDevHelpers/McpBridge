@@ -142,7 +142,10 @@ public sealed class TrayApp : IDisposable
             logDirectory,
             new WindowsEventLogSource(),
             () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage);
+        _policyPage = new PolicyViewModel(new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder), PackageScripts.SetToolPolicy);
+        _window = new StatusWindow(_status, _instances, _services, _clients, _indexerPage, configPage, logsPage, _policyPage);
+        _window.PolicyApplied += () => _ = RefreshPolicyAsync();
+        StartPolicyPolling();
         StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
@@ -272,6 +275,34 @@ public sealed class TrayApp : IDisposable
             }
         };
         timer.Start();
+    }
+
+    private PolicyViewModel? _policyPage;
+    private static readonly HttpClient PolicyHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
+
+    /// <summary>Reads what the server is using from /healthz every few seconds, so the Policy tab shows whether an Apply took effect.</summary>
+    private void StartPolicyPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = RefreshPolicyAsync();
+        timer.Start();
+        _ = RefreshPolicyAsync();
+    }
+
+    private async Task RefreshPolicyAsync()
+    {
+        PolicyStatus? status = null;
+        try
+        {
+            var body = await PolicyHttp.GetStringAsync(new Uri($"http://127.0.0.1:{Port}/healthz"));
+            status = PolicyHealth.Parse(body);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // The server is not running; the tab says so.
+        }
+
+        _policyPage?.ShowServer(status);
     }
 
     private bool _clientsRefreshing;

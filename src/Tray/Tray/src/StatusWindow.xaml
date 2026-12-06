@@ -169,6 +169,37 @@
         <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="PolicyTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="PolicyIntroText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="PolicyGrid" AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="200" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="PolicyCategoryColumn" Binding="{Binding Category}" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="PolicyToolsColumn" Binding="{Binding ToolCount}" IsReadOnly="True"/>
+            <DataGridTemplateColumn x:Name="PolicyModeColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox ItemsSource="{x:Static local:PolicyRow.ModeChoices}" SelectedItem="{Binding Mode, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" MinWidth="100"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn x:Name="PolicyServerColumn" Binding="{Binding Applied}" IsReadOnly="True"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="PolicyApplyButton" Click="PolicyApply_Click" Padding="10,3"/>
+          </StackPanel>
+          <TextBlock x:Name="PolicyMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PolicyServerText" Margin="0,4,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="IndexerTab">
       <Grid Margin="8">
         <Grid.RowDefinitions>

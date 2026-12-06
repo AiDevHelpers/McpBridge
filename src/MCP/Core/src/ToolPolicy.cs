@@ -165,6 +165,12 @@ public sealed class ToolPolicy
             }
             : ToolMode.Request;
 
+    /// <summary>The categories that are not at the default, with their mode. Empty for <see cref="Defaults"/> and <see cref="Strict"/>.</summary>
+    public IReadOnlyDictionary<string, ToolMode> Modes => _modes;
+
+    /// <summary>True for <see cref="Strict"/>: the file could not be read and no earlier policy exists.</summary>
+    public bool IsStrict => _strict;
+
     /// <summary>The mode of a category. <c>server-control</c> is always allow.</summary>
     public ToolMode ModeOf(string category) =>
         category == ToolCatalog.NotDeniable ? ToolMode.Allow : _modes.GetValueOrDefault(category, ToolMode.Allow);
@@ -257,6 +263,16 @@ public sealed class ToolPolicyStore
         }
     }
 
+    /// <summary>What the server loaded, for <c>/healthz</c>: the modes not at the default, any problem reading the file, and whether it is strict.</summary>
+    public PolicyStatus Status()
+    {
+        var policy = Current();
+        return new PolicyStatus(
+            policy.Modes.ToDictionary(entry => entry.Key, entry => entry.Value.ToString().ToLowerInvariant(), StringComparer.Ordinal),
+            LastProblem,
+            policy.IsStrict);
+    }
+
     private ToolPolicy Keep(string? problem)
     {
         LastProblem = problem;
@@ -269,3 +285,6 @@ public sealed class ToolPolicyStore
         return _current = ToolPolicy.Strict;
     }
 }
+
+/// <summary>The policy as the server loaded it. The tray reads it from <c>/healthz</c> to show whether an Apply took effect.</summary>
+public sealed record PolicyStatus(IReadOnlyDictionary<string, string> Modes, string? Problem, bool Strict);

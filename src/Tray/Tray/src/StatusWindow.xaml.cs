@@ -124,7 +124,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, ConfigViewModel config, LogsViewModel logs)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, ConfigViewModel config, LogsViewModel logs, PolicyViewModel policy)
     {
         InitializeComponent();
         DataContext = status;
@@ -203,6 +203,7 @@ public partial class StatusWindow : Window
         InitializeIndexerTab(indexer);
         InitializeConfigTab(config);
         InitializeLogsTab(logs);
+        InitializePolicyTab(policy);
         InitializeModelsTab();
         InitializeSimpleModelServer();
         InitializeSettingsTab();

@@ -197,3 +197,45 @@ public sealed class ToolPolicyTests : IDisposable
         Assert.Equal(PolicyDecision.Refuse, store.Current().Decide("git_status"));
     }
 }
+
+public sealed class ToolPolicyStatusTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "tool-policy-status-tests", Guid.NewGuid().ToString("N"));
+
+    public ToolPolicyStatusTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Status_lists_the_modes_that_are_not_the_default()
+    {
+        var path = Path.Combine(_dir, "policy.json");
+        File.WriteAllText(path, """{"categories":{"git":"deny","files":"request"}}""");
+
+        var status = new ToolPolicyStore(path).Status();
+
+        Assert.Equal("deny", status.Modes["git"]);
+        Assert.Equal("request", status.Modes["files"]);
+        Assert.Null(status.Problem);
+        Assert.False(status.Strict);
+    }
+
+    [Fact]
+    public void Status_reports_the_problem_and_strict_for_a_bad_file()
+    {
+        var path = Path.Combine(_dir, "policy.json");
+        File.WriteAllText(path, "{ nope");
+
+        var status = new ToolPolicyStore(path).Status();
+
+        Assert.True(status.Strict);
+        Assert.NotNull(status.Problem);
+        Assert.Empty(status.Modes);
+    }
+}
