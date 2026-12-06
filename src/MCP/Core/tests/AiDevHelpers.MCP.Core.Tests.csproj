@@ -25,4 +25,14 @@
     <None Include="..\..\..\..\conformance\fixtures.json" Link="fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="TestBackend\**" />
+    <None Remove="TestBackend\**" />
+  </ItemGroup>
+
+  <!-- The custom backend test runs a single-file copy of TestBackend. Publish it next to the test output. -->
+  <Target Name="PublishTestBackend" AfterTargets="Build">
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)TestBackend\TestBackend.csproj&quot; -c $(Configuration) -r win-x64 --self-contained false -p:PublishSingleFile=true -o &quot;$(OutDir)testbackend&quot;" />
+  </Target>
+
 </Project>

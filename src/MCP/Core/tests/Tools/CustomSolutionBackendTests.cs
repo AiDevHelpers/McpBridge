@@ -6,6 +6,20 @@ using Xunit;
 
 public sealed class CustomSolutionBackendTests : IDisposable
 {
+    [Fact]
+    public async Task ACorrectlyPinnedBackendCreatesTheSolutionOverStdio()
+    {
+        var exe = Path.Combine(AppContext.BaseDirectory, "testbackend", "TestBackend.exe");
+        Assert.True(File.Exists(exe), "The test backend was not published next to the test output.");
+        var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(exe))).ToLowerInvariant();
+        var backend = new CustomSolutionBackend(new CustomBackendEntry("mine", exe, [], sha));
+
+        var result = await backend.CreateAsync(Create(), CancellationToken.None);
+
+        Assert.True(result.Success, result.Detail);
+        Assert.True(File.Exists(Path.Combine(_dir, "Lib.slnx")));
+    }
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "custom-backend-" + Guid.NewGuid().ToString("N"));
 
     public CustomSolutionBackendTests() => Directory.CreateDirectory(_dir);
