@@ -5,9 +5,31 @@ using AiDevHelpers.Data.Database;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AiDevHelpers.Data.Database.Sqlite;
+
+/// <summary>Builds EF options for one SQLite file without DI, for callers that own their own context (the code index).</summary>
+public static class SqliteContextFactory
+{
+    public static DbContextOptions<AiDevDbContext> Options(string filePath)
+    {
+        string full = Path.GetFullPath(filePath);
+        string connection = new SqliteConnectionStringBuilder { DataSource = full, Pooling = false }.ToString();
+        return new DbContextOptionsBuilder<AiDevDbContext>()
+            .UseSqlite(connection, b => b.MigrationsAssembly(typeof(SqliteContextFactory).Assembly.GetName().Name))
+            .AddInterceptors(new SqliteRegistration.BusyTimeoutInterceptor())
+            .Options;
+    }
+
+    public static IDbContextFactory<AiDevDbContext> Factory(string filePath) => new OptionsFactory(Options(filePath));
+
+    private sealed class OptionsFactory(DbContextOptions<AiDevDbContext> options) : IDbContextFactory<AiDevDbContext>
+    {
+        public AiDevDbContext CreateDbContext() => new(options);
+    }
+}
 
 public static class SqliteRegistration
 {
@@ -30,7 +52,7 @@ public static class SqliteRegistration
         return services;
     }
 
-    private sealed class BusyTimeoutInterceptor : DbConnectionInterceptor
+    internal sealed class BusyTimeoutInterceptor : DbConnectionInterceptor
     {
         private static string Sql => $"PRAGMA busy_timeout = {(int)BusyTimeout.TotalMilliseconds};";
 

@@ -1,5 +1,9 @@
 using System.Security.Cryptography;
+using AiDevHelpers.Data.Database;
+using AiDevHelpers.Data.Database.Sqlite;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AiDevHelpers.Helpers.CodeIndexHelper;
 
@@ -10,32 +14,15 @@ namespace AiDevHelpers.Helpers.CodeIndexHelper;
 /// </summary>
 public sealed class CodeIndex : IDisposable
 {
-    private const string Schema = """
-        CREATE TABLE IF NOT EXISTS solutions (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE);
-        CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, path TEXT NOT NULL COLLATE NOCASE);
-        CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT, size INTEGER, mtime_ticks INTEGER, indexed_utc TEXT);
-        CREATE TABLE IF NOT EXISTS solution_files (solution_id INTEGER NOT NULL REFERENCES solutions(id) ON DELETE CASCADE, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, PRIMARY KEY (solution_id, file_id));
-        CREATE TABLE IF NOT EXISTS symbols (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, key TEXT NOT NULL, key_exact INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, signature TEXT NOT NULL, summary TEXT, line INTEGER NOT NULL);
-        CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file_id);
-        CREATE INDEX IF NOT EXISTS symbols_key ON symbols(key);
-        CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, line INTEGER NOT NULL, rule_id TEXT NOT NULL);
-        CREATE INDEX IF NOT EXISTS findings_file ON findings(file_id);
-        CREATE TABLE IF NOT EXISTS edges (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, kind TEXT NOT NULL, from_key TEXT, from_name TEXT NOT NULL, to_name TEXT NOT NULL COLLATE NOCASE, line INTEGER NOT NULL);
-        CREATE INDEX IF NOT EXISTS edges_file ON edges(file_id);
-        CREATE INDEX IF NOT EXISTS edges_from ON edges(from_key);
-        CREATE INDEX IF NOT EXISTS edges_to ON edges(to_name);
-        CREATE VIRTUAL TABLE IF NOT EXISTS symbols_fts USING fts5(name_words, path_words, signature, summary, text);
-        """;
-
-    /// <summary>Bump when the schema changes. The index can be rebuilt from source, so an older database is dropped and recreated.</summary>
-    private const int SchemaVersion = 4;
-
+    // Schema: the CodeIndexSchema migration in Data/Database.Sqlite. Connection, transactions and migrations are EF's.
+    private readonly AiDevDbContext _db;
     private readonly SqliteConnection _connection;
     private readonly SecretScanner _scanner;
 
-    private CodeIndex(SqliteConnection connection, ISecretTriage? triage)
+    private CodeIndex(AiDevDbContext db, ISecretTriage? triage)
     {
-        _connection = connection;
+        _db = db;
+        _connection = (SqliteConnection)db.Database.GetDbConnection();
         _scanner = new SecretScanner(triage);
     }
 
@@ -50,17 +37,43 @@ public sealed class CodeIndex : IDisposable
         if (!string.IsNullOrEmpty(folder))
             Directory.CreateDirectory(folder);
 
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
-        connection.Open();
-        Execute(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
-        if (Scalar(connection, "PRAGMA user_version") != SchemaVersion)
-        {
-            Execute(connection, "DROP TABLE IF EXISTS symbols_fts; DROP TABLE IF EXISTS edges; DROP TABLE IF EXISTS findings; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS solution_files; DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS solutions;");
-            Execute(connection, Schema);
-            Execute(connection, $"PRAGMA user_version={SchemaVersion}");
-        }
+        var full = Path.GetFullPath(databasePath);
+        // Cutover (decision 7): a file the raw store wrote has no EF history. It is rebuilt from source, not migrated.
+        if (IsRawStore(full))
+            DeleteDatabaseFiles(full);
 
-        return new CodeIndex(connection, triage);
+        var options = SqliteContextFactory.Options(full);
+        var initializer = new DatabaseInitializer(SqliteContextFactory.Factory(full), new DatabaseLocation(full), NullLogger<DatabaseInitializer>.Instance);
+        initializer.InitializeAsync().GetAwaiter().GetResult();
+
+        var db = new AiDevDbContext(options);
+        // Raw SQL below runs on this connection directly, so it stays open for the index's lifetime.
+        db.Database.OpenConnection();
+        Execute((SqliteConnection)db.Database.GetDbConnection(), "PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
+        return new CodeIndex(db, triage);
+    }
+
+    /// <summary>True when the file has the raw store's <c>solutions</c> table and no EF migration history.</summary>
+    private static bool IsRawStore(string path)
+    {
+        if (!File.Exists(path))
+            return false;
+
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        connection.Open();
+        var hasSolutions = Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'solutions'") > 0;
+        var hasHistory = Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory'") > 0;
+        return hasSolutions && !hasHistory;
+    }
+
+    private static void DeleteDatabaseFiles(string path)
+    {
+        SqliteConnection.ClearAllPools();
+        foreach (var file in new[] { path, path + "-wal", path + "-shm" })
+        {
+            if (File.Exists(file))
+                File.Delete(file);
+        }
     }
 
     /// <summary>Registers the solution (layer 0), then parses files that are new or changed (layer 1). <paramref name="maxFiles"/> caps the files parsed in this run.</summary>
@@ -247,7 +260,7 @@ public sealed class CodeIndex : IDisposable
 
         var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
         var donorWidth = donor.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
-        using var transaction = _connection.BeginTransaction();
+        using var transaction = _db.Database.BeginTransaction();
         Execute(_connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)", ("$f", fileId));
         Execute(_connection, "DELETE FROM symbols WHERE file_id = $f", ("$f", fileId));
         Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
@@ -483,14 +496,14 @@ public sealed class CodeIndex : IDisposable
         return findings;
     }
 
-    public void Dispose() => _connection.Dispose();
+    public void Dispose() => _db.Dispose();
 
     private long RegisterSolution(string solutionPath)
     {
         var projects = SolutionReader.ReadProjects(solutionPath);
         var sources = projects.Select(p => (Project: p, Files: ReadIndexableFiles(p))).ToList();
 
-        using var transaction = _connection.BeginTransaction();
+        using var transaction = _db.Database.BeginTransaction();
         Execute(_connection, "INSERT OR IGNORE INTO solutions(path) VALUES ($p)", ("$p", solutionPath));
         var solutionId = Scalar(_connection, "SELECT id FROM solutions WHERE path = $p", ("$p", solutionPath));
         Execute(_connection, "DELETE FROM projects WHERE solution_id = $s", ("$s", solutionId));
@@ -545,7 +558,7 @@ public sealed class CodeIndex : IDisposable
 
         var pathWords = NameTokenizer.Join(string.Join(' ', path.Split('\\', '/').TakeLast(3)));
 
-        using var transaction = _connection.BeginTransaction();
+        using var transaction = _db.Database.BeginTransaction();
         Execute(_connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id = $f)", ("$f", fileId));
         Execute(_connection, "DELETE FROM symbols WHERE file_id = $f", ("$f", fileId));
         Execute(_connection, "DELETE FROM findings WHERE file_id = $f", ("$f", fileId));
