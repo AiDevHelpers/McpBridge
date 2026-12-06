@@ -8,7 +8,7 @@ Follow-up to `docs/plans/2026-11-29-tokensaver-migration-and-toggles.md` (unit 4
 
 ## Current state (2026-12-05)
 
-- Unit A (inventory): started. The per-tool constructor and entry-point survey is done; the table below is not yet filled in, and nothing is committed for A.
+- Unit A (inventory): done. The dependency result is in "Unit A result" below; the table above names a target and step for every row.
 - Units B to G: not started.
 
 - Host `TokenSaver.MCP.csproj` references 15 `AiDevTools.TokenSaver.*` packages (1.0.4-alpha and 1.0.6-alpha) and `AiDevHelpers.AgentHelpers` 1.0.4-alpha.
@@ -33,6 +33,21 @@ Sizes are line counts of the TokenSaver host tool file.
 | `adaptive` set (`build_adaptive_context`, `analyze_context_segmentation`, `record_context_session`) | `AdaptiveContextLoaderTools.cs` (296) | segment index | `build_adaptive_context` already runs in AiDevHelpers (unit 2). The two segment tools were dropped in 2b-E and stay dropped. |
 
 Record each tool's decision (port, merge or drop) in the table above before its step starts. Any change to the table is a plan change: stop and ask.
+
+### Unit A result (2026-12-05)
+
+Dependencies from each host tool's constructor (read-only, TokenSaver worktree `unit4-cleanup`). Not traced: database tables for `agent_config` and `build_concise_context`/`context_hygiene`, and the Ollama call sites inside the Core services (only the types were read).
+
+- `agent_config` (`AccuracyTestTools`): `WorkspaceCodeScanner`, `AccuracyTestService`, `AgentConfigService`, `WorkspaceConfigManager`, `WorkspaceRootSessionResolver`. I/O: workspace files; agent config store (location not traced).
+- `context_diag` (`ContextDiagnosticsTools`): `ContextCleanerService`, `ContextPipelineService`, `FolderTreeManager`, `WorkspaceConfigManager`, `RetrievalCalibrationService`, `IndexSelfTest`, `SemanticQualitySelfTest`, `WorkspaceRootSessionResolver`. I/O: workspace files; Ollama (through the semantic relevance stage, which step B ports).
+- `help` (`HelpTools`): `McpContextService`. No I/O. Port in step D.
+- `index_files_changed` (`IndexChangeTools`): `WorkspaceIndexService`, `IndexChangeBuffer`, `WorkspaceRootSessionResolver`, `IOptions<TokenSaverConfig>`. I/O: workspace files; index store.
+- `index_repo`, `index_pause`, `index_status`, `semantic_grep` (`SemanticIndexTools`): `IConditionalRetrievalService`, `IOptions<TokenSaverConfig>`, `WorkspaceRootSessionResolver`, `SemanticIndexBackgroundTrigger`. Core: `WorkspaceIndexService` (760 lines), `SemanticSearchService` (69 lines, embeddings). I/O: workspace files; index files; Ollama.
+- `session_snapshot`, `session_restore` (`SessionTools`): `IDistillationService`, `IOptions<TokenSaverConfig>`, `WorkspaceRootSessionResolver`. I/O: `.tokensaver\sessions` files.
+- `token_budget`, `token_savings_report`, `worth_keeping`, `model_route` (`TokenEconomyTools`): `IDistillationService`, `ISavingsTracker`, `ModelRouteResolver`, `OllamaService`, `IOptions<TokenSaverConfig>`, `WorkspaceRootSessionResolver`. I/O: database (`TokenSavingsEntity`, via `SavingsTracker`); Ollama. Step D (savings) and step E (`model_route`).
+- Context tools in `LocalModelHelperTools` (697 lines): `build_concise_context`, `context_hygiene`, `set_agent_preference`, `register_mcp_providers` need `ContextCleanerService`, `ContextPipelineService`, `BehaviorConfigService`, `WorkspaceConfigManager`, `InstructionStoreService`, `AiProviderConfigService`, `OllamaEndpointRegistry`, `OllamaService`, `AgentAdapterRegistry`, `DeferredNotificationService`, `McpContextService`, `ICallerDetectionService`, `IHttpContextAccessor`. I/O: `.tokensaver` files; Ollama. `clean_and_chat` and `list_ollama_endpoints` are already ported (see the status doc), so only the four context tools remain. Step C.
+
+Gate check: every row names a target and a step. Two items need a decision before their step: where `agent_config` settings are stored (step C), and whether the `context_hygiene` report is kept (step C).
 
 ## Units
 
