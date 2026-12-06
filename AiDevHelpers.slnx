@@ -115,6 +115,7 @@
   <Folder Name="/MCP/Core/">
     <Project Path="src/MCP/Core/src/AiDevHelpers.MCP.Core.csproj" />
     <Project Path="src/MCP/Core/tests/AiDevHelpers.MCP.Core.Tests.csproj" />
+    <Project Path="src/MCP/Core/tests/TestBackend/TestBackend.csproj" />
   </Folder>
   <Folder Name="/MCP/Shim/">
     <Project Path="src/MCP/Shim/src/AiDevHelpers.MCP.Shim.csproj" />
