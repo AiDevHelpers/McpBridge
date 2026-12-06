@@ -96,7 +96,7 @@ public static class AboutDiagnostics
     public static string Build(AboutInfo info, ServiceState service, IReadOnlyList<InstanceRow> instances, string userName, string userProfile)
     {
         var text = new StringBuilder();
-        text.AppendLine(Strings.Format("AboutDiagTitle", info.Version, info.Built?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty));
+        text.AppendLine(Strings.Format("AboutDiagTitle", info.Version, info.Built?.ToString(Strings.Get("LogsTimeFormat"), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty));
         text.AppendLine(Strings.Format("AboutDiagSystem", RuntimeInformation.OSDescription, RuntimeInformation.FrameworkDescription));
         text.AppendLine(Strings.Format("AboutDiagService", service));
         foreach (var component in info.Components)

@@ -33,7 +33,7 @@ Replaces the "per-client scoped tokens" half of 11a (decided 2026-12-05). The se
 | 4 (done; elevated write not run) | `set-tool-policy.ps1`, pin, manifest, installer list, `PackageScripts`, ACL writer | Script rejects unknown categories and modes; admin-only folder check (`IsAdminOnly`); pin test; no elevated run in CI |
 | 5 (done; not seen on screen) | `/healthz` policy read-back and the tray Policy tab (`PolicyViewModel`) | VM tests: loads, edits, applies through a fake runner, shows the read-back; localized strings |
 | 6 (done; not seen on screen) | About page and diagnostics text (independent; do not hold the policy merge on it) | VM tests for the text and redaction; facts read from files, not hard-coded |
-| 7 | Lite gate, merge to `wip`, update the plan table | `wip` pushed, plan row 11a updated |
+| 7 (done) | Lite gate, merge to `wip`, update the plan table | `wip` pushed, plan row 11a updated |
 
 Unit 3 does not merge to `wip` before unit 4, unless the default is a no-op covered by the regression tests above.
 

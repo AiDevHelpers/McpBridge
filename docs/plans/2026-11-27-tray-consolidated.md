@@ -28,7 +28,7 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 9 | Logs and log viewer | Done in code and tests on `feat/tray-unit9-logs`: tray, Host and MCP file sinks with rolling and redaction, Event Log channel, IDE `LogRoots` channels (guarded by `PathGuard`), live tail, regex and time filters, export, 100k-line load under 1 s. Visual check not run |
 | 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
 | 10b | Updater delivery | Code done on `wip` (units 1 to 7); signing key, a run of `release-package.yml` in the `release` environment, and a real update on the service not verified |
-| 11a | About page and per-client scoped tokens | Not started |
+| 11a | About page and per-category tool policy (replaces per-client scoped tokens; `2026-12-05-tray-unit11a-about-and-categories.md`) | Done in code and tests on `feat/tray-unit11a-about-categories`: tool categories, allow/request/deny policy in the call filter and `tools/list`, pinned elevated `set-tool-policy.ps1`, Policy tab with `/healthz` read-back, About page with diagnostics copy. Not run: the elevated apply, the tabs on screen, a real client seeing a hidden category |
 | 11b | Packaging, end to end, full gate | Not started |
 
 ## Open items
