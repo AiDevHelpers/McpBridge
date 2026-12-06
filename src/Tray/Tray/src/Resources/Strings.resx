@@ -269,6 +269,8 @@
   <data name="LogsRegex"><value>Regex</value></data>
   <data name="LogsFrom"><value>From</value></data>
   <data name="LogsTo"><value>To</value></data>
+  <data name="LogsLevel"><value>Level</value></data>
+  <data name="LogsLevelAll"><value>All</value></data>
   <data name="LogsAutoScroll"><value>Auto-scroll</value></data>
   <data name="LogsTimeFormat"><value>yyyy-MM-dd HH:mm</value></data>
   <data name="LogsFilterInvalid"><value>The filter is not a valid regular expression; no lines are shown.</value></data>

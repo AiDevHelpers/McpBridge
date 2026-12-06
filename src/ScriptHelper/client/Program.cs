@@ -151,6 +151,18 @@ approve.Add(prepare);
 approve.Add(confirm);
 approve.Add(approvedInChatForApprove);
 
+var approveAll = Verb("approve-all", "Approve every script in the repo's .elevated.json that is not approved, in one step (administrator, one UAC prompt). Needs --approved-in-chat after the person agreed in chat to the listed scripts.", Sync(pr =>
+{
+    if (!pr.GetValue(approvedInChat))
+    {
+        return Refuse($"refused: approve-all needs the person's yes in chat first. List the scripts in the .elevated.json of {pr.GetRequiredValue(repo)} for the person, then run it again with --approved-in-chat.");
+    }
+
+    return ElevatedSetup.Run(["approve-all", pr.GetRequiredValue(repo), "--approved-in-chat"], pr.GetValue(allowNoTpm));
+}));
+approveAll.Add(repo);
+approveAll.Add(approvedInChat);
+
 // allow-all is decided in chat only (preview, then apply with the hash). The console question and its elevated copy are gone,
 // so this verb refuses before any UAC prompt.
 var allowAll = Verb("allow-all", "Refused: allow-all is decided in chat. Use allow-all-preview, show the hash, then allow-all-apply.", Sync(pr =>
@@ -236,6 +248,7 @@ root.Add(rules);
 root.Add(terminals);
 root.Add(register);
 root.Add(approve);
+root.Add(approveAll);
 root.Add(allowAll);
 root.Add(allowFolder);
 root.Add(allowScript);

@@ -22,3 +22,5 @@ This repo builds the aidevtools MCP server and the VS/VS Code bridge. Use them f
 ## Elevated scripts
 
 Any script that runs elevated (UAC) must check its own SHA-256 against a committed pin before it does anything. `scripts/gate-tpm.ps1` is the model: `scripts/gate-tpm.sha256` holds the pin, and `-WritePin` accepts a reviewed change. Do not add an elevated script without a pin.
+
+A new worktree of a registered repo is registered by the broker with no prompt; approve its scripts with `scripthelper approve-all <worktree> --approved-in-chat` (one UAC) after the person's yes in chat. `gate-tpm.ps1` runs through the broker, not its own UAC.
