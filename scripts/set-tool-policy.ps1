@@ -20,7 +20,7 @@ $pinned = (Get-Content -LiteralPath $pinFile -Raw).Trim()
 if ($pinned -ne $actual) { Stop-With 4 "set-tool-policy.ps1 hash $actual does not match the pin $pinned. Review the change, then run with -WritePin." }
 
 # Must match ToolCatalog.Categories in AiDevHelpers.MCP.Core (a test compares them). server-control is left out: it can not be changed.
-$categories = @('ide-read', 'ide-edit', 'ide-debug', 'code-index', 'code-work', 'files', 'git', 'build-test', 'process-exec',
+$categories = @('ide-read', 'ide-edit', 'ide-debug', 'code-index', 'semantic-index', 'code-work', 'files', 'git', 'build-test', 'process-exec',
     'containers-wsl', 'install-setup', 'config', 'models', 'diagnostics', 'localization-lint', 'other')
 $modes = @('allow', 'request', 'deny')
 

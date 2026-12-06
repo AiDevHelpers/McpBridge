@@ -12,7 +12,7 @@ public sealed class ProcessScriptRunner : IScriptRunner
 {
     public const int MaxOutputChars = 64 * 1024;
     private const string Marker = "\n[output truncated]";
-    private static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(30);
 
     public ScriptRunResult Run(string scriptPath, IReadOnlyList<string> args, TimeSpan timeout)
     {

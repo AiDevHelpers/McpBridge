@@ -11,7 +11,7 @@ public sealed class AlwaysAllowStore
 {
     private readonly string _path;
     private readonly object _lock = new();
-    private const int SaveAttempts = 20;
+    private static readonly TimeSpan SaveRetryBudget = TimeSpan.FromSeconds(10);
     private const int SaveRetryDelayMs = 50;
 
     public AlwaysAllowStore(string path) => _path = path;
@@ -69,14 +69,15 @@ public sealed class AlwaysAllowStore
         var temp = _path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(new AlwaysAllowFile { Tools = tools }, new JsonSerializerOptions { WriteIndented = true }));
         // Antivirus or the search indexer can hold the file for a moment; retry the replace rather than fail the choice.
-        for (var attempt = 1; ; attempt++)
+        var deadline = DateTime.UtcNow + SaveRetryBudget;
+        while (true)
         {
             try
             {
                 File.Move(temp, _path, overwrite: true);
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < SaveAttempts)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && DateTime.UtcNow < deadline)
             {
                 Thread.Sleep(SaveRetryDelayMs);
             }
