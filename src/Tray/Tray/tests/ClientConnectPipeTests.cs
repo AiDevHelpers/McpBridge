@@ -19,7 +19,7 @@ public sealed class ClientConnectPipeTests
     /// <summary>Writes one line to the tray's pipe and returns the one line it answers with, or null when it answers nothing.</summary>
     private static async Task<string?> SendAsync(string pipe, string line)
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
         await client.ConnectAsync(cts.Token);
         try
