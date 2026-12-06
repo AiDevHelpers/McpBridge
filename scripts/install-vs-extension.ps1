@@ -41,7 +41,7 @@ foreach ($instance in $instances) {
 }
 
 $ids = ($instances | ForEach-Object { $_.instanceId }) -join ','
-$process = Start-Process -FilePath $installer -ArgumentList @('/quiet', "/instanceIds:$ids", "`"$Vsix`"") -Wait -PassThru
+$process = Start-Process -FilePath $installer -ArgumentList @("/instanceIds:$ids", "`"$Vsix`"") -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "VsixInstaller exited with code $($process.ExitCode)." }
 Write-Output "Installed the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s)."
 
