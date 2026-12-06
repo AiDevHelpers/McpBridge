@@ -113,6 +113,12 @@ public sealed class SemanticIndexService(IUnitOfWork uow, IEmbedder embedder)
             .ToList();
     }
 
+    public Task<int> CountChunksAsync(string root, CancellationToken ct = default)
+    {
+        string key = Path.GetFullPath(root);
+        return uow.ReadAsync((ctx, c) => ((AiDevDbContext)ctx).Chunks.CountAsync(x => x.Root == key, c), ct);
+    }
+
     private static async Task<Dictionary<(string, int), (int End, string Hash)>> KnownAsync(AiDevDbContext db, string key, CancellationToken ct)
     {
         List<IndexChunk> rows = await db.Chunks.Where(x => x.Root == key).ToListAsync(ct);

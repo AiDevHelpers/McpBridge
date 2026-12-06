@@ -39,6 +39,8 @@
     <ProjectReference Include="..\..\..\Helpers\TestingHelper\src\AiDevHelpers.Helpers.TestingHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\LogHelper\src\AiDevHelpers.Helpers.LogHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\TerminalControl\src\AiDevHelpers.Helpers.TerminalControl.csproj" />
+    <ProjectReference Include="..\..\..\Helpers\Data\Core\src\AiDevHelpers.Data.Core.csproj" />
+    <ProjectReference Include="..\..\..\Helpers\Data\Database.Sqlite\src\AiDevHelpers.Data.Database.Sqlite.csproj" />
   </ItemGroup>
 
   <ItemGroup>

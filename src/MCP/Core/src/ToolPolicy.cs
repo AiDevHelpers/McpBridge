@@ -35,7 +35,7 @@ public static class ToolCatalog
     /// <summary>Every category name. A policy file may only name these.</summary>
     public static readonly IReadOnlyList<string> Categories =
     [
-        "ide-read", "ide-edit", "ide-debug", "code-index", "code-work", "files", "git", "build-test", "process-exec",
+        "ide-read", "ide-edit", "ide-debug", "code-index", "semantic-index", "code-work", "files", "git", "build-test", "process-exec",
         "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "server-control", "other",
     ];
 

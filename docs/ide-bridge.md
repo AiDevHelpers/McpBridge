@@ -398,4 +398,16 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 | `ide_unsubscribe_events` | Stop this server's events subscription to one instance. Automatic subscription resumes on the next check unless the instance is closed. |
 | `ide_write_activity_log` | Write an entry to the Visual Studio activity log (ActivityLog.xml). Level is Error, Warning, or Information. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 
+## Semantic index
+
+The semantic index embeds 60-line windows of a repo's text files through the model server (`EmbedModel` in the `SemanticIndex` settings, default `nomic-embed-text`). Its database is `aidev.db` in the AiDevHelpers data folder.
+
+| Tool | What it does |
+|---|---|
+| `index_repo` | Build or update the index of a repo root. Unchanged windows are not embedded again. |
+| `index_files_changed` | Re-index after edits. It reads the whole root; the incremental check does the rest. |
+| `index_status` | Count the indexed windows of a root and show whether indexing is paused. |
+| `index_pause` | Pause or resume indexing. While paused, `index_repo` and `index_files_changed` refuse to run. Search still works. |
+| `semantic_grep` | Search a root's index by meaning and return the best windows with path, line range and score. |
+
 Bridge actions behind these tools are listed in conformance/protocol.md. Hit-count types for `ide_set_breakpoint_condition`: `always`, `equal`, `multiple`, `greaterOrEqual`.

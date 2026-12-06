@@ -1,3 +1,4 @@
+using AiDevHelpers.Data.Database.Sqlite;
 using AiDevHelpers.Helpers.TerminalControl.Contracts;
 using AiDevHelpers.Helpers.TerminalControl.Core;
 using AiDevHelpers.Helpers.TerminalControl.Discovery;
@@ -85,6 +86,19 @@ public static class McpServiceCollectionExtensions
         {
             Console.Error.WriteLine(globalAllowAll);
         }
+
+        // Semantic index (index_repo, index_status, index_pause, index_files_changed, semantic_grep). The database opens on first use.
+        services.Configure<AiDevHelpers.MCP.Core.Semantic.SemanticIndexOptions>(configuration.GetSection("SemanticIndex"));
+        services.AddAiDevSqlite(AiDevHelpers.Data.Database.Sqlite.StorageLocationProvider.ResolveDatabasePath());
+        services.AddSingleton<AiDevHelpers.Data.Core.IEmbedder>(sp => new AiDevHelpers.Data.Core.OllamaEmbedder(
+            new System.Net.Http.HttpClient
+            {
+                BaseAddress = AiDevHelpers.Helpers.ModelServerHelper.ModelServerAddress.Resolve(),
+                Timeout = TimeSpan.FromSeconds(60),
+            },
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.MCP.Core.Semantic.SemanticIndexOptions>>().Value.EmbedModel));
+        services.AddSingleton<AiDevHelpers.Data.Core.SemanticIndexService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Semantic.SemanticIndexRuntime>();
 
         services.AddSingleton<ISessionRegistry, SessionRegistry>();
         services.AddSingleton<ITerminalConfigurationDiscovery, TerminalConfigurationDiscovery>();
@@ -388,6 +402,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
             .WithTools<CodeIndexTools>()
+            .WithTools<SemanticIndexTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()
