@@ -9,6 +9,8 @@ public sealed class AiDevDbContext(DbContextOptions<AiDevDbContext> options) : D
 {
     public DbSet<StorageProbe> Probes => Set<StorageProbe>();
 
+    public DbSet<IndexChunk> Chunks => Set<IndexChunk>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AiDevDbContext).Assembly);

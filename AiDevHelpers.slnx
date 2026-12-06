@@ -68,6 +68,8 @@
     <Project Path="src/Helpers/Data/Database.Sqlite/src/AiDevHelpers.Data.Database.Sqlite.csproj" />
     <Project Path="src/Helpers/Data/Database.Sqlite/tests/AiDevHelpers.Data.Database.Sqlite.Tests.csproj" />
     <Project Path="src/Helpers/Data/Core/src/AiDevHelpers.Data.Core.csproj" />
+    <Project Path="src/Helpers/Data/Core/tests/AiDevHelpers.Data.Core.Tests.csproj" />
+    <Project Path="src/Helpers/Data/Core/src/AiDevHelpers.Data.Core.csproj" />
   </Folder>
   <Folder Name="/Helpers/CodeIndexHelper/">
     <Project Path="src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj" />
