@@ -357,5 +357,7 @@ Please implement this directly.</value></data>
   <data name="PolicyUnknownCategories" xml:space="preserve"><value>Unknown categories ignored: {0}</value></data>
   <data name="PolicyParseFailed" xml:space="preserve"><value>The policy file does not parse: {0}</value></data>
   <data name="PolicyUnreadable" xml:space="preserve"><value>The policy file cannot be read: {0}</value></data>
+  <data name="PolicyDenied" xml:space="preserve"><value>{0} is turned off on this server (category {1}). Turn it on in the tray's Policy tab.</value></data>
+  <data name="PolicyNeedsTray" xml:space="preserve"><value>{0} needs the person's yes on the tray, and this connection has no tray. Run it over HTTP, or set its category to allow.</value></data>
   <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
 </root>
