@@ -40,6 +40,14 @@ if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper register failed with $LASTE
 $dataRoot = Join-Path ($env:ProgramData ?? 'C:\ProgramData') 'AiDevHelpers\script-helper'
 $installDir = Join-Path $dataRoot 'bin'
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+# A running broker (this script may be run by it) locks its own files: move a locked file aside, then copy the new one in. Windows allows the rename.
+foreach ($new in Get-ChildItem -LiteralPath $brokerSource -Recurse -File) {
+    $dest = Join-Path $installDir ([IO.Path]::GetRelativePath($brokerSource, $new.FullName))
+    if (Test-Path -LiteralPath $dest) {
+        Get-ChildItem -LiteralPath (Split-Path $dest) -Filter ((Split-Path $dest -Leaf) + '.old-*') -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        Move-Item -LiteralPath $dest -Destination ($dest + '.old-' + [guid]::NewGuid().ToString('N')) -Force -ErrorAction Stop
+    }
+}
 Copy-Item -Path (Join-Path $brokerSource '*') -Destination $installDir -Recurse -Force -ErrorAction Stop
 
 & $scripthelper approve $Target 'service-install.ps1' --approved-in-chat
@@ -50,5 +58,7 @@ if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-uninstall.p
 & $scripthelper verify $Target
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
 
+# The running broker still holds the old code: stop it a few seconds from now (after this run's result is returned); the next scripthelper call starts the new one.
+Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 5; Stop-Process -Name scripthelper-broker -Force -ErrorAction SilentlyContinue'
 Write-Output "Script Helper set up for $Target."
 exit 0
