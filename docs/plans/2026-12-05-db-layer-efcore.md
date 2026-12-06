@@ -16,20 +16,25 @@ CodeIndexHelper already keeps one SQLite file per solution folder (`%ProgramData
 
 ## 1. Stack
 
-- EF Core 10 over SQLite (`Microsoft.EntityFrameworkCore.Sqlite`, which brings `Microsoft.Data.Sqlite`).
+- EF Core 11 over SQLite (`Microsoft.EntityFrameworkCore.Sqlite`, which brings `Microsoft.Data.Sqlite`). Version matches the `Microsoft.Data.Sqlite` 11.0.0 pin in `src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj`, so both stacks resolve to one major. Target `net10.0`. Each consuming csproj pins the version explicitly (no `Directory.Packages.props` in the repo). Confirm the versions at DB-1 restore.
 - `IDbContextFactory<AiDevDbContext>` registered with `AddDbContextFactory`. Each unit of work creates its own context. No `AddDbContext`.
 - One main `AiDevDbContext` holds every DbSet. No logs context.
 - Entity configurations: one `IEntityTypeConfiguration<T>` per entity in `Configurations/`, applied with `ApplyConfigurationsFromAssembly`.
-- Versions to confirm at build time with `dependency-selection` (the pattern assumes EF 10; check the current release against `net10.0`).
 
 ## 2. Layering and projects
 
 | Project (new) | Layer | Contents | References |
 |---|---|---|---|
-| `src/Helpers/Data.Common` | Contracts | `IIndexRepository` and other `I*Repository` (read and write interfaces), `IUnitOfWork`, `IUnitOfWorkContext`, entities and value types | none (no EF) |
-| `src/Helpers/Data.Database` | Provider-neutral | `AiDevDbContext`, `Configurations/`, repositories, `UnitOfWork`, write gate | `Data.Common` |
-| `src/Helpers/Data.Database.Sqlite` | SQLite | `AddAiDevSqlite(...)` DI, `Migrations/`, `DatabaseInitializer`, maintenance (`integrity_check`, `ANALYZE`, `VACUUM`) | `Data.Database`, `Microsoft.EntityFrameworkCore.Sqlite` |
-| `src/Helpers/Data.Core` | Facade | services over the repositories, used by MCP tools (`SemanticIndexTools`, `SessionTools`, `TokenEconomyTools`) | `Data.Common` |
+Paths follow the helper convention `src/Helpers/<Name>/{src,tests}`.
+
+| Project (new) | Layer | Contents | References |
+|---|---|---|---|
+| `src/Helpers/Data/Common/src` | Contracts | `IIndexRepository` and other `I*Repository` (read and write interfaces), `IUnitOfWork`, `IUnitOfWorkContext`, entities and value types | none (no EF) |
+| `src/Helpers/Data/Database/src` | Provider-neutral | `AiDevDbContext`, `Configurations/`, repositories, `UnitOfWork`, write gate | `Data/Common` |
+| `src/Helpers/Data/Database.Sqlite/src` | SQLite | `AddAiDevSqlite(...)` DI, `Migrations/`, `DatabaseInitializer`, maintenance (`integrity_check`, `ANALYZE`, `VACUUM`) | `Data/Database`, `Microsoft.EntityFrameworkCore.Sqlite` |
+| `src/Helpers/Data/Core/src` | Facade | services over the repositories, used by MCP tools (`SemanticIndexTools`, `SessionTools`, `TokenEconomyTools`) | `Data/Common` |
+
+Each project has a `tests` sibling. The `Data/` folder groups the four projects.
 
 Hosts (`AiDevHelpers.MCP.*`, the tray) reference `Data.Common` and `Data.Core` only. The SQLite project is referenced only by the composition root (`McpServiceCollectionExtensions`). Thin clients never reference `Data.*`; they call the versioned API and map DTOs with `ToDto()` / `ToDomain()`.
 
@@ -105,14 +110,26 @@ Each unit: finish, run its gate, commit, merge to `wip`, push `wip`. No PR. Unit
 - **DB-1. Projects and contracts.** Create `Data.Common`, `Data.Database`, `Data.Database.Sqlite`, `Data.Core`. Repository and UnitOfWork interfaces. Gate: solution builds; a test implements `IUnitOfWork` with a fake.
 - **DB-2. Context, UnitOfWork, write gate.** `AiDevDbContext`, `UnitOfWork` three entry points, gate with 4.5 s queue, timing logs. Gate (TDD, tests first): nested `ExecuteAsync` uses one connection; queue timeout throws `DataQueueTimeoutException` before the busy timeout; `ReadAsync` returns while a write is held; `ExecuteWithoutTransactionAsync` throws inside a unit of work.
 - **DB-3. SQLite provider, initializer, location.** `AddAiDevSqlite`, `StorageLocationProvider`, `DatabaseInitializer` steps 1 to 6, `InitialCreate`. Gate: refuses unknown migration ids; backup made before pending migration; WAL on; a fresh file and an old file both migrate.
-- **DB-4. Move CodeIndexHelper to EF.** Port `CodeIndex` storage (`files`, `symbols`, `references`, FTS5) to EF entities. FTS5 is created by raw SQL in the initial migration, with the statements in the hard-coded-strings allowlist. Bulk insert of references (5000 per chunk today) uses `ExecuteUpdate`/batched `AddRange`. Gate: the existing CodeIndexHelper tests (73 green) pass unchanged on the EF store, and the recall baseline (`docs/code-index/baseline-recall.md`) does not drop.
+- **DB-4. Move CodeIndexHelper to EF.** Cutover: the EF store starts empty and the index is rebuilt from source on first use (decision 7). No upgrade of schema-version-4 files; no `user_version` check is kept. Port the tables in `CodeIndex.cs` (`solutions`, `projects`, `files`, `solution_files`, `symbols`, `findings`, `edges`) to EF entities. `edges` is the reference table. FTS5 `symbols_fts(name_words, path_words, signature, summary, text)` is created by raw SQL in the initial migration, with the statements in the hard-coded-strings allowlist. Bulk writes of `edges` use batched `AddRange`. Before the change, record the CodeIndexHelper test count with `dotnet test --list-tests` (the 73 in earlier notes is unverified). Gate: the same tests pass on the EF store, and the recall eval on the same command gives mean recall >= 0.43 and hit rate >= 0.61 (`docs/code-index/baseline-recall.md`, k=10, 200 cases).
 - **DB-5. Semantic index (TokenSaver unit B).** `IndexChunk` with a typed embedding BLOB. Gate: index build, incremental change and search tests on a fixture repo; `semantic_grep` returns a hit for a known symbol.
 - **DB-6. Sessions and savings (TokenSaver units C, D).** Gate: snapshot round-trip; savings write read back by `token_savings_report`.
 - **DB-7. Maintenance and setup utility.** `integrity_check` on demand, `ANALYZE`, setup utility, backup. Gate: utility creates and migrates a file with the service stopped.
 
+7. DB-4 cutover: rebuild the index from source; no migration of version-4 files (2026-12-05).
+
+## Review findings folded in (Haiku read-only review, 2026-12-05)
+
+- EF/Sqlite major conflict: fixed (EF 11, see Stack).
+- Table list: fixed (DB-4 names the real tables; `references` does not exist).
+- "5000 per chunk" was TokenSaver's `ReferenceInsertChunk` in `TokenSaver.CodeHelper/Indexing/WorkspaceIndexService.cs`, not in CodeIndexHelper. Removed from DB-4.
+- "73 tests" is unverified: measure with `dotnet test --list-tests` before DB-4.
+- Project paths: fixed (`src/Helpers/Data/...`).
+- Recall gate: now numeric (mean recall >= 0.43, hit rate >= 0.61).
+- Not verified: NuGet versions (no network in review); `dotnet-ef` availability; `CodeIndex:IndexDirectory` and `StorageLocationProvider` names.
+
 ## Open questions
 
-None. Answered 2026-12-05: audit off (decision 5), embeddings as BLOB (decision 6), timeouts 4.5 s / 5 s (decision 4). Remaining detail (exact EF and .NET versions, `aidev-db` utility name) is confirmed in DB-1.
+None.
 
 ## Verification
 
