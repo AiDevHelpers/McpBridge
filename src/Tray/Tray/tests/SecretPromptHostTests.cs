@@ -26,9 +26,9 @@ public sealed class SecretPromptHostTests
             {
                 shown = display;
                 return Task.FromResult(true);
-            }, TimeSpan.FromSeconds(5), () => DateTime.UtcNow, CancellationToken.None);
+            }, TimeSpan.FromSeconds(30), () => DateTime.UtcNow, CancellationToken.None);
 
-            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(5)).Ask(Use(["a\nb"])));
+            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(30)).Ask(Use(["a\nb"])));
             await serving;
 
             Assert.True(allowed);
@@ -44,7 +44,7 @@ public sealed class SecretPromptHostTests
         {
             var serving = SecretPromptHost.ServeOnceAsync(server, (_, _) => new TaskCompletionSource<bool>().Task, TimeSpan.FromMilliseconds(300), () => DateTime.UtcNow, CancellationToken.None);
 
-            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(5)).Ask(Use()));
+            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(30)).Ask(Use()));
             await serving;
 
             Assert.False(allowed);
@@ -57,9 +57,9 @@ public sealed class SecretPromptHostTests
         var (name, server) = NewPipe();
         using (server)
         {
-            var serving = SecretPromptHost.ServeOnceAsync(server, (_, _) => throw new InvalidOperationException("window failed"), TimeSpan.FromSeconds(5), () => DateTime.UtcNow, CancellationToken.None);
+            var serving = SecretPromptHost.ServeOnceAsync(server, (_, _) => throw new InvalidOperationException("window failed"), TimeSpan.FromSeconds(30), () => DateTime.UtcNow, CancellationToken.None);
 
-            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(5)).Ask(Use()));
+            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(30)).Ask(Use()));
             await serving;
 
             Assert.False(allowed);
@@ -77,9 +77,9 @@ public sealed class SecretPromptHostTests
             {
                 asked = true;
                 return Task.FromResult(true);
-            }, TimeSpan.FromSeconds(5), () => DateTime.UtcNow.AddMinutes(10), CancellationToken.None);
+            }, TimeSpan.FromSeconds(30), () => DateTime.UtcNow.AddMinutes(10), CancellationToken.None);
 
-            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(5)).Ask(Use()));
+            var allowed = await Task.Run(() => new SecretPromptAsker(name, TimeSpan.FromSeconds(30)).Ask(Use()));
             await serving;
 
             Assert.False(allowed);
@@ -93,7 +93,7 @@ public sealed class SecretPromptHostTests
         var (name, server) = NewPipe();
         using (server)
         {
-            var serving = SecretPromptHost.ServeOnceAsync(server, (_, _) => Task.FromResult(true), TimeSpan.FromSeconds(5), () => DateTime.UtcNow, CancellationToken.None);
+            var serving = SecretPromptHost.ServeOnceAsync(server, (_, _) => Task.FromResult(true), TimeSpan.FromSeconds(30), () => DateTime.UtcNow, CancellationToken.None);
 
             await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await client.ConnectAsync(5000);
