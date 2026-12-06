@@ -11,6 +11,10 @@ public sealed class AiDevDbContext(DbContextOptions<AiDevDbContext> options) : D
 
     public DbSet<IndexChunk> Chunks => Set<IndexChunk>();
 
+    public DbSet<SessionSnapshot> Sessions => Set<SessionSnapshot>();
+
+    public DbSet<SavingsEntry> SavingsEntries => Set<SavingsEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AiDevDbContext).Assembly);
