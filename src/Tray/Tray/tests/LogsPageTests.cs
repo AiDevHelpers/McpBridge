@@ -310,4 +310,57 @@ public sealed class LogsPageTests : IDisposable
         model.Tick();
         Assert.Equal(["two"], model.Lines);
     }
+
+    [Fact]
+    public void Level_code_is_read_from_the_fixed_position_only()
+    {
+        Assert.Equal("WRN", LogsViewModel.LevelOf("2026-12-05T10:00:00.000 WRN probe: x"));
+        Assert.Null(LogsViewModel.LevelOf("2026-12-05T10:00:00.000 NON probe: x"));
+        Assert.Null(LogsViewModel.LevelOf("WRN without a timestamp"));
+        Assert.Null(LogsViewModel.LevelOf("2026-12-05T10:00:00.000 WRNX probe: x"));
+    }
+
+    [Fact]
+    public void Min_level_hides_lower_levels_and_keeps_the_rest()
+    {
+        var file = Path.Combine(_dir, "host-20261205-000001.log");
+        File.WriteAllText(file,
+            "2026-12-05T10:00:00.000 DBG p: debug\n" +
+            "2026-12-05T10:00:01.000 INF p: info\n" +
+            "2026-12-05T10:00:02.000 WRN p: warn\n" +
+            "2026-12-05T10:00:03.000 ERR p: error\n");
+        var model = new LogsViewModel(_dir) { SelectedChannel = "host" };
+        model.Load();
+
+        model.MinLevel = "WRN";
+
+        Assert.Equal(2, model.Lines.Count);
+        Assert.Contains("warn", model.Lines[0]);
+        Assert.Contains("error", model.Lines[1]);
+
+        model.MinLevel = null;
+        Assert.Equal(4, model.Lines.Count);
+    }
+
+    [Fact]
+    public void Min_level_hides_lines_without_a_level_code_and_composes_with_text()
+    {
+        var source = new LevelSource(
+            "2026-12-05T10:00:00.000 NON AiDevHelpers: no level",
+            "2026-12-05T10:00:01.000 ERR AiDevHelpers: disk full",
+            "2026-12-05T10:00:02.000 ERR AiDevHelpers: timeout");
+        var model = new LogsViewModel(_dir, source) { SelectedChannel = LogsViewModel.EventLogChannel };
+        model.Load();
+
+        model.MinLevel = "ERR";
+        Assert.Equal(2, model.Lines.Count);
+
+        model.SearchText = "disk";
+        Assert.Equal(["2026-12-05T10:00:01.000 ERR AiDevHelpers: disk full"], model.Lines);
+    }
+
+    private sealed class LevelSource(params string[] lines) : IEventLogSource
+    {
+        public IReadOnlyList<string> ReadRecent(int maxLines) => lines.TakeLast(maxLines).ToList();
+    }
 }
