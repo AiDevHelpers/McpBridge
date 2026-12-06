@@ -14,6 +14,15 @@ public sealed class ElevatedStepArgsTests
         Assert.Equal(["approve", @"C:\repo", "scripts/a.ps1", "--approved-in-chat"], steps);
     }
 
+    [Fact]
+    public void Approve_all_keeps_the_chat_flag()
+    {
+        var (steps, approved) = ElevatedStepArgs.Split(["approve-all", @"C:\repo", "--approved-in-chat"]);
+
+        Assert.True(approved);
+        Assert.Equal(["approve-all", @"C:\repo", "--approved-in-chat"], steps);
+    }
+
     [Theory]
     [InlineData("register")]
     [InlineData("tools")]
