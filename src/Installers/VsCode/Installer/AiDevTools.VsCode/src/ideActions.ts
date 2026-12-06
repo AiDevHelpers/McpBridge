@@ -844,6 +844,16 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             return appliedCloseSolutionReply(savedDocuments);
         }
 
+        case "quitInstance": {
+            // Closes the VS Code window. Like VS's quitInstance, unsaved documents refuse it: nothing is saved here.
+            if (optionalBool(args, "confirm") !== true) {
+                return { planned: true, would: { closeWindow: true } };
+            }
+            refuseDirtySolution(dirtyPaths(vscode.workspace.textDocuments), false);
+            await vscode.commands.executeCommand("workbench.action.closeWindow");
+            return { planned: false, applied: { closed: true } };
+        }
+
         case "setBreakpoint": {
             const uri = resolveFile(requireString(args, "file"));
             const line = optionalInt(args, "line");

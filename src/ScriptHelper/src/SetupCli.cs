@@ -17,6 +17,7 @@ public static class SetupCli
         "  setup approve <projectRoot> <relativeScript>\n" +
         "  setup approve <projectRoot> <relativeScript> --prepare\n" +
         "  setup approve <projectRoot> <relativeScript> --confirm <fingerprint> <allowlistHash>\n" +
+        "  setup approve-all <projectRoot> --approved-in-chat\n" +
         "  setup unregister <projectRoot>\n" +
         "  setup tools\n" +
         "  setup allow-script <projectRoot> <relativeScript> [args...]\n" +

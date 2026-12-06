@@ -288,3 +288,28 @@ describe("closeSolution", () => {
         expect(executeCommand).toHaveBeenCalledWith("workbench.action.closeFolder");
     });
 });
+
+describe("quitInstance", () => {
+    it("changes nothing without confirm", async () => {
+        const reply = await runIdeAction("quitInstance", {});
+
+        expect(reply).toEqual({ planned: true, would: { closeWindow: true } });
+        expect(executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("closes the window with confirm when nothing is dirty", async () => {
+        state.docs = [doc(A, false)];
+
+        const reply = await runIdeAction("quitInstance", { confirm: true });
+
+        expect(reply).toEqual({ planned: false, applied: { closed: true } });
+        expect(executeCommand).toHaveBeenCalledWith("workbench.action.closeWindow");
+    });
+
+    it("refuses with confirm when a document is still dirty", async () => {
+        state.docs = [doc(A, true)];
+
+        await expect(runIdeAction("quitInstance", { confirm: true })).rejects.toThrow(A);
+        expect(executeCommand).not.toHaveBeenCalled();
+    });
+});

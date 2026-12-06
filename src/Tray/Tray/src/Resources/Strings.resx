@@ -27,7 +27,7 @@
   <data name="ColPath"><value>Solution or workspace</value></data>
   <data name="ColOpenFile"><value>Open file</value></data>
   <data name="UnknownFile"><value>not known yet</value></data>
-  <data name="CloseVsCodeNotSupported"><value>Closing VS Code instances from this page is not supported yet.</value></data>
+  <data name="CloseWindowFailed"><value>The solution closed, but the window did not quit: {0}</value></data>
   <data name="CloseRefusedDebugging"><value>Not closed: a build or debug session is running in this instance. Stop it first.</value></data>
   <data name="CloseDenied"><value>Not closed.</value></data>
   <data name="CloseFailed"><value>Not closed: {0}</value></data>
