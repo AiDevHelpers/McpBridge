@@ -7,10 +7,18 @@ namespace AiDevHelpers.ScriptHelper.Client;
 /// <summary>Runs setup steps with administrator rights: in this process when it is elevated, otherwise in one UAC-prompted copy of this exe.</summary>
 internal static class ElevatedSetup
 {
-    public static int Run(string[] setupArgs, bool allowNoTpm = false) =>
-        new WindowsElevationCheck().IsElevated()
-            ? SetupHost.Run(setupArgs, allowNoTpm)
-            : SelfElevation.Run(setupArgs, allowNoTpm);
+    public static int Run(string[] setupArgs, bool allowNoTpm = false)
+    {
+        if (!new WindowsElevationCheck().IsElevated())
+        {
+            return SelfElevation.Run(setupArgs, allowNoTpm);
+        }
+
+        // Already elevated (a script run by the broker): the flag is consumed here, as the elevated copy does, and the person's yes
+        // in chat replaces the console question.
+        var (steps, approved) = ElevatedStepArgs.Split(setupArgs);
+        return SetupHost.Run(steps, allowNoTpm, confirmRegister: !approved);
+    }
 }
 
 /// <summary>
