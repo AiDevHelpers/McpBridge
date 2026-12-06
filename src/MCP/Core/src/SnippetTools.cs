@@ -8,6 +8,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Lists the Visual Studio code snippets the user has: the <c>Code Snippets</c> folders under Documents\Visual Studio *.
 /// Read-only; the snippet text is not returned, only its header, so the list stays small.
 /// </summary>
+[ToolCategory("files")]
 [McpServerToolType]
 internal sealed class SnippetTools
 {

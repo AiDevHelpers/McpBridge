@@ -13,6 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// decides in the console with <c>scripthelper repo-setup</c>, so the agent cannot list a project, record a rule or change a mode on their
 /// behalf. The one thing it may write is the cached live GitHub policy, and only into a repo that already has an <c>.aidevhelpers</c> folder.
 /// </summary>
+[ToolCategory("install-setup")]
 [McpServerToolType]
 internal sealed class RepoSetupTools(IElevScanner scanner, GitHubService gitHub)
 {

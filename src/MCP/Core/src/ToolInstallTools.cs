@@ -11,6 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// installed, with winget, through the elevated script helper. Two steps like git_plan and git_confirm: the user's yes in chat is the
 /// permission, so the AI must ask before confirming.
 /// </summary>
+[ToolCategory("install-setup")]
 [McpServerToolType]
 internal sealed class ToolInstallTools(ToolInstallService service)
 {

@@ -9,6 +9,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Lists and kills the processes this MCP server started (test runs, dev commands, IDE launches).
 /// Processes the server did not start cannot be killed through these tools.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class ManagedProcessTools
 {

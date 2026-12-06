@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Docker or Podman containers: status, logs, start, stop, restart and one-shot exec.</summary>
+[ToolCategory("containers-wsl")]
 [McpServerToolType]
 internal sealed class ContainerTools
 {

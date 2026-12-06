@@ -440,3 +440,13 @@ public sealed class SafeToolAttribute : Attribute
 public sealed class DangerousToolAttribute : Attribute
 {
 }
+
+/// <summary>
+/// The policy category of an MCP tool. On a tool class it sets the default for every tool in it; on a tool method it overrides the class.
+/// Every registered tool must resolve to a category, and the server's per-category mode (allow, request, deny) applies to it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
+public sealed class ToolCategoryAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}

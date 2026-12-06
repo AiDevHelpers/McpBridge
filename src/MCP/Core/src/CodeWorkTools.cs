@@ -13,6 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// code_work: a plan the calling AI passes in. start saves it and, with confirm, creates each file from its Visual Studio item template
 /// through the IDE bridge. continue drafts a step's file content on the local model; confirm writes that draft after the calling AI has checked it.
 /// </summary>
+[ToolCategory("code-work")]
 [McpServerToolType]
 internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<ModelServerOptions> models)
 {

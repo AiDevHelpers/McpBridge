@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Package setup checks and the full gate (D3, D6). gate_run executes the repo's build and test commands.</summary>
+[ToolCategory("build-test")]
 [McpServerToolType]
 internal sealed class GateTools
 {
