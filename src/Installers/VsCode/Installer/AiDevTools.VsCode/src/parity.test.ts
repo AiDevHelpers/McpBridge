@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // here with the plan unit that will add it (or with "unsupported" and a reason). A unit removes its entries
 // from `planned` when it lands. The lists come from the source files, so a new VS action fails this test
 // until it is placed here.
-const vsSource = readFileSync(new URL("../../../../Vs2026/Core/src/IdeActions.cs", import.meta.url), "utf8");
+const vsSource = readFileSync(new URL("../../../../../../external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Vs/IdeActions.cs", import.meta.url), "utf8");
 const vsCodeSource = readFileSync(new URL("./ideActions.ts", import.meta.url), "utf8");
 
 // Mode values inside the C# dispatch (not actions).
@@ -31,11 +31,13 @@ const planned: Record<string, string> = {
 
 // Name -> reason it will not be in VS Code (kept out of scope by the plan answers or the platform).
 const unsupported: Record<string, string> = {
+    quitInstance: "Quit is Visual Studio only: VS Code closes from its own window (ide_quit_instance)",
     listTasks: "Task List is unsupported in v1 (plan answer 4)",
     addTask: "Task List is unsupported in v1 (plan answer 4)",
     clearTasks: "Task List is unsupported in v1 (plan answer 4)",
     listOutputPanes: "VS Code's API cannot enumerate output channels",
     listItemTemplates: "Visual Studio item templates have no VS Code equivalent",
+    symbolKeys: "Documentation comment IDs come from Roslyn in the open Visual Studio solution; VS Code has no equivalent",
     testHotReloadState: "VS-only name; VS Code serves hotReloadState",
     // Roslyn refactorings run on the C# engines, which VS Code cannot host (plan answer 1).
     checkDocs: "Roslyn refactoring; VS Code cannot host the C# engines (plan answer 1)",

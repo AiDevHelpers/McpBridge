@@ -1,6 +1,66 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace AiDevHelpers.Tray.Contracts;
+
+/// <summary>
+/// A component's reported version. SimpleModelServer and the VS and VS Code extensions write their record when they start; the
+/// tray reads the records to show versions on the Services and Updates pages.
+/// </summary>
+public sealed record ComponentVersion(string Component, string Version, DateTime ReportedUtc);
+
+/// <summary>Reads and writes the component version records: one JSON file per component under the versions folder.</summary>
+public static class ComponentVersionStore
+{
+    /// <summary>The folder the records live in, under the machine's ProgramData.</summary>
+    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "versions");
+
+    /// <summary>Writes the component's record. The file is replaced in one step, so a reader never sees half of it.</summary>
+    public static void Write(string folder, string component, string version, DateTime reportedUtc)
+    {
+        var key = KeyFor(component);
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, key + ".json");
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(new ComponentVersion(component, version, reportedUtc)));
+        File.Move(temp, path, overwrite: true);
+    }
+
+    /// <summary>Every readable record in the folder. A file that does not parse is skipped, not thrown.</summary>
+    public static IReadOnlyList<ComponentVersion> ReadAll(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var records = new List<ComponentVersion>();
+        foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
+        {
+            try
+            {
+                var record = JsonSerializer.Deserialize<ComponentVersion>(File.ReadAllText(file));
+                if (record is not null && !string.IsNullOrWhiteSpace(record.Component) && !string.IsNullOrWhiteSpace(record.Version))
+                {
+                    records.Add(record);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                // A record that cannot be read is left out of the list.
+            }
+        }
+
+        return records.OrderBy(r => r.Component, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The file key for a component name: lower-case letters and digits only, so the name cannot escape the folder.</summary>
+    public static string KeyFor(string component)
+    {
+        var key = new string(component.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        return key.Length == 0 ? throw new ArgumentException("A component name needs a letter or a digit.", nameof(component)) : key;
+    }
+}
 
 public enum TrayVerb
 {

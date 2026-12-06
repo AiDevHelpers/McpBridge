@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Watch a solution for hot-reload test failures, drain them, and run coverage.</summary>
+[ToolCategory("build-test")]
 [McpServerToolType]
 internal sealed class TestingTools
 {

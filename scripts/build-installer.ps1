@@ -1,15 +1,18 @@
 # Builds the package, adds the pinned service scripts to it, and compiles the Inno Setup installer into artifacts/installer.
-# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev
-param([string]$Version = '0.1.0-dev')
+# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev [-Configuration Debug]
+param(
+    [string]$Version = '0.1.0-dev',
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-& (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version
+& (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version -Configuration $Configuration
 if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
 
 # The service scripts travel with the package. Each keeps its own committed pin, so the copies must match the pinned files.
 $pkg = Join-Path $repo 'artifacts\package'
-foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256') {
+foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'service-repair.ps1', 'service-repair.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256', 'set-tool-policy.ps1', 'set-tool-policy.sha256') {
     Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
 }
 
@@ -25,7 +28,7 @@ New-Item -ItemType Directory -Path $extensions -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix') -Destination $extensions -Force
 Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\aidevhelpers-vscode.vsix') -Destination $extensions -Force
 
-# elev reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
+# scripthelper reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
 Copy-Item -LiteralPath (Join-Path $repo 'installer\package.elevated.json') -Destination (Join-Path $pkg '.elevated.json') -Force
 
 $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'

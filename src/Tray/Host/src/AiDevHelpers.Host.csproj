@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Helpers\LogSink\src\AiDevHelpers.Helpers.LogSink.csproj" />
     <ProjectReference Include="..\..\..\Helpers\WindowsSession\src\AiDevHelpers.Helpers.WindowsSession.csproj" />
     <ProjectReference Include="..\..\..\Updates\src\AiDevHelpers.Updates.csproj" />
   </ItemGroup>
@@ -23,6 +24,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="10.0.15" />
   </ItemGroup>
 
 </Project>

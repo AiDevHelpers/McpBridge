@@ -17,5 +17,12 @@ if (-not $code) { throw "The VS Code command line ('code') is not on PATH. Insta
 
 & $code.Source --install-extension $Vsix --force
 if ($LASTEXITCODE -ne 0) { throw "code --install-extension failed with exit code $LASTEXITCODE." }
+# VS Code Insiders has its own command line; install there too when it is present.
+$codeInsiders = Get-Command code-insiders -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($codeInsiders) {
+    & $codeInsiders.Source --install-extension $Vsix --force
+    if ($LASTEXITCODE -ne 0) { throw "code-insiders --install-extension failed with exit code $LASTEXITCODE." }
+    Write-Output 'Installed the AiDevHelpers IDE Bridge into VS Code Insiders.'
+}
 Write-Output 'Installed the AiDevHelpers IDE Bridge into VS Code. Reload the VS Code window to activate it.'
 

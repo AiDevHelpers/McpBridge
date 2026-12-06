@@ -60,6 +60,10 @@
               <Ellipse Width="12" Height="12" Margin="6,0,6,0" Fill="{Binding StateBrush}"/>
               <TextBlock Text="{Binding State}"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock x:Name="McpVersionLabel" FontWeight="Bold"/>
+              <TextBlock x:Name="McpVersionText"/>
+            </StackPanel>
           <WrapPanel>
             <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
@@ -69,20 +73,50 @@
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
+        <local:ServicePage x:Name="SmsServicePage" HeadingLevel="2">
+          <local:ServicePage.Details>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock FontWeight="Bold" Text="{Binding ServiceLabelText}"/>
+              <Ellipse x:Name="SmsStateDot" Width="12" Height="12" Margin="6,0,6,0"/>
+              <TextBlock x:Name="SmsStateText"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+              <TextBlock x:Name="SmsVersionLabel" FontWeight="Bold"/>
+              <TextBlock x:Name="SmsVersionText"/>
+            </StackPanel>
+          <WrapPanel>
+            <Button x:Name="SmsStartButton" Click="SmsStart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsStopButton" Click="SmsStop_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsRestartButton" Click="SmsRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <ComboBox x:Name="SmsStartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="SmsStartMode_SelectionChanged"/>
+          </WrapPanel>
+          </StackPanel>
+          </local:ServicePage.Details>
+        </local:ServicePage>
         </StackPanel>
         </Border>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
         <StackPanel>
         <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock x:Name="ExtensionsVersionsText" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
         </StackPanel>
         </Border>
-        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+        <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="UpdatesTab">
+      <StackPanel Margin="8">
+        <TextBlock x:Name="UpdatesVersionsHeading" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,4"/>
+        <TextBlock x:Name="UpdatesVersionsText" TextWrapping="Wrap"/>
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,8,0,8">
         <local:ServicePage Title="{Binding InstallTitle}" HeadingLevel="1">
           <local:ServicePage.Details>
+           <StackPanel>
             <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
               <local:ServicePage.Details>
                 <WrapPanel>
@@ -91,10 +125,21 @@
                 </WrapPanel>
               </local:ServicePage.Details>
             </local:ServicePage>
+            <local:ServicePage x:Name="SmsInstallPage" HeadingLevel="2">
+              <local:ServicePage.Details>
+                <StackPanel>
+                  <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                  <WrapPanel>
+                    <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+                  </WrapPanel>
+                </StackPanel>
+              </local:ServicePage.Details>
+            </local:ServicePage>
+           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
         </Border>
-        <TextBlock Margin="0,8,0,0" Text="{Binding StatusLine}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="UpdatesTodoText" Margin="0,12,0,0" TextWrapping="Wrap" FontStyle="Italic"/>
       </StackPanel>
     </TabItem>
     <TabItem x:Name="ClientsTab">
@@ -124,6 +169,144 @@
         <TextBlock Grid.Row="2" x:Name="ClientsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="AboutTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+          <TextBlock x:Name="AboutVersionText" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock x:Name="AboutBuiltText" Margin="0,2,0,0"/>
+        </StackPanel>
+        <DataGrid Grid.Row="1" x:Name="AboutGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="AboutComponentColumn" Binding="{Binding Name}"/>
+            <DataGridTextColumn x:Name="AboutVersionColumn" Binding="{Binding VersionText}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+          <ItemsControl x:Name="AboutLinks">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock><Hyperlink NavigateUri="{Binding Url}" RequestNavigate="AboutLink_Navigate"><Run Text="{Binding Label, Mode=OneWay}"/></Hyperlink></TextBlock>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="AboutOpenLogsButton" Click="AboutOpenLogs_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="AboutCopyButton" Click="AboutCopy_Click" Padding="10,3"/>
+          </StackPanel>
+          <TextBlock x:Name="AboutMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="PolicyTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="PolicyIntroText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="PolicyGrid" AutoGenerateColumns="False" CanUserAddRows="False" MinHeight="200" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="PolicyCategoryColumn" Binding="{Binding Category}" IsReadOnly="True"/>
+            <DataGridTextColumn x:Name="PolicyToolsColumn" Binding="{Binding ToolCount}" IsReadOnly="True"/>
+            <DataGridTemplateColumn x:Name="PolicyModeColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox ItemsSource="{x:Static local:PolicyRow.ModeChoices}" SelectedItem="{Binding Mode, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" MinWidth="100"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn x:Name="PolicyServerColumn" Binding="{Binding Applied}" IsReadOnly="True"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="PolicyApplyButton" Click="PolicyApply_Click" Padding="10,3"/>
+          </StackPanel>
+          <TextBlock x:Name="PolicyMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PolicyServerText" Margin="0,4,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="IndexerTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+          <TextBlock x:Name="IndexerStateText" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="IndexerQueueText" TextWrapping="Wrap"/>
+          <TextBlock x:Name="IndexerErrorText" TextWrapping="Wrap" Foreground="Firebrick"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+          <Button x:Name="IndexerPauseButton" Click="IndexerPause_Click" Padding="10,3" Margin="0,0,8,0"/>
+          <Button x:Name="IndexerResumeButton" Click="IndexerResume_Click" Padding="10,3" Margin="0,0,8,0"/>
+          <Button x:Name="IndexerOpenFolderButton" Click="IndexerOpenFolder_Click" Padding="10,3"/>
+        </StackPanel>
+        <DataGrid Grid.Row="2" x:Name="IndexerGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="120" MinWidth="520">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="IndexerSolutionColumn" Binding="{Binding Solution}"/>
+            <DataGridTextColumn x:Name="IndexerLayerColumn" Binding="{Binding Layer}"/>
+            <DataGridTextColumn x:Name="IndexerFilesColumn" Binding="{Binding FilesText}"/>
+            <DataGridTemplateColumn x:Name="IndexerReindexColumn">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding ReindexText}" Click="IndexerReindex_Click" Padding="8,2"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+          <TextBlock x:Name="IndexerRootsLabel" FontWeight="Bold"/>
+          <ListBox x:Name="IndexerRootsList" MinHeight="50" MaxHeight="90" Margin="0,4,0,4"/>
+          <StackPanel Orientation="Horizontal">
+            <TextBox x:Name="IndexerRootBox" Width="320" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerAddRootButton" Click="IndexerAddRoot_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerRemoveRootButton" Click="IndexerRemoveRoot_Click" Padding="10,3"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock x:Name="IndexerIndexDirLabel" Width="100" VerticalAlignment="Center"/>
+            <TextBox x:Name="IndexerIndexDirBox" Width="320"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <TextBlock x:Name="IndexerBaseRefLabel" Width="100" VerticalAlignment="Center"/>
+            <TextBox x:Name="IndexerBaseRefBox" Width="180" Margin="0,0,8,0"/>
+            <Button x:Name="IndexerSaveButton" Click="IndexerSave_Click" Padding="10,3"/>
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Grid.Row="4" x:Name="IndexerMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="ModelsTab">
+      <StackPanel Margin="8">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock x:Name="ModelsBackendLabel" Width="160" VerticalAlignment="Center"/>
+          <ComboBox x:Name="ModelsBackendBox" Width="220"/>
+        </StackPanel>
+        <TextBlock x:Name="ModelsScopeNote" Margin="0,0,0,12" TextWrapping="Wrap" FontStyle="Italic"/>
+        <StackPanel x:Name="SimpleModelServerPanel">
+          <TextBlock x:Name="ModelsSimpleDescription" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel x:Name="OllamaPanel">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock x:Name="ModelsStrategyLabel" Width="160" VerticalAlignment="Center"/>
+            <ComboBox x:Name="ModelsStrategyBox" Width="220"/>
+          </StackPanel>
+          <TextBlock x:Name="ModelsEndpointsLabel" FontWeight="Bold"/>
+          <ListBox x:Name="ModelsEndpointsList" MinHeight="120" Margin="0,4,0,0"/>
+        </StackPanel>
+      </StackPanel>
+    </TabItem>
     <TabItem x:Name="SettingsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal">
@@ -138,6 +321,61 @@
           </StackPanel>
         </GroupBox>
       </StackPanel>
+    </TabItem>
+    <TabItem x:Name="ConfigTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="ConfigSecretsNote" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="ConfigGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" MinWidth="560" SelectionChanged="ConfigGrid_SelectionChanged">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="ConfigLabelColumn" Binding="{Binding Label}"/>
+            <DataGridTextColumn x:Name="ConfigPathColumn" Binding="{Binding Path}"/>
+            <DataGridTextColumn x:Name="ConfigStatusColumn" Binding="{Binding StatusText}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="2" x:Name="ConfigEmptyText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="3" x:Name="ConfigSelectHint" Margin="0,8,0,4"/>
+        <TextBox Grid.Row="4" x:Name="ConfigContentBox" IsReadOnly="True" FontFamily="Consolas" MinHeight="140" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+      </Grid>
+    </TabItem>
+    <TabItem x:Name="LogsTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock x:Name="LogsChannelLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <ComboBox x:Name="LogsChannelBox" Width="160" Margin="0,0,12,0" SelectionChanged="LogsChannel_SelectionChanged"/>
+          <TextBlock x:Name="LogsSearchLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsSearchBox" Width="260" Margin="0,0,12,0" TextChanged="LogsSearch_TextChanged"/>
+          <Button x:Name="LogsRefreshButton" Click="LogsRefresh_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsOpenFolderButton" Click="LogsOpenFolder_Click" Padding="10,3"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock x:Name="LogsLevelLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <ComboBox x:Name="LogsLevelBox" Width="80" Margin="0,0,12,0" SelectionChanged="LogsLevel_SelectionChanged"/>
+          <CheckBox x:Name="LogsRegexBox" VerticalAlignment="Center" Margin="0,0,12,0" Click="LogsFilterOption_Click"/>
+          <TextBlock x:Name="LogsFromLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsFromBox" Width="130" Margin="0,0,12,0" LostFocus="LogsTime_LostFocus"/>
+          <TextBlock x:Name="LogsToLabelText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox x:Name="LogsToBox" Width="130" Margin="0,0,12,0" LostFocus="LogsTime_LostFocus"/>
+          <Button x:Name="LogsPauseButton" Click="LogsPause_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsClearButton" Click="LogsClear_Click" Padding="10,3" Margin="0,0,6,0"/>
+          <Button x:Name="LogsExportButton" Click="LogsExport_Click" Padding="10,3" Margin="0,0,12,0"/>
+          <CheckBox x:Name="LogsAutoScrollBox" VerticalAlignment="Center" IsChecked="True"/>
+        </StackPanel>
+        <ListBox Grid.Row="2" x:Name="LogsList" FontFamily="Consolas" MinHeight="240" MinWidth="560" SelectionMode="Extended"/>
+        <TextBlock Grid.Row="3" x:Name="LogsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
     </TabItem>
   </TabControl>
   </Grid>

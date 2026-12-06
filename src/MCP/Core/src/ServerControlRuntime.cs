@@ -368,13 +368,13 @@ internal sealed class ServerControlService(IHostApplicationLifetime lifetime) : 
     internal static async Task<bool> QuiesceInstancesAsync(CancellationToken ct)
     {
         var confirmed = true;
-        foreach (var instance in AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning())
+        foreach (var instance in AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning())
         {
             try
             {
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 limit.CancelAfter(QuiesceLimit);
-                var json = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync("quiesce", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
+                var json = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync("quiesce", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
                 using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var ok = doc.RootElement.TryGetProperty("ok", out var okProp) && okProp.ValueKind == System.Text.Json.JsonValueKind.True;
                 confirmed &= ok;

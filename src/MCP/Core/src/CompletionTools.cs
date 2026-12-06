@@ -5,6 +5,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Completion candidates from the Visual Studio bridge. Read-only.</summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class CompletionTools
 {

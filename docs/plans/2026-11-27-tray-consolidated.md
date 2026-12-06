@@ -23,19 +23,19 @@ Branch from `wip`. At the end of a unit, the unit's work is pushed to `wip`; no 
 | 4 | Tray client library (health, service status, approval pipe) | Done; pipe hosted by unit 5 (PR #123) |
 | 5 | MVVM shell and Status page | Done, PR #125; visual check and XAML localization open |
 | 6 | IDE Instances page | Code done on `wip`: 6.1 to 6.7, the 6.6 tab, the open-file column and the 6.9 close with confirm; not verified on screen; lite gate IDE steps and manual checklist open |
-| 7 | Config page | Not started (no Config tab on `wip`) |
+| 7 | Config page | Done in code and tests on `feat/tray-unit7-config`: read-only files with masked content, watched; visual check not run |
 | 8 | Services page | Done in code, on `wip` (PR #148 and follow-ups); elevated install, uninstall and extension install not run |
-| 9 | Logs and log viewer | Not started (no Logs tab on `wip`) |
+| 9 | Logs and log viewer | Done in code and tests on `feat/tray-unit9-logs`: tray, Host and MCP file sinks with rolling and redaction, Event Log channel, IDE `LogRoots` channels (guarded by `PathGuard`), live tail, regex, time and level filters, export, 100k-line load under 1 s. Installed on 2026-12-05 and checked: Level box on the Logs tab, service and Event Log writes seen live, standard users can write the logs folder |
 | 10a | Updater core | Done in code and tests, on `wip` (PR #134) |
 | 10b | Updater delivery | Code done on `wip` (units 1 to 7); signing key, a run of `release-package.yml` in the `release` environment, and a real update on the service not verified |
-| 11a | About page and per-client scoped tokens | Not started |
-| 11b | Packaging, end to end, full gate | Not started |
+| 11a | About page and per-category tool policy (replaces per-client scoped tokens; `2026-12-05-tray-unit11a-about-and-categories.md`) | Done in code and tests on `feat/tray-unit11a-about-categories`: tool categories, allow/request/deny policy in the call filter and `tools/list`, pinned elevated `set-tool-policy.ps1`, Policy tab with `/healthz` read-back, About page with diagnostics copy. Not run: the elevated apply, the tabs on screen, a real client seeing a hidden category |
+| 11b | Packaging, end to end, full gate | Run 2026-12-05 on `wip`: full gate green incl. Tpm (6/6 elevated); install 0.1.0-e2e, tray up, VS launched through the bridge (VS Code already running), `/healthz` policy block live, dev-signed 1.0.9 staged and applied (319 written, 351 removed), uninstall removed the service, reinstall done. Not checked: tray showing disconnected after a stop (the tray was not watched), the stdio-only client check after uninstall, a real client seeing a hidden category, the Policy and About tabs on screen. Found: `gate-tpm.ps1` passes when UAC is cancelled; submodules need LF (`core.autocrlf` false) for `dotnet format`; one elevated instance wanted so one UAC prompt covers a run |
 
 ## Open items
 
 From the tray work:
 1. Unit 5: visual check of the tray icon and windows. XAML text is localized (`XamlLocalizationTests`), in branch `fix/tray-unit5`.
-2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart). Claude uses the stdio shim (`2026-11-29-mcp-http-auth.md`), so it needs no HTTP sign-in. Per-client HTTP opt-in for the other clients stays until unit H passes (blocked on a publicly trusted certificate).
+2. Spike B (per-client HTTP checks: Claude Code, VS Code, Cursor, Visual Studio) and Spike C (light and dark follow, context menu, Explorer restart). Claude uses the stdio shim (`2026-11-29-mcp-http-auth.md`), so it needs no HTTP sign-in. Per-client HTTP opt-in for the other clients stays until each client's HTTP check passes.
 3. Unit 3: a real elevated install and uninstall of the service scripts.
 4. Assumed, not tested: logoff, logon, and `terminal_session` from the service. Re-check before unit 2 ships.
 5. Port: decided (2026-11-27) that the port comes from `%ProgramData%\AiDevHelpers\mcp-http\settings.json` (`{"port": N}`, default 5058). MCP.Http and the tray both read it through `McpPortSettings`. Done in `fix/tray-unit5`. An explicit `Http:Port` still overrides it on MCP.Http. Writing the file is an admin task; the Host does not write it.

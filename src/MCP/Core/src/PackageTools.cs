@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Outdated NuGet packages with the update rule applied. Reads and reports only; nothing is edited.</summary>
+[ToolCategory("other")]
 [McpServerToolType]
 internal sealed class PackageTools
 {

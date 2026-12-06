@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Lint setup checks: .editorconfig against csproj NoWarn, tsconfig strict, ESLint and TSLint, dotnet format.</summary>
+[ToolCategory("localization-lint")]
 [McpServerToolType]
 internal sealed class LintTools
 {

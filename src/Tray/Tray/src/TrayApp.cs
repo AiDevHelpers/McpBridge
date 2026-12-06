@@ -10,6 +10,10 @@ using H.NotifyIcon;
 using System.Reactive.Concurrency;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.ScriptHelper.Core;
+
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
+using AiDevHelpers.Helpers.LogSink;
 
 namespace AiDevHelpers.Tray;
 
@@ -20,6 +24,7 @@ public sealed class TrayApp : IDisposable
     private const string ServiceName = "AiDevHelpers";
 
     private readonly TaskbarIcon _icon;
+    private readonly ContextMenu _trayMenu;
     private readonly StatusViewModel _status;
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
@@ -77,10 +82,12 @@ public sealed class TrayApp : IDisposable
             }
         };
 
+        // The menu is opened by hand on right-click, from the owner window below. H.NotifyIcon's own popup closes as soon as it
+        // opens, because its owner window never has focus.
+        _trayMenu = BuildMenu();
         _icon = new TaskbarIcon
         {
             ToolTipText = "AiDevHelpers",
-            ContextMenu = BuildMenu(),
             Icon = _icons[TrayIconState.Disconnected],
         };
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
@@ -94,7 +101,7 @@ public sealed class TrayApp : IDisposable
             () => serviceState,
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
-                new ElevClientRunner(Path.Combine(packageFolder, "elev.exe"), packageFolder),
+                new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
                 PackageScripts.ServiceInstall,
                 PackageScripts.ServiceUninstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
@@ -109,7 +116,53 @@ public sealed class TrayApp : IDisposable
             serviceState = s;
             _services.Refresh();
         }));
-        _window = new StatusWindow(_status, _instances, _services, _clients);
+        _indexerPage = new IndexerViewModel(
+            new IndexerClient(),
+            IndexerSettingsFile.DefaultPath(),
+            folder =>
+            {
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
+            });
+        var configPage = new ConfigViewModel(
+            ConfigFeed.Watch(
+                () => ConfigTargets.Plan(
+                    ValidInstances().Select(instance => instance.SolutionPath).OfType<string>(),
+                    SettingsLocations.Global(),
+                    new AiDevHelpers.Helpers.ConfigHelper.ConfigPathOptions()),
+                TimeSpan.FromMilliseconds(500),
+                TimeSpan.FromSeconds(30),
+                TaskPoolScheduler.Default),
+            ui);
+        var logDirectory = LogFolders.Default;
+        var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
+        traySink.Write($"run started, pid {Environment.ProcessId}");
+        System.Diagnostics.Trace.Listeners.Add(new LogSinkTraceListener(traySink));
+        var logsPage = new LogsViewModel(
+            logDirectory,
+            new WindowsEventLogSource(),
+            () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+        _policyPage = new PolicyViewModel(new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder), PackageScripts.SetToolPolicy);
+        var about = AboutInfo.Read(packageFolder);
+        _window = new StatusWindow(
+            _status,
+            _instances,
+            _services,
+            _clients,
+            _indexerPage,
+            configPage,
+            logsPage,
+            _policyPage,
+            about,
+            () => AboutDiagnostics.Build(
+                about,
+                serviceState,
+                _instances.Rows.ToList(),
+                Environment.UserName,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        _window.PolicyApplied += () => _ = RefreshPolicyAsync();
+        StartPolicyPolling();
+        StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
@@ -135,18 +188,33 @@ public sealed class TrayApp : IDisposable
             Height = 0,
             WindowStyle = WindowStyle.None,
             ShowInTaskbar = false,
-            ShowActivated = false,
+            // Must be activatable: a window that never takes focus closes its context menu as soon as it opens.
+            ShowActivated = true,
             Left = -32000,
             Top = -32000,
         };
         _menuOwner.Show();
-        _icon.TrayRightMouseUp += (_, _) => _menuOwner.Activate();
+        _icon.TrayRightMouseUp += (_, _) =>
+        {
+            _menuOwner.Activate();
+            _trayMenu.PlacementTarget = _menuOwner;
+            _trayMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            // Open after the mouse-up has been fully handled, so the shell does not take the focus back and close the menu.
+            Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => _trayMenu.IsOpen = true);
+        };
         _icon.ForceCreate();
     }
 
     /// <summary>Serves approval requests from the MCP server until the tray exits.</summary>
     public Task RunApprovalsAsync() =>
         ApprovalPipeHost.RunAsync(ApprovalWire.PipeNameForCurrentUser(), AskAsync, _stop.Token, decideConnect: AskConnectAsync);
+
+    /// <summary>Serves secret-use prompts from the broker until the tray exits. A failed host start leaves prompts unanswered, which deny.</summary>
+    public Task RunSecretPromptsAsync() =>
+        SecretPromptHost.RunAsync(
+            SecretPromptWire.PipeNameForCurrentUser(),
+            (display, wait) => Application.Current.Dispatcher.InvokeAsync(() => SecretPromptWindow.Ask(display, wait)).Task.Unwrap(),
+            _stop.Token);
 
     public void Dispose()
     {
@@ -171,8 +239,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.Bridge.VsInstance> ValidInstances() =>
-        AiDevHelpers.Bridge.VsInstanceRegistry.ListRunning()
+    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);
@@ -196,6 +264,61 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshClientsAsync();
         timer.Start();
         _ = RefreshClientsAsync();
+    }
+
+    private readonly IndexerViewModel _indexerPage;
+    private bool _indexerRefreshing;
+
+    /// <summary>Keeps the Indexer page current on a timer; a refresh that is still running is not started again.</summary>
+    private void StartIndexerPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += async (_, _) =>
+        {
+            if (_indexerRefreshing)
+            {
+                return;
+            }
+
+            _indexerRefreshing = true;
+            try
+            {
+                await _indexerPage.RefreshAsync();
+            }
+            finally
+            {
+                _indexerRefreshing = false;
+            }
+        };
+        timer.Start();
+    }
+
+    private PolicyViewModel? _policyPage;
+    private static readonly HttpClient PolicyHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
+
+    /// <summary>Reads what the server is using from /healthz every few seconds, so the Policy tab shows whether an Apply took effect.</summary>
+    private void StartPolicyPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = RefreshPolicyAsync();
+        timer.Start();
+        _ = RefreshPolicyAsync();
+    }
+
+    private async Task RefreshPolicyAsync()
+    {
+        PolicyStatus? status = null;
+        try
+        {
+            var body = await PolicyHttp.GetStringAsync(new Uri($"http://127.0.0.1:{Port}/healthz"));
+            status = PolicyHealth.Parse(body);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // The server is not running; the tab says so.
+        }
+
+        _policyPage?.ShowServer(status);
     }
 
     private bool _clientsRefreshing;

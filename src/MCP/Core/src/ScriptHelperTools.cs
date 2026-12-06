@@ -6,17 +6,17 @@ using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
 
-/// <summary>The outcome of one elev run: its exit code and the combined output it printed.</summary>
+/// <summary>The outcome of one scripthelper run: its exit code and the combined output it printed.</summary>
 public sealed record ElevRunResult(int ExitCode, string Output);
 
-/// <summary>Runs an approved script through elev.exe. The seam keeps the tool testable without elevation.</summary>
+/// <summary>Runs an approved script through scripthelper.exe. The seam keeps the tool testable without elevation.</summary>
 public interface IElevRunner
 {
     Task<ElevRunResult> RunAsync(string projectRoot, string script, IReadOnlyList<string> args, CancellationToken ct);
 }
 
 /// <summary>
-/// Asks the broker, through elev.exe, which of a repo's allowlisted files this user has not approved. Read only; exit 0 means all are
+/// Asks the broker, through scripthelper.exe, which of a repo's allowlisted files this user has not approved. Read only; exit 0 means all are
 /// approved, 1 some are not (the output is JSON), 2 the broker did not answer.
 /// </summary>
 public interface IElevVerifier
@@ -25,14 +25,14 @@ public interface IElevVerifier
 }
 
 /// <summary>
-/// Scans a repo for projects that need elevation through <c>elev --repo-scan</c>. Local and read only: it needs no broker and
+/// Scans a repo for projects that need elevation through <c>scripthelper --repo-scan</c>. Local and read only: it needs no broker and
 /// writes nothing. The output is the scan as JSON.
 /// </summary>
 public interface IElevScanner
 {
     Task<ElevRunResult> ScanAsync(string repoRoot, CancellationToken ct);
 
-    /// <summary>Applies the person's decisions (JSON) through elev repo-apply. The JSON must hold only names the scan reported.</summary>
+    /// <summary>Applies the person's decisions (JSON) through scripthelper repo-apply. The JSON must hold only names the scan reported.</summary>
     Task<ElevRunResult> ApplyAsync(string repoRoot, string decisionsJson, CancellationToken ct);
 }
 
@@ -47,17 +47,17 @@ public interface IElevVisibleRunner
 
 /// <summary>
 /// Runs the installer script the admin approved with "setup tools", through the broker, for one tool name from the built-in table.
-/// The name is checked again by elev.exe and by the script itself; nothing the caller supplies reaches winget except that name.
+/// The name is checked again by scripthelper.exe and by the script itself; nothing the caller supplies reaches winget except that name.
 /// </summary>
 public interface IElevInstaller
 {
     Task<ElevRunResult> InstallAsync(string toolName, CancellationToken ct);
 
-    /// <summary>Runs install-workload through elev.exe. The name is checked again by elev.exe and by the script.</summary>
+    /// <summary>Runs install-workload through scripthelper.exe. The name is checked again by scripthelper.exe and by the script.</summary>
     Task<ElevRunResult> InstallWorkloadAsync(string workloadName, CancellationToken ct);
 }
 
-/// <summary>Starts elev.exe from the MCP server's folder and collects what it prints.</summary>
+/// <summary>Starts scripthelper.exe from the MCP server's folder and collects what it prints.</summary>
 internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScanner, IElevInstaller, IElevVisibleRunner
 {
     public Task<ElevRunResult> RunVisibleAsync(string projectRoot, string script, IReadOnlyList<string> args, CancellationToken ct) =>
@@ -85,7 +85,7 @@ internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScann
 
     private static async Task<ElevRunResult> RunElevAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        var exe = Path.Combine(AppContext.BaseDirectory, "elev.exe");
+        var exe = Path.Combine(AppContext.BaseDirectory, "scripthelper.exe");
         if (!File.Exists(exe))
         {
             throw new InvalidOperationException(Strings.Format("ElevNotFound", exe));
@@ -110,6 +110,7 @@ internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScann
 ///     MCP surface for Script Helper: runs an allowlisted script elevated through the running broker.
 ///     The script must be listed in the project's .elevated.json and approved by a person.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class ScriptHelperTools
 {

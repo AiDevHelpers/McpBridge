@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Stores the preferred IDE for a solution in .claude/aidevhelpers.json, used only to break a routing tie.</summary>
+[ToolCategory("ide-read")]
 [McpServerToolType]
 internal sealed class PreferredIdeTools
 {

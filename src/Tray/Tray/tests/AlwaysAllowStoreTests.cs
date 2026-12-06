@@ -54,6 +54,24 @@ public sealed class AlwaysAllowStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AddWaitsWhileAnotherProcessHoldsTheFile()
+    {
+        var store = new AlwaysAllowStore(FilePath);
+        store.Add("container");
+        using var hold = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            hold.Dispose();
+        });
+
+        store.Add("wsl");
+
+        await release;
+        Assert.True(new AlwaysAllowStore(FilePath).Contains("wsl"));
+    }
+
+    [Fact]
     public void DamagedFileAllowsNothing()
     {
         Directory.CreateDirectory(_folder);

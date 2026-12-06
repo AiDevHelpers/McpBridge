@@ -19,6 +19,7 @@ public partial class StatusWindow : Window
     /// <summary>The person changed the start setting in the window.</summary>
     public event Action<StartupMode>? StartupChanged;
 
+
     private bool _allowClose;
 
     /// <summary>What the window does at start and when minimized. Set by the tray from the saved settings and by the combo box.</summary>
@@ -50,6 +51,7 @@ public partial class StatusWindow : Window
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
         ExtensionCodeButton.IsEnabled = _services.CanInstallExtension;
+        RefreshSimpleModelServer();
     }
 
     private void ServiceStart_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Start);
@@ -122,7 +124,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, ConfigViewModel config, LogsViewModel logs, PolicyViewModel policy, AboutInfo about, Func<string> diagnostics)
     {
         InitializeComponent();
         DataContext = status;
@@ -198,6 +200,13 @@ public partial class StatusWindow : Window
         ClientsLastUsedColumn.Header = Strings.Get("ClientsColLastUsed");
         ClientsRevokeColumn.Header = Strings.Get("ClientsColRevoke");
 
+        InitializeIndexerTab(indexer);
+        InitializeConfigTab(config);
+        InitializeLogsTab(logs);
+        InitializePolicyTab(policy);
+        InitializeAboutTab(about, diagnostics);
+        InitializeModelsTab();
+        InitializeSimpleModelServer();
         InitializeSettingsTab();
 
         // In tray mode, minimizing hides the window to the tray instead of the taskbar.

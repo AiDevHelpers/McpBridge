@@ -21,10 +21,23 @@
   <data name="AddSolutionMissing" xml:space="preserve"><value>The solution {0} was not found or is not an .slnx file.</value></data>
   <data name="AddFolderRequired" xml:space="preserve"><value>Folder is required: the solution has no single layout to infer it from.</value></data>
   <data name="AddFolderUnsafe" xml:space="preserve"><value>The folder {0} must stay inside the repo.</value></data>
+  <data name="SolutionNewExists" xml:space="preserve"><value>The solution file {0} already exists.</value></data>
+  <data name="SolutionNewFormat" xml:space="preserve"><value>The format {0} is not supported. Use sln or slnx.</value></data>
+  <data name="SolutionNewTemplateFolder" xml:space="preserve"><value>A solution template needs its own folder. Give a folder that is not the repo root.</value></data>
+  <data name="SolutionNewTemplateNote" xml:space="preserve"><value>The template picks its own solution format; format applies only to the sln template.</value></data>
+  <data name="SolutionNewFailed" xml:space="preserve"><value>dotnet new sln failed: {0}</value></data>
   <data name="AddFolderNotEmpty" xml:space="preserve"><value>The folder {0} already has files. Choose an empty folder.</value></data>
   <data name="AddTemplateUnknown" xml:space="preserve"><value>The template {0} is not in dotnet new list.</value></data>
   <data name="AddTestVersionAsk" xml:space="preserve"><value>No existing project pins {0}. Ask the user in chat which version to use, then add it to the test project by hand or rerun with it in the standards file.</value></data>
   <data name="AddLanguageUnsupported" xml:space="preserve"><value>The template {0} does not support {1}.</value></data>
+  <data name="AddWorkloadMissing" xml:space="preserve"><value>The workload {0} is not installed. Confirm its install first, then confirm the add.</value></data>
+  <data name="AddWorkloadFirst" xml:space="preserve"><value>The template {0} is listed only after its workload is installed. Install the workload, then plan the add again.</value></data>
+  <data name="AddWorkloadsUnreadable" xml:space="preserve"><value>Could not read the installed workloads (dotnet workload list), so the template's workload cannot be checked.</value></data>
+  <data name="TemplateSourceInvalid" xml:space="preserve"><value>Give a NuGet package id (optionally id::version), an absolute local folder or .nupkg path, or an https git URL.</value></data>
+  <data name="TemplateSourceMissing" xml:space="preserve"><value>The local template source does not exist.</value></data>
+  <data name="TemplateSourceUnknownToken" xml:space="preserve"><value>The token is unknown, expired or was already used. Plan the template install again.</value></data>
+  <data name="TemplateSourceChanged" xml:space="preserve"><value>The local template source changed after the plan. Plan the install again.</value></data>
+  <data name="TemplateSourceFailed" xml:space="preserve"><value>dotnet new install failed: {0}</value></data>
   <data name="SlnxAlreadyListed" xml:space="preserve"><value>The solution already lists {0}.</value></data>
   <data name="SeedTestSource" xml:space="preserve"><value>using Xunit;
 
@@ -52,4 +65,10 @@ public sealed class SeedTest
   <data name="AuditAnalyzerMissing" xml:space="preserve"><value>Required analyzer package {0} is not referenced.</value></data>
   <data name="AuditTestSdkMissing" xml:space="preserve"><value>Test project does not reference Microsoft.NET.Test.Sdk.</value></data>
   <data name="AuditVersionsDiffer" xml:space="preserve"><value>{0} is pinned to different versions across projects; {1} is the chosen version ({2}).</value></data>
+  <data name="TemplateOptionsHeaderMissing" xml:space="preserve"><value>dotnet new --help did not print a Template options section.</value></data>
+  <data name="TemplateOptionUnknown" xml:space="preserve"><value>Template option '{0}' is not one this template declares.</value></data>
+  <data name="TemplateOptionReserved" xml:space="preserve"><value>Template option '{0}' is reserved: the add tool sets it.</value></data>
+  <data name="TemplateOptionBadChoice" xml:space="preserve"><value>Template option '{0}' must be one of: {1}.</value></data>
+  <data name="TemplateOptionBadBool" xml:space="preserve"><value>Template option '{0}' must be true or false.</value></data>
+  <data name="TemplateOptionUnsafe" xml:space="preserve"><value>Template option '{0}' has an empty value or one that starts with '-'.</value></data>
 </root>

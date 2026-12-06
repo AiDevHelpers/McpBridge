@@ -36,9 +36,10 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 
 ## Elevated scripts
 
-- Script Helper broker (`elev`): runs scripts from a repo's approved `.elevated.json` allowlist, with fingerprint and approval checks, through `run_elevated_script`.
+- Script Helper broker (`scripthelper`): runs scripts from a repo's approved `.elevated.json` allowlist, with fingerprint and approval checks, through `run_elevated_script`.
 - Repo setup scan for projects and scripts that need administrator rights.
-- Chat-first approvals: `elev setup tools` is refused before UAC unless the yes was given in chat; `repo-setup`, terminals and rules refuse console questions and say to ask in chat.
+- Chat-first approvals: `scripthelper setup tools` is refused before UAC unless the yes was given in chat; `repo-setup`, terminals and rules refuse console questions and say to ask in chat.
+- Built-in allow list: on start the MCP creates `~/.claude/settings.json` with `permissions.allow` for the safe tools `self_test_run_all`, `self_test_list`, `self_test_read`, `test_failures`, `git_status` and `git_diff`, only if the file does not exist. An existing file is never changed. Every other tool, including individual self tests, keeps asking.
 - Workloads: `workload_list`, `workload_check`, and `workload_install_plan`/`workload_install_confirm`, installed through the elevated helper from a pinned table (`scripts/workload-install.sha256`).
 
 ## Source control and CI
@@ -57,7 +58,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - Errors: `error_ingest`, `error_list`, `error_snapshot`, `error_changes` with suppression.
 - Diagnostics: `dotnet_diag` wraps dotnet-dump, stack, counters, gcdump, trace and symbol.
 - Build environment: `build_env` lists Visual Studio installs with MSBuild and VSSDK targets.
-- Projects: `project_types_list`, `project_audit`, `project_fix_plan`/`confirm`, `project_add_plan`/`confirm`, `project_add_test_plan`/`confirm`. Standards in `.aidevhelpers/project-standards.json`. With no pinned Test SDK or runner, the test-project plan asks the user in chat for the version.
+- Projects: `project_types_list`, `project_audit`, `project_fix_plan`/`confirm`, `project_add_plan`/`confirm`, `project_add_test_plan`/`confirm`. Standards in `.aidevhelpers/project-standards.json`. With no pinned Test SDK or runner, the test-project plan asks the user in chat for the version. Template options (`templateOptions`) are validated against `dotnet new <template> --help`. A template whose workload is missing gets the workload install in the same plan (its own yes); a template nobody provides asks the user for a source (`template_install_plan`/`template_install_confirm`).
 
 ## Configuration and extensions
 
@@ -71,6 +72,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `self_test_list` and `self_test_read` expose each helper's self-test. See [self_test.md](self_test.md).
 - `AiDevHelpers.MCP.Http` serves the same tools over streamable HTTP on `127.0.0.1` for several clients at once: bearer token, Host and Origin checks, stateful sessions, `/healthz`. See [mcp-http.md](mcp-http.md).
 - The tray's IDE Instances tab lists running Visual Studio and VS Code instances with their repo, branch, path, start time and user. It is read-only.
+- The tray's Config tab lists the global, user and per-solution settings files, read-only, with secret values masked.
 - The tray reports the HTTP MCP's connection state (Connected, Reconnecting, Disconnected, with a reason) and the `AiDevHelpers` service state. It only sends the token to the process that owns the MCP port. See [mcp-http.md](mcp-http.md#the-trays-view-of-the-server).
 
 ## Packaging and CI

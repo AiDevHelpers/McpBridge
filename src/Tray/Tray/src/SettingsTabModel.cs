@@ -40,7 +40,9 @@ public sealed class SettingsTabModel
         var local = SettingsFile.Load(TargetPath).Values;
         var effective = new SettingsResolver(_globalPath, RepoRoot is null ? null : TargetPath).Current().Values;
 
+        // Global-only keys (codeWork.*) are not per-repo toggles, so this tab does not list them.
         return SettingKeys.Defaults.Keys
+            .Where(key => !SettingKeys.GlobalOnlyToggles.Contains(key))
             .OrderBy(key => key, StringComparer.Ordinal)
             .Select(key => new SettingRow(
                 key,
@@ -73,6 +75,9 @@ public sealed class SettingsTabModel
         SettingKeys.DraftGuidance => "SettingLabelDraftGuidance",
         SettingKeys.DebuggerTelemetry => "SettingLabelDebuggerTelemetry",
         SettingKeys.InstructionStore => "SettingLabelInstructionStore",
+        SettingKeys.SkillAdaptiveContext => "SettingLabelSkillAdaptiveContext",
+        SettingKeys.SkillProcessTools => "SettingLabelSkillProcessTools",
+        SettingKeys.SkillWslTools => "SettingLabelSkillWslTools",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "No label for this setting."),
     };
 }

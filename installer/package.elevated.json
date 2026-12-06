@@ -1,6 +1,7 @@
 {
   "scripts": [
     { "path": "service-install.ps1", "args": ["-SourceFolder", "*"], "pins": ["service-install.sha256"] },
-    { "path": "service-uninstall.ps1", "pins": ["service-uninstall.sha256"] }
+    { "path": "service-uninstall.ps1", "pins": ["service-uninstall.sha256"] },
+    { "path": "set-tool-policy.ps1", "args": ["-Changes", "*"], "pins": ["set-tool-policy.sha256"] }
   ]
 }

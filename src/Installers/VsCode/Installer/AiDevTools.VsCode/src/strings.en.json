@@ -1,5 +1,6 @@
 {
   "unsupportedAction": "Action '{0}' is not supported in VS Code (no VS Code API for it).",
+  "solutionFileNotFound": "Solution file not found: {0}",
   "missingArgument": "Missing required argument '{0}'.",
   "relativePathNeedsWorkspace": "Relative path '{0}' needs an open workspace folder.",
   "needsWorkspace": "This action needs an open workspace folder.",

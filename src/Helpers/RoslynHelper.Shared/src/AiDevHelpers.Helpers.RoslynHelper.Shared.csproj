@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\Installers\Vs2026\Engines\src\AiDevHelpers.Installers.Vs2026.Engines.csproj" />
+    <ProjectReference Include="..\..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" />
   </ItemGroup>
 
   <!-- Net48 ships its own Roslyn and MSBuild loader; the Framework MSBuild comes from Visual Studio at run time. -->

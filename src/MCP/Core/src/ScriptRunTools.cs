@@ -11,6 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// MCP surface for running a script from a repo. It is the one entry for scripts the AI runs: it picks the interpreter, applies a
 /// no-output watchdog and a timeout, and notices a script that fails again and again or hangs.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class ScriptRunTools(ScriptRunService service, IOptions<ScriptWatchOptions> options)
 {

@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Localization checks: hardcoded user-facing strings and the Strings.resx keys against the code that uses them.</summary>
+[ToolCategory("localization-lint")]
 [McpServerToolType]
 internal sealed class LocalizationTools
 {
