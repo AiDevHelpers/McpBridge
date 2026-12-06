@@ -28,6 +28,9 @@ public partial class StatusWindow
         LogsClearButton.Content = Strings.Get("LogsClear");
         LogsExportButton.Content = Strings.Get("LogsExport");
         LogsAutoScrollBox.Content = Strings.Get("LogsAutoScroll");
+        LogsLevelLabelText.Text = Strings.Get("LogsLevel");
+        LogsLevelBox.ItemsSource = new[] { Strings.Get("LogsLevelAll"), "DBG", "INF", "WRN", "ERR", "CRT" };
+        LogsLevelBox.SelectedIndex = 0;
         LogsChannelBox.ItemsSource = logs.Channels;
         LogsList.ItemsSource = logs.Lines;
         LogsMessage.Text = logs.Channels.Count == 0 ? Strings.Get("LogsNoFiles") : Strings.Get("LogsNoChannel");
@@ -42,6 +45,14 @@ public partial class StatusWindow
         _logTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _logTimer.Tick += (_, _) => logs.Tick();
         _logTimer.Start();
+    }
+
+    private void LogsLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_logs is not null)
+        {
+            _logs.MinLevel = LogsLevelBox.SelectedIndex <= 0 ? null : LogsLevelBox.SelectedItem as string;
+        }
     }
 
     private void LogsFilterOption_Click(object sender, RoutedEventArgs e)
