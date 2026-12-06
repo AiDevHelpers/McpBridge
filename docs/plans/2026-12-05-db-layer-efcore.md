@@ -7,7 +7,8 @@ Status: PLAN (2026-12-05). Not started. Decisions from the user (2026-12-05):
 3. No separate logs database. One database per root (see Location). The `modelBuilder.Ignore<T>()` logs list is not used.
 4. Write gate: 4.5 s queue timeout, 5 s SQLite busy timeout.
 
-Open item: audit chain (section 4) applies only if the user says the TokenSaver data needs an audit trail. Not decided; default is off.
+5. Audit chain (section 4): off. The TokenSaver stores are not audited.
+6. Embeddings: typed `float32` BLOB, not JSON.
 
 ## Why one database per root
 
@@ -44,7 +45,7 @@ Migrations live only in `Data.Database.Sqlite`.
 - Write gate: a single `SemaphoreSlim` queue with a 4.5 s wait. A timed-out wait throws `DataQueueTimeoutException`. The SQLite busy timeout is 5 s (`Busy Timeout=5000` in the connection string), so a write that holds the gate never hits a lock error first.
 - Logging per transaction: begin, work and finish times at Debug. Warn when the work phase exceeds 1 s. The caller is named as `Type.Method` (passed from `[CallerMemberName]` plus the type).
 
-## 4. Audit chain (only if the user confirms, see open item)
+## 4. Audit chain (off for this plan, decision 5)
 
 - `AuditEntry` rows are append-only and hash-chained: `EntryHash = SHA-256(prevHash|actor|action|entityType|entityId|timestampUtc|detailsJson)`, lowercase hex.
 - Timestamps strictly increase within the chain (add one tick on a tie).
@@ -109,11 +110,9 @@ Each unit: finish, run its gate, commit, merge to `wip`, push `wip`. No PR. Unit
 - **DB-6. Sessions and savings (TokenSaver units C, D).** Gate: snapshot round-trip; savings write read back by `token_savings_report`.
 - **DB-7. Maintenance and setup utility.** `integrity_check` on demand, `ANALYZE`, setup utility, backup. Gate: utility creates and migrates a file with the service stopped.
 
-## Open questions (asked one at a time before DB-1)
+## Open questions
 
-1. Audit chain on the TokenSaver data (section 4): on or off? Default off.
-2. Embedding storage: typed BLOB of `float32` (recommended) or keep TokenSaver's JSON text for compatibility with its existing rows? (No existing rows to keep: the TokenSaver store is archived, so the recommendation is BLOB.)
-3. Timeouts: 4.5 s queue and 5 s busy, from the user's answer. Confirm the 5 s busy timeout is also the connection-string value.
+None. Answered 2026-12-05: audit off (decision 5), embeddings as BLOB (decision 6), timeouts 4.5 s / 5 s (decision 4). Remaining detail (exact EF and .NET versions, `aidev-db` utility name) is confirmed in DB-1.
 
 ## Verification
 
