@@ -64,11 +64,11 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 | 4 | Routing into IdeHelpers.Core; backend argument | done |
 | 5a | Engines into IdeHelpers.Engines | done |
 | 5b | Vs project and the BridgeHost split (server parts stay in McpBridge) | not started |
-| 5c | newSolution bridge action; spike, docs; Strings.resx and fixtures.json | bridge and docs done; resx and fixtures open |
+| 5c | newSolution bridge action; spike, docs; Strings.resx and fixtures.json | done (resx keys and fixtures entry are on wip) |
 | 6 | VS Code: vscode backend and newSolution case | dotnet side and TS case done; live run needs extension install approval |
 | 7a | Custom backend registry (global store) and hash verifier | done |
-| 7b | Custom backend selection by name | in progress (tests written, selection change in place) |
-| 7c | create_solution call over MCP stdio, copy-then-run, file-exists check, wiring in solution_new_plan | not started |
+| 7b | Custom backend selection by name | done (BackendSelection tests, 80 IdeHelpers Core tests green) |
+| 7c | create_solution call over MCP stdio, copy-then-run, file-exists check, wiring in solution_new_plan | done in code; live stdio run not tested (no test server). Missing-file and wrong-pin guards added 2026-12-06 (6430d8b, on wip) |
 | 8 | Release: README, McpBridge docs, one NuGet package AiDevHelpers.IdeHelpers | not started; publish needs approval |
 | 9 | Namespace rename to AiDevHelpers.IdeHelpers.* (after 5b) | not started |
 
