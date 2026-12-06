@@ -31,18 +31,16 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 
 [Components]
 Name: "core"; Description: "AiDevHelpers service and tray"; Types: full custom; Flags: fixed
-
-[Tasks]
-Name: "vs2026ext"; Description: "Install the Visual Studio 2026 extension (AiDevHelpers IDE Bridge)"; Flags: checkedonce
-Name: "vscodeext"; Description: "Install the VS Code extension (AiDevHelpers)"; Flags: checkedonce
+Name: "vs2026"; Description: "Visual Studio 2026 extension (AiDevHelpers IDE Bridge)"; Types: full custom
+Name: "vscode"; Description: "VS Code extension (AiDevHelpers)"; Types: full custom
 
 [Files]
 Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ignoreversion deleteafterinstall
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\service-install.ps1"" -SourceFolder ""{tmp}\pkg"""; StatusMsg: "Installing the AiDevHelpers service..."; Flags: runhidden waituntilterminated
-Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vs-extension.ps1"""; Tasks: vs2026ext; StatusMsg: "Installing the Visual Studio extension..."; Flags: runasoriginaluser waituntilterminated
-Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vscode-extension.ps1"""; Tasks: vscodeext; StatusMsg: "Installing the VS Code extension..."; Flags: runasoriginaluser waituntilterminated
+Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vs-extension.ps1"""; Components: vs2026; StatusMsg: "Installing the Visual Studio extension..."; Flags: runasoriginaluser waituntilterminated
+Filename: "pwsh.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\install-vscode-extension.ps1"""; Components: vscode; StatusMsg: "Installing the VS Code extension..."; Flags: runasoriginaluser waituntilterminated
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
