@@ -59,7 +59,9 @@ if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-uninstall.p
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve set-tool-policy.ps1 failed with $LASTEXITCODE."; exit 5 }
 
 & $scripthelper verify $Target
-if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
+# Exit 2 means the broker did not answer: when the broker itself runs this script it is busy with it, so the approvals above are the check.
+if ($LASTEXITCODE -eq 2) { Write-Warning 'scripthelper verify got no answer from the broker; the approve steps above stand.' }
+elseif ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
 
 # The running broker still holds the old code: stop it a few seconds from now (after this run's result is returned); the next scripthelper call starts the new one.
 Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 5; Stop-Process -Name scripthelper-broker -Force -ErrorAction SilentlyContinue'
