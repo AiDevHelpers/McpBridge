@@ -18,8 +18,8 @@
 
   <!-- Net48 ships its own Roslyn and MSBuild loader; the Framework MSBuild comes from Visual Studio at run time. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26573.119" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0-1.26573.119" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26579.107" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0-1.26579.107" />
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
     <!-- Records and init-only setters need IsExternalInit on .NET Framework; PolySharp supplies it at compile time only. -->
     <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
@@ -35,8 +35,8 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26579.107" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0-1.26579.107" />
     <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
     <!-- Runtime comes from the registered MSBuild SDK, not a copy in the output (Locator error MSBL001). -->
     <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1" ExcludeAssets="runtime" PrivateAssets="all" />
