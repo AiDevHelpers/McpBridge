@@ -6,6 +6,17 @@
 #define AppVersion "0.1.0-dev"
 #endif
 
+; The pinned SimpleModelServer release (scripts/simple-model-server.json), passed in by scripts/build-installer.ps1.
+#ifndef SmsUrl
+#define SmsUrl ""
+#endif
+#ifndef SmsFile
+#define SmsFile ""
+#endif
+#ifndef SmsSha256
+#define SmsSha256 ""
+#endif
+
 [Setup]
 AppId={{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}
 AppName=Ai Dev Helpers
@@ -31,6 +42,7 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 
 [Components]
 Name: "core"; Description: "AiDevHelpers service and tray"; Types: full custom; Flags: fixed
+Name: "sms"; Description: "SimpleModelServer (downloaded from the release)"; Types: full custom
 Name: "vs2026"; Description: "Visual Studio 2026 extension (AiDevHelpers IDE Bridge)"; Types: full custom
 Name: "vscode"; Description: "VS Code extension (AiDevHelpers)"; Types: full custom
 
@@ -50,8 +62,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Code]
 // Repair: Apps & Features runs the pinned repair script. Inno writes its uninstall entry as NoRepair, so clear it and set the command
 // after that entry exists.
-// SimpleModelServer (decision D1): the installer does not ship it. After install it reads the version on port 11435 and the
-// service state, and points to the release page when SimpleModelServer is missing or older than 0.1.0.
+// SimpleModelServer (decision D1, changed 2026-12-07): the installer does not pack it. It is a component: installed and current
+// is listed checked and grayed out; otherwise it is included by default, downloaded from the pinned release (SHA-256 checked) and
+// installed. The version on port 11435 and the service state tell the two apart. A notice at the end points to the release page when
+// it is missing or older than 0.1.0 and this setup did not install it.
 function SmsReportedVersion(): String;
 var
   Http: Variant;
@@ -131,23 +145,91 @@ begin
   MsgBox(Msg, mbInformation, MB_OK);
 end;
 
+var
+  SmsChecked: Boolean;
+  SmsCurrent: Boolean;
+  SmsJustInstalled: Boolean;
+
+// True when SimpleModelServer needs no install: a current version answers on port 11435, or the service exists but is not answering.
+// An older version counts as not installed, so the pinned release upgrades it.
+function SmsIsCurrent(): Boolean;
+var
+  Ver: String;
+begin
+  if not SmsChecked then
+  begin
+    Ver := SmsReportedVersion();
+    if Ver <> '' then
+      SmsCurrent := SmsVersionAtLeast010(Ver)
+    else
+      SmsCurrent := SmsServiceInstalled();
+    SmsChecked := True;
+  end;
+  Result := SmsCurrent;
+end;
+
+// Installed SimpleModelServer is listed checked and grayed out; otherwise it is included by default.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpSelectComponents) and SmsIsCurrent() then
+  begin
+    WizardForm.ComponentsList.Checked[1] := True;
+    WizardForm.ComponentsList.ItemEnabled[1] := False;
+    WizardForm.ComponentsList.ItemCaption[1] := 'SimpleModelServer (installed)';
+  end;
+end;
+
+// Moves the total bar from 40% to 50% while the installer downloads.
+function OnSmsDownload(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  if ProgressMax > 0 then
+    WizardForm.ProgressGauge.Position := 40 + Integer(Progress * 10 div ProgressMax);
+  Result := True;
+end;
+
+// Downloads the pinned SimpleModelServer installer (the download is checked against the pinned SHA-256) and runs it silently.
+procedure InstallSms();
+var
+  ResultCode: Integer;
+begin
+  if '{#SmsUrl}' = '' then
+    exit;
+
+  WizardForm.StatusLabel.Caption := 'Downloading SimpleModelServer...';
+  try
+    DownloadTemporaryFile('{#SmsUrl}', '{#SmsFile}', '{#SmsSha256}', @OnSmsDownload);
+  except
+    MsgBox('SimpleModelServer could not be downloaded: ' + GetExceptionMessage + #13#10#13#10 +
+      'Install it from https://github.com/AiDevHelpers/SimpleModelServer/releases/latest', mbError, MB_OK);
+    exit;
+  end;
+
+  WizardForm.StatusLabel.Caption := 'Installing SimpleModelServer...';
+  WizardForm.ProgressGauge.Position := 50;
+  if Exec(ExpandConstant('{tmp}\{#SmsFile}'), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    SmsJustInstalled := True
+  else
+    MsgBox('SimpleModelServer could not be installed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
+end;
+
 // Runs one optional extension install as the signed-in user, in a visible window.
 procedure RunExtensionStep(Script, Status: String; ToPercent: Integer);
 var
   ResultCode: Integer;
 begin
   WizardForm.StatusLabel.Caption := Status;
-  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Started normally so the script's own window shows (a hidden start hides it); -WindowStyle Hidden hides only the console.
+  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode);
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
-// One total bar: the file copy fills the first 60%, the extension steps fill the rest. Per-file status text is hidden.
+// One total bar: the file copy fills the first 40%; SimpleModelServer, Visual Studio and VS Code take 20% each. Per-file status text is hidden.
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
   WizardForm.StatusLabel.Caption := 'Installing Ai Dev Helpers...';
   WizardForm.ProgressGauge.Max := 100;
   if MaxProgress > 0 then
-    WizardForm.ProgressGauge.Position := CurProgress * 60 div MaxProgress;
+    WizardForm.ProgressGauge.Position := CurProgress * 40 div MaxProgress;
 end;
 
 // True while an image with this name is running.
@@ -206,7 +288,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
 begin
-  if CurStep = ssDone then
+  // The notice is for a SimpleModelServer this setup did not install; one it just installed may still be starting.
+  if (CurStep = ssDone) and not SmsJustInstalled then
     ShowSmsNotice();
 
   if CurStep = ssPostInstall then
@@ -215,14 +298,17 @@ begin
     RegWriteDWordValue(HKLM, Key, 'NoRepair', 0);
     RegWriteStringValue(HKLM, Key, 'RepairPath', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{commonpf}') + '\AiDevHelpers\service-repair.ps1"');
 
-    // Each optional extension takes 20% of the bar: 60 -> 80 -> 100.
+    // Each optional step takes 20% of the bar: SimpleModelServer 40 -> 60, Visual Studio 60 -> 80, VS Code 80 -> 100.
+    WizardForm.ProgressGauge.Position := 40;
+    if WizardIsComponentSelected('sms') and not SmsIsCurrent() then
+      InstallSms();
     WizardForm.ProgressGauge.Position := 60;
     if WizardIsComponentSelected('vs2026') then
       RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 80)
     else
       WizardForm.ProgressGauge.Position := 80;
-    // VS Code has no installer dialog of its own, so ask first, as the Visual Studio installer does.
-    if WizardIsComponentSelected('vscode') and (MsgBox('Install the AiDevHelpers IDE Bridge into VS Code (and VS Code Insiders, if installed)?', mbConfirmation, MB_YESNO) = IDYES) then
+    // The VS Code script window asks which editions to install into (checkboxes), so no prompt here.
+    if WizardIsComponentSelected('vscode') then
       RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 100)
     else
       WizardForm.ProgressGauge.Position := 100;
