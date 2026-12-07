@@ -326,13 +326,13 @@
       <Grid Margin="8">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" x:Name="ConfigSecretsNote" TextWrapping="Wrap" Margin="0,0,0,8"/>
-        <DataGrid Grid.Row="1" x:Name="ConfigGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" MinWidth="560" SelectionChanged="ConfigGrid_SelectionChanged">
+        <DataGrid Grid.Row="1" x:Name="ConfigGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MaxHeight="200" MinHeight="120" MinWidth="560" SelectionChanged="ConfigGrid_SelectionChanged">
           <DataGrid.Columns>
             <DataGridTextColumn x:Name="ConfigLabelColumn" Binding="{Binding Label}"/>
             <DataGridTextColumn x:Name="ConfigPathColumn" Binding="{Binding Path}"/>
