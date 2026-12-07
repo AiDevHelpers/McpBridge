@@ -131,16 +131,13 @@ begin
   MsgBox(Msg, mbInformation, MB_OK);
 end;
 
-// Runs one optional extension install as the signed-in user, in a visible window, then shows whether it worked.
-procedure RunExtensionStep(Script, Status, Name: String; ToPercent: Integer);
+// Runs one optional extension install as the signed-in user, in a visible window.
+procedure RunExtensionStep(Script, Status: String; ToPercent: Integer);
 var
   ResultCode: Integer;
 begin
   WizardForm.StatusLabel.Caption := Status;
-  if not ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
-    MsgBox(Name + ' could not be installed (exit code ' + IntToStr(ResultCode) + '). Run the setup again to retry.', mbError, MB_OK)
-  else
-    MsgBox(Name + ' is installed. Reload the window to activate it.', mbInformation, MB_OK);
+  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOW, ewWaitUntilTerminated, ResultCode);
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
@@ -308,11 +305,12 @@ begin
     // Each optional extension takes 20% of the bar: 60 -> 80 -> 100.
     WizardForm.ProgressGauge.Position := 60;
     if WizardIsComponentSelected('vs2026') then
-      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 'The Visual Studio extension', 80)
+      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 80)
     else
       WizardForm.ProgressGauge.Position := 80;
-    if WizardIsComponentSelected('vscode') then
-      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 'The VS Code extension', 100)
+    // VS Code has no installer dialog of its own, so ask first, as the Visual Studio installer does.
+    if WizardIsComponentSelected('vscode') and (MsgBox('Install the AiDevHelpers IDE Bridge into VS Code (and VS Code Insiders, if installed)?', mbConfirmation, MB_YESNO) = IDYES) then
+      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 100)
     else
       WizardForm.ProgressGauge.Position := 100;
   end;
