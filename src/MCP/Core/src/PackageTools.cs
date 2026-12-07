@@ -10,7 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class PackageTools
 {
-    private static readonly HttpClient SharedHttp = new();
+    internal static readonly HttpClient SharedHttp = new();
 
     [McpServerTool]
     [SafeTool]

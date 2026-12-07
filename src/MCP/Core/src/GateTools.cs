@@ -15,14 +15,22 @@ internal sealed class GateTools
     [McpServerTool]
     [SafeTool]
     [Description("Check NuGet, pip and npm package setup in a folder: nuget.config, Directory.Packages.props, xunit analyzers, " +
-                 "pinned requirements, and npm lockfiles. Reads files only; nothing is installed.")]
-    public static string PackageCheck(
-        [Description("Folder to check, usually the repo root")] string root)
+                 "pinned requirements, and npm lockfiles. When it finds issues, it also lists the outdated packages for NuGet, npm and pip. " +
+                 "Nothing is installed or edited.")]
+    public static async Task<string> PackageCheck(
+        [Description("Folder to check, usually the repo root")] string root,
+        CancellationToken ct = default)
     {
         try
         {
             var findings = PackageChecks.Analyze(root);
-            return Json(new { ok = true, count = findings.Count, findings });
+            if (findings.Count == 0)
+            {
+                return Json(new { ok = true, count = 0, findings, outdated = (object?)null });
+            }
+
+            var outdated = await OutdatedReportBuilder.BuildAsync(root, new ProcessPackageRunner(), new ProcessCommandRunner(), new NuGetPackageSupport(PackageTools.SharedHttp), ct);
+            return Json(new { ok = true, count = findings.Count, findings, outdated });
         }
         catch (DirectoryNotFoundException ex)
         {
