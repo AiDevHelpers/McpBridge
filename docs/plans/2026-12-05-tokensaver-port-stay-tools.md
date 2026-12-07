@@ -94,6 +94,12 @@ Each unit: finish, run its gate, commit, then the next unit. Units B to E depend
 1. Savings store (step D): reuse an existing AiDevHelpers store. No new database file.
 2. Embeddings (step B): Ollama at `http://localhost:11435`, the TokenSaver default, through the existing Ollama path.
 3. Everything is ported and TokenSaver is archived. This replaces step F's reference question: TokenSaver does not keep a build against AiDevHelpers. Step F becomes "port complete, TokenSaver archived". Step G becomes the archive step plus the changelog and the real-client check.
+4. `SemanticQualitySelfTest` (step B): port it, with `context_diag` (it is called there, not at startup). Open item 1 is closed.
+5. `agent_config` storage (step C): the settings files (global and repo), like the other AiDevHelpers settings. Not a database table.
+6. `context_hygiene` report (step C): keep it, ported to `ContextDiagTools`.
+7. Push: local `wip` stays local until the user says push. Origin `wip` is at the earlier pushes; nothing new is pushed.
+
+Steps B (tools wired 2026-12-06, db-5-tools and db-5-followups), C, D, E, F and G are not started beyond B's tools. The `SemanticQualitySelfTest` port (decision 4) and the sessions/savings wiring remain.
 
 ## Open items
 
