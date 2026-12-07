@@ -9,6 +9,7 @@ Decided by the user (2026-12-02):
 - A missing or lower version is offered as an optional install, upgrade in place, or repair.
 - Local builds use the installed SMS copy; CI pins v0.1.0.
 - D1. The installer does not ship SMS. It detects SMS and links to the download; no SMS installer is packed or fetched at build time.
+  - Changed by the user, 2026-12-07: SMS is a component on the installer's Select Components page. When SMS is installed and current it is listed checked and grayed out; otherwise it is included by default. Setup downloads the pinned release (`scripts/simple-model-server.json`, SHA-256 checked) and runs it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. Still not packed in the installer or fetched at build time. The bar is 40% file copy, then 20% each for SMS, Visual Studio and VS Code.
 - D2. Repair restarts the service only; no installer run.
 - D3. Upgrade installs the latest GitHub release (`GetLatestAsync`, `vX.Y.Z` tags only), not the pinned version. The 0.1.0 minimum still decides Outdated.
 
