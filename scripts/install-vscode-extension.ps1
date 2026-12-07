@@ -1,10 +1,10 @@
 #Requires -Version 7
 <#
-Installs the prebuilt AiDevHelpers IDE Bridge VSIX into VS Code (and VS Code Insiders when it is present). This is the packaged
-counterpart of update-vscode-extension.ps1, which builds from the repo. It shows an installer window like the Visual Studio VSIX
-installer: the products, a progress bar, the install log, and Cancel while it runs, Close when it is done. The window stays open
-until you close it so the result can be read. VS Code can stay open; reload its window afterwards. The tray runs it with pwsh -File
-as the signed-in user.
+Installs the prebuilt AiDevHelpers IDE Bridge VSIX into the VS Code editions the user ticks: VS Code, and VS Code Insiders when it is
+present. This is the packaged counterpart of update-vscode-extension.ps1, which builds from the repo. It shows an installer window like
+the Visual Studio VSIX installer: first a list of editions with checkboxes and Install / Cancel, then a progress bar, the install log,
+and Cancel while it runs, Close when it is done. The window stays open until you close it so the result can be read. VS Code can stay
+open; reload its window afterwards. The tray runs it with pwsh -File as the signed-in user.
 #>
 [CmdletBinding()]
 param(
@@ -19,12 +19,14 @@ Add-Type -AssemblyName System.Drawing
 
 if (-not (Test-Path -LiteralPath $Vsix)) { throw "VSIX not found at $Vsix." }
 $code = Get-Command code -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $code) { throw "The VS Code command line ('code') is not on PATH. Install VS Code or add its bin folder to PATH." }
 $codeInsiders = Get-Command code-insiders -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $code -and -not $codeInsiders) { throw "Neither 'code' nor 'code-insiders' is on PATH. Install VS Code or add its bin folder to PATH." }
 
-$targets = @([pscustomobject]@{ Label = 'Visual Studio Code'; Exe = $code.Source })
+$targets = @()
+if ($code) { $targets += [pscustomobject]@{ Label = 'Visual Studio Code'; Exe = $code.Source } }
 if ($codeInsiders) { $targets += [pscustomobject]@{ Label = 'Visual Studio Code Insiders'; Exe = $codeInsiders.Source } }
 
+$script:phase = 'choose'
 $script:cancelled = $false
 $script:closed = $false
 $font = New-Object System.Drawing.Font('Segoe UI', 10)
@@ -40,7 +42,7 @@ $form.MinimizeBox = $false
 $form.ControlBox = $false
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = 'Installing AiDevHelpers IDE Bridge...'
+$title.Text = 'Install AiDevHelpers IDE Bridge into:'
 $title.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
 $title.Location = New-Object System.Drawing.Point(20, 16)
 $title.AutoSize = $true
@@ -51,17 +53,22 @@ $bar.Style = 'Marquee'
 $bar.MarqueeAnimationSpeed = 30
 $bar.Location = New-Object System.Drawing.Point(20, 56)
 $bar.Size = New-Object System.Drawing.Size(680, 24)
+$bar.Visible = $false
 $form.Controls.Add($bar)
 
 $status = New-Object System.Windows.Forms.Label
+$status.Text = 'Tick the editions to install into, then click Install.'
 $status.Location = New-Object System.Drawing.Point(20, 90)
 $status.Size = New-Object System.Drawing.Size(680, 24)
 $form.Controls.Add($status)
 
-$products = New-Object System.Windows.Forms.ListBox
+# Choose phase: one checkbox per edition. Running phase: the same list shows each edition's result.
+$products = New-Object System.Windows.Forms.CheckedListBox
 $products.Location = New-Object System.Drawing.Point(20, 122)
 $products.Size = New-Object System.Drawing.Size(680, 70)
+$products.CheckOnClick = $true
 $products.IntegralHeight = $false
+foreach ($target in $targets) { [void]$products.Items.Add($target.Label, $true) }
 $form.Controls.Add($products)
 
 $log = New-Object System.Windows.Forms.TextBox
@@ -71,13 +78,23 @@ $log.ScrollBars = 'Vertical'
 $log.Font = New-Object System.Drawing.Font('Consolas', 9.5)
 $log.Location = New-Object System.Drawing.Point(20, 204)
 $log.Size = New-Object System.Drawing.Size(680, 176)
+$log.Visible = $false
 $form.Controls.Add($log)
+
+$install = New-Object System.Windows.Forms.Button
+$install.Text = 'Install'
+$install.Location = New-Object System.Drawing.Point(440, 392)
+$install.Size = New-Object System.Drawing.Size(120, 32)
+$install.Add_Click({ $script:phase = 'run' })
+$form.Controls.Add($install)
 
 $button = New-Object System.Windows.Forms.Button
 $button.Text = 'Cancel'
 $button.Location = New-Object System.Drawing.Point(580, 392)
 $button.Size = New-Object System.Drawing.Size(120, 32)
-$button.Add_Click({ if ($script:running) { $script:cancelled = $true } else { $script:closed = $true } })
+$button.Add_Click({
+    if ($script:phase -eq 'run') { $script:cancelled = $true } else { $script:closed = $true }
+})
 $form.Controls.Add($button)
 
 function Write-Log([string]$text) {
@@ -98,14 +115,45 @@ function Wait-Responsive($process) {
     return $process.ExitCode
 }
 
-$script:running = $true
-$failures = @()
 $form.Show()
+
+# Choose phase: wait for Install or Cancel.
+while ($script:phase -eq 'choose' -and -not $script:closed) {
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 100
+}
+if ($script:closed) {
+    $form.Close()
+    $form.Dispose()
+    Write-Output 'No VS Code edition was installed into.'
+    exit 0
+}
+
+$selected = @()
+for ($i = 0; $i -lt $targets.Count; $i++) {
+    if ($products.GetItemChecked($i)) { $selected += $targets[$i] }
+}
+if ($selected.Count -eq 0) {
+    $form.Close()
+    $form.Dispose()
+    Write-Output 'No VS Code edition was ticked; nothing was installed.'
+    exit 0
+}
+
+$products.Enabled = $false
+$install.Visible = $false
+$bar.Visible = $true
+$log.Visible = $true
+$title.Text = 'Installing AiDevHelpers IDE Bridge...'
+$failures = @()
 try {
-    foreach ($target in $targets) { [void]$products.Items.Add("$($target.Label): waiting") }
     Write-Log "Package: $Vsix"
     for ($i = 0; $i -lt $targets.Count; $i++) {
         $target = $targets[$i]
+        if ($selected -notcontains $target) {
+            $products.Items[$i] = "$($target.Label): not selected"
+            continue
+        }
         $status.Text = "Updating configuration for $($target.Label)"
         $products.Items[$i] = "$($target.Label): installing..."
         Write-Log "Installing into $($target.Label) ($($target.Exe))"
@@ -136,9 +184,6 @@ catch {
     $failures += $_.Exception.Message
     Write-Log "Error: $($_.Exception.Message)"
 }
-finally {
-    $script:running = $false
-}
 
 $bar.Style = 'Continuous'
 $bar.Value = 100
@@ -150,6 +195,7 @@ else {
     $title.Text = 'Install failed'
     $status.Text = 'See the log below.'
 }
+$script:phase = 'done'
 $button.Text = 'Close'
 while (-not $script:closed) {
     [System.Windows.Forms.Application]::DoEvents()
@@ -159,4 +205,4 @@ $form.Close()
 $form.Dispose()
 
 if ($failures.Count -gt 0) { throw "VS Code install failed: $($failures -join '; ')" }
-Write-Output 'Installed the AiDevHelpers IDE Bridge into VS Code. Reload the VS Code window to activate it.'
+Write-Output 'Installed the AiDevHelpers IDE Bridge into the ticked VS Code editions. Reload the VS Code window to activate it.'
