@@ -137,7 +137,7 @@ var
   ResultCode: Integer;
 begin
   WizardForm.StatusLabel.Caption := Status;
-  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOW, ewWaitUntilTerminated, ResultCode);
+  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
