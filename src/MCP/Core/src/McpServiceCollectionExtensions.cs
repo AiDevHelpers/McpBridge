@@ -99,6 +99,10 @@ public static class McpServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.MCP.Core.Semantic.SemanticIndexOptions>>().Value.EmbedModel));
         services.AddSingleton<AiDevHelpers.Data.Core.SemanticIndexService>();
         services.AddSingleton<AiDevHelpers.MCP.Core.Semantic.SemanticIndexRuntime>();
+        services.AddSingleton<AiDevHelpers.Data.Core.SessionStore>();
+        services.AddSingleton<AiDevHelpers.Data.Core.SavingsLedger>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Sessions.ISessionDistiller>(_ =>
+            new AiDevHelpers.MCP.Core.Sessions.ModelSessionDistiller(AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
 
         services.AddSingleton<ISessionRegistry, SessionRegistry>();
         services.AddSingleton<ITerminalConfigurationDiscovery, TerminalConfigurationDiscovery>();
@@ -403,6 +407,8 @@ public static class McpServiceCollectionExtensions
             .WithTools<BookmarkTools>()
             .WithTools<CodeIndexTools>()
             .WithTools<SemanticIndexTools>()
+            .WithTools<SessionTools>()
+            .WithTools<TokenEconomyTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()

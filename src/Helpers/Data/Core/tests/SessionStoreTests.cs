@@ -67,8 +67,8 @@ public sealed class SessionStoreTests : IDisposable
     [Fact]
     public async Task A_recorded_saving_is_read_back_by_the_report()
     {
-        await _savings.RecordAsync("/repo", "build_adaptive_context", tokensSaved: 1200);
-        await _savings.RecordAsync("/repo", "semantic_grep", tokensSaved: 300);
+        await _savings.RecordAsync("/repo", "build_adaptive_context", rawTokens: 1500, distilledTokens: 300, durationMs: 40);
+        await _savings.RecordAsync("/repo", "semantic_grep", rawTokens: 400, distilledTokens: 100, durationMs: 5);
 
         SavingsReport report = await _savings.ReportAsync("/repo");
 

@@ -410,4 +410,16 @@ The semantic index embeds 60-line windows of a repo's text files through the mod
 | `index_pause` | Pause or resume indexing. While paused, `index_repo` and `index_files_changed` refuse to run. Search still works. |
 | `semantic_grep` | Search a root's index by meaning and return the best windows with path, line range and score. |
 
+## Sessions and token savings
+
+| Tool | What it does |
+|---|---|
+| `session_snapshot` | Save a context blob under a name for a repo root. Blobs over about 4000 characters are condensed by the model first; the full blob is kept too. |
+| `session_restore` | Return a saved snapshot: the summary, or the full blob with `full` set. |
+| `token_budget` | Estimate a text's token cost and whether it is over a threshold. No model call. |
+| `token_savings_report` | Savings per tool for a repo root over the last N days, ranked, with a worth-it verdict. |
+| `worth_keeping` | The worth-it verdict for one tool. Needs five calls before it judges. |
+
+Savings are recorded by `session_snapshot`. Tokens are estimated as words times 1.3. The report groups by tool only; the TokenSaver role grouping is not ported.
+
 Bridge actions behind these tools are listed in conformance/protocol.md. Hit-count types for `ide_set_breakpoint_condition`: `always`, `equal`, `multiple`, `greaterOrEqual`.
