@@ -169,16 +169,24 @@ begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + Image + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-// Stops the service and every AiDevHelpers process that holds the install folder, so the files can be replaced.
+// True while the AiDevHelpers service is running.
+function ServiceRunning(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/c sc query AiDevHelpers | findstr /C:"RUNNING" >nul', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := ResultCode = 0;
+end;
+
+// Asks before closing: lists what is running, then Yes closes it (asking, then killing) and No stops setup.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
   Images: TArrayOfString;
+  Running: String;
   I: Integer;
 begin
   Result := '';
-  Exec(ExpandConstant('{sys}\sc.exe'), 'stop AiDevHelpers', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-
   SetArrayLength(Images, 6);
   Images[0] := 'AiDevHelpers.Tray.exe';
   Images[1] := 'AiDevHelpers.Host.exe';
@@ -186,6 +194,25 @@ begin
   Images[3] := 'AiDevHelpers.MCP.Shim.exe';
   Images[4] := 'scripthelper.exe';
   Images[5] := 'scripthelper-broker.exe';
+
+  Running := '';
+  if ServiceRunning() then
+    Running := Running + '  - AiDevHelpers service' + #13#10;
+  for I := 0 to GetArrayLength(Images) - 1 do
+    if IsRunning(Images[I]) then
+      Running := Running + '  - ' + Images[I] + #13#10;
+
+  if Running = '' then
+    exit;
+
+  if MsgBox('These AiDevHelpers programs are running and must close before setup can install:' + #13#10 + #13#10 + Running + #13#10 +
+    'Close them and continue?', mbConfirmation, MB_YESNO) = IDNO then
+  begin
+    Result := 'Setup stopped. Close the AiDevHelpers programs and run setup again.';
+    exit;
+  end;
+
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop AiDevHelpers', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   for I := 0 to GetArrayLength(Images) - 1 do
     StopImage(Images[I]);
 
