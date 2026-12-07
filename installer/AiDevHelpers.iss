@@ -132,7 +132,7 @@ begin
 end;
 
 // Runs one optional extension install as the signed-in user, in a visible window, then shows whether it worked.
-procedure RunExtensionStep(Script, Status, Name: String);
+procedure RunExtensionStep(Script, Status, Name: String; ToPercent: Integer);
 var
   ResultCode: Integer;
 begin
@@ -141,6 +141,15 @@ begin
     MsgBox(Name + ' could not be installed (exit code ' + IntToStr(ResultCode) + '). Run the setup again to retry.', mbError, MB_OK)
   else
     MsgBox(Name + ' is installed. Reload the window to activate it.', mbInformation, MB_OK);
+  WizardForm.ProgressGauge.Position := ToPercent;
+end;
+
+// The file copy fills the first 60% of the bar; the extension steps fill the rest.
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+begin
+  WizardForm.ProgressGauge.Max := 100;
+  if MaxProgress > 0 then
+    WizardForm.ProgressGauge.Position := CurProgress * 60 div MaxProgress;
 end;
 
 // True while an image with this name is running.
@@ -235,9 +244,15 @@ begin
     RegWriteDWordValue(HKLM, Key, 'NoRepair', 0);
     RegWriteStringValue(HKLM, Key, 'RepairPath', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{commonpf}') + '\AiDevHelpers\service-repair.ps1"');
 
+    // Each optional extension takes 20% of the bar: 60 -> 80 -> 100.
+    WizardForm.ProgressGauge.Position := 60;
     if WizardIsComponentSelected('vs2026') then
-      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 'The Visual Studio extension');
+      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 'The Visual Studio extension', 80)
+    else
+      WizardForm.ProgressGauge.Position := 80;
     if WizardIsComponentSelected('vscode') then
-      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 'The VS Code extension');
+      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 'The VS Code extension', 100)
+    else
+      WizardForm.ProgressGauge.Position := 100;
   end;
 end;
