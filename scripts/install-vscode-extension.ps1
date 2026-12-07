@@ -1,8 +1,10 @@
 #Requires -Version 7
 <#
-Installs the prebuilt AiDevHelpers IDE Bridge VSIX into VS Code. This is the packaged counterpart of update-vscode-extension.ps1,
-which builds from the repo. Shows a small progress window like the Visual Studio VSIX installer; Cancel stops the install.
-VS Code can stay open; reload its window afterwards. The tray runs it with pwsh -File as the signed-in user.
+Installs the prebuilt AiDevHelpers IDE Bridge VSIX into VS Code (and VS Code Insiders when it is present). This is the packaged
+counterpart of update-vscode-extension.ps1, which builds from the repo. It shows an installer window like the Visual Studio VSIX
+installer: the products, a progress bar, the install log, and Cancel while it runs, Close when it is done. The window stays open
+until you close it so the result can be read. VS Code can stay open; reload its window afterwards. The tray runs it with pwsh -File
+as the signed-in user.
 #>
 [CmdletBinding()]
 param(
@@ -18,13 +20,19 @@ Add-Type -AssemblyName System.Drawing
 if (-not (Test-Path -LiteralPath $Vsix)) { throw "VSIX not found at $Vsix." }
 $code = Get-Command code -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $code) { throw "The VS Code command line ('code') is not on PATH. Install VS Code or add its bin folder to PATH." }
-# VS Code Insiders has its own command line; install there too when it is present.
 $codeInsiders = Get-Command code-insiders -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
+$targets = @([pscustomobject]@{ Label = 'Visual Studio Code'; Exe = $code.Source })
+if ($codeInsiders) { $targets += [pscustomobject]@{ Label = 'Visual Studio Code Insiders'; Exe = $codeInsiders.Source } }
+
 $script:cancelled = $false
+$script:closed = $false
+$font = New-Object System.Drawing.Font('Segoe UI', 10)
+
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'VSIX Installer'
-$form.Size = New-Object System.Drawing.Size(480, 190)
+$form.Font = $font
+$form.ClientSize = New-Object System.Drawing.Size(720, 440)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
@@ -33,34 +41,52 @@ $form.ControlBox = $false
 
 $title = New-Object System.Windows.Forms.Label
 $title.Text = 'Installing AiDevHelpers IDE Bridge...'
-$title.Font = New-Object System.Drawing.Font($form.Font, [System.Drawing.FontStyle]::Bold)
-$title.Location = New-Object System.Drawing.Point(16, 14)
+$title.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$title.Location = New-Object System.Drawing.Point(20, 16)
 $title.AutoSize = $true
 $form.Controls.Add($title)
 
 $bar = New-Object System.Windows.Forms.ProgressBar
 $bar.Style = 'Marquee'
 $bar.MarqueeAnimationSpeed = 30
-$bar.Location = New-Object System.Drawing.Point(16, 44)
-$bar.Size = New-Object System.Drawing.Size(440, 22)
+$bar.Location = New-Object System.Drawing.Point(20, 56)
+$bar.Size = New-Object System.Drawing.Size(680, 24)
 $form.Controls.Add($bar)
 
 $status = New-Object System.Windows.Forms.Label
-$status.Location = New-Object System.Drawing.Point(16, 76)
-$status.Size = New-Object System.Drawing.Size(440, 20)
+$status.Location = New-Object System.Drawing.Point(20, 90)
+$status.Size = New-Object System.Drawing.Size(680, 24)
 $form.Controls.Add($status)
 
-$cancel = New-Object System.Windows.Forms.Button
-$cancel.Text = 'Cancel'
-$cancel.Location = New-Object System.Drawing.Point(356, 112)
-$cancel.Size = New-Object System.Drawing.Size(100, 28)
-$cancel.Add_Click({ $script:cancelled = $true })
-$form.Controls.Add($cancel)
+$products = New-Object System.Windows.Forms.ListBox
+$products.Location = New-Object System.Drawing.Point(20, 122)
+$products.Size = New-Object System.Drawing.Size(680, 70)
+$products.IntegralHeight = $false
+$form.Controls.Add($products)
 
-# Runs one code command line install and keeps the window responsive until it exits. Throws on failure or Cancel.
-function Install-Into([string]$exe, [string]$label) {
-    $status.Text = "Updating configuration for $label"
-    $process = Start-Process -FilePath $exe -ArgumentList @('--install-extension', $Vsix, '--force') -PassThru -WindowStyle Hidden
+$log = New-Object System.Windows.Forms.TextBox
+$log.Multiline = $true
+$log.ReadOnly = $true
+$log.ScrollBars = 'Vertical'
+$log.Font = New-Object System.Drawing.Font('Consolas', 9.5)
+$log.Location = New-Object System.Drawing.Point(20, 204)
+$log.Size = New-Object System.Drawing.Size(680, 176)
+$form.Controls.Add($log)
+
+$button = New-Object System.Windows.Forms.Button
+$button.Text = 'Cancel'
+$button.Location = New-Object System.Drawing.Point(580, 392)
+$button.Size = New-Object System.Drawing.Size(120, 32)
+$button.Add_Click({ if ($script:running) { $script:cancelled = $true } else { $script:closed = $true } })
+$form.Controls.Add($button)
+
+function Write-Log([string]$text) {
+    $log.AppendText($text + [Environment]::NewLine)
+    [System.Windows.Forms.Application]::DoEvents()
+}
+
+# Keeps the window responsive until the process exits. Returns the exit code, or throws on Cancel.
+function Wait-Responsive($process) {
     while (-not $process.HasExited) {
         [System.Windows.Forms.Application]::DoEvents()
         if ($script:cancelled) {
@@ -69,16 +95,68 @@ function Install-Into([string]$exe, [string]$label) {
         }
         Start-Sleep -Milliseconds 100
     }
-    if ($process.ExitCode -ne 0) { throw "$label install failed with exit code $($process.ExitCode)." }
+    return $process.ExitCode
 }
 
+$script:running = $true
+$failures = @()
 $form.Show()
 try {
-    Install-Into $code.Source 'VS Code'
-    if ($codeInsiders) { Install-Into $codeInsiders.Source 'VS Code Insiders' }
+    foreach ($target in $targets) { [void]$products.Items.Add("$($target.Label): waiting") }
+    Write-Log "Package: $Vsix"
+    for ($i = 0; $i -lt $targets.Count; $i++) {
+        $target = $targets[$i]
+        $status.Text = "Updating configuration for $($target.Label)"
+        $products.Items[$i] = "$($target.Label): installing..."
+        Write-Log "Installing into $($target.Label) ($($target.Exe))"
+
+        $out = [IO.Path]::GetTempFileName()
+        $err = [IO.Path]::GetTempFileName()
+        try {
+            $process = Start-Process -FilePath $target.Exe -ArgumentList @('--install-extension', "`"$Vsix`"", '--force') -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err
+            $exit = Wait-Responsive $process
+            foreach ($line in (Get-Content -LiteralPath $out, $err -ErrorAction SilentlyContinue)) {
+                if ($line -and $line -notmatch 'DEP0169|trace-deprecation') { Write-Log "  $line" }
+            }
+        }
+        finally {
+            Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+        }
+
+        if ($exit -eq 0) {
+            $products.Items[$i] = "$($target.Label): installed"
+        }
+        else {
+            $products.Items[$i] = "$($target.Label): failed (exit code $exit)"
+            $failures += $target.Label
+        }
+    }
+}
+catch {
+    $failures += $_.Exception.Message
+    Write-Log "Error: $($_.Exception.Message)"
 }
 finally {
-    $form.Close()
-    $form.Dispose()
+    $script:running = $false
 }
+
+$bar.Style = 'Continuous'
+$bar.Value = 100
+if ($failures.Count -eq 0) {
+    $title.Text = 'Install complete'
+    $status.Text = 'Reload the VS Code window to activate the extension.'
+}
+else {
+    $title.Text = 'Install failed'
+    $status.Text = 'See the log below.'
+}
+$button.Text = 'Close'
+while (-not $script:closed) {
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 100
+}
+$form.Close()
+$form.Dispose()
+
+if ($failures.Count -gt 0) { throw "VS Code install failed: $($failures -join '; ')" }
 Write-Output 'Installed the AiDevHelpers IDE Bridge into VS Code. Reload the VS Code window to activate it.'
