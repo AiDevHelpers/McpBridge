@@ -1,6 +1,6 @@
 # Plan: per-project build and test status, with a heartbeat
 
-Date: 2026-11-29. Status: units 1 to 4 done and live-checked (2026-12-02); unit 5 (docs) and the open items below remain.
+Date: 2026-11-29. Status (2026-12-07): reopened to carry the open items folded in from 2026-11-21-follow-on-work and 2026-11-25-event-filtering. Units 1 to 4 done and live-checked (2026-12-02); unit 5 (docs) and the open items below remain.
 
 ## Goal
 
@@ -82,3 +82,13 @@ Status: done (2026-12-02). `taskBegin` (name) and `taskDone` (name, ok) per VS C
 - Per-project test events in VS: research needed (Unit 3).
 - Stalled threshold of 60 s and heartbeat of 15 s are defaults. A long link step can exceed 60 s without a new event, so it may flag a healthy build. Confirm the threshold.
 - Plan is untracked in this checkout (`feat/tray-unit8-services`). Move it to its own branch before committing.
+Folded in from 2026-11-21-follow-on-work (2026-12-07):
+- Phases 2 and 4: live IDE checks (VS Code git API path deferred; VS live check pending).
+- Phase 6: lite gate and full gate run end to end.
+- Phase 8: re-verify docs and DocsMatchCodeTests.
+- Server restart signal: not yet audited.
+
+Folded in from 2026-11-25-event-filtering (2026-12-07):
+- Unit 5 ide_build waitSeconds: superseded by the progress events in this plan; confirm and close.
+- Unit 6: replaced by this plan; no separate work.
+- Unit 7 docs and self-test: confirm.
