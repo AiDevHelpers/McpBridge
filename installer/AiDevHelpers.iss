@@ -144,9 +144,10 @@ begin
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
-// The file copy fills the first 60% of the bar; the extension steps fill the rest.
+// One total bar: the file copy fills the first 60%, the extension steps fill the rest. Per-file status text is hidden.
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
+  WizardForm.StatusLabel.Caption := 'Installing Ai Dev Helpers...';
   WizardForm.ProgressGauge.Max := 100;
   if MaxProgress > 0 then
     WizardForm.ProgressGauge.Position := CurProgress * 60 div MaxProgress;
@@ -179,21 +180,98 @@ begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + Image + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-// True while the AiDevHelpers service is running.
-function ServiceRunning(): Boolean;
 var
-  ResultCode: Integer;
+  RunningPage: TWizardPage;
+  RunningMemo: TNewMemo;
+
+// Fills RunningMemo with each running AiDevHelpers program and its PID. Returns how many are running.
+function RefreshRunning(): Integer;
+var
+  ResultCode, I, J, Count: Integer;
+  Images, Lines: TArrayOfString;
+  FileName, Row, ImageName, Rest, Pid: String;
 begin
-  Exec(ExpandConstant('{cmd}'), '/c sc query AiDevHelpers | findstr /C:"RUNNING" >nul', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Result := ResultCode = 0;
+  Count := 0;
+  RunningMemo.Lines.Clear;
+  FileName := ExpandConstant('{tmp}\running.txt');
+
+  Exec(ExpandConstant('{cmd}'), '/c sc queryex AiDevHelpers | findstr /C:"PID" > "' + FileName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if LoadStringsFromFile(FileName, Lines) then
+    for J := 0 to GetArrayLength(Lines) - 1 do
+      if Pos(':', Lines[J]) > 0 then
+      begin
+        Pid := Trim(Copy(Lines[J], Pos(':', Lines[J]) + 1, Length(Lines[J])));
+        if (Pid <> '') and (Pid <> '0') then
+        begin
+          RunningMemo.Lines.Add('AiDevHelpers service    PID ' + Pid);
+          Count := Count + 1;
+        end;
+      end;
+
+  SetArrayLength(Images, 6);
+  Images[0] := 'AiDevHelpers.Tray.exe';
+  Images[1] := 'AiDevHelpers.Host.exe';
+  Images[2] := 'AiDevHelpers.MCP.Http.exe';
+  Images[3] := 'AiDevHelpers.MCP.Shim.exe';
+  Images[4] := 'scripthelper.exe';
+  Images[5] := 'scripthelper-broker.exe';
+  for I := 0 to GetArrayLength(Images) - 1 do
+  begin
+    Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq ' + Images[I] + '" /FO CSV /NH > "' + FileName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if LoadStringsFromFile(FileName, Lines) then
+      for J := 0 to GetArrayLength(Lines) - 1 do
+      begin
+        // CSV row: "image","pid",... with the quotes removed.
+        Row := Lines[J];
+        StringChangeEx(Row, '"', '', True);
+        if Pos(',', Row) > 0 then
+        begin
+          ImageName := Copy(Row, 1, Pos(',', Row) - 1);
+          Rest := Copy(Row, Pos(',', Row) + 1, Length(Row));
+          Pid := Copy(Rest, 1, Pos(',', Rest) - 1);
+          if Pid <> '' then
+          begin
+            RunningMemo.Lines.Add(ImageName + '    PID ' + Pid);
+            Count := Count + 1;
+          end;
+        end;
+      end;
+  end;
+
+  Result := Count;
 end;
 
-// Asks before closing: lists what is running, then Yes closes it (asking, then killing) and No stops setup.
+procedure InitializeWizard();
+begin
+  RunningPage := CreateCustomPage(wpSelectComponents, 'Close running programs', 'These AiDevHelpers programs must close before setup can install.');
+  RunningMemo := TNewMemo.Create(RunningPage);
+  RunningMemo.Parent := RunningPage.Surface;
+  RunningMemo.Align := alClient;
+  RunningMemo.ReadOnly := True;
+  RunningMemo.ScrollBars := ssVertical;
+end;
+
+// The page shows only when something is running; Next closes those programs and continues.
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if PageID = RunningPage.ID then
+    Result := RefreshRunning() = 0;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = RunningPage.ID then
+    WizardForm.NextButton.Caption := 'Close and continue'
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+end;
+
+// Stops the service and the programs the running-programs page listed (close request, 10 seconds, then kill).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
   Images: TArrayOfString;
-  Running: String;
   I: Integer;
 begin
   Result := '';
@@ -204,23 +282,6 @@ begin
   Images[3] := 'AiDevHelpers.MCP.Shim.exe';
   Images[4] := 'scripthelper.exe';
   Images[5] := 'scripthelper-broker.exe';
-
-  Running := '';
-  if ServiceRunning() then
-    Running := Running + '  - AiDevHelpers service' + #13#10;
-  for I := 0 to GetArrayLength(Images) - 1 do
-    if IsRunning(Images[I]) then
-      Running := Running + '  - ' + Images[I] + #13#10;
-
-  if Running = '' then
-    exit;
-
-  if MsgBox('These AiDevHelpers programs are running and must close before setup can install:' + #13#10 + #13#10 + Running + #13#10 +
-    'Close them and continue?', mbConfirmation, MB_YESNO) = IDNO then
-  begin
-    Result := 'Setup stopped. Close the AiDevHelpers programs and run setup again.';
-    exit;
-  end;
 
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop AiDevHelpers', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   for I := 0 to GetArrayLength(Images) - 1 do
