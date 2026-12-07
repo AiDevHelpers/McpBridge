@@ -418,7 +418,7 @@ The semantic index embeds 60-line windows of a repo's text files through the mod
 | `session_restore` | Return a saved snapshot: the summary, or the full blob with `full` set. |
 | `token_budget` | Estimate a text's token cost and whether it is over a threshold. No model call. |
 | `token_savings_report` | Savings per tool for a repo root over the last N days, ranked, with a worth-it verdict. |
-| `worth_keeping` | The worth-it verdict for one tool. Needs five calls before it judges. |
+| `worth_keeping` | The worth-it verdict for one tool. Needs five calls before it judges. || `help` | List the tools this server registers with their categories. Pass a category to filter; the list comes from the tool catalog. |
 
 Savings are recorded by `session_snapshot`. Tokens are estimated as words times 1.3. The report groups by tool only; the TokenSaver role grouping is not ported.
 

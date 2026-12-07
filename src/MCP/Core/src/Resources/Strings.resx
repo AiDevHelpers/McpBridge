@@ -23,6 +23,7 @@
   <data name="SemanticQueryEmpty" xml:space="preserve"><value>Query is empty. Describe what to look for in a few words.</value></data>
   <data name="SessionArgsInvalid" xml:space="preserve"><value>root and a sessionId of 1 to 200 characters are required.</value></data>
   <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
+  <data name="HelpUnknownCategory" xml:space="preserve"><value>Unknown category {0}. Categories: {1}</value></data>
   <data name="SavingsNoData" xml:space="preserve"><value>No savings recorded for this target in the window.</value></data>
   <data name="SessionModelNoSummary" xml:space="preserve"><value>The model returned no summary.</value></data>
   <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>

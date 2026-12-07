@@ -409,6 +409,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<SemanticIndexTools>()
             .WithTools<SessionTools>()
             .WithTools<TokenEconomyTools>()
+            .WithTools<HelpTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()
