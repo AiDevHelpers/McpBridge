@@ -169,7 +169,7 @@ begin
 end;
 
 // Installed SimpleModelServer is listed checked and grayed out; otherwise it is included by default.
-procedure CurPageChanged(CurPageID: Integer);
+procedure ShowSmsOnComponentsPage(CurPageID: Integer);
 begin
   if (CurPageID = wpSelectComponents) and SmsIsCurrent() then
   begin
@@ -212,15 +212,144 @@ begin
     MsgBox('SimpleModelServer could not be installed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
 end;
 
-// Runs one optional extension install as the signed-in user, in a visible window.
-procedure RunExtensionStep(Script, Status: String; ToPercent: Integer);
+// Runs one optional extension install as the signed-in user. Quiet runs it with no window (the wizard already asked) and reports a
+// failure in a message box; otherwise the script's own window shows (the Visual Studio VSIX installer).
+procedure RunExtensionStep(Script, Args, Status: String; Quiet: Boolean; ToPercent: Integer);
 var
-  ResultCode: Integer;
+  ResultCode, Show: Integer;
 begin
   WizardForm.StatusLabel.Caption := Status;
-  // Started normally so the script's own window shows (a hidden start hides it); -WindowStyle Hidden hides only the console.
-  ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '"', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode);
+  // Started normally so a script window shows (a hidden start hides it); -WindowStyle Hidden hides only the console.
+  if Quiet then Show := SW_HIDE else Show := SW_SHOWNORMAL;
+  if not ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args, '', Show, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+  if Quiet and (ResultCode <> 0) then
+    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
   WizardForm.ProgressGauge.Position := ToPercent;
+end;
+
+var
+  TargetsPage: TWizardPage;
+  TargetsList: TNewCheckListBox;
+  VsIds, VsNames: TArrayOfString;
+  VsFirst, CodeIndex, InsidersIndex: Integer;
+  HaveCode, HaveInsiders: Boolean;
+
+// One vswhere property for every Visual Studio 18 instance, one value per line (blank lines dropped).
+procedure ReadVsProperty(Prop: String; var Values: TArrayOfString);
+var
+  Vswhere, Tmp: String;
+  Lines: TArrayOfString;
+  Code, I, N: Integer;
+begin
+  SetArrayLength(Values, 0);
+  Vswhere := ExpandConstant('{commonpf32}') + '\Microsoft Visual Studio\Installer\vswhere.exe';
+  if not FileExists(Vswhere) then exit;
+  Tmp := ExpandConstant('{tmp}\vswhere-' + Prop + '.txt');
+  Exec(ExpandConstant('{cmd}'), '/c ""' + Vswhere + '" -all -prerelease -version [18.0,) -property ' + Prop + ' > "' + Tmp + '""', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not LoadStringsFromFile(Tmp, Lines) then exit;
+  N := 0;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Trim(Lines[I]) <> '' then
+    begin
+      SetArrayLength(Values, N + 1);
+      Values[N] := Trim(Lines[I]);
+      N := N + 1;
+    end;
+end;
+
+// One page for the IDE Bridge targets, after Select Components: a Visual Studio section (every Visual Studio 2026 instance) and a
+// VS Code section (VS Code, VS Code Insiders). Anything not found is listed grayed out. The installs then run silently.
+procedure InitializeWizard();
+var
+  I: Integer;
+begin
+  ReadVsProperty('instanceId', VsIds);
+  ReadVsProperty('displayName', VsNames);
+  HaveCode := FileSearch('code.cmd', GetEnv('PATH')) <> '';
+  HaveInsiders := FileSearch('code-insiders.cmd', GetEnv('PATH')) <> '';
+
+  TargetsPage := CreateCustomPage(wpSelectComponents, 'IDE Bridge targets', 'Where should the AiDevHelpers IDE Bridge be installed?');
+  TargetsList := TNewCheckListBox.Create(TargetsPage);
+  TargetsList.Parent := TargetsPage.Surface;
+  TargetsList.Align := alClient;
+
+  VsFirst := TargetsList.AddGroup('Visual Studio (must be closed to install)', '', 0, nil) + 1;
+  if GetArrayLength(VsIds) = 0 then
+    TargetsList.AddCheckBox('Visual Studio 2026 not found', '', 1, False, False, False, True, nil)
+  else
+    for I := 0 to GetArrayLength(VsIds) - 1 do
+    begin
+      if I < GetArrayLength(VsNames) then
+        TargetsList.AddCheckBox(VsNames[I], '', 1, True, True, False, True, nil)
+      else
+        TargetsList.AddCheckBox(VsIds[I], '', 1, True, True, False, True, nil);
+    end;
+
+  TargetsList.AddGroup('Visual Studio Code (can stay open; reload its window afterwards)', '', 0, nil);
+  CodeIndex := TargetsList.AddCheckBox('Visual Studio Code', '', 1, HaveCode, HaveCode, False, True, nil);
+  InsidersIndex := TargetsList.AddCheckBox('Visual Studio Code Insiders', '', 1, HaveInsiders, HaveInsiders, False, True, nil);
+  if not HaveCode then TargetsList.ItemCaption[CodeIndex] := 'Visual Studio Code (not found)';
+  if not HaveInsiders then TargetsList.ItemCaption[InsidersIndex] := 'Visual Studio Code Insiders (not found)';
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+var
+  UseVs, UseCode: Boolean;
+begin
+  Result := False;
+  if PageID = TargetsPage.ID then
+  begin
+    UseVs := WizardIsComponentSelected('vs2026') and (GetArrayLength(VsIds) > 0);
+    UseCode := WizardIsComponentSelected('vscode') and (HaveCode or HaveInsiders);
+    Result := not UseVs and not UseCode;
+  end;
+end;
+
+// Grays out a section whose component is not ticked.
+procedure CurPageChanged(CurPageID: Integer);
+var
+  I: Integer;
+  VsOn, CodeOn: Boolean;
+begin
+  ShowSmsOnComponentsPage(CurPageID);
+  if CurPageID = TargetsPage.ID then
+  begin
+    VsOn := WizardIsComponentSelected('vs2026');
+    CodeOn := WizardIsComponentSelected('vscode');
+    for I := 0 to GetArrayLength(VsIds) - 1 do
+      TargetsList.ItemEnabled[VsFirst + I] := VsOn;
+    TargetsList.ItemEnabled[CodeIndex] := CodeOn and HaveCode;
+    TargetsList.ItemEnabled[InsidersIndex] := CodeOn and HaveInsiders;
+  end;
+end;
+
+// The ticked Visual Studio instance ids, comma separated (the script's -InstanceIds value).
+function SelectedVsIds(): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  if not WizardIsComponentSelected('vs2026') then exit;
+  for I := 0 to GetArrayLength(VsIds) - 1 do
+    if TargetsList.Checked[VsFirst + I] then
+    begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + VsIds[I];
+    end;
+end;
+
+// The ticked VS Code editions, comma separated (the script's -Editions value).
+function SelectedEditions(): String;
+begin
+  Result := '';
+  if not WizardIsComponentSelected('vscode') then exit;
+  if TargetsList.Checked[CodeIndex] and HaveCode then Result := 'code';
+  if TargetsList.Checked[InsidersIndex] and HaveInsiders then
+  begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + 'code-insiders';
+  end;
 end;
 
 // One total bar: the file copy fills the first 40%; SimpleModelServer, Visual Studio and VS Code take 20% each. Per-file status text is hidden.
@@ -303,13 +432,21 @@ begin
     if WizardIsComponentSelected('sms') and not SmsIsCurrent() then
       InstallSms();
     WizardForm.ProgressGauge.Position := 60;
-    if WizardIsComponentSelected('vs2026') then
-      RunExtensionStep('install-vs-extension.ps1', 'Installing the Visual Studio extension...', 80)
+    if SelectedVsIds() <> '' then
+    begin
+      if IsRunning('devenv.exe') then
+      begin
+        MsgBox('Visual Studio is running, so its extension was not installed. Close Visual Studio and run this setup again.', mbError, MB_OK);
+        WizardForm.ProgressGauge.Position := 80;
+      end
+      else
+        RunExtensionStep('install-vs-extension.ps1', '-Quiet -InstanceIds "' + SelectedVsIds() + '"', 'Installing the Visual Studio extension...', True, 80);
+    end
     else
       WizardForm.ProgressGauge.Position := 80;
-    // The VS Code script window asks which editions to install into (checkboxes), so no prompt here.
-    if WizardIsComponentSelected('vscode') then
-      RunExtensionStep('install-vscode-extension.ps1', 'Installing the VS Code extension...', 100)
+    // The editions page already asked which VS Code editions; the script runs with no window of its own.
+    if WizardIsComponentSelected('vscode') and (SelectedEditions() <> '') then
+      RunExtensionStep('install-vscode-extension.ps1', '-Editions "' + SelectedEditions() + '"', 'Installing the VS Code extension...', True, 100)
     else
       WizardForm.ProgressGauge.Position := 100;
   end;
