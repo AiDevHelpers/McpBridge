@@ -21,7 +21,7 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 | [2026-11-29-tokensaver-migration-and-toggles](plans/2026-11-29-tokensaver-migration-and-toggles.md) | In progress | Unit 4: TokenSaver cleanup (in the TokenSaver repo, blocked). |
 | [2026-11-30-code-context-index-and-secrets](plans/2026-11-30-code-context-index-and-secrets.md) | In progress | 7b VS parity run. 9c elevated tests. 10 TPM hardware tests. 11 real IDE check. 12 live tray look. 13 secrets page. |
 | [2026-12-02-sms-install-upgrade-repair](plans/2026-12-02-sms-install-upgrade-repair.md) | In progress | S2 and S3 live checks. S4 full gate. |
-| [2026-12-04-idehelpers](plans/2026-12-04-idehelpers.md) | In progress | 5c: resx keys. 6: live VS Code run. 8: NuGet publish held (2026-12-07). |
+| [2026-12-04-idehelpers](plans/2026-12-04-idehelpers.md) | In progress | 5c: resx keys. 6: live VS Code run. 8: publish to GitHub Packages only (2026-12-07); each publish needs approval. |
 | [2026-12-04-solution-new](plans/2026-12-04-solution-new.md) | In progress | Unit 5: launch a non-running preferred IDE; open-after-create. |
 | [2026-12-05-db-layer-efcore](plans/2026-12-05-db-layer-efcore.md) | In progress | DB-5: live embed check. DB-6: wire session and savings tools. |
 | [2026-12-05-tokensaver-port-stay-tools](plans/2026-12-05-tokensaver-port-stay-tools.md) | In progress | B: SemanticQualitySelfTest decision. C and D: wire session and context tools. F and G: drop old packages, cut-over (not verified). |
@@ -29,4 +29,4 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 
 ## Decisions needed
 
-- 2026-12-04-idehelpers: NuGet publish held until you approve.
+- 2026-12-04-idehelpers: publish to GitHub Packages only (decided 2026-12-07). Each publish still needs your approval.
