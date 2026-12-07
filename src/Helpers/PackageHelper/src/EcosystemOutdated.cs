@@ -17,7 +17,7 @@ public sealed class ProcessCommandRunner : ICommandRunner
         var result = await CommandRunner.RunAsync(new CommandRequest { FileName = fileName, Arguments = arguments, WorkingDirectory = workingDirectory }, ct);
         if (!result.Launched)
         {
-            throw new InvalidOperationException($"{fileName} was not found on PATH.");
+            throw new InvalidOperationException(Strings.Format("PackageToolNotFound", fileName));
         }
 
         return (result.ExitCode, result.StdOut + result.StdErr);
@@ -40,7 +40,7 @@ public static class NpmOutdated
         }
         catch (JsonException)
         {
-            throw new InvalidOperationException($"npm outdated failed (exit {exit}) in {folder}: {output.Trim()}");
+            throw new InvalidOperationException(Strings.Format("NpmOutdatedFailed", exit, folder, output.Trim()));
         }
 
         using (doc)
@@ -62,7 +62,7 @@ public static class PipOutdated
         var (exit, output) = await runner.RunAsync("pip", folder, ["list", "--outdated", "--format", "json"], ct);
         if (exit != 0)
         {
-            throw new InvalidOperationException($"pip list --outdated failed (exit {exit}) in {folder}: {output.Trim()}");
+            throw new InvalidOperationException(Strings.Format("PipOutdatedFailed", exit, folder, output.Trim()));
         }
 
         using var doc = JsonDocument.Parse(output.Trim().Length == 0 ? "[]" : output);
