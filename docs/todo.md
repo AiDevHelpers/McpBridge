@@ -6,7 +6,7 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 |---|---|---|
 | [2026-11-20-script-helper](plans/2026-11-20-script-helper.md) | In progress | Broker: hidden-window and non-admin ACL checks. Phase 7 docs to confirm. |
 | [2026-11-24-single-helper-exe](plans/2026-11-24-single-helper-exe.md) | In progress | Unit 5: live checks for dogfood rows 18-20. |
-| [2026-11-25-backlog-fixes](plans/2026-11-25-backlog-fixes.md) | Not started (not approved) | Units 1-9 not started. Open: Q5 (DTE cancel command). Answered 2026-12-07: Q2, Q3, Q6, Q7, Q8. |
+| [2026-11-25-backlog-fixes](plans/2026-11-25-backlog-fixes.md) | Not started (not approved) | Units 1-9 not started. Answered 2026-12-07: Q2, Q3, Q5 (cancel item dropped), Q6, Q7, Q8. |
 | [2026-11-25-project-scaffolding-impl](plans/2026-11-25-project-scaffolding-impl.md) | In progress | U13: live elevated workload install. `scripts/workload-install.ps1` missing. |
 | [2026-11-25-project-scaffolding-tools](plans/2026-11-25-project-scaffolding-tools.md) | In progress | Archive with the impl plan after U13. |
 | [2026-11-25-vs-api-coverage](plans/2026-11-25-vs-api-coverage.md) | In progress | 0.3 decided 2026-12-07 (coexist). Live VS checks. Unit 6.4 deferred. |
@@ -29,5 +29,4 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 
 ## Decisions needed
 
-- 2026-11-25-backlog-fixes: Q5 (DTE cancel command) still open. Answer it or drop the cancel item.
 - 2026-12-04-idehelpers: NuGet publish held until you approve.
