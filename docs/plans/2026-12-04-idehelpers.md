@@ -1,6 +1,6 @@
 # IdeHelpers: one library set for all IDE-facing code
 
-Status: draft, not approved. No code moved yet. Supersedes the unit layout of `2026-12-04-solution-new.md` (its unit 1, the dotnet backend, is committed on `feat/solution-new`; units 2 to 6 are re-homed below).
+Status (2026-12-06, audited against wip): IN_PROGRESS. Units 1-4, 5a-5b, 7 and 9 done; 5c, the unit 6 live check and the unit 8 NuGet publish open. Draft, not approved. Supersedes the unit layout of `2026-12-04-solution-new.md` (its unit 1, the dotnet backend, is committed on `feat/solution-new`; units 2 to 6 are re-homed below).
 
 ## Decisions so far (user)
 

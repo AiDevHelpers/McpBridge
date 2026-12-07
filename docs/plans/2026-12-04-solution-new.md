@@ -1,6 +1,6 @@
 # solution_new: dotnet, Visual Studio and VS Code backends
 
-Status (checked against wip, 2026-12-05): units 1, 2, 4 and 6 are in code and have tests; unit 3 has the VS backend and bridge action but no live-VS spike is recorded; unit 5 has the `backend` argument and preference read but no IDE launch and no open-after-create. See Verification below.
+Status (checked against wip, 2026-12-06): IN_PROGRESS. Units 1-4 and 6 done; unit 5 partial (no launch of a non-running preferred IDE, no open-after-create). See Verification below.
 
 ## Verification (2026-12-05)
 

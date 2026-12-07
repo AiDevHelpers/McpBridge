@@ -1,7 +1,7 @@
 # Backlog fixes: implementation plan, 2026-11-25
 
 Source: `C:\Users\rsper\.claude\docs\tool-backlog.md` (the 14 open table rows).
-Status: revision 2, after the read-only Sonnet review of revision 1. Not approved for implementation.
+Status (2026-12-06, audited against wip): NOT_STARTED. Units 10b and 10c partly built via chat-first approvals; units 1-9 not started; open questions Q2, Q3, Q5-Q8 unanswered. Not approved for implementation.
 
 ## 1. Scope
 

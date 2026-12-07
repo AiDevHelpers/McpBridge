@@ -1,6 +1,6 @@
 # Database layer: EF Core over SQLite (VideoForensics pattern)
 
-Status: PLAN (2026-12-05). Not started. Decisions from the user (2026-12-05):
+Status (2026-12-06, audited against wip): IN_PROGRESS. DB-1 to DB-4 and DB-7 done on wip; DB-5 live embed check open; DB-6 tools not wired. Decisions from the user (2026-12-05):
 
 1. Scope: the TokenSaver port stores (semantic index, sessions, savings) from `docs/plans/2026-12-05-tokensaver-port-stay-tools.md`.
 2. CodeIndexHelper's raw `Microsoft.Data.Sqlite` store moves to EF Core (one main context, with a migration).

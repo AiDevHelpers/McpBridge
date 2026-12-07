@@ -1,6 +1,6 @@
 # Event filtering and action summaries: implementation plan, 2026-11-25
 
-Status: draft, not approved. Decisions from the user:
+Status (2026-12-06, audited against wip): IN_PROGRESS. Units 1-4 done (193fd36, fff729c, 3a4fdd7); unit 5 partial; unit 6 replaced by 2026-11-29-ide-progress-events; unit 7 to confirm. Decisions from the user:
 - Filtering runs in the MCP server only. The bridge keeps sending every event.
 - `ide_build` and `ide_run_tests` wait for the result and return a summary of that action (status, counts, errors), not the event stream.
 - Default event scope: run results, status and errors. Document saves and opens are off unless asked for.

@@ -1,6 +1,6 @@
 # One helper exe for Script Helper
 
-Status: built and unit tested; not yet run end to end (needs the install script in an elevated shell and one real `elev run`). Decisions from the user: one exe replaces `elev` and `scripthelper-setup` (the broker stays its own exe, because it must run from the admin-only folder); arguments use `System.CommandLine` (2.0.14, already in the local NuGet cache); steps that need administrator rights relaunch the same exe elevated once (one UAC prompt) and return; a script that is not allowlisted, with allow-all off, is offered to the user as an allowed script, stored in a per-user allow file in the admin-only data root (not the repo).
+Status (2026-12-06, audited against wip): IN_PROGRESS. Units 1-4 built; unit 5 live checks (dogfood rows 18-20) open. Decisions from the user: one exe replaces `elev` and `scripthelper-setup` (the broker stays its own exe, because it must run from the admin-only folder); arguments use `System.CommandLine` (2.0.14, already in the local NuGet cache); steps that need administrator rights relaunch the same exe elevated once (one UAC prompt) and return; a script that is not allowlisted, with allow-all off, is offered to the user as an allowed script, stored in a per-user allow file in the admin-only data root (not the repo).
 
 ## Shape
 

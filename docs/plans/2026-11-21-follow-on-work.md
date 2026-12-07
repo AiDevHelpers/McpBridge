@@ -1,6 +1,6 @@
 # Follow-on work, 2026-11-21
 
-Status: revised after the Sonnet review. Awaiting approval. Builds on the archived [helpers follow-up plan](archived/2026-11-20-helpers-followup.md), which is done.
+Status (2026-12-06, audited against wip): IN_PROGRESS. Phases 1, 3, 5, 7 done; 2 and 4 need live IDE checks; 6 needs end-to-end lite and full gate; 8 and the server restart item to re-verify. Builds on the archived [helpers follow-up plan](archived/2026-11-20-helpers-followup.md), which is done.
 
 ## Decisions
 

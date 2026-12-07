@@ -1,6 +1,6 @@
 # Template options and workload gating: plan, 2026-12-05
 
-Status: units 0 to 9 done on feat/template-options (2026-12-05). Decisions made by the user; Sonnet review run 2026-12-05, findings folded in below.
+Status (2026-12-06): DONE. Units 0 to 9 merged to wip (2026-12-05). Decisions made by the user; Sonnet review run 2026-12-05, findings folded in below.
 
 Done notes: Unit 6 plans the workload install in `ProjectAdder`/`ProjectTools`; ProjectAdder refuses confirm while a workload is missing and restores the token. A template that is not listed but whose workload is missing returns no add token; the user installs, then plans again. Unit 6 orchestration in ProjectTools has no test harness (MCP Core). Unit 8 is `TemplateSourceInstall` with its own yes.
 

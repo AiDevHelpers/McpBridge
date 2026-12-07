@@ -2,7 +2,7 @@
 
 Branch from `wip`; push to `wip` at the end of each unit (pull `wip` first; no PR). Parent: `docs/plans/2026-11-27-installer-and-update.md` (installer) and the Services page in `docs/plans/2026-11-27-tray-consolidated.md`.
 
-Status (2026-12-03): S1–S3 done and on `wip` (`cbad948`, `ceb10a5`, `8686729`). S4 lite gate clean. Live checks pending (see Open).
+Status (2026-12-06, audited against wip): IN_PROGRESS. S1 done; S2 and S3 done in code (`cbad948`, `ceb10a5`, `8686729`) with live checks pending; S4 full gate pending. See Open.
 
 Decided by the user (2026-12-02):
 - Minimum SimpleModelServer version: 0.1.0 (the pinned release, `scripts/simple-model-server.json`).

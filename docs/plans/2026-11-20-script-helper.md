@@ -1,6 +1,6 @@
 # Script Helper, 2026-11-20
 
-Status: revised after the Sonnet review (all 10 findings folded in). Awaiting approval. New project inside McpBridge at `src/ScriptHelper/`.
+Status (2026-12-06, audited against wip): IN_PROGRESS. Phases 1-4 done; Phase 5 broker partial (hidden-window and non-admin ACL checks open); Phase 6 superseded by 2026-11-24-single-helper-exe; Phase 7 docs to confirm. New project inside McpBridge at `src/ScriptHelper/`.
 
 Purpose: run allowlisted debug scripts elevated through one hidden, long-lived broker that is started with a single UAC prompt.
 

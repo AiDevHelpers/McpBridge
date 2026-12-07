@@ -2,7 +2,7 @@
 
 # Visual Studio VSIX for AiDevHelpers.Bridge, 2026-11-19
 
-Status as of 2026-11-19. Branch: feature/ide-bridge-vsix (from origin/dev). Work is uncommitted.
+Status (2026-12-06, audited against wip): IN_PROGRESS. VSIX builds from wip; Community path and InstalledProductRegistration cleanups open; install and end-to-end checks unverified. Original status as of 2026-11-19. Branch: feature/ide-bridge-vsix (from origin/dev). Work is uncommitted.
 
 ## Done
 

@@ -1,6 +1,6 @@
 # Visual Studio API coverage: implementation plan, 2026-11-25
 
-Status: revision 2, after the Sonnet review of revision 1. Full specification. Each unit is one commit with a checklist.
+Status (2026-12-06, audited against wip): IN_PROGRESS. Phases 0-5 and 6.1-6.3 built in code; 0.3 user decision open; 6.4 deferred; live VS checks not recorded. Each unit is one commit with a checklist.
 
 ## 1. Scope
 
