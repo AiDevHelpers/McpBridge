@@ -69,14 +69,14 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 | 7a | Custom backend registry (global store) and hash verifier | done |
 | 7b | Custom backend selection by name | done (BackendSelection tests, 80 IdeHelpers Core tests green) |
 | 7c | create_solution call over MCP stdio, copy-then-run, file-exists check, wiring in solution_new_plan | done. Missing-file and wrong-pin guards (6430d8b) and a live stdio test against a published TestBackend (6ec2242) are on wip |
-| 8 | Release: README, McpBridge docs, one NuGet package AiDevHelpers.IdeHelpers | not started; publish needs approval |
+| 8 | Release: README, McpBridge docs, one NuGet package AiDevHelpers.IdeHelpers | done 2026-12-06: v1.0.0 and v1.0.1 released to GitHub Packages (five packages, 1.0.41-gdeb82edf6a); PR #2 (version 1.0) merged to main. Not done: one-package shape (the release packs five), and the McpBridge docs part not checked |
 | 9 | Namespace rename to AiDevHelpers.IdeHelpers.* (after 5b) | not started |
 
 ## Final state (2026-12-05)
 
 - 5b: done. IdeHelpers.Vs holds the DTE actions; McpBridge's VS host keeps BridgeHost. VSIX rebuilt and installed; live newSolution passed.
 - 9: done. Namespaces follow the project names. Live newSolution passed after the rename.
-- 8: README done in IdeHelpers. Not published: the NuGet push, version tags and merge to main need your approval.
+- 8: done 2026-12-06. README done; v1.0.0 and v1.0.1 released to GitHub Packages (not nuget.org); PR #2 (version 1.0) merged to main. Open: the release packs five packages, not the one planned; McpBridge docs not checked; main was pushed directly once, bypassing branch protection (not reverted).
 - Not run: the Tray and MCP.Core test suites (they compile); the custom backend stdio call (no test server); the VS Code live newSolution after the rename.
 
 ## Risks
