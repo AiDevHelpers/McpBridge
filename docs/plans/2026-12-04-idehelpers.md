@@ -97,6 +97,7 @@ Units 5 and 6 are independent after unit 4 and touch different files.
 - Unit 7: custom backends come from the user's global store only. A repo may select one by name, never define one.
 - Unit 8: the IdeHelpers package stays separate; AiDevHelpers.Bridge keeps publishing. Package id: AiDevHelpers.IdeHelpers (confirmed 2026-12-04).
 - Publishing (NuGet push, version tags, merge to main) needs explicit user approval each time.
+- Decided 2026-12-07: publish to GitHub Packages only (the NuGet feed on GitHub), not NuGet.org. Each publish still needs approval.
 
 ## Review (Sonnet, read-only): findings folded in
 
