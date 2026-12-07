@@ -22,6 +22,27 @@ public sealed class SettingsTabModelTests : IDisposable
     private static SettingRow Row(SettingsTabModel model, string key) => model.Rows().Single(row => row.Key == key);
 
     [Fact]
+    public void A_skills_toggle_marks_a_restart_pending()
+    {
+        var model = new SettingsTabModel(Global, repoRoot: null);
+        Assert.False(model.RestartPending);
+
+        model.Apply(SettingKeys.SkillProcessTools, ToggleState.Off);
+
+        Assert.True(model.RestartPending);
+    }
+
+    [Fact]
+    public void An_intercept_toggle_does_not_mark_a_restart()
+    {
+        var model = new SettingsTabModel(Global, repoRoot: null);
+
+        model.Apply(SettingKeys.ContextClean, ToggleState.Off);
+
+        Assert.False(model.RestartPending);
+    }
+
+    [Fact]
     public void Global_scope_writes_the_global_file()
     {
         var model = new SettingsTabModel(Global, repoRoot: null);
