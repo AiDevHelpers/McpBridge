@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="18.12.1606" />
+    <PackageReference Include="Microsoft.VisualStudio.SDK" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,8 +28,8 @@
   <!-- Roslyn (phase 6). Compile-time only (ExcludeAssets runtime): the running Visual Studio loads its own Roslyn, so the
        assemblies are never copied into the VSIX. Versions match the Roslyn in Visual Studio 18 (5.12). -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26579.107" ExcludeAssets="runtime" />
-    <PackageReference Include="Microsoft.VisualStudio.LanguageServices" Version="5.12.0-1.26579.107" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VisualStudio.LanguageServices" ExcludeAssets="runtime" />
   </ItemGroup>
 
 </Project>
