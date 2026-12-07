@@ -43,8 +43,8 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 [Components]
 Name: "core"; Description: "AiDevHelpers service and tray"; Types: full custom; Flags: fixed
 Name: "sms"; Description: "SimpleModelServer (downloaded from the release)"; Types: full custom
-Name: "vs2026"; Description: "Visual Studio 2026 extension (AiDevHelpers IDE Bridge)"; Types: full custom
-Name: "vscode"; Description: "VS Code extension (AiDevHelpers)"; Types: full custom
+Name: "vs2026"; Description: "AiDevHelpers IDE Bridge for Visual Studio 2026"; Types: full custom
+Name: "vscode"; Description: "AiDevHelpers IDE Bridge for VS Code"; Types: full custom
 
 [Files]
 Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ignoreversion deleteafterinstall
