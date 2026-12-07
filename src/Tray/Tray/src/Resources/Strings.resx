@@ -100,6 +100,7 @@
   <data name="SettingsScopeGlobal"><value>All repos (global)</value></data>
   <data name="SettingsScopeRepo"><value>One repo</value></data>
   <data name="SettingsRepoRootLabel"><value>Repo folder (the folder that holds .aidevhelpers)</value></data>
+  <data name="SettingsRestartPending"><value>Restart the MCP server to apply skill changes.</value></data>
   <data name="SettingsNeedRepo"><value>Enter a repo folder to edit its settings.</value></data>
   <data name="SettingsEffective"><value>Effective: {0}</value></data>
   <data name="SettingsSaveFailed"><value>Could not save the setting: {0}</value></data>
