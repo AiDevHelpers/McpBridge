@@ -84,6 +84,9 @@ MCP.Core|Bookmark id
 MCP.Core|Full path of the .sln or its folder
 
 # MCP.Core: log message templates passed to a logger.
+# MCP.Core: the system prompt sent to the model when a session is condensed. Model input, not shown to users.
+MCP.Core|You condense coding-session context. Keep goals, decisions, open items and file names.
+MCP.Core|Condense this session context to at most 400 tokens so the work can be resumed:\n\n
 MCP.Core|Client registered: {ClientType} v{Version} (ID: {ClientId}, PID: {ProcessId})
 MCP.Core|Debug session started: {SessionName} (ID: {SessionId}) for client {ClientId}
 MCP.Core|Debug session ended: {SessionId} (duration: {DurationMs}ms)

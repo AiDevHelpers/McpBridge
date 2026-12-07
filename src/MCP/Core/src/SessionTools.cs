@@ -32,7 +32,7 @@ internal sealed class SessionTools(SessionStore sessions, SavingsLedger savings,
     {
         if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(sessionId) || sessionId.Length > MaxNameLength)
         {
-            return Json(new { ok = false, error = "root and a sessionId of 1 to 200 characters are required." });
+            return Json(new { ok = false, error = Strings.Get("SessionArgsInvalid") });
         }
 
         var clock = Stopwatch.StartNew();
@@ -45,7 +45,7 @@ internal sealed class SessionTools(SessionStore sessions, SavingsLedger savings,
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return Json(new { ok = false, error = "The session could not be condensed, so nothing was saved: " + ex.Message });
+                return Json(new { ok = false, error = Strings.Format("SessionCondenseFailed", ex.Message) });
             }
         }
 
@@ -71,7 +71,7 @@ internal sealed class SessionTools(SessionStore sessions, SavingsLedger savings,
         string? payload = await sessions.RestoreAsync(root, sessionId, ct);
         if (payload is null)
         {
-            return Json(new { ok = false, error = "No snapshot with that name for this root." });
+            return Json(new { ok = false, error = Strings.Get("SessionNotFound") });
         }
 
         using JsonDocument doc = JsonDocument.Parse(payload);

@@ -21,6 +21,11 @@
   <data name="SemanticRootNotFound" xml:space="preserve"><value>Root folder not found: {0}</value></data>
   <data name="SemanticIndexPaused" xml:space="preserve"><value>Semantic indexing is paused. Call index_pause with paused set to false first.</value></data>
   <data name="SemanticQueryEmpty" xml:space="preserve"><value>Query is empty. Describe what to look for in a few words.</value></data>
+  <data name="SessionArgsInvalid" xml:space="preserve"><value>root and a sessionId of 1 to 200 characters are required.</value></data>
+  <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
+  <data name="SavingsNoData" xml:space="preserve"><value>No savings recorded for this target in the window.</value></data>
+  <data name="SessionModelNoSummary" xml:space="preserve"><value>The model returned no summary.</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>
   <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
   <data name="BookmarkRefused" xml:space="preserve"><value>The IDE refused '{0}'.</value></data>
   <data name="UnknownConfigKind" xml:space="preserve"><value>Unknown config kind '{0}'. Use RemoteDebugger, LaunchSettings, AppSettings, UserSettings or SolutionSettings.</value></data>

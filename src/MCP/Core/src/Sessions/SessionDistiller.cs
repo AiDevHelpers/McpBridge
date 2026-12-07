@@ -22,7 +22,7 @@ public sealed class ModelSessionDistiller(ModelServerGenerator generator) : ISes
         ModelReply reply = await generator.GenerateAsync(Model, prompt, system, TimeoutSeconds, ct);
         if (!reply.Ok || string.IsNullOrWhiteSpace(reply.Text))
         {
-            throw new InvalidOperationException(reply.Error ?? "The model returned no summary.");
+            throw new InvalidOperationException(reply.Error ?? Strings.Get("SessionModelNoSummary"));
         }
 
         return reply.Text;

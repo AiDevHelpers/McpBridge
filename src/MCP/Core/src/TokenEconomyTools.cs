@@ -55,7 +55,7 @@ internal sealed class TokenEconomyTools(SavingsLedger savings)
         SavingsAggregate? row = rows.FirstOrDefault(r => string.Equals(r.Name, target, StringComparison.Ordinal));
         if (row is null)
         {
-            return JsonSerializer.Serialize(new { target, worth_it = (bool?)null, reason = "no data for this target" });
+            return JsonSerializer.Serialize(new { target, worth_it = (bool?)null, reason = Strings.Get("SavingsNoData") });
         }
 
         return JsonSerializer.Serialize(Row(row, SavingsJudge.Judge(row)));
