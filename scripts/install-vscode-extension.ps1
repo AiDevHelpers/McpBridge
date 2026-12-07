@@ -8,7 +8,10 @@ open; reload its window afterwards. The tray runs it with pwsh -File as the sign
 #>
 [CmdletBinding()]
 param(
-    [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\aidevhelpers-vscode.vsix')
+    [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\aidevhelpers-vscode.vsix'),
+    # Comma-separated editions to install into ('code', 'code-insiders'). When given, no window is shown: the setup wizard has already
+    # asked, and runs this hidden. Without it the script shows its own window with checkboxes (the tray uses that).
+    [string]$Editions = ''
 )
 
 Set-StrictMode -Version Latest
@@ -23,8 +26,22 @@ $codeInsiders = Get-Command code-insiders -CommandType Application -ErrorAction 
 if (-not $code -and -not $codeInsiders) { throw "Neither 'code' nor 'code-insiders' is on PATH. Install VS Code or add its bin folder to PATH." }
 
 $targets = @()
-if ($code) { $targets += [pscustomobject]@{ Label = 'Visual Studio Code'; Exe = $code.Source } }
-if ($codeInsiders) { $targets += [pscustomobject]@{ Label = 'Visual Studio Code Insiders'; Exe = $codeInsiders.Source } }
+if ($code) { $targets += [pscustomobject]@{ Id = 'code'; Label = 'Visual Studio Code'; Exe = $code.Source } }
+if ($codeInsiders) { $targets += [pscustomobject]@{ Id = 'code-insiders'; Label = 'Visual Studio Code Insiders'; Exe = $codeInsiders.Source } }
+
+# Headless: the setup wizard already asked which editions, so install into those with no window.
+if ($Editions) {
+    $wanted = @($Editions -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $failed = @()
+    foreach ($target in $targets | Where-Object { $wanted -contains $_.Id }) {
+        Write-Output "Installing into $($target.Label) ($($target.Exe))"
+        $lines = & $target.Exe --install-extension $Vsix --force 2>&1
+        $lines | Where-Object { $_ -and "$_" -notmatch 'DEP0169|trace-deprecation' } | ForEach-Object { Write-Output "  $_" }
+        if ($LASTEXITCODE -ne 0) { $failed += "$($target.Label) (exit code $LASTEXITCODE)" }
+    }
+    if ($failed.Count -gt 0) { throw "VS Code install failed: $($failed -join '; ')" }
+    exit 0
+}
 
 $script:phase = 'choose'
 $script:cancelled = $false
