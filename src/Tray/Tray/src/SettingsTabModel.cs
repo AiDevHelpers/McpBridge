@@ -78,6 +78,7 @@ public sealed class SettingsTabModel
         SettingKeys.SkillAdaptiveContext => "SettingLabelSkillAdaptiveContext",
         SettingKeys.SkillProcessTools => "SettingLabelSkillProcessTools",
         SettingKeys.SkillWslTools => "SettingLabelSkillWslTools",
+        SettingKeys.CodeWorkEnabled => "SettingLabelCodeWorkEnabled",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "No label for this setting."),
     };
 }

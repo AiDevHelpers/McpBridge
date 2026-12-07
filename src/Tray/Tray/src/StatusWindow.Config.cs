@@ -5,7 +5,7 @@ using System.Windows.Data;
 
 namespace AiDevHelpers.Tray;
 
-/// <summary>The Config tab: the settings files for the global scope and each open solution, read-only with secrets masked.</summary>
+/// <summary>The Config tab: the global settings form, and the settings files for the global scope and each open solution, read-only with secrets masked.</summary>
 public partial class StatusWindow
 {
     private ConfigViewModel? _config;
@@ -25,6 +25,7 @@ public partial class StatusWindow
         ConfigContentBox.SetBinding(TextBox.TextProperty, new Binding(nameof(ConfigViewModel.SelectedContent)) { Source = config, Mode = BindingMode.OneWay });
         config.PropertyChanged += OnConfigChanged;
         RefreshConfigEmpty();
+        InitializeConfigForm();
     }
 
     private void OnConfigChanged(object? sender, PropertyChangedEventArgs e)

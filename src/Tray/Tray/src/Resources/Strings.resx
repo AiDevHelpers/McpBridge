@@ -252,7 +252,14 @@
   <data name="ConfigStatusMissing"><value>Not found</value></data>
   <data name="ConfigStatusRefused"><value>Not read</value></data>
   <data name="ConfigEmpty"><value>No settings files to show. Open a solution to see its repo files.</value></data>
-  <data name="ConfigSecretsNote"><value>Secret values are masked. This page is read-only; change settings on the Settings tab.</value></data>
+  <data name="ConfigSecretsNote"><value>Secret values are masked and not shown here. Global settings are saved from the form above; the files below are read-only.</value></data>
+  <data name="ConfigFormTitle"><value>Global settings</value></data>
+  <data name="ConfigFormSave"><value>Save global settings</value></data>
+  <data name="ConfigFormSaved"><value>Saved.</value></data>
+  <data name="ConfigFormFailed"><value>Could not save: {0}</value></data>
+  <data name="ConfigFormDraftModelType"><value>Draft model type (code_work)</value></data>
+  <data name="ConfigFormDifficultModelType"><value>Difficult model type (code_work)</value></data>
+  <data name="SettingLabelCodeWorkEnabled"><value>code_work enabled (global only)</value></data>
   <data name="ConfigSelectHint"><value>Select a file to see its contents.</value></data>
   <data name="TabLogs"><value>Logs</value></data>
   <data name="LogsChannelLabel"><value>Log</value></data>
