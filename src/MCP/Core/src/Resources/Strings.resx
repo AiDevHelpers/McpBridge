@@ -25,6 +25,12 @@
   <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
   <data name="HelpUnknownCategory" xml:space="preserve"><value>Unknown category {0}. Categories: {1}</value></data>
   <data name="SavingsNoData" xml:space="preserve"><value>No savings recorded for this target in the window.</value></data>
+  <data name="AgentConfigActionUnknown" xml:space="preserve"><value>Unknown action {0}. Use get, update or save.</value></data>
+  <data name="AgentConfigAdminFailed" xml:space="preserve"><value>The model server rejected the request: {0}</value></data>
+  <data name="AgentConfigAgentRequired" xml:space="preserve"><value>agentType is required for update.</value></data>
+  <data name="AgentConfigNothingToUpdate" xml:space="preserve"><value>Give at least one of systemPrompt, temperature or topP.</value></data>
+  <data name="AgentConfigWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required for save.</value></data>
+  <data name="AgentConfigProposalsInvalid" xml:space="preserve"><value>proposalsJson must be a JSON object keyed by agent type.</value></data>
   <data name="SessionModelNoSummary" xml:space="preserve"><value>The model returned no summary.</value></data>
   <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>
   <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
