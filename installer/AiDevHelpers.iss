@@ -142,6 +142,58 @@ begin
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
+// True while an image with this name is running.
+function IsRunning(Image: String): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq ' + Image + '" /NH | findstr /I /C:"' + Image + '" >nul', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := ResultCode = 0;
+end;
+
+// Asks the image to close, waits up to 10 seconds for it, then kills it.
+procedure StopImage(Image: String);
+var
+  ResultCode, Tries: Integer;
+begin
+  if not IsRunning(Image) then
+    exit;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM "' + Image + '" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Tries := 0;
+  while (Tries < 20) and IsRunning(Image) do
+  begin
+    Sleep(500);
+    Tries := Tries + 1;
+  end;
+  if IsRunning(Image) then
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + Image + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// Stops the service and every AiDevHelpers process that holds the install folder, so the files can be replaced.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  Images: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop AiDevHelpers', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  SetArrayLength(Images, 6);
+  Images[0] := 'AiDevHelpers.Tray.exe';
+  Images[1] := 'AiDevHelpers.Host.exe';
+  Images[2] := 'AiDevHelpers.MCP.Http.exe';
+  Images[3] := 'AiDevHelpers.MCP.Shim.exe';
+  Images[4] := 'scripthelper.exe';
+  Images[5] := 'scripthelper-broker.exe';
+  for I := 0 to GetArrayLength(Images) - 1 do
+    StopImage(Images[I]);
+
+  for I := 0 to GetArrayLength(Images) - 1 do
+    if IsRunning(Images[I]) then
+      Result := 'Could not stop ' + Images[I] + '. Close it from Task Manager and run the setup again.';
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
