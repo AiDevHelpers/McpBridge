@@ -326,28 +326,14 @@
       <Grid Margin="8">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" x:Name="ConfigSecretsNote" TextWrapping="Wrap" Margin="0,0,0,8"/>
-        <ScrollViewer Grid.Row="1" MaxHeight="300" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <GroupBox x:Name="ConfigFormGroup">
             <StackPanel x:Name="ConfigFormPanel" Margin="6"/>
           </GroupBox>
         </ScrollViewer>
-        <DataGrid Grid.Row="2" x:Name="ConfigGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MaxHeight="200" MinHeight="120" MinWidth="560" SelectionChanged="ConfigGrid_SelectionChanged">
-          <DataGrid.Columns>
-            <DataGridTextColumn x:Name="ConfigLabelColumn" Binding="{Binding Label}"/>
-            <DataGridTextColumn x:Name="ConfigPathColumn" Binding="{Binding Path}"/>
-            <DataGridTextColumn x:Name="ConfigStatusColumn" Binding="{Binding StatusText}"/>
-          </DataGrid.Columns>
-        </DataGrid>
-        <TextBlock Grid.Row="3" x:Name="ConfigEmptyText" Margin="0,8,0,0" TextWrapping="Wrap"/>
-        <TextBlock Grid.Row="4" x:Name="ConfigSelectHint" Margin="0,8,0,4"/>
-        <TextBox Grid.Row="5" x:Name="ConfigContentBox" IsReadOnly="True" FontFamily="Consolas" MinHeight="140" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
       </Grid>
     </TabItem>
     <TabItem x:Name="LogsTab">

@@ -18,6 +18,8 @@ public partial class StatusWindow
 
     private void InitializeConfigForm()
     {
+        ConfigTab.Header = Strings.Get("TabConfig");
+        ConfigSecretsNote.Text = Strings.Get("ConfigSecretsNote");
         _globalForm = new GlobalSettingsForm(SettingsLocations.Global());
         ConfigFormGroup.Header = Strings.Get("ConfigFormTitle");
         ConfigFormPanel.Children.Clear();

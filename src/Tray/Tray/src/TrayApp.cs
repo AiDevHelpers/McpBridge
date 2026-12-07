@@ -124,16 +124,6 @@ public sealed class TrayApp : IDisposable
                 Directory.CreateDirectory(folder);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = true })?.Dispose();
             });
-        var configPage = new ConfigViewModel(
-            ConfigFeed.Watch(
-                () => ConfigTargets.Plan(
-                    ValidInstances().Select(instance => instance.SolutionPath).OfType<string>(),
-                    SettingsLocations.Global(),
-                    new AiDevHelpers.Helpers.ConfigHelper.ConfigPathOptions()),
-                TimeSpan.FromMilliseconds(500),
-                TimeSpan.FromSeconds(30),
-                TaskPoolScheduler.Default),
-            ui);
         var logDirectory = LogFolders.Default;
         var traySink = new LogFileSink(logDirectory, "tray", maxBytes: 20_000_000, retainFiles: 10);
         traySink.Write($"run started, pid {Environment.ProcessId}");
@@ -150,7 +140,6 @@ public sealed class TrayApp : IDisposable
             _services,
             _clients,
             _indexerPage,
-            configPage,
             logsPage,
             _policyPage,
             about,

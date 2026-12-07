@@ -17,6 +17,19 @@ public sealed record GlobalSettingsDraft(
 /// </summary>
 public sealed class GlobalSettingsForm
 {
+    /// <summary>Every global key the form shows: the toggles, the backend and strategy, and the two code_work model types.</summary>
+    public static IReadOnlyList<string> FormKeys { get; } =
+    [
+        .. SettingKeys.Defaults.Keys,
+        SettingKeys.ModelsBackend,
+        SettingKeys.OllamaStrategy,
+        SettingKeys.CodeWorkDraftModelType,
+        SettingKeys.CodeWorkDifficultModelType,
+    ];
+
+    /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit.</summary>
+    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes];
+
     private readonly string _path;
 
     public GlobalSettingsForm(string path) => _path = path;

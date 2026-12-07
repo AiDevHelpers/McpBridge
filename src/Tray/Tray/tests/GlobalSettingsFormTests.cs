@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using Xunit;
@@ -96,6 +97,21 @@ public sealed class GlobalSettingsFormTests : IDisposable
 
         var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
         Assert.False(saved.ContainsKey(SettingKeys.CodeWorkDifficultModelType));
+    }
+
+    [Fact]
+    public void Every_global_setting_is_on_the_form_or_listed_as_left_out()
+    {
+        var known = typeof(SettingKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToList();
+        var covered = GlobalSettingsForm.FormKeys.Concat(GlobalSettingsForm.NotOnForm)
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(known, covered);
     }
 
     [Fact]
