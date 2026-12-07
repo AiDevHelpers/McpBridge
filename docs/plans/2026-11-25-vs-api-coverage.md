@@ -1,6 +1,6 @@
 # Visual Studio API coverage: implementation plan, 2026-11-25
 
-Status (2026-12-06, audited against wip): IN_PROGRESS. Phases 0-5 and 6.1-6.3 built in code; 0.3 user decision open; 6.4 deferred; live VS checks not recorded. Each unit is one commit with a checklist.
+Status (2026-12-06, audited against wip): IN_PROGRESS. Phases 0-5 and 6.1-6.3 built in code; 0.3 decided 2026-12-07 (coexist); 6.4 deferred; live VS checks not recorded. Each unit is one commit with a checklist.
 
 ## 1. Scope
 
@@ -336,6 +336,6 @@ The aidevtools MCP is disconnected in this session. Until it is back, the live c
 
 ## 10. Open items
 
-- 0.3: coexist decision for the existing reference and definition actions. Needs the user's yes.
+- 0.3: coexist decision for the existing reference and definition actions. Decided 2026-12-07: coexist.
 - 6.1: Roslyn host. Decides whether phase 6 runs.
 - Pending spikes in section 4 are recorded as they are checked.

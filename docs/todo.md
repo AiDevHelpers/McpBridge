@@ -6,10 +6,10 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 |---|---|---|
 | [2026-11-20-script-helper](plans/2026-11-20-script-helper.md) | In progress | Broker: hidden-window and non-admin ACL checks. Phase 7 docs to confirm. |
 | [2026-11-24-single-helper-exe](plans/2026-11-24-single-helper-exe.md) | In progress | Unit 5: live checks for dogfood rows 18-20. |
-| [2026-11-25-backlog-fixes](plans/2026-11-25-backlog-fixes.md) | Not started (not approved) | Units 1-9 not started. Answer open questions Q2, Q3, Q5-Q8. |
+| [2026-11-25-backlog-fixes](plans/2026-11-25-backlog-fixes.md) | Not started (not approved) | Units 1-9 not started. Open: Q5 (DTE cancel command). Answered 2026-12-07: Q2, Q3, Q6, Q7, Q8. |
 | [2026-11-25-project-scaffolding-impl](plans/2026-11-25-project-scaffolding-impl.md) | In progress | U13: live elevated workload install. `scripts/workload-install.ps1` missing. |
 | [2026-11-25-project-scaffolding-tools](plans/2026-11-25-project-scaffolding-tools.md) | In progress | Archive with the impl plan after U13. |
-| [2026-11-25-vs-api-coverage](plans/2026-11-25-vs-api-coverage.md) | In progress | Decision 0.3 (coexist reference/definition). Live VS checks. Unit 6.4 deferred. |
+| [2026-11-25-vs-api-coverage](plans/2026-11-25-vs-api-coverage.md) | In progress | 0.3 decided 2026-12-07 (coexist). Live VS checks. Unit 6.4 deferred. |
 | [2026-11-26-tray-service](plans/2026-11-26-tray-service.md) | In progress (superseded by tray-consolidated) | Spikes B, C, D. Carried in tray-consolidated. |
 | [2026-11-27-ide-file-edit](plans/2026-11-27-ide-file-edit.md) | In progress | U3 VS MSBuild gate. U5 gates and dogfood entry. |
 | [2026-11-27-installer-and-update](plans/2026-11-27-installer-and-update.md) | In progress | U1: tampered-package rejection live check. |
@@ -21,16 +21,13 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 | [2026-11-29-tokensaver-migration-and-toggles](plans/2026-11-29-tokensaver-migration-and-toggles.md) | In progress | Unit 4: TokenSaver cleanup (in the TokenSaver repo, blocked). |
 | [2026-11-30-code-context-index-and-secrets](plans/2026-11-30-code-context-index-and-secrets.md) | In progress | 7b VS parity run. 9c elevated tests. 10 TPM hardware tests. 11 real IDE check. 12 live tray look. 13 secrets page. |
 | [2026-12-02-sms-install-upgrade-repair](plans/2026-12-02-sms-install-upgrade-repair.md) | In progress | S2 and S3 live checks. S4 full gate. |
-| [2026-12-04-idehelpers](plans/2026-12-04-idehelpers.md) | In progress | 5c: resx keys. 6: live VS Code run. 8: NuGet publish (needs approval). |
+| [2026-12-04-idehelpers](plans/2026-12-04-idehelpers.md) | In progress | 5c: resx keys. 6: live VS Code run. 8: NuGet publish held (2026-12-07). |
 | [2026-12-04-solution-new](plans/2026-12-04-solution-new.md) | In progress | Unit 5: launch a non-running preferred IDE; open-after-create. |
 | [2026-12-05-db-layer-efcore](plans/2026-12-05-db-layer-efcore.md) | In progress | DB-5: live embed check. DB-6: wire session and savings tools. |
 | [2026-12-05-tokensaver-port-stay-tools](plans/2026-12-05-tokensaver-port-stay-tools.md) | In progress | B: SemanticQualitySelfTest decision. C and D: wire session and context tools. F and G: drop old packages, cut-over (not verified). |
 | [wt-standard-session](plans/wt-standard-session.md) | In progress | Elevated runas path (probe unresolved). LocalSystem interactive launch. |
-| [vsix-extension-2026-11-19](plans/vsix-extension-2026-11-19.md) | In progress | Hardcoded VS 18 Community path in csproj. Remove InstalledProductRegistration. End-to-end IdeBridgeHealth check. Re-scope or archive (dated 2026-11-19). |
 
 ## Decisions needed
 
-- 2026-11-25-backlog-fixes: answer Q2, Q3, Q5-Q8 before work starts.
-- 2026-11-25-vs-api-coverage: decision 0.3.
-- 2026-12-04-idehelpers: approval to publish NuGet.
-- vsix-extension-2026-11-19: archive or re-scope.
+- 2026-11-25-backlog-fixes: Q5 (DTE cancel command) still open. Answer it or drop the cancel item.
+- 2026-12-04-idehelpers: NuGet publish held until you approve.
