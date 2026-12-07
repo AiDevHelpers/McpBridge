@@ -259,7 +259,7 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = RunningPage.ID then
-    WizardForm.NextButton.Caption := 'Close and continue'
+    WizardForm.NextButton.Caption := 'Close'
   else
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
 end;
