@@ -15,6 +15,8 @@
   <data name="PackageListFailed" xml:space="preserve"><value>dotnet list package failed (exit {0}): {1}</value></data>
   <data name="UpdateCapped" xml:space="preserve"><value>Latest {0} needs .NET {1}; this project targets .NET {2}, so {3} is the newest allowed.</value></data>
   <data name="UpdateNothingAllowed" xml:space="preserve"><value>Latest {0} needs .NET {1}; no newer version up to {2}.x exists, so the package stays.</value></data>
+  <data name="UpdateFrameworkLimited" xml:space="preserve"><value>Latest {0} does not support {1}; {2} is the newest version that does.</value></data>
+  <data name="UpdateNoFrameworkMatch" xml:space="preserve"><value>Latest {0} does not support {1}, and no newer version does, so the package stays.</value></data>
   <data name="VersionNotReferenced" xml:space="preserve"><value>not referenced</value></data>
   <data name="VersionFloatingOnly" xml:space="preserve"><value>floating version only</value></data>
   <data name="VersionNonePinned" xml:space="preserve"><value>no version pinned</value></data>
