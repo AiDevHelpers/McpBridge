@@ -146,7 +146,8 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         }
 
         Task<string> Timed(Func<Task<string>> work) =>
-            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds, stallSeconds, work,
+            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds,
+                ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds), work,
                 instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents);
 
         if (project is not null)
@@ -390,7 +391,8 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         }
 
         // The bridge build blocks until the build finishes. The reply is a summary: status, and on failure the errors (capped).
-        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds, stallSeconds,
+        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds,
+            ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds),
             () => IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid),
             instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents).ConfigureAwait(false);
         using var reply = JsonDocument.Parse(raw);

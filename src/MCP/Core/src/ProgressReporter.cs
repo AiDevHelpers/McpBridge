@@ -21,6 +21,9 @@ internal static class ProgressReporter
     public const int MaxStallSeconds = 3600;
     public const int DefaultStallSeconds = 120;
 
+    /// <summary>The stall threshold for a call: the caller's value, or the server's configured default when the caller gives none.</summary>
+    public static int EffectiveStallSeconds(int? requested, int configured) => requested ?? configured;
+
     /// <summary>Refuses a timing the caller gave that is out of range. Null means the default.</summary>
     public static string? Validate(int? intervalSeconds, int? stallSeconds)
     {
