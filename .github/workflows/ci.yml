@@ -117,6 +117,9 @@ jobs:
 
       - name: Build, lint and test the extension
         working-directory: src/Installers/VsCode/Installer/AiDevTools.VsCode
+        env:
+          AIDEVHELPERS_NUGET_TOKEN: ${{ secrets.AIDEVHELPERS_PACKAGES_TOKEN }}
+          SPERRYDEV_NUGET_TOKEN: ${{ secrets.SPERRYDEV_PACKAGES_TOKEN }}
         run: |
           npm ci
           npm run build
