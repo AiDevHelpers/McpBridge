@@ -31,7 +31,7 @@ public sealed class DeElevatedLauncherTests
 
     private readonly DeElevatedLauncher _launcher = new();
 
-    [RequiresInteractiveShellFact]
+    [RequiresInteractiveShellFact, Trait("Category", "Admin")]
     public void StdinReachesTheChildAndItsOutputComesBack()
     {
         var result = _launcher.Run(Tool("findstr.exe"), ["^"], null, "canary-line-1\r\ncanary-line-2\r\n", TimeSpan.FromSeconds(20));
