@@ -49,6 +49,8 @@
   <data name="AgentConfigTestReportResult" xml:space="preserve"><value>{0} [{1}] {2}: score {3} ({4} ms)</value></data>
   <data name="AgentConfigTestReportNote" xml:space="preserve"><value>  note: {0}</value></data>
   <data name="AgentConfigTestReportJudge" xml:space="preserve"><value>  judge: {0}</value></data>
+  <data name="ContextAgentFamilyRequired" xml:space="preserve"><value>agentFamily is required (for example Copilot, Continue or Cursor).</value></data>
+  <data name="ContextWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required.</value></data>
   <data name="AccuracyLanguageCs" xml:space="preserve"><value>C#</value></data>
   <data name="AccuracyLanguageTs" xml:space="preserve"><value>TypeScript</value></data>
   <data name="AccuracyStubCs" xml:space="preserve"><value>{0}
