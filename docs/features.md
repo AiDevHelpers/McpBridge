@@ -78,4 +78,4 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 ## Packaging and CI
 
 - Bridge, MCP.Core and the packable helpers publish to GitHub Packages on a `v*` tag.
-- Pull requests to `main` and `dev` run `build-and-test` and `vscode-extension`.
+- Pull requests to `main` and `dev` run `build`, then `test` and `vs-vsix` (which reuse the build output), and `vscode-extension`.
