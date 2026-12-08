@@ -97,7 +97,8 @@ public sealed class InstanceEventsTests
     private static Task ServeOnce(string pipeName, string[] lines, int holdOpenMs = 0) => Task.Run(async () =>
     {
         await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        await pipe.WaitForConnectionAsync();
+        using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await pipe.WaitForConnectionAsync(connect.Token);
         using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
         await reader.ReadLineAsync(); // the subscribe line

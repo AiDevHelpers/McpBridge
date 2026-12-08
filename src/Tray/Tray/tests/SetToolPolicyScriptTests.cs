@@ -25,6 +25,8 @@ public sealed class SetToolPolicyScriptTests
         throw new FileNotFoundException(Path.Combine(parts));
     }
 
+    private static readonly TimeSpan ScriptTimeout = TimeSpan.FromSeconds(60);
+
     private static (int Exit, string Output) Run(string changes, bool validate = true)
     {
         var info = new ProcessStartInfo("pwsh") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
@@ -39,8 +41,15 @@ public sealed class SetToolPolicyScriptTests
         }
 
         using var process = Process.Start(info)!;
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(ScriptTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"set-tool-policy.ps1 did not exit within {ScriptTimeout}.");
+        }
+
+        var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
         return (process.ExitCode, output);
     }
 
@@ -147,9 +156,16 @@ public sealed class SetToolPolicyScriptTests
             info.ArgumentList.Add("-Validate");
 
             using var process = Process.Start(info)!;
-            process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(ScriptTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException($"set-tool-policy.ps1 did not exit within {ScriptTimeout}.");
+            }
+
+            stdout.GetAwaiter().GetResult();
+            stderr.GetAwaiter().GetResult();
 
             Assert.Equal(4, process.ExitCode);
         }
