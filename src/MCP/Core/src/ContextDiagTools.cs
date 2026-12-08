@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.MCP.Core.ContextDiag;
+using AiDevHelpers.MCP.Core.ProviderConfig;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core;
@@ -65,6 +67,44 @@ internal sealed class ContextDiagTools
         {
             return Json(new { ok = false, error = ex.Message });
         }
+    }
+
+    /// <summary>The key this server's entry gets in each AI client config.</summary>
+    internal const string ServerKey = "aidevhelpers";
+
+    /// <summary>Creates the provider service for <see cref="RegisterMcpProviders"/>. Tests replace it to use a temp tree.</summary>
+    internal static Func<AiProviderConfigService>? ProviderFactory { get; set; }
+
+    [McpServerTool]
+    [DangerousTool]
+    [Description("Add this MCP server to the config of every installed AI client (VS Code Copilot, Claude Code, Cursor, Continue, Cline, Sixth). Only installed clients are touched; each file is backed up, replaced atomically and read back, and a file that cannot be rewritten faithfully (comments, invalid JSON) is left alone and reported with a reason. Restart the client afterwards. Claude Desktop needs a custom connector instead.")]
+    public async Task<string> RegisterMcpProviders(
+        [Description("Override the MCP server port. Defaults to the configured port.")] int? port = null,
+        CancellationToken ct = default)
+    {
+        int effectivePort = port ?? McpPortSettings.Read(McpPortSettings.DefaultPath);
+        AiProviderConfigService service = ProviderFactory?.Invoke() ?? new AiProviderConfigService(ProviderPaths.Default());
+        IReadOnlyList<ConfigUpdateResult> results = await service.UpdateAllProvidersAsync(effectivePort, ServerKey, ct);
+
+        return Json(new
+        {
+            ok = true,
+            endpoint = $"http://localhost:{effectivePort}/mcp",
+            serverKey = ServerKey,
+            note = results.Count == 0 ? Strings.Get("ProviderNoClients") : null,
+            results = results.Select(r => new
+            {
+                provider = r.Provider.ToString(),
+                success = r.Success,
+                alreadyConfigured = r.WasAlreadyConfigured,
+                path = r.ConfigPath,
+                message = r.Message,
+                failureReason = r.FailureReason,
+            }),
+            updated = results.Count(r => r.Success && !r.WasAlreadyConfigured),
+            alreadyConfigured = results.Count(r => r.Success && r.WasAlreadyConfigured),
+            failed = results.Count(r => !r.Success),
+        });
     }
 
     private static string Json(object value) => JsonSerializer.Serialize(value);

@@ -20,13 +20,13 @@ $projects = @(
     'src\MCP\Shim\src\AiDevHelpers.MCP.Shim.csproj'
 )
 foreach ($p in $projects) {
-    dotnet publish (Join-Path $repo $p) -c $Configuration -o $out
+    dotnet publish (Join-Path $repo $p) -c $Configuration -o $out "-p:Version=$Version"
     if ($LASTEXITCODE -ne 0) { throw "publish failed: $p" }
 }
 
 # The broker goes in its own folder: the setup script copies it to the admin-only ProgramData bin that scripthelper trusts.
 $broker = Join-Path $out 'broker'
-dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c $Configuration -o $broker
+dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c $Configuration -o $broker "-p:Version=$Version"
 if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
 if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
 
