@@ -366,3 +366,10 @@ MCP.Core|what are
 MCP.Core|tell me
 # Debug log line for a patch parse failure: developer-facing.
 MCP.Core|ParsePatchOperations failed: {ex.Message}
+# Accuracy case: regex keyword list the model reply is scored against, not shown to the user.
+MCP.Core|(?i)(issue|problem|bug|error|warning|null|exception|No issues)
+# Accuracy case: forbidden reply phrases the scorer matches, not shown to the user.
+MCP.Core|I cannot
+MCP.Core|I don't know
+MCP.Core|I don't understand
+

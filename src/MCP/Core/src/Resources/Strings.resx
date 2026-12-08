@@ -31,6 +31,68 @@
   <data name="AgentConfigNothingToUpdate" xml:space="preserve"><value>Give at least one of systemPrompt, temperature or topP.</value></data>
   <data name="AgentConfigWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required for save.</value></data>
   <data name="AgentConfigProposalsInvalid" xml:space="preserve"><value>proposalsJson must be a JSON object keyed by agent type.</value></data>
+  <data name="AgentConfigTestSetup" xml:space="preserve"><value>Before running the accuracy test, ask the user: 1) which agent type to test (current: {0}; options code, debug, planning); 2) how many cases to run (current: {1}); 3) whether the workspace root is right (current: {2}). Then call agent_config with action test and confirmed true.</value></data>
+  <data name="AgentConfigTestRootNotSet" xml:space="preserve"><value>not set</value></data>
+  <data name="AgentConfigTestNoCases" xml:space="preserve"><value>No test cases could be generated. The workspace needs .cs or .ts files with method definitions for the requested agent type.</value></data>
+  <data name="AgentConfigTestNeedsRouter" xml:space="preserve"><value>The accuracy test needs the draft model type to run on the router, not a chat hand-off.</value></data>
+  <data name="AgentConfigTestModelFailed" xml:space="preserve"><value>The model call failed.</value></data>
+  <data name="AgentConfigTestPassed" xml:space="preserve"><value>PASS</value></data>
+  <data name="AgentConfigTestFailed" xml:space="preserve"><value>FAIL</value></data>
+  <data name="AgentConfigTestReportTitle" xml:space="preserve"><value>## Accuracy report: {0} agent</value></data>
+  <data name="AgentConfigTestReportWorkspace" xml:space="preserve"><value>Workspace: {0}</value></data>
+  <data name="AgentConfigTestReportSummary" xml:space="preserve"><value>**Pass rate: {0}/{1} ({2})**  average score: {3}  average latency: {4} ms</value></data>
+  <data name="AgentConfigTestReportCategories" xml:space="preserve"><value>### By category</value></data>
+  <data name="AgentConfigTestReportCategory" xml:space="preserve"><value>- **{0}**: {1}/{2} passed, average score {3}</value></data>
+  <data name="AgentConfigTestReportMissingHeading" xml:space="preserve"><value>### Most common missing patterns</value></data>
+  <data name="AgentConfigTestReportMissing" xml:space="preserve"><value>- `{0}`: missed {1} time(s)</value></data>
+  <data name="AgentConfigTestReportResultsHeading" xml:space="preserve"><value>### Test results</value></data>
+  <data name="AgentConfigTestReportResult" xml:space="preserve"><value>{0} [{1}] {2}: score {3} ({4} ms)</value></data>
+  <data name="AgentConfigTestReportNote" xml:space="preserve"><value>  note: {0}</value></data>
+  <data name="AgentConfigTestReportJudge" xml:space="preserve"><value>  judge: {0}</value></data>
+  <data name="AccuracyLanguageCs" xml:space="preserve"><value>C#</value></data>
+  <data name="AccuracyLanguageTs" xml:space="preserve"><value>TypeScript</value></data>
+  <data name="AccuracyStubCs" xml:space="preserve"><value>{0}
+{{
+    // TODO: implement
+    throw new NotImplementedException();
+}}</value></data>
+  <data name="AccuracyStubTs" xml:space="preserve"><value>{0} {{
+    // TODO: implement
+    throw new Error('not implemented');
+}}</value></data>
+  <data name="AccuracyPromptCompletion" xml:space="preserve"><value>Implement this {0} method.
+Output only the completed method body - no explanation.
+
+```{1}
+{2}
+```</value></data>
+  <data name="AccuracyPromptReview" xml:space="preserve"><value>Review this {0} code.
+List specific issues with null safety, error handling, performance, or correctness.
+If there are no issues, say 'No issues found.'
+
+```{1}
+{2}
+```</value></data>
+  <data name="AccuracyPromptDocstring" xml:space="preserve"><value>Write an XML documentation comment for this C# method.
+Output only the comment - no code.
+
+```cs
+{0}
+```</value></data>
+  <data name="AccuracyPromptJudge" xml:space="preserve"><value>You are a code review judge. Answer only YES or NO.
+
+Task:
+{0}
+
+Response:
+{1}
+
+Does the response correctly and completely address the task? Reply YES or NO only.</value></data>
+  <data name="AccuracyNoteMissing" xml:space="preserve"><value>Missing patterns: {0}</value></data>
+  <data name="AccuracyNoteForbidden" xml:space="preserve"><value>Forbidden triggered: {0}</value></data>
+  <data name="AccuracyNoteModelError" xml:space="preserve"><value>Model error: {0}</value></data>
+  <data name="AccuracyNoteJudgeYes" xml:space="preserve"><value>[judge: YES]</value></data>
+  <data name="AgentConfigTestReportNext" xml:space="preserve"><value>To improve: call agent_config with action get to review the system prompt, then action update with a revised prompt aimed at the failing categories.</value></data>
   <data name="SessionModelNoSummary" xml:space="preserve"><value>The model returned no summary.</value></data>
   <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>
   <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
