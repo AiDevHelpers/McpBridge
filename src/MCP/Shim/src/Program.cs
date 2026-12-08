@@ -4,6 +4,8 @@ using AiDevHelpers.MCP.Shim;
 // The stdio MCP server a client starts. It relays each request to the single AiDevHelpers HTTP server, with this shim's approved token.
 var serverUrl = new Uri(Environment.GetEnvironmentVariable("AIDEVHELPERS_MCP_URL") ?? "http://127.0.0.1:5058");
 var localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Path.GetTempPath();
+// Stdout carries only the JSON-RPC replies (written below through its own stream): the logger's console sink writes to Console.Out, so send that to stderr.
+Console.SetOut(Console.Error);
 // One vault per calling client (its parent program plus its initialize name): another client never reuses these tokens.
 ShimLog.Initialize();
 var parentExe = ParentProcess.ExePath();
