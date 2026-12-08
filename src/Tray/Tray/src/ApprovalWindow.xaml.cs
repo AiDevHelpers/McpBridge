@@ -23,6 +23,9 @@ public partial class ApprovalWindow : Window
         AlwaysButton.Content = Strings.Get("AlwaysAllow");
         AllowButton.Content = Strings.Get("AllowOnce");
         ToolText.Text = request.ToolName;
+        ActionText.Text = Strings.Format("ApprovalAction", Shown(request.Action));
+        TargetText.Text = Strings.Format("ApprovalTarget", Shown(request.Target));
+        ReasonText.Text = Strings.Format("ApprovalReason", Shown(request.Reason));
         AllowButton.Click += (_, _) => Finish(ApprovalAnswer.AllowOnce);
         AlwaysButton.Click += (_, _) => Finish(ApprovalAnswer.AllowAlways);
         DenyButton.Click += (_, _) => Finish(ApprovalAnswer.Deny);
@@ -42,6 +45,8 @@ public partial class ApprovalWindow : Window
         window._expiry.Start();
         return window._answer.Task;
     }
+
+    private static string Shown(string value) => string.IsNullOrWhiteSpace(value) ? Strings.Get("ApprovalNone") : value;
 
     private void Finish(ApprovalAnswer answer)
     {

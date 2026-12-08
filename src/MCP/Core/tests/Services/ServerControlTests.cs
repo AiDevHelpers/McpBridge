@@ -177,6 +177,15 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
+    public async Task ACallWithoutAReasonIsRefusedBeforeAnyPrompt()
+    {
+        var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
+
+        Assert.False(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\"}", () => Now, CancellationToken.None));
+        Assert.Null(tray.Seen);
+    }
+
+    [Fact]
     public async Task ANoIsRefused()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: false));

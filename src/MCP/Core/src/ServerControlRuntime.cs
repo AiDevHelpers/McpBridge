@@ -97,7 +97,7 @@ public static class PlanOwnership
 }
 
 /// <summary>A request, through the tray, for the person's yes on one call to a dangerous tool. The reply must echo the nonce and hash.</summary>
-public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc);
+public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "");
 
 /// <summary>The tray's answer. Approved is true only when the person said yes for this call.</summary>
 public sealed record ApprovalReply(string Nonce, string ArgumentsHash, bool Approved);
@@ -117,7 +117,32 @@ public static class ApprovalGate
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc) =>
-        new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit);
+        new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
+            Action: StringArgument(argumentsJson, "action"),
+            Target: StringArgument(argumentsJson, "containerName"),
+            Reason: ReasonOf(argumentsJson) ?? string.Empty);
+
+    /// <summary>A string argument, trimmed, or empty when it is missing, not a string, or the arguments are not an object.</summary>
+    public static string StringArgument(string argumentsJson, string name)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(argumentsJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !root.TryGetProperty(name, out var value)
+                || value.ValueKind != System.Text.Json.JsonValueKind.String)
+            {
+                return string.Empty;
+            }
+
+            return value.GetString()?.Trim() ?? string.Empty;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return string.Empty;
+        }
+    }
 
     public static string HashOf(string toolName, string argumentsJson) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(toolName + "\n" + argumentsJson)));
@@ -134,9 +159,33 @@ public static class ApprovalGate
     }
 
     /// <summary>Asks the channel and returns whether the call may run. No channel, a timeout, an error or a refusal all mean no.</summary>
+    /// <summary>The caller's 'reason' argument, trimmed. Null when it is missing, not a string, or blank, or the arguments are not an object.</summary>
+    public static string? ReasonOf(string argumentsJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(argumentsJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !root.TryGetProperty("reason", out var reason)
+                || reason.ValueKind != System.Text.Json.JsonValueKind.String)
+            {
+                return null;
+            }
+
+            var text = reason.GetString()?.Trim();
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null)
     {
-        if (channel is null)
+        // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
+        if (channel is null || ReasonOf(argumentsJson) is null)
         {
             return false;
         }
@@ -208,7 +257,7 @@ public static class ApprovalWire
         PipeNamePrefix + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     public static string Encode(ApprovalRequest request) =>
-        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc });
+        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason });
 
     public static string Encode(ApprovalReply reply) =>
         System.Text.Json.JsonSerializer.Serialize(new { nonce = reply.Nonce, argumentsHash = reply.ArgumentsHash, approved = reply.Approved });
@@ -223,13 +272,19 @@ public static class ApprovalWire
                 root.GetProperty("nonce").GetString() ?? string.Empty,
                 root.GetProperty("tool").GetString() ?? string.Empty,
                 root.GetProperty("argumentsHash").GetString() ?? string.Empty,
-                root.GetProperty("expiresUtc").GetDateTime());
+                root.GetProperty("expiresUtc").GetDateTime(),
+                Action: OptionalString(root, "action"),
+                Target: OptionalString(root, "target"),
+                Reason: OptionalString(root, "reason"));
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return null;
         }
     }
+
+    private static string OptionalString(System.Text.Json.JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
 
     public static ApprovalReply? DecodeReply(string line)
     {

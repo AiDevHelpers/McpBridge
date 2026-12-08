@@ -44,7 +44,11 @@
   <data name="AppName"><value>Ai Dev Helpers</value></data>
   <data name="ApprovalTitle"><value>AiDevHelpers: allow this call?</value></data>
   <data name="ApprovalPrompt"><value>An AI client wants to run a dangerous tool:</value></data>
-  <data name="ApprovalDetail"><value>Only allow it if you started this request. The arguments are not shown; the request is refused if you do not answer in time.</value></data>
+  <data name="ApprovalDetail"><value>Only allow it if you started this request. The request is refused if you do not answer in time.</value></data>
+  <data name="ApprovalAction"><value>Action: {0}</value></data>
+  <data name="ApprovalTarget"><value>Container: {0}</value></data>
+  <data name="ApprovalReason"><value>Why (claimed by the caller, not verified): {0}</value></data>
+  <data name="ApprovalNone"><value>(not given)</value></data>
   <data name="Deny"><value>Deny</value></data>
   <data name="AllowOnce"><value>Allow once</value></data>
   <data name="AlwaysAllow"><value>Always allow</value></data>

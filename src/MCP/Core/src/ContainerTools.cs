@@ -27,6 +27,7 @@ internal sealed class ContainerTools
         [Description("exec: shell command, passed to /bin/sh -c")] string? command = null,
         [Description("exec: seconds before the client is killed (1-600, default 60)")] int timeoutSeconds = 60,
         [Description("'docker' or 'podman'. Omit to detect.")] string? runtime = null,
+        [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

@@ -152,7 +152,7 @@ public sealed class ToolPolicyGateTests : IDisposable
     {
         var (client, channel) = await StartAsync("""{"categories":{"ide-read":"request"}}""", withChannel: true, approve: false);
 
-        var call = await client.CallToolAsync("ide_list_documents", new Dictionary<string, object?>());
+        var call = await client.CallToolAsync("ide_list_documents", new Dictionary<string, object?> { ["reason"] = "list open documents" });
 
         Assert.True(call.IsError);
         Assert.Equal(1, channel!.Asked);
