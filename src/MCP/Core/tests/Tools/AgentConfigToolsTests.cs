@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Tools;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Tools;
@@ -16,6 +18,7 @@ public sealed class AgentConfigToolsTests : IDisposable
     public void Dispose()
     {
         AgentConfigTools.HttpFactory = null;
+        AgentConfigTools.TestModelCall = null;
         Directory.Delete(_root, recursive: true);
     }
 
@@ -34,7 +37,60 @@ public sealed class AgentConfigToolsTests : IDisposable
     private static void Use(Func<HttpRequestMessage, string, HttpResponseMessage> respond) =>
         AgentConfigTools.HttpFactory = () => new HttpClient(new Handler(respond)) { BaseAddress = new Uri("http://localhost:11435") };
 
-    private static AgentConfigTools Tools() => new();
+    private static AgentConfigTools Tools() => new(Options.Create(new ModelServerOptions()));
+
+    [Fact]
+    public async Task Test_without_confirmation_asks_the_setup_questions_and_runs_nothing()
+    {
+        int calls = 0;
+        AgentConfigTools.TestModelCall = (_, _) =>
+        {
+            calls++;
+            return Task.FromResult("reply");
+        };
+
+        string text = await Tools().AgentConfig("test", workspaceRoot: _root);
+
+        Assert.Contains("confirmed", text);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task Confirmed_test_scores_workspace_cases_and_reports_pass_rate()
+    {
+        File.WriteAllText(Path.Combine(_root, "Calc.cs"), """
+            public sealed class Calc
+            {
+                public int Add(int a, int b)
+                {
+                    int total = a + b;
+                    return total;
+                }
+            }
+            """);
+        int calls = 0;
+        AgentConfigTools.TestModelCall = (_, _) =>
+        {
+            calls++;
+            return Task.FromResult("Add checks for null and exception issues.");
+        };
+
+        string report = await Tools().AgentConfig("test", confirmed: true, workspaceRoot: _root);
+
+        Assert.True(calls > 0);
+        Assert.Contains("Pass rate", report);
+        Assert.Contains("Calc.cs", report);
+    }
+
+    [Fact]
+    public async Task Confirmed_test_with_no_source_files_says_no_cases()
+    {
+        AgentConfigTools.TestModelCall = (_, _) => Task.FromResult("unused");
+
+        string text = await Tools().AgentConfig("test", confirmed: true, workspaceRoot: _root);
+
+        Assert.Contains("No test cases", text);
+    }
 
     [Fact]
     public async Task Get_returns_agents_section_from_admin_config()

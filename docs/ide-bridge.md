@@ -427,6 +427,6 @@ Savings are recorded by `session_snapshot`. Tokens are estimated as words times 
 
 | Tool | What it does |
 |---|---|
-| `agent_config` | `get` returns the live agents section. `update` changes one agent's `systemPrompt`, `temperature` or `topP`; the server persists it to its config file. `save` stages proposed prompts in `.aidevhelpers/agent-prompts.json` for review without applying them. |
+| `agent_config` | `get` returns the live agents section. `update` changes one agent's `systemPrompt`, `temperature` or `topP`; the server persists it to its config file. `save` stages proposed prompts in `.aidevhelpers/agent-prompts.json` for review without applying them. `test` asks the setup questions first; with `confirmed` true it scores accuracy cases built from the workspace's `.cs` and `.ts` methods on the draft model and returns a pass-rate report. |
 
 Bridge actions behind these tools are listed in conformance/protocol.md. Hit-count types for `ide_set_breakpoint_condition`: `always`, `equal`, `multiple`, `greaterOrEqual`.
