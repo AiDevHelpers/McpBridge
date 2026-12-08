@@ -428,6 +428,7 @@ Savings are recorded by `session_snapshot`. Tokens are estimated as words times 
 | Tool | What it does |
 |---|---|
 | `set_agent_preference` | Saves per-agent context preferences (`preferFullFileContent`, `maxFileSizeTokens`, `splitLargeFiles`) to `.aidevhelpers/preferences.json` under the workspace root. Only the fields given change; the rest keep their stored values. |
+| `register_mcp_providers` | Adds this server's entry (key `aidevhelpers`, endpoint `http://localhost:<port>/mcp`) to the config of each installed AI client (VS Code Copilot, Claude Code, Cursor, Continue, Cline, Sixth). Each file is backed up, replaced atomically and read back; a file that cannot be rewritten faithfully is left alone and reported. Restart the client afterwards. Claude Desktop needs a custom connector. |
 | `agent_config` | `get` returns the live agents section. `update` changes one agent's `systemPrompt`, `temperature` or `topP`; the server persists it to its config file. `save` stages proposed prompts in `.aidevhelpers/agent-prompts.json` for review without applying them. `test` asks the setup questions first; with `confirmed` true it scores accuracy cases built from the workspace's `.cs` and `.ts` methods on the draft model and returns a pass-rate report. |
 
 Bridge actions behind these tools are listed in conformance/protocol.md. Hit-count types for `ide_set_breakpoint_condition`: `always`, `equal`, `multiple`, `greaterOrEqual`.

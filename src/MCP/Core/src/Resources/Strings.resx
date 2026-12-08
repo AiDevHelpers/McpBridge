@@ -50,6 +50,40 @@
   <data name="AgentConfigTestReportNote" xml:space="preserve"><value>  note: {0}</value></data>
   <data name="AgentConfigTestReportJudge" xml:space="preserve"><value>  judge: {0}</value></data>
   <data name="ContextAgentFamilyRequired" xml:space="preserve"><value>agentFamily is required (for example Copilot, Continue or Cursor).</value></data>
+  <data name="ConfigNotAttempted" xml:space="preserve"><value>Not attempted.</value></data>
+  <data name="ConfigNotCreated" xml:space="preserve"><value>{0} does not exist and is not created for this client.</value></data>
+  <data name="ConfigCannotRead" xml:space="preserve"><value>Could not read {0}: {1}</value></data>
+  <data name="ConfigContainerNotObject" xml:space="preserve"><value>'{0}' in {1} is not an object.</value></data>
+  <data name="ConfigAlreadyConfigured" xml:space="preserve"><value>Already configured in {0}.</value></data>
+  <data name="ConfigVerifyBeforeWrite" xml:space="preserve"><value>The rewritten document did not match the original apart from the new entry; nothing was written.</value></data>
+  <data name="ConfigRootNotObject" xml:space="preserve"><value>{0} does not hold a JSON object at the top level.</value></data>
+  <data name="ConfigCommentsRefused" xml:space="preserve"><value>{0} contains comments or trailing commas that cannot be kept when the file is rewritten; add the entry by hand.</value></data>
+  <data name="ConfigInvalidJson" xml:space="preserve"><value>{0} is not valid JSON, so it was not modified.</value></data>
+  <data name="ConfigChangedConcurrently" xml:space="preserve"><value>{0} changed while it was being edited.</value></data>
+  <data name="ConfigReplaceFailed" xml:space="preserve"><value>Could not replace {0}: {1}</value></data>
+  <data name="ConfigRestored" xml:space="preserve"><value>{0} did not read back as expected; the original was restored.</value></data>
+  <data name="ConfigReadBackFailed" xml:space="preserve"><value>Wrote {0} but could not read it back: {1}</value></data>
+  <data name="ConfigUpdated" xml:space="preserve"><value>Updated {0}.</value></data>
+  <data name="ConfigCreated" xml:space="preserve"><value>Created {0}.</value></data>
+  <data name="ConfigWriteFailed" xml:space="preserve"><value>Could not write {0}: {1}</value></data>
+  <data name="ProviderClaudeDesktopUnsupported" xml:space="preserve"><value>Claude Desktop does not take an http MCP endpoint in its config file; add it as a custom connector.</value></data>
+  <data name="ProviderNotInstalled" xml:space="preserve"><value>{0} is not installed.</value></data>
+  <data name="ContinueConfigTemplate" xml:space="preserve"><value>name: AiDevHelpers
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: {0}
+    type: streamable-http
+    url: {1}
+</value></data>
+  <data name="ProviderNameVsCodeCopilot" xml:space="preserve"><value>VS Code (Copilot Chat)</value></data>
+  <data name="ProviderNameClaudeDesktop" xml:space="preserve"><value>Claude Desktop</value></data>
+  <data name="ProviderNameClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="ProviderNameContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="ProviderNameCursor" xml:space="preserve"><value>Cursor</value></data>
+  <data name="ProviderNameCline" xml:space="preserve"><value>Cline</value></data>
+  <data name="ProviderNameSixth" xml:space="preserve"><value>Sixth AI</value></data>
+  <data name="ProviderNoClients" xml:space="preserve"><value>No supported AI client is installed on this machine, so nothing was written.</value></data>
   <data name="ContextWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required.</value></data>
   <data name="AccuracyLanguageCs" xml:space="preserve"><value>C#</value></data>
   <data name="AccuracyLanguageTs" xml:space="preserve"><value>TypeScript</value></data>

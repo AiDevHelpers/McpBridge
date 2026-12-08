@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiDevHelpers.MCP.Core;
+using AiDevHelpers.MCP.Core.ProviderConfig;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Tools;
@@ -14,6 +15,27 @@ public sealed class ContextDiagToolsTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private string PreferencesPath => Path.Combine(_root, ".aidevhelpers", "preferences.json");
+
+    [Fact]
+    public async Task Register_providers_writes_the_entry_for_an_installed_client()
+    {
+        var paths = new ProviderPaths(Path.Combine(_root, "home"), Path.Combine(_root, "appdata"));
+        Directory.CreateDirectory(Path.Combine(paths.AppData, "Code", "User"));
+        ContextDiagTools.ProviderFactory = () => new AiProviderConfigService(paths);
+        try
+        {
+            string text = await new ContextDiagTools().RegisterMcpProviders(port: 5058);
+
+            using var doc = JsonDocument.Parse(text);
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal("http://localhost:5058/mcp", doc.RootElement.GetProperty("endpoint").GetString());
+            Assert.Equal(1, doc.RootElement.GetProperty("updated").GetInt32());
+        }
+        finally
+        {
+            ContextDiagTools.ProviderFactory = null;
+        }
+    }
 
     [Fact]
     public async Task Set_agent_preference_writes_the_given_fields_to_preferences_file()
