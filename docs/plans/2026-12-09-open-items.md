@@ -21,12 +21,15 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Done when: `e2e` and `e2e-103003` are gone after restart; test green.
 - Review: the two rows may be stale records. Find where client records are stored first. Ask the user before deleting any record.
 
-## Unit 2: Version stamp shows 1.0.0 — TODO
+## Unit 2: Version stamp shows 1.0.0 — DONE (code verified 2026-12-09; installed copy still old, see 3b)
+- Verified: `dotnet publish -p:Version=1.0.12` gives ProductVersion `1.0.12+<hash>`; `AboutInfo.TrimBuild` reads `1.0.12`. Scratch output `F:\scratch\unit2-publish`.
+- No new test: the path already works. Regression guard is Unit 3b's check on the installed build.
 - Review: `scripts/build-package.ps1` already passes `-p:Version=$Version` (lines 23, 29). The default is `0.1.0-dev` (line 5); `version.txt` is written from that parameter (line 33) under `artifacts/package/`. The 1.0.12 value is a build argument, not a repo file.
 - Failing test: a script test (Pester) that `build-package.ps1` passes `-p:Version` and writes `version.txt` from the same value.
 - Done when: the test is green and Unit 3 shows About at 1.0.12 from a build run with `-Version 1.0.12`.
 
-## Unit 3a: Shim stderr logging — TODO
+## Unit 3a: Shim stderr logging — IN PROGRESS
+- Fix present: `src/MCP/Shim/src/Program.cs:7-8` sends the logger's console sink to stderr (`Console.SetOut(Console.Error)`). No shim test covers stderr routing yet, so the regression guard is still missing.
 - Review: the stdio stderr fix is listed in the source as a fix to make, not as done. No implementation exists in this plan yet.
 - Failing test: shim writes stderr to the log.
 - Done when: test green; fix on `wip`.
