@@ -2,11 +2,11 @@
 
 ## Branches
 
-All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch and push `wip` directly, with no pull request, unless the user asks for one. Do not branch from or merge into `main` or `dev` unless the user approves that step.
+All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch into local `wip`, with no pull request, unless the user asks for one. Pushing `wip` to the remote only when the user explicitly says to push to the remote. Do not branch from or merge into `main` or `dev` unless the user approves that step.
 
-When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into `wip` and push `wip` directly, without asking and without a PR. Push the unit's own branch too.
+When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into local `wip`, without asking and without a PR. Push the unit's own branch too; do not push `wip` to the remote unless the user explicitly says to.
 
-Before testing a build (installing the shim, service, tray or an extension), get the change into `wip` and push it, then build and install from `wip`, not from a feature branch or a local build output.
+Before testing a build (installing the shim, service, tray or an extension), get the change into local `wip` (no remote push unless the user says so), then build and install from `wip`, not from a feature branch or a local build output.
 
 ## Dogfood the aidevtools MCP tools
 
