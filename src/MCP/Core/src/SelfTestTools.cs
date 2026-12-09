@@ -76,7 +76,7 @@ internal sealed class SelfTestTools
 
     /// <summary>Runs the suite for a root. Replaced in tests; the default is 'dotnet test' through TestingTools.</summary>
     internal static Func<string, CancellationToken, Task<string>> SuiteRunner { get; set; } =
-        (root, ct) => TestingTools.RunTests(root, verbose: true, ct);
+        (root, ct) => TestingTools.RunTests(root, verbose: true, ct: ct);
 
     private static readonly ConcurrentDictionary<string, Task<string>> Runs = new(StringComparer.Ordinal);
 
@@ -85,7 +85,7 @@ internal sealed class SelfTestTools
     [Description("Start the full automated self-test suite ('dotnet test' for the AiDevHelpers solution) in the background. Returns a run_id at once; " +
                  "poll self_test_status with it. This does not run manual IDE or live integration checks.")]
     public static string SelfTestRunAll(
-        [Description("Full path to the AiDevHelpers repository root containing AiDevHelpers.slnx")] string root)
+        [Description("Full path to the AiDevHelpers repository root containing AiDevHelpers.slnx")] string root, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         if (!Directory.Exists(root) || !File.Exists(Path.Combine(root, "AiDevHelpers.slnx")))
         {

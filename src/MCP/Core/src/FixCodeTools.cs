@@ -40,7 +40,7 @@ internal sealed class FixCodeTools
         [Description("enable-analysis, or format")] string operation,
         [Description("Repo folder")] string root,
         [Description("For format: the file, inside the repo")] string? path = null,
-        [Description("Set true to apply. Default false returns the plan only.")] bool confirm = false,
+        [Description("Set true to apply. Default false returns the plan only.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

@@ -55,7 +55,7 @@ internal sealed class TerminalSessionTools
         string? tabId = null,
         string? tabName = null,
         string? command = null,
-        int timeoutSeconds = 60,
+        int timeoutSeconds = 60, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         switch (action.ToUpperInvariant())

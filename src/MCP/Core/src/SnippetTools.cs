@@ -44,7 +44,7 @@ internal sealed class SnippetTools
         [Description("What the snippet does")] string description,
         [Description("CSharp or VisualBasic")] string language,
         [Description("Snippet code; $end$ marks the final cursor position")] string code,
-        [Description("Set true to write the file. Default false returns the plan only.")] bool confirm = false)
+        [Description("Set true to write the file. Default false returns the plan only.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         try
         {

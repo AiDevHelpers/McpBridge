@@ -27,7 +27,7 @@ internal sealed class ManagedProcessTools
     [DangerousTool]
     [Description("Kill a process this MCP server started, and its child processes. Refuses any pid the server did not start.")]
     public static string ProcessKill(
-        [Description("Process id from ProcessList")] int pid)
+        [Description("Process id from ProcessList")] int pid, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         var (ok, message) = ManagedProcessRegistry.Kill(pid);
         return JsonSerializer.Serialize(new { ok, message });

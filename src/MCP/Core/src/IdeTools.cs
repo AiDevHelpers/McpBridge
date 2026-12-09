@@ -528,7 +528,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Process id returned by IdeClean or IdePublish")] int pid,
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
-        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("killProcess", new { pid }, solutionPath, ct, ide, instancePid);
 
@@ -551,7 +551,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
     public Task<string> IdeKillInstance(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
-        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
         IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
 

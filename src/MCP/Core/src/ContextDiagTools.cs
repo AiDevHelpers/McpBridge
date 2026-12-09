@@ -79,7 +79,7 @@ internal sealed class ContextDiagTools
     [DangerousTool]
     [Description("Add this MCP server to the config of every installed AI client (VS Code Copilot, Claude Code, Cursor, Continue, Cline, Sixth). Only installed clients are touched; each file is backed up, replaced atomically and read back, and a file that cannot be rewritten faithfully (comments, invalid JSON) is left alone and reported with a reason. Restart the client afterwards. Claude Desktop needs a custom connector instead.")]
     public async Task<string> RegisterMcpProviders(
-        [Description("Override the MCP server port. Defaults to the configured port.")] int? port = null,
+        [Description("Override the MCP server port. Defaults to the configured port.")] int? port = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         int effectivePort = port ?? McpPortSettings.Read(McpPortSettings.DefaultPath);

@@ -36,7 +36,7 @@ internal sealed class WslTools
         [Description("debug_setup: workspace folder for .vscode/launch.json")] string? workspaceRoot = null,
         [Description("debug_setup: create .vscode/launch.json when it does not exist")] bool write = false,
         [Description("do: what to do in WSL, in plain language")] string? request = null,
-        [Description("do: true only after the user approves a plan that changes the system")] bool confirm = false,
+        [Description("do: true only after the user approves a plan that changes the system")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

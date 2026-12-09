@@ -134,7 +134,7 @@ internal sealed class ScriptHelperTools
     public async Task<string> RunElevatedScript(
         string projectRoot,
         string script,
-        string[]? args = null,
+        string[]? args = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(projectRoot) || string.IsNullOrWhiteSpace(script))

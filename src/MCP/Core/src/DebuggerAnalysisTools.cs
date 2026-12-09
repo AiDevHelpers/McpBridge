@@ -248,7 +248,7 @@ internal sealed class DebuggerAnalysisTools
     [McpServerTool]
     [DangerousTool]
     [Description("Clear all captured problems and events for a fresh analysis session")]
-    public string ClearAllDiagnostics()
+    public string ClearAllDiagnostics([Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         _problemCapture.Clear();
         _eventCapture.Clear();

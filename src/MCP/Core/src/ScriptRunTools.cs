@@ -30,7 +30,7 @@ internal sealed class ScriptRunTools(ScriptRunService service, IOptions<ScriptWa
         "output, and arguments are passed as data with no shell in between. repoPath is a folder inside the repo; script is a path " +
         "inside it. The result says which interpreter ran and why. When 'advice' is present the script looks stuck (it keeps " +
         "failing or hangs): ask the user, and only if they agree call again with interactive true, which runs it in a visible terminal tab on their desktop so they see prompts and errors the script does not report (not elevated). With elevated true as well, an approved PowerShell script from the repo's .elevated.json runs elevated in a visible window through the Script Helper broker, and the transcript comes back; an unapproved script is refused. If the interpreter is missing, the result says how to get it; nothing is installed.")]
-    public async Task<string> ScriptRun(string repoPath, string script, string[]? args = null, bool interactive = false, bool elevated = false, CancellationToken ct = default)
+    public async Task<string> ScriptRun(string repoPath, string script, string[]? args = null, bool interactive = false, bool elevated = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "", CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(repoPath) || string.IsNullOrWhiteSpace(script))
         {

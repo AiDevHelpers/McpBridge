@@ -47,7 +47,7 @@ internal sealed class TestHostTools
     [Description("Stop the test hosts listed by test_hosts_list, once, with the token it returned. Call it only after the user agreed in chat. " +
                  "Each pid is killed only if it still has the start time the list recorded.")]
     public static string TestHostsStop(
-        [Description("Token returned by test_hosts_list")] string token)
+        [Description("Token returned by test_hosts_list")] string token, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         if (!Plans.TryRemove(token, out var hosts))
         {

@@ -39,7 +39,7 @@ internal sealed class FileEditTools
         [Description("rename: replacement identifier")] string? newName = null,
         [Description("rename: whole words only (default true)")] bool wholeWordOnly = true,
         [Description("rename: also rename on comment lines")] bool replaceInComments = false,
-        [Description("Optional description of the change")] string? description = null,
+        [Description("Optional description of the change")] string? description = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         [Description("Validate only; write nothing")] bool dryRun = false,
         [Description("rollback: backup path returned by an earlier edit")] string? backupPath = null,
         [Description("rollback: file to restore, relative to root")] string? targetFilePath = null,

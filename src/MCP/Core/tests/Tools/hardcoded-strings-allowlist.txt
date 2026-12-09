@@ -372,4 +372,6 @@ MCP.Core|(?i)(issue|problem|bug|error|warning|null|exception|No issues)
 MCP.Core|I cannot
 MCP.Core|I don't know
 MCP.Core|I don't understand
+# Tool schema text for the required reason argument (metadata the client reads, not UI text).
+MCP.Core|Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.
 

@@ -46,7 +46,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
         [Description("The plan: a JSON array of {id, project, file, template}. file is inside the repo; template is an item template name or path.")] string plan,
         [Description("What the work is for")] string prompt,
         [Description("Optional: session id (letters, digits, '-' and '_', up to 64). A new one is made when omitted.")] string? sessionId = null,
-        [Description("Set true to create the files now. Default false only saves the plan.")] bool confirm = false,
+        [Description("Set true to create the files now. Default false only saves the plan.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try
@@ -163,7 +163,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
         [Description("Session id from start")] string sessionId,
         [Description("Step id from the plan")] string stepId,
         [Description("Token from continue for this step")] string token,
-        [Description("File content, required when continue handed the step to chat (the chat writes it)")] string? content = null,
+        [Description("File content, required when continue handed the step to chat (the chat writes it)")] string? content = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try
@@ -215,7 +215,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
     public async Task<string> CodeWorkExecute(
         [Description("Repo folder")] string root,
         [Description("Session id from start")] string sessionId,
-        [Description("Step id from the plan")] string stepId,
+        [Description("Step id from the plan")] string stepId, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try
