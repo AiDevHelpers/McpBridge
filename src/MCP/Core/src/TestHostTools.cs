@@ -43,7 +43,7 @@ internal sealed class TestHostTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description("Stop the test hosts listed by test_hosts_list, once, with the token it returned. Call it only after the user agreed in chat. " +
                  "Each pid is killed only if it still has the start time the list recorded.")]
     public static string TestHostsStop(

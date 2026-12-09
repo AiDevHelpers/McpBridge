@@ -333,6 +333,8 @@ Rules:
   <data name="ToolsetPathRefused" xml:space="preserve"><value>'{0}' runs only on the Standalone toolset path, and this session uses {1}. Open the repo without an IDE toolset, or set toolsetPath to Standalone for this repo.</value></data>
   <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
   <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
+  <data name="ApprovalRefusedFor" xml:space="preserve"><value>refused: {0} is a {1} tool and the person did not approve this call. Reason given: {2}. Nothing ran.</value></data>
+  <data name="ApprovalNoReason" xml:space="preserve"><value>(none given)</value></data>
   <data name="ApprovalRefused" xml:space="preserve"><value>refused: this dangerous tool needs the person's yes on the tray for this call. Nothing ran.</value></data>
   <data name="ProgressIntervalRange" xml:space="preserve"><value>progressIntervalSeconds must be {0} to {1}.</value></data>
   <data name="ProgressStallRange" xml:space="preserve"><value>stallSeconds must be {0} to {1}.</value></data>

@@ -23,6 +23,7 @@ public partial class ApprovalWindow : Window
         AlwaysButton.Content = Strings.Get("AlwaysAllow");
         AllowButton.Content = Strings.Get("AllowOnce");
         ToolText.Text = request.ToolName;
+        LevelText.Text = Strings.Format("ApprovalLevel", Shown(request.Level));
         ActionText.Text = Strings.Format("ApprovalAction", Shown(request.Action));
         TargetText.Text = Strings.Format("ApprovalTarget", Shown(request.Target));
         ReasonText.Text = Strings.Format("ApprovalReason", Shown(request.Reason));

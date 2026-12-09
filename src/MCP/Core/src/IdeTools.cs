@@ -522,7 +522,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [ToolCategory("process-exec")]
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description("Kill a process that an IDE instance started for clean or publish. Refuses any other process id.")]
     public Task<string> IdeKillProcess(
         [Description("Process id returned by IdeClean or IdePublish")] int pid,
@@ -547,7 +547,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [ToolCategory("process-exec")]
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
     public Task<string> IdeKillInstance(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,

@@ -177,6 +177,7 @@ public static class McpServiceCollectionExtensions
                 // A denied category's tools are left out of the list. The call-side refusal below is the real control.
                 var result = await next(context, ct);
                 ToolPolicyFilter.HideDenied(result, (context.Services?.GetService<ToolPolicyStore>()?.Current()) ?? ToolPolicy.Defaults);
+                ToolPolicyFilter.AddReasonSchema(result);
                 return result;
             }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
@@ -297,15 +298,16 @@ public static class McpServiceCollectionExtensions
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
-                    if (ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
+                    // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
+                    if (ToolClassification.RequiresApproval(toolName) || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        var askingForClaude = ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
                         if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
                             {
                                 IsError = true,
-                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
+                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
                             };
                         }
 
@@ -471,12 +473,26 @@ public sealed class SafeToolAttribute : Attribute
 }
 
 /// <summary>
-/// Marks an MCP tool that runs commands, kills processes or changes the machine. Over HTTP it needs the person's confirmation
-/// before it runs (unit 1c of docs/plans/2026-11-26-tray-service.md).
+/// How much harm a dangerous tool can do. Low: changes files; asks only for paths outside the person's folders.
+/// High: runs commands or changes configuration; always asks. Critical: runs arbitrary code, elevates, kills processes or stops
+/// test hosts; always asks.
+/// </summary>
+public enum DangerLevel
+{
+    None = 0,
+    Low = 1,
+    High = 2,
+    Critical = 3,
+}
+
+/// <summary>
+/// Marks an MCP tool that changes something outside the chat. Over HTTP the call needs the person's confirmation on the tray before it
+/// runs (unit 1c of docs/plans/2026-11-26-tray-service.md). The default level is High.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-public sealed class DangerousToolAttribute : Attribute
+public sealed class DangerousToolAttribute(DangerLevel level = DangerLevel.High) : Attribute
 {
+    public DangerLevel Level { get; } = level;
 }
 
 /// <summary>

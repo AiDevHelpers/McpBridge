@@ -34,7 +34,7 @@ internal sealed class FixCodeTools
     internal static Func<string, object, CancellationToken, Task<string>>? IdeCall { get; set; }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Apply an automated fix in the repo. operation: enable-analysis (writes the managed IDE0005 block into the repo's .editorconfig; needs an existing .editorconfig; plan unless confirm), or format (formats one file through the open Visual Studio instance, which formats the document it has active; needs path and confirm). fix-syntax, fix-imports and fix-namespace are not built here: they name the existing tool to use.")]
     public static async Task<string> FixCode(
         [Description("enable-analysis, or format")] string operation,

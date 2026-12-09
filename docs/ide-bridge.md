@@ -30,6 +30,18 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
   (Visual Studio only). A hung UI thread shows as `ui_responsive: false`. If the whole process is frozen, nothing answers.
   `ide_reset_instance` uses that: it refuses a responsive instance, and kills an unresponsive one only with `confirm` true.
 
+## Danger levels and the reason argument
+
+Every MCP tool's schema has an optional `reason` argument. Dangerous tools (`[DangerousTool]`) have a level, which decides when the tray asks over HTTP:
+
+| Level | Tools | Over HTTP |
+| --- | --- | --- |
+| Low | `file_edit`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
+| High | `run_tests`, `self_test_run_all`, `register_mcp_providers` | Always asks |
+| Critical | `run_elevated_script`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
+
+High and Critical calls need a non-blank `reason`, and the schema lists it as required for them. A refused call says the tool, its level and the reason given.
+
 ## Tools
 
 | Tool | Action | Notes |

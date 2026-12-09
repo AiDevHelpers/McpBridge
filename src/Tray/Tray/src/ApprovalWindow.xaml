@@ -6,7 +6,8 @@
   <StackPanel Margin="16">
     <TextBlock x:Name="PromptText" TextWrapping="Wrap"/>
     <TextBlock x:Name="ToolText" FontWeight="Bold" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap"/>
-    <TextBlock x:Name="ActionText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+    <TextBlock x:Name="LevelText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+    <TextBlock x:Name="ActionText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="TargetText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="ReasonText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="DetailText" Margin="0,8,0,0" TextWrapping="Wrap"/>

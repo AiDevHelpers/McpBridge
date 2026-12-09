@@ -36,7 +36,7 @@ internal sealed class SnippetTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Add a Visual Studio code snippet to the user's My Code Snippets folder. Use it for a recurring need: the calling AI drafts title, shortcut (letters, digits, underscore), description, language (CSharp or VisualBasic) and code, with $end$ and $name$ placeholders. Without confirm it returns the target path and the XML only; show them and set confirm true to write. An existing snippet is never overwritten.")]
     public static string IdeAddSnippet(
         [Description("Snippet title")] string title,

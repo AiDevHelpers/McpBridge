@@ -45,6 +45,7 @@
   <data name="ApprovalTitle"><value>AiDevHelpers: allow this call?</value></data>
   <data name="ApprovalPrompt"><value>An AI client wants to run a dangerous tool:</value></data>
   <data name="ApprovalDetail"><value>Only allow it if you started this request. The request is refused if you do not answer in time.</value></data>
+  <data name="ApprovalLevel"><value>Danger level: {0}</value></data>
   <data name="ApprovalAction"><value>Action: {0}</value></data>
   <data name="ApprovalTarget"><value>Container: {0}</value></data>
   <data name="ApprovalReason"><value>Why (claimed by the caller, not verified): {0}</value></data>

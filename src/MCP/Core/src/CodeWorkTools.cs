@@ -39,7 +39,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             : IdeInstanceRouter.CallAsync(action, args, null, ct);
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work start: save a plan (a JSON array of steps, each with id, project, file and template) under the repo's .aidevhelpers/code-work. Without confirm it only saves the plan. With confirm true it creates each file from its Visual Studio item template through the IDE bridge (needs an open Visual Studio instance). Off unless the CodeWork:Enabled setting is on.")]
     public async Task<string> CodeWorkStart(
         [Description("Repo folder: files are checked against it")] string root,
@@ -156,7 +156,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work confirm: write the drafted content of one step to its file through file_edit (backed up first). Needs the token that continue returned; a file that is empty or missing is refused.")]
     public async Task<string> CodeWorkConfirm(
         [Description("Repo folder")] string root,
@@ -210,7 +210,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work execute: run the next action for one plan step. A pending step is created from its template (through the IDE bridge). A created step is drafted (as continue does). A drafted step waits for code_work confirm with its token. A written step is done. Changes one step per call.")]
     public async Task<string> CodeWorkExecute(
         [Description("Repo folder")] string root,

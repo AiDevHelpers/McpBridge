@@ -97,7 +97,7 @@ public static class PlanOwnership
 }
 
 /// <summary>A request, through the tray, for the person's yes on one call to a dangerous tool. The reply must echo the nonce and hash.</summary>
-public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "");
+public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "");
 
 /// <summary>The tray's answer. Approved is true only when the person said yes for this call.</summary>
 public sealed record ApprovalReply(string Nonce, string ArgumentsHash, bool Approved);
@@ -120,7 +120,15 @@ public static class ApprovalGate
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
             Action: StringArgument(argumentsJson, "action"),
             Target: StringArgument(argumentsJson, "containerName"),
-            Reason: ReasonOf(argumentsJson) ?? string.Empty);
+            Reason: ReasonOf(argumentsJson) ?? string.Empty,
+            Level: ToolClassification.LevelOf(toolName).ToString());
+
+    /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
+    public static string RefusalText(string toolName, string argumentsJson) =>
+        Strings.Format("ApprovalRefusedFor", toolName, ToolClassification.LevelOf(toolName).ToString(), ReasonOf(argumentsJson) ?? Strings.Get("ApprovalNoReason"));
+
+    /// <summary>The schema text of the reason argument. Every tool's schema carries it (see ToolPolicyFilter.AddReasonSchema).</summary>
+    public const string ReasonDescription = "Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.";
 
     /// <summary>A string argument, trimmed, or empty when it is missing, not a string, or the arguments are not an object.</summary>
     public static string StringArgument(string argumentsJson, string name)
@@ -215,13 +223,21 @@ public static class ApprovalGate
 /// <summary>Which MCP tools are dangerous, read from their [DangerousTool] attribute. A tool's name is its method name in snake_case.</summary>
 public static class ToolClassification
 {
-    private static readonly Lazy<HashSet<string>> DangerousNames = new(Collect, isThreadSafe: true);
+    private static readonly Lazy<IReadOnlyDictionary<string, DangerLevel>> Levels = new(Collect, isThreadSafe: true);
 
-    public static bool IsDangerous(string? toolName) => toolName is not null && DangerousNames.Value.Contains(toolName);
+    /// <summary>The tool's danger level; None for a safe tool or an unknown name.</summary>
+    public static DangerLevel LevelOf(string? toolName) =>
+        toolName is not null && Levels.Value.TryGetValue(toolName, out var level) ? level : DangerLevel.None;
 
-    private static HashSet<string> Collect()
+    /// <summary>True for any dangerous tool (Low and up). The gate looks at these calls.</summary>
+    public static bool IsDangerous(string? toolName) => LevelOf(toolName) != DangerLevel.None;
+
+    /// <summary>True when the person must approve every call (High and Critical), whatever the paths say.</summary>
+    public static bool RequiresApproval(string? toolName) => LevelOf(toolName) >= DangerLevel.High;
+
+    private static IReadOnlyDictionary<string, DangerLevel> Collect()
     {
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var names = new Dictionary<string, DangerLevel>(StringComparer.Ordinal);
         foreach (var type in typeof(ToolClassification).Assembly.GetTypes())
         {
             if (type.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolTypeAttribute), false).Length == 0)
@@ -232,10 +248,10 @@ public static class ToolClassification
             foreach (var method in type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
                                                    | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
             {
-                if (method.GetCustomAttributes(typeof(DangerousToolAttribute), false).Length > 0
-                    && method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false).Length > 0)
+                var danger = method.GetCustomAttributes(typeof(DangerousToolAttribute), false).OfType<DangerousToolAttribute>().FirstOrDefault();
+                if (danger is not null && method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false).Length > 0)
                 {
-                    names.Add(Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant());
+                    names[Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant()] = danger.Level;
                 }
             }
         }
@@ -257,7 +273,7 @@ public static class ApprovalWire
         PipeNamePrefix + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     public static string Encode(ApprovalRequest request) =>
-        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason });
+        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level });
 
     public static string Encode(ApprovalReply reply) =>
         System.Text.Json.JsonSerializer.Serialize(new { nonce = reply.Nonce, argumentsHash = reply.ArgumentsHash, approved = reply.Approved });
@@ -275,7 +291,8 @@ public static class ApprovalWire
                 root.GetProperty("expiresUtc").GetDateTime(),
                 Action: OptionalString(root, "action"),
                 Target: OptionalString(root, "target"),
-                Reason: OptionalString(root, "reason"));
+                Reason: OptionalString(root, "reason"),
+                Level: OptionalString(root, "level"));
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

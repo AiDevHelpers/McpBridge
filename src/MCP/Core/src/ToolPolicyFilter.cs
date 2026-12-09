@@ -63,12 +63,47 @@ public static class ToolPolicyFilter
                 var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                 if (!await ApprovalGate.ApproveAsync(channel!, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
                 {
-                    return (Error(Strings.Get("ApprovalRefused")), false);
+                    return (Error(ApprovalGate.RefusalText(toolName!, argumentsJson)), false);
                 }
 
                 return (null, true);
             default:
                 return (null, false);
+        }
+    }
+
+    /// <summary>
+    /// Adds the reason argument to every tool's input schema, so a client always has a place to say why it calls a tool. A High or Critical
+    /// tool also lists it as required. The gate reads the reason from the call's arguments; the schema only tells the client to send it.
+    /// </summary>
+    public static void AddReasonSchema(ListToolsResult result)
+    {
+        foreach (var tool in result.Tools)
+        {
+            var schema = System.Text.Json.Nodes.JsonNode.Parse(tool.InputSchema.GetRawText()) as System.Text.Json.Nodes.JsonObject
+                ?? new System.Text.Json.Nodes.JsonObject { ["type"] = "object" };
+            var properties = schema["properties"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
+            schema["properties"] = properties;
+            if (!properties.ContainsKey("reason"))
+            {
+                properties["reason"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["type"] = "string",
+                    ["description"] = ApprovalGate.ReasonDescription,
+                };
+            }
+
+            if (ToolClassification.RequiresApproval(tool.Name))
+            {
+                var required = schema["required"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
+                schema["required"] = required;
+                if (!required.Any(n => n?.GetValue<string>() == "reason"))
+                {
+                    required.Add("reason");
+                }
+            }
+
+            tool.InputSchema = System.Text.Json.JsonSerializer.SerializeToElement(schema);
         }
     }
 

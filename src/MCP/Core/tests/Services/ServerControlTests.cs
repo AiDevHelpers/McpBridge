@@ -2,6 +2,73 @@ using AiDevHelpers.MCP.Core.Services;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
+public sealed class ToolDangerLevelTests
+{
+    [Fact]
+    public void ElevationAndExecutionToolsAreCritical()
+    {
+        Assert.Equal(DangerLevel.Critical, ToolClassification.LevelOf("run_elevated_script"));
+        Assert.Equal(DangerLevel.Critical, ToolClassification.LevelOf("container"));
+        Assert.True(ToolClassification.RequiresApproval("container"));
+    }
+
+    [Fact]
+    public void FileWritesAreLowAndAskOnlyOutsideTheFolders()
+    {
+        Assert.Equal(DangerLevel.Low, ToolClassification.LevelOf("file_edit"));
+        Assert.True(ToolClassification.IsDangerous("file_edit"));
+        Assert.False(ToolClassification.RequiresApproval("file_edit"));
+    }
+
+    [Fact]
+    public void ACommandRunnerIsHighAndAlwaysAsks()
+    {
+        Assert.Equal(DangerLevel.High, ToolClassification.LevelOf("run_tests"));
+        Assert.True(ToolClassification.RequiresApproval("run_tests"));
+    }
+
+    [Fact]
+    public void AnUnknownToolHasNoLevel()
+    {
+        Assert.Equal(DangerLevel.None, ToolClassification.LevelOf("no_such_tool"));
+        Assert.Equal(DangerLevel.None, ToolClassification.LevelOf(null));
+    }
+
+    [Fact]
+    public void EveryToolSchemaGetsAReasonAndAHighToolRequiresIt()
+    {
+        var empty = System.Text.Json.JsonDocument.Parse("{\"type\":\"object\",\"properties\":{}}").RootElement.Clone();
+        var result = new ModelContextProtocol.Protocol.ListToolsResult
+        {
+            Tools =
+            [
+                new ModelContextProtocol.Protocol.Tool { Name = "run_tests", InputSchema = empty },
+                new ModelContextProtocol.Protocol.Tool { Name = "file_edit", InputSchema = empty },
+            ],
+        };
+
+        ToolPolicyFilter.AddReasonSchema(result);
+
+        var high = result.Tools[0].InputSchema;
+        Assert.True(high.GetProperty("properties").TryGetProperty("reason", out _));
+        Assert.Contains("reason", high.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
+
+        var low = result.Tools[1].InputSchema;
+        Assert.True(low.GetProperty("properties").TryGetProperty("reason", out _));
+        Assert.False(low.TryGetProperty("required", out _));
+    }
+
+    [Fact]
+    public void ARefusalNamesTheToolItsLevelAndTheReason()
+    {
+        var text = ApprovalGate.RefusalText("run_tests", "{\"reason\":\"check the build\"}");
+
+        Assert.Contains("run_tests", text);
+        Assert.Contains("High", text);
+        Assert.Contains("check the build", text);
+    }
+}
+
 
 /// <summary>These tests point the control file at a temp folder through their own variable, so they run one at a time and never touch ProgramData.</summary>
 [Collection("ServerControl")]
