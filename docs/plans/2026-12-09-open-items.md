@@ -11,7 +11,10 @@ Rules for every unit:
 
 Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
-## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — TODO
+## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (user-observed 2026-12-09: no e2e rows in the Clients tab)
+- Check: `registered-clients.json` unchanged since 2026-12-07 21:31; `clients.json` written 2026-12-09 09:11. Not confirmed which store held the e2e records; no regression test added yet.
+- Progress 2026-12-09: baseline `ClientAdmin` tests green (4/4) in `feat/open-items-plan` worktree. Records live in `%LOCALAPPDATA%\AiDevHelpers\mcp-http\registered-clients.json` (DPAPI, mtime 2026-12-07 21:31, so no registry save since then) and `clients.json` (token store, mtime 2026-12-09 09:11). Contents not read.
+- Code path reads correct: `ClientAdmin.Revoke` removes from registry and tokens, and saves. Not reproduced by reading; a live tray run is needed.
 - Review: the Deny button is the approval window (`ApprovalWindow.xaml.cs:32`); Revoke is `TrayApp.cs:347` → `ClientAdminPipe.RevokeAsync` → `ClientAdmin.Revoke` (`ClientAdmin.cs:18-24`). `ClientAdminTests.RevokeRemovesClient` already covers a successful revoke.
 - Step 1: reproduce the tray confirm path and record which path leaves the two rows.
 - Step 2 (failing test): add a tray-side test for the path reproduced in step 1.
