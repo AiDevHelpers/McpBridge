@@ -111,7 +111,9 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 3 (failing test): restore command exits non-zero before the fix, zero after.
 - Done when: restore passes; the duplicate config question answered.
 
-## Unit 19: ScriptHelper flaky tests — WATCH (2026-12-10 solution run: FingerprintBuilderTests.Transitive_dependency_is_included failed in Dispose, temp-folder delete "handle is invalid"; not fixed yet)
+## Unit 19: ScriptHelper flaky tests — WATCH (FingerprintBuilderTests cleanup fixed in Unit 26. New one seen once in 3 full ScriptHelper runs: GateTpmScriptTests.A_missing_process_exit_code_is_a_failure; not reproduced in 4 isolated reruns; error text not captured)
+
+## Unit 26: FingerprintBuilderTests cleanup under a held file — DONE (red: Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file failed with IOException; fix: DeleteTree retries up to 40 x 25 ms; ScriptHelper 681/682 with one skip)
 
 ## Unit 24: SettingsWriter rename under a file lock — DONE (red: A_briefly_locked_file_is_written_after_the_lock_clears failed with UnauthorizedAccessException; fix: MoveWithRetry, 20 tries x 25 ms; ConfigHelper 42/42; Tray GlobalSettingsForm flake gone over 5 runs)
 
