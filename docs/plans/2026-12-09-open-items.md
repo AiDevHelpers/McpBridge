@@ -111,7 +111,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 3 (failing test): restore command exits non-zero before the fix, zero after.
 - Done when: restore passes; the duplicate config question answered.
 
-## Unit 19: ScriptHelper flaky tests — WATCH
+## Unit 19: ScriptHelper flaky tests — WATCH (2026-12-10 solution run: FingerprintBuilderTests.Transitive_dependency_is_included failed in Dispose, temp-folder delete "handle is invalid"; not fixed yet)
+
+## Unit 24: SettingsWriter rename under a file lock — DONE (red: A_briefly_locked_file_is_written_after_the_lock_clears failed with UnauthorizedAccessException; fix: MoveWithRetry, 20 tries x 25 ms; ConfigHelper 42/42; Tray GlobalSettingsForm flake gone over 5 runs)
+
+## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 
 ## Unit 20: MCP `gate_run` UAC path — HELD (needs yes)
