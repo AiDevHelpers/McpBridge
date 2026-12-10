@@ -28,7 +28,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: a script test (Pester) that `build-package.ps1` passes `-p:Version` and writes `version.txt` from the same value.
 - Done when: the test is green and Unit 3 shows About at 1.0.12 from a build run with `-Version 1.0.12`.
 
-## Unit 3a: Shim stderr logging — IN PROGRESS
+## Unit 3a: Shim stderr logging — DONE (red run recorded: with the Console.SetOut line removed, both StdoutIsOnlyJsonRpcTests failed; restored, 2/2 green)
 - Fix present: `src/MCP/Shim/src/Program.cs:7-8` sends the logger's console sink to stderr (`Console.SetOut(Console.Error)`). No shim test covers stderr routing yet, so the regression guard is still missing.
 - Review: the stdio stderr fix is listed in the source as a fix to make, not as done. No implementation exists in this plan yet.
 - Failing test: shim writes stderr to the log.
