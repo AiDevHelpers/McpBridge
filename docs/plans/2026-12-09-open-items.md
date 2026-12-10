@@ -47,7 +47,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Manual with a running IDE: rows appear within 5 s, branch switch updates, close removes the row, tray close.
 - Done when: each row checked with evidence. Start a VS and VS Code instance first.
 
-## Unit 6: Config form save (source "Unit 7") — TODO
+## Unit 6: Config form save (source "Unit 7") — AUTOMATED DONE (SettingsWriterTests 8/8 green; existing round-trip test, no bug, so no red run). Tray manual save check: pending a person
 - Failing test: edit and save a setting round-trips through `ConfigHelper`.
 - Done when: test green; manual save checked in the tray.
 
@@ -93,18 +93,18 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Requires SMS uninstalled first; needs a yes.
 - Done when: test green and a manual run recorded.
 
-## Unit 16: Installer dev12 targets page — TODO
+## Unit 16: Installer dev12 targets page — AUTOMATED DONE (seam = IProcessList in ExtensionInstall; ExtensionInstallTests 3/3 green, incl. RefusesWhileVisualStudioRuns). Manual run on screen: pending a person
 - Built, not run on screen. Targets page, silent VS and VS Code installs, skip when Visual Studio is running, progress bar split.
 - Review: name the seam first (an injectable running-process check) so the skip can be tested without VS running.
 - Failing test: running-VS skip via the seam; manual run recorded.
 
-## Unit 17: `set-tool-policy.ps1` approval test — TODO (before Unit 11)
+## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green)
 - Review: `scripts/set-tool-policy.ps1`, its `.sha256`, and `SetToolPolicyScriptTests.cs` (five tests: manifest, installer copy, pin, category list, ACL) exist. No test covers an approval path.
 - Step 1: ASK THE USER what approval behaviour should be tested (the term is undefined).
 - Step 2 (failing test): add that test.
 - Done when: test green.
 
-## Unit 18: Roslyn net48 helper NU1507 — TODO
+## Unit 18: Roslyn net48 helper NU1507 — DONE (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
 - Review: `NuGet.config` and `nuget.config` are identical and list four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), not three. No `packageSourceMapping` and no NU1507 text in the repo. Two copies differ only by case, which is a Windows hazard.
 - Step 1: reproduce the restore; record the exit code.
 - Step 2: ASK THE USER before adding source mapping, since it changes dependency sourcing.
