@@ -77,7 +77,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: `ServiceActions.cs:60-95` already uses `Strings.Format` and `Strings.Get`. The English-string claim may be stale.
 - Step 1: confirm which strings are still hardcoded; record the result.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
-- Review: "reinstall scope to remove" has no code reference. ASK THE USER what to remove before acting on it.
+- Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
 
 ## Unit 13: Release signing key, protected environment, release-package.yml, live update — HELD (needs yes)
