@@ -16,6 +16,7 @@
   <data name="NoLockfile" xml:space="preserve"><value>No lockfile next to package.json. npm ci needs one.</value></data>
   <data name="DotnetNotFound" xml:space="preserve"><value>dotnet was not found, or is not on PATH.</value></data>
   <data name="PackageListFailed" xml:space="preserve"><value>dotnet list package failed (exit {0}): {1}</value></data>
+  <data name="PackageListAuthFailed" xml:space="preserve"><value>A package feed refused the request (401 Unauthorized). Check the feed token: AIDEVHELPERS_NUGET_TOKEN or SPERRYDEV_NUGET_TOKEN.</value></data>
   <data name="UpdateCapped" xml:space="preserve"><value>Latest {0} needs .NET {1}; this project targets .NET {2}, so {3} is the newest allowed.</value></data>
   <data name="UpdateNothingAllowed" xml:space="preserve"><value>Latest {0} needs .NET {1}; no newer version up to {2}.x exists, so the package stays.</value></data>
   <data name="UpdateFrameworkLimited" xml:space="preserve"><value>Latest {0} does not support {1}; {2} is the newest version that does.</value></data>

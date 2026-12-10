@@ -73,7 +73,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Elevated `set-tool-policy` apply, tabs on screen, real client seeing a hidden category; stdio-only check after uninstall.
 - Done when: each check recorded.
 
-## Unit 12: Services page 8.6 — TODO
+## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
 - Review: `ServiceActions.cs:60-95` already uses `Strings.Format` and `Strings.Get`. The English-string claim may be stale.
 - Step 1: confirm which strings are still hardcoded; record the result.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
@@ -119,7 +119,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: `gate_run` uses the broker path (`scripthelper run`).
 - Done when: test green.
 
-## Unit 21: Outdated-packages 401 from GitHub Packages — TODO
+## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
 - Review: done-state was not checkable. Make it concrete.
 - Step 1: identify the auth source the step uses; record it.
 - Step 2 (failing test): a 401 returns a clear, named auth error, not a generic failure.
