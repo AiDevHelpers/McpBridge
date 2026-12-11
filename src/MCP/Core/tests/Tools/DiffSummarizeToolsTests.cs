@@ -78,7 +78,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         return new DiffSummarizeTools(Options.Create(options));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Without_a_model_it_returns_stats_only_with_a_note()
     {
         var h = Router();
@@ -99,7 +99,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_router_type_summarizes_the_diff_on_the_router()
     {
         var h = Router();
@@ -116,7 +116,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Contains("+added", body.RootElement.GetProperty("prompt").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_chat_type_hands_the_diff_back_and_calls_no_router()
     {
         var h = Router();
@@ -131,7 +131,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_literal_model_summarizes_on_the_router()
     {
         var h = Router();
@@ -144,7 +144,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Single(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_large_diff_is_cut_and_flagged()
     {
         var h = Router();
@@ -157,7 +157,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Contains("[diff truncated]", h.Bodies[0]);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Both_modelType_and_model_are_refused()
     {
         var h = Router();
@@ -169,7 +169,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_unknown_type_is_refused_before_git_runs()
     {
         var h = Router();
@@ -181,7 +181,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_path_outside_the_repo_is_refused_and_reaches_no_model()
     {
         var h = Router();
@@ -193,7 +193,7 @@ public sealed class DiffSummarizeToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_git_failure_is_ok_false_with_the_output()
     {
         Router();

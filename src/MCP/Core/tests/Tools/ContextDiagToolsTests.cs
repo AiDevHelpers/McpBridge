@@ -16,7 +16,7 @@ public sealed class ContextDiagToolsTests : IDisposable
 
     private string PreferencesPath => Path.Combine(_root, ".aidevhelpers", "preferences.json");
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Register_providers_writes_the_entry_for_an_installed_client()
     {
         var paths = new ProviderPaths(Path.Combine(_root, "home"), Path.Combine(_root, "appdata"));
@@ -37,7 +37,7 @@ public sealed class ContextDiagToolsTests : IDisposable
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Set_agent_preference_writes_the_given_fields_to_preferences_file()
     {
         string text = await new ContextDiagTools().SetAgentPreference(
@@ -51,7 +51,7 @@ public sealed class ContextDiagToolsTests : IDisposable
         Assert.Contains("2000", stored);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Set_agent_preference_keeps_fields_it_was_not_given()
     {
         var tools = new ContextDiagTools();
@@ -64,7 +64,7 @@ public sealed class ContextDiagToolsTests : IDisposable
         Assert.True(copilot.GetProperty("splitLargeFiles").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Set_agent_preference_without_an_existing_workspace_is_rejected()
     {
         string text = await new ContextDiagTools().SetAgentPreference("Copilot", preferFullFileContent: true, workspaceRoot: null);

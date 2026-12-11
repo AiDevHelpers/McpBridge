@@ -26,7 +26,7 @@ public sealed class DebuggerControlServiceTests
 
     private static BridgeReply Fail(string error) => new(false, null, error, null, null);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoIdeRunning_StartReportsFailureWithTheBridgesReason()
     {
         FakeBridge bridge = new((_, _) => Fail("No VsCode instance is running."));
@@ -40,7 +40,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Contains("\"configuration\":\"launch\"", bridge.Calls[0].Args, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_SuccessCarriesTheInstanceInTheSessionId()
     {
         DebuggerControlService service = new(new FakeBridge((_, _) => Ok("{\"debugger_mode\":\"dbgRunMode\"}", pid: 77)));
@@ -67,7 +67,7 @@ public sealed class DebuggerControlServiceTests
         _ = Assert.Throws<ArgumentException>(() => DebuggerControlService.BridgeIde("Eclipse"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task SetBreakpoint_SendsFileAndLineAndReportsTheIdesAnswer()
     {
         FakeBridge bridge = new((_, _) => Ok());
@@ -80,7 +80,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Contains("\"line\":12", bridge.Calls[0].Args, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task SetBreakpoint_ConditionsAreRefusedNotIgnored()
     {
         FakeBridge bridge = new((_, _) => Ok());
@@ -92,7 +92,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Empty(bridge.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task RemoveBreakpoint_ParsesTheIdAndFailsLoudlyWhenTheIdeRefuses()
     {
         FakeBridge ok = new((_, _) => Ok());
@@ -107,7 +107,7 @@ public sealed class DebuggerControlServiceTests
         _ = await Assert.ThrowsAsync<ArgumentException>(() => new DebuggerControlService(ok).RemoveBreakpointAsync("VsCode", "no-line"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ListBreakpoints_MapsTheBridgeReply()
     {
         DebuggerControlService service = new(new FakeBridge((_, _) => Ok(
@@ -122,7 +122,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Null(list[1].Condition);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData(DebugCommand.StepIn, "into")]
     [InlineData(DebugCommand.StepOver, "over")]
     [InlineData(DebugCommand.StepOut, "out")]
@@ -137,7 +137,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Contains($"\"kind\":\"{expected}\"", bridge.Calls[0].Args, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Continue_UsesStartDebuggingInVisualStudioAndAStepInVsCode()
     {
         FakeBridge vs = new((_, _) => Ok());
@@ -150,7 +150,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Contains("continue", code.Calls[0].Args, StringComparison.Ordinal);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData(DebugCommand.Pause)]
     [InlineData(DebugCommand.Restart)]
     public async Task UnsupportedCommands_AreRefusedWithoutCallingTheIde(DebugCommand command)
@@ -163,7 +163,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Empty(bridge.Calls);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData("{\"debugger_mode\":\"dbgRunMode\",\"function\":null}", true, false)]
     [InlineData("{\"debugger_mode\":\"dbgBreakMode\",\"function\":\"Main\"}", false, true)]
     [InlineData("{\"mode\":\"debugging\"}", true, false)]
@@ -178,7 +178,7 @@ public sealed class DebuggerControlServiceTests
         Assert.Equal(hasFrame, state.CallStack.Count == 1);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task DebugState_WhenTheIdeFails_Throws()
     {
         DebuggerControlService service = new(new FakeBridge((_, _) => Fail("No Visual Studio instance is running with a solution open.")));

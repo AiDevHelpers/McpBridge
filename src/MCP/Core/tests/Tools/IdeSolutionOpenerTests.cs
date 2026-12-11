@@ -44,7 +44,7 @@ public sealed class IdeSolutionOpenerTests : IDisposable
 
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task MissingSolution_ReportsErrorWithoutLaunching()
     {
         var launcher = new FakeLauncher(broker: false);
@@ -56,7 +56,7 @@ public sealed class IdeSolutionOpenerTests : IDisposable
         Assert.Equal(0, launcher.DevenvCalls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task RunningInstance_IsReusedWithoutLaunching()
     {
         var launcher = new FakeLauncher(broker: false);
@@ -68,7 +68,7 @@ public sealed class IdeSolutionOpenerTests : IDisposable
         Assert.Equal(0, launcher.DevenvCalls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task BrokerLaunch_SkipsDevenvAndWaitsForTheBridge()
     {
         var launcher = new FakeLauncher(broker: true);
@@ -88,7 +88,7 @@ public sealed class IdeSolutionOpenerTests : IDisposable
         Assert.Equal(0, launcher.DevenvCalls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task BridgeThatNeverAnswers_TimesOutAsNotReady()
     {
         var clock = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -108,7 +108,7 @@ public sealed class IdeSolutionOpenerTests : IDisposable
         Assert.Equal(1, launcher.DevenvCalls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task CancelledWait_StopsThePolling()
     {
         using var cts = new CancellationTokenSource();

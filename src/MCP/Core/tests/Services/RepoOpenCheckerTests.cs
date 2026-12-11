@@ -26,7 +26,7 @@ public sealed class RepoOpenCheckerTests
 
     private const string Unsigned = """{"allowAllActive":false,"fullyApproved":false,"scripts":[{"path":"scripts/a.ps1","status":"Unsigned","reason":"x"},{"path":"scripts/b.ps1","status":"Approved","reason":""}]}""";
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ANewlyOpenedRepo_IsVerifiedOnce()
     {
         var verifier = new FakeVerifier(0);
@@ -38,7 +38,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Equal([@"C:\r1"], verifier.Roots);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AReopenedRepo_IsVerifiedAgain()
     {
         var verifier = new FakeVerifier(0);
@@ -54,7 +54,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Equal(2, verifier.Roots.Count);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ASolutionOutsideAGitRepo_IsSkipped()
     {
         var verifier = new FakeVerifier(0);
@@ -64,7 +64,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Empty(verifier.Roots);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ARepoWithoutAnAllowlist_IsSkipped()
     {
         var verifier = new FakeVerifier(0);
@@ -74,7 +74,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Empty(verifier.Roots);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task UnapprovedFiles_RaiseANoticeNamingThem()
     {
         var notices = new List<RepoVerifyNotice>();
@@ -87,7 +87,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Equal(["scripts/a.ps1"], notice.Unapproved);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AllApproved_RaisesNoNotice()
     {
         var notices = new List<RepoVerifyNotice>();
@@ -97,7 +97,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Empty(notices);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ABrokerThatDidNotAnswer_RaisesNoNotice()
     {
         var notices = new List<RepoVerifyNotice>();
@@ -107,7 +107,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Empty(notices);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task UnreadableOutput_RaisesNoNoticeAndDoesNotThrow()
     {
         var notices = new List<RepoVerifyNotice>();
@@ -117,7 +117,7 @@ public sealed class RepoOpenCheckerTests
         Assert.Empty(notices);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TwoSolutionsInOneRepo_VerifyTheRepoOnce()
     {
         var verifier = new FakeVerifier(0);

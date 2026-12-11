@@ -99,7 +99,7 @@ public sealed class ToolInstallServiceTests : IDisposable
         Assert.Contains("wsl --install", outcome.Message);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirm_RunsTheInstallOnceThroughTheElevatedHelper()
     {
         var installer = new FakeInstaller();
@@ -115,7 +115,7 @@ public sealed class ToolInstallServiceTests : IDisposable
         Assert.Single(installer.Installed);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnUnknownOrExpiredToken_RunsNothing()
     {
         var installer = new FakeInstaller();
@@ -129,7 +129,7 @@ public sealed class ToolInstallServiceTests : IDisposable
         Assert.Empty(installer.Installed);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AFailedInstall_ReportsTheExitCode_AndPointsAtSetupToolsWhenTheBrokerRefused()
     {
         var service = Service(new FakeInstaller(1, "refused: project is not registered"));
@@ -165,7 +165,7 @@ public sealed class ToolInstallServiceTests : IDisposable
     public void NoOfferIsMadeForInterpretersThatCannotBeInstalled() =>
         Assert.Null(ToolInstallService.OfferFor("powershell", new TerminalChoices([], [])));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheTool_RoutesPlanConfirmAndDecline_AsJson()
     {
         var installer = new FakeInstaller();

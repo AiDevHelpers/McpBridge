@@ -28,7 +28,7 @@ public sealed class ListOllamaEndpointsTests : IDisposable
 
     private static ModelServerTools Tools() => new(Options.Create(new ModelServerOptions()));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_unreachable_endpoint_is_probed_and_reported_unhealthy()
     {
         WriteRepoConfig("""{"ollama.endpoints":[{"name":"down","url":"http://127.0.0.1:1","primary":true}]}""");
@@ -43,7 +43,7 @@ public sealed class ListOllamaEndpointsTests : IDisposable
         Assert.False(endpoint.GetProperty("healthy").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_unknown_strategy_is_refused()
     {
         WriteRepoConfig("""{"ollama.strategy":"sideways"}""");

@@ -79,7 +79,7 @@ public sealed class InteractiveScriptRunnerTests
 
     private static readonly InteractiveRequest Request = new(@"C:\Program Files\PowerShell\7\pwsh.exe", ["-NoProfile", "-File", @"C:\r\a.ps1", "it's", "x y"], @"C:\r", "a.ps1", TimeSpan.FromMinutes(10));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheScriptRunsInAVisibleNonElevatedTab_AndTheTabOutputComesBack()
     {
         var session = new FakeSession("s1");
@@ -94,7 +94,7 @@ public sealed class InteractiveScriptRunnerTests
         Assert.Equal(("s1", "tab1"), (result.SessionId, result.TabId));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheManagerIsInitializedOnce()
     {
         var manager = new FakeManager(new FakeSession("s1"));
@@ -116,7 +116,7 @@ public sealed class InteractiveScriptRunnerTests
             command);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task InteractivePowerShellArgumentsLeaveOutNonInteractive()
     {
         var probe = new ProbeWithPwsh();

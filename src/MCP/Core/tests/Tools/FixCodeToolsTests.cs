@@ -39,7 +39,7 @@ public sealed class FixCodeToolsTests : IDisposable
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Enable_analysis_plan_writes_nothing()
     {
         File.WriteAllText(EditorConfig, "root = true\n");
@@ -51,7 +51,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Equal("root = true\n", File.ReadAllText(EditorConfig));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Enable_analysis_confirm_adds_the_block_and_keeps_the_existing_text()
     {
         File.WriteAllText(EditorConfig, "root = true\n");
@@ -65,7 +65,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Contains("# END AiDevHelpers managed analysis", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Enable_analysis_twice_leaves_one_block()
     {
         File.WriteAllText(EditorConfig, "root = true\n");
@@ -77,7 +77,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "BEGIN AiDevHelpers managed analysis"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Enable_analysis_without_an_editorconfig_is_refused()
     {
         using var doc = Parse(await FixCodeTools.FixCode("enable-analysis", _root, confirm: true));
@@ -86,7 +86,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.False(File.Exists(EditorConfig));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Syntax_fix_is_refused_and_names_the_existing_tool()
     {
         using var doc = Parse(await FixCodeTools.FixCode("fix-syntax", _root, confirm: true));
@@ -95,7 +95,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Contains("ide_code_cleanup", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Format_without_confirm_calls_no_ide()
     {
         var calls = IdeCalls();
@@ -106,7 +106,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Empty(calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Format_with_confirm_asks_the_ide_to_format_the_document()
     {
         var calls = IdeCalls();
@@ -119,7 +119,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.Contains("Thing.cs", call.Json);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_path_outside_the_root_is_refused_for_format()
     {
         IdeCalls();
@@ -129,7 +129,7 @@ public sealed class FixCodeToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_unknown_operation_is_refused()
     {
         using var doc = Parse(await FixCodeTools.FixCode("rewrite-everything", _root));

@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 /// <summary>Refusal paths only: no bridge call succeeds, because no VS bookmark route exists yet.</summary>
 public sealed class BookmarkToolsTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task BookmarkSet_RelativePath_IsRefused()
     {
         using var doc = JsonDocument.Parse(await BookmarkTools.BookmarkSet("Program.cs", 3));
@@ -16,7 +16,7 @@ public sealed class BookmarkToolsTests
         Assert.Contains("full path", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task BookmarkGet_EmptyId_IsRefused()
     {
         using var doc = JsonDocument.Parse(await BookmarkTools.BookmarkGet(" "));
@@ -24,7 +24,7 @@ public sealed class BookmarkToolsTests
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task BookmarkRemove_EmptyId_IsRefused()
     {
         using var doc = JsonDocument.Parse(await BookmarkTools.BookmarkRemove(""));

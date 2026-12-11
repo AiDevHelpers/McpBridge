@@ -52,7 +52,7 @@ public sealed class WorkloadInstallServiceTests
         Assert.Contains("UAC", outcome.Message!, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ConfirmRunsTheElevatedInstallOnceAndRefusesAReuse()
     {
         var installer = new FakeInstaller(0, "installed");
@@ -67,7 +67,7 @@ public sealed class WorkloadInstallServiceTests
         Assert.Equal(["ios"], installer.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ElevatedRefusalIsAFailure()
     {
         var service = Service(new FakeInstaller(2, "refused: the helper is not set up"));
@@ -79,7 +79,7 @@ public sealed class WorkloadInstallServiceTests
         Assert.Contains("refused", result.Error);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ExpiredTokenIsRefused()
     {
         var now = new DateTime(2026, 11, 26, 0, 0, 0, DateTimeKind.Utc);

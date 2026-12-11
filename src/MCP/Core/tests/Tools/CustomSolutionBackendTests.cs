@@ -6,7 +6,7 @@ using Xunit;
 
 public sealed class CustomSolutionBackendTests : IDisposable
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ACorrectlyPinnedBackendCreatesTheSolutionOverStdio()
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "testbackend", "TestBackend.exe");
@@ -34,7 +34,7 @@ public sealed class CustomSolutionBackendTests : IDisposable
 
     private SolutionCreate Create() => new(_dir, "Lib", "sln", "slnx", "", _dir);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AWrongPinIsRefusedBeforeAnythingRuns()
     {
         var exe = Path.Combine(_dir, "backend.exe");
@@ -47,7 +47,7 @@ public sealed class CustomSolutionBackendTests : IDisposable
         Assert.Contains("pinned", result.Detail);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AMissingBackendFileIsReportedNotThrown()
     {
         var exe = Path.Combine(_dir, "gone.exe");

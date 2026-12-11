@@ -51,7 +51,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         ("hard", "chat", "sonnet"),
     ];
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_a_router_type_runs_on_the_router_with_its_model()
     {
         var h = Use(_ => Json("{\"response\":\"hi there\"}"));
@@ -65,7 +65,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Contains("qwen-coder", h.Bodies[0]);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_a_chat_type_hands_off_and_sends_nothing_to_the_router()
     {
         var h = Use(_ => Json("{\"response\":\"x\"}"));
@@ -81,7 +81,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_a_literal_model_runs_on_the_router()
     {
         var h = Use(_ => Json("{\"response\":\"ok\"}"));
@@ -92,7 +92,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Equal(["/api/generate"], h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_both_modelType_and_model_is_refused()
     {
         var h = Use(_ => Json("{\"response\":\"x\"}"));
@@ -103,7 +103,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_neither_is_refused()
     {
         var h = Use(_ => Json("{\"response\":\"x\"}"));
@@ -114,7 +114,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_with_an_unknown_type_is_refused()
     {
         var h = Use(_ => Json("{\"response\":\"x\"}"));
@@ -125,7 +125,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Generate_unreachable_router_is_ok_false()
     {
         Use(_ => throw new HttpRequestException("refused"));
@@ -135,7 +135,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Chat_with_a_router_type_returns_the_content()
     {
         Use(_ => Json("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"yo\"}}]}"));
@@ -147,7 +147,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Equal("yo", root.GetProperty("content").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Chat_with_a_chat_type_hands_the_messages_back()
     {
         var h = Use(_ => Json("{}"));
@@ -159,7 +159,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Chat_invalid_role_is_ok_false()
     {
         Use(_ => Json("{}"));
@@ -169,7 +169,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Clean_and_chat_with_a_router_type_returns_the_content_and_the_trimmed_count()
     {
         Use(_ => Json("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"done\"}}]}"));
@@ -182,7 +182,7 @@ public sealed class ModelGenerateToolsTests : IDisposable
         Assert.Equal(0, root.GetProperty("historyTrimmed").GetInt32());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Clean_and_chat_with_a_chat_type_hands_off_the_cleaned_prompt()
     {
         var h = Use(_ => Json("{}"));

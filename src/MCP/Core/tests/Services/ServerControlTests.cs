@@ -234,16 +234,16 @@ public sealed class ServerControlTests : IDisposable
 
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AYesForThisCallIsAccepted()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
 
-        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\"}", () => Now, CancellationToken.None));
+        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\",\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None));
         Assert.Equal("terminal_session", tray.Seen!.ToolName);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ACallWithoutAReasonIsRefusedBeforeAnyPrompt()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
@@ -252,7 +252,7 @@ public sealed class ServerControlTests : IDisposable
         Assert.Null(tray.Seen);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ANoIsRefused()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: false));
@@ -269,7 +269,7 @@ public sealed class ServerControlTests : IDisposable
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ATrayThatNeverAnswersIsRefusedAtTheLimit()
     {
         var started = DateTime.UtcNow;
@@ -280,39 +280,39 @@ public sealed class ServerControlTests : IDisposable
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ApprovalOverThePipeIsGrantedOnlyByAYesFromTheTray()
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), CancellationToken.None);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.True(approved);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ADenialOverThePipeIsRefused()
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), CancellationToken.None);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.False(approved);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoTrayMeansNoApproval()
     {
         Assert.False(await ApprovalGate.ApproveAsync(null, "script_run", "{}", () => Now, CancellationToken.None));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AChannelFailureIsRefused()
     {
         var tray = new FakeTray(null, new InvalidOperationException("tray gone"));

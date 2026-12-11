@@ -8,7 +8,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 // dotnet test --filter "Category=Manual"
 public sealed class SolutionNewVsLiveTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     [Trait("Category", "Manual")]
     public async Task PlanAndConfirm_with_backend_vs_creates_a_slnx_in_the_empty_instance()
     {

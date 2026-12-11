@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 
 public sealed class OpenSolutionToolTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task IdeOpenSolution_MissingFile_ReportsErrorWithoutLaunching()
     {
         var tools = new IdeTools(Microsoft.Extensions.Options.Options.Create(new IdeToolsOptions()));

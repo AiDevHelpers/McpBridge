@@ -13,7 +13,7 @@ public sealed class ScriptRunFeedTests
             Task.FromResult(new ElevRunResult(1, "nope"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnElevatedScriptThatKeepsFailing_GetsTheSameAdviceAsScriptRun()
     {
         var tracker = new ScriptRunTracker();
@@ -28,7 +28,7 @@ public sealed class ScriptRunFeedTests
         Assert.Contains("interactive", third);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task WithoutATracker_ElevatedRunsBehaveAsBefore()
     {
         var text = await new ScriptHelperTools(new FailingElev()).RunElevatedScript(@"C:\r", "a.ps1");

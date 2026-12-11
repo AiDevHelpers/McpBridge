@@ -171,7 +171,7 @@ public sealed class LocalizationToolsTests : IDisposable
             "<root><data name=\"A\" xml:space=\"preserve\"><value>One</value><comment>needs-translation</comment></data>\n</root>\n");
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Translate_PlanWorksWithoutSampling()
     {
         Stubs();
@@ -184,7 +184,7 @@ public sealed class LocalizationToolsTests : IDisposable
         Assert.Equal(1, doc.RootElement.GetProperty("batches").GetInt32());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Translate_ConfirmRefusedWithoutSamplingAndTokenKept()
     {
         Stubs();

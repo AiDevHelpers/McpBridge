@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 
 public sealed class OpenDocumentToolTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task IdeOpenDocument_NoInstance_ReportsError()
     {
         var tools = new IdeTools(Microsoft.Extensions.Options.Options.Create(new IdeToolsOptions()));

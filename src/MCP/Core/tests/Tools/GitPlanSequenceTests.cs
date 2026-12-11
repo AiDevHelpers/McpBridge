@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 
 public sealed class GitPlanSequenceTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task SequenceWithoutAction_IsPlanned()
     {
         var repo = Path.Combine(Path.GetTempPath(), "gitplan-seq-" + Guid.NewGuid().ToString("N"));

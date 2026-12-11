@@ -36,7 +36,7 @@ public sealed class TerminalSessionToolsTests
         public Task ShutdownAsync(CancellationToken ct = default) => throw new InvalidOperationException("unexpected");
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Open_Elevated_PassesIsElevatedToSessionConfig()
     {
         var manager = new CapturingManager();
@@ -47,7 +47,7 @@ public sealed class TerminalSessionToolsTests
         Assert.True(manager.Captured?.IsElevated);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Open_Default_IsNotElevated()
     {
         var manager = new CapturingManager();
@@ -77,7 +77,7 @@ public sealed class TerminalSessionToolsTests
         Assert.False(TerminalSessionTools.TryParseMode(value, out _));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Open_WithInvalidLaunchMode_ReturnsErrorWithoutTouchingManager()
     {
         var tools = new TerminalSessionTools(new UnreachableManager());
@@ -87,7 +87,7 @@ public sealed class TerminalSessionToolsTests
         Assert.StartsWith("Error: launchMode must be", result, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task UnknownAction_ReturnsError()
     {
         var tools = new TerminalSessionTools(new UnreachableManager());
@@ -97,7 +97,7 @@ public sealed class TerminalSessionToolsTests
         Assert.StartsWith("Error: action must be", result, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Types_ReturnsTheScanWithTheMissingFlag_WithoutTouchingTheManager()
     {
         var scan = new AiDevHelpers.Common.Terminals.TerminalScan(
@@ -115,7 +115,7 @@ public sealed class TerminalSessionToolsTests
         Assert.Equal("no WSL", doc.RootElement.GetProperty("hints")[0].GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Exec_WithoutRequiredArguments_ReturnsErrorWithoutTouchingManager()
     {
         var tools = new TerminalSessionTools(new UnreachableManager());

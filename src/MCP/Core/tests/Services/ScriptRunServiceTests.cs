@@ -64,7 +64,7 @@ public sealed class ScriptRunServiceTests : IDisposable
     private Task<ScriptRunReport> Run(ScriptRunService service, string script = @"scripts\a.ps1", params string[] args) =>
         service.RunAsync(_root, script, args, new ScriptWatchOptions(), CancellationToken.None);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AScript_RunsWithTheResolvedInterpreter_ArgumentsAsDataAndTheLimitsFromTheOptions()
     {
         var report = await Run(Service(), @"scripts\a.ps1", "one two", "&calc");
@@ -80,7 +80,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(60), request.NoOutputTimeout);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ThePerUserLimits_AreApplied()
     {
         Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
@@ -92,7 +92,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(20), _requests[0].Timeout);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ARepoThatDoesNotExist_AScriptOutsideIt_AndAMissingFile_AreErrors_WithNothingRun()
     {
         var service = Service();
@@ -105,7 +105,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Empty(_requests);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnUnknownFileType_IsRefused()
     {
         var report = await Run(Service(), @"scripts\a.rb");
@@ -115,7 +115,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Empty(_requests);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AMissingInterpreter_IsReportedWithAHint_AndNothingRuns()
     {
         var report = await Run(Service(@"C:\Windows\System32\cmd.exe"), @"scripts\a.sh");
@@ -127,7 +127,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Empty(_requests);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ADeclinedInstall_IsNotOfferedAgain()
     {
         _choices = new TerminalChoices([], ["install:gitbash"]);
@@ -138,7 +138,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Contains("winget install Git.Git", report.InstallHint);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ThreeFailingRuns_FlagTheScript_AndTheAdviceOffersAVisibleTerminal()
     {
         _next = new CommandResult { ExitCode = 1, StdErr = "boom" };
@@ -154,7 +154,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Contains("3 times", third.Advice);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ASilentRun_IsHung_AtOnce()
     {
         _next = new CommandResult { ExitCode = -1, Silent = true };
@@ -167,7 +167,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Contains("nothing for 60 seconds", report.Advice);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ACleanRun_ClearsTheFlag()
     {
         var service = Service();
@@ -181,7 +181,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(ScriptFlag.None, (await Run(service)).Flag);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnUnregisteredTerminalType_GetsANote_ARegisteredOneDoesNot()
     {
         _choices = new TerminalChoices([], []);
@@ -192,7 +192,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Null((await Run(Service())).TerminalNote);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Interactive_RunsInATab_WithoutNonInteractive_AndStillCountsAsARun()
     {
         InteractiveRequest? seen = null;
@@ -221,7 +221,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(ScriptFlag.Repeating, third.Flag);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Interactive_WithNoTerminalAvailable_IsAnError()
     {
         var report = await Service().RunAsync(_root, @"scripts\a.ps1", [], new ScriptWatchOptions(), CancellationToken.None, interactive: true);
@@ -231,7 +231,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Empty(_requests);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ACommandThatCouldNotStart_IsAnError_NotARecordedRun()
     {
         _next = new CommandResult { Launched = false, LaunchError = "no such file" };
@@ -242,7 +242,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Contains("no such file", report.Error);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task InteractiveAndElevated_AsksTheBrokerForAVisibleRun_WithTheRepoRelativePath()
     {
         (string Root, string Script, IReadOnlyList<string> Args)? seen = null;
@@ -267,7 +267,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(["x"], seen.Value.Args);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task InteractiveAndElevated_ABrokerRefusalOrFailure_IsAFailedRun_AndCountsInTheTracker()
     {
         var service = new ScriptRunService(
@@ -287,7 +287,7 @@ public sealed class ScriptRunServiceTests : IDisposable
         Assert.Equal(ScriptFlag.Repeating, third.Flag);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task InteractiveAndElevated_IsPowerShellOnly_AndNeedsABroker()
     {
         var withBroker = new ScriptRunService(_tracker, new Probe(Pwsh, @"C:\Program Files\Git\bin\bash.exe"), () => _choices, (_, _) => throw new InvalidOperationException("unused"), null,

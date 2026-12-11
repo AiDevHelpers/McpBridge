@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Services;
 
 public sealed class DevLoopDistillerTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Returns_null_when_no_model_router_is_reachable()
     {
         // Port 1 on loopback refuses connections, so the router is unreachable and the caller falls back to raw output.

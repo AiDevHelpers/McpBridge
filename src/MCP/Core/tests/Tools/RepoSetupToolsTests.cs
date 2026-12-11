@@ -57,7 +57,7 @@ public sealed class RepoSetupToolsTests : IDisposable
 
     private RepoSetupTools Tool(FakeScanner scanner, FakeGh? gh = null) => new(scanner, new GitHubService(gh ?? new FakeGh(works: false)));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Scan_ReturnsTheScanAndTheLivePolicy_AndTellsTheAiToAskTheUser()
     {
         var scanner = new FakeScanner(0, ScanJson);
@@ -75,7 +75,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.Contains(gh.Calls, c => c.Contains("branches/main/protection") && gh.Calls.Count(x => x == c) == 1);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Status_ReturnsTheModeTheListThePendingItemsAndTheLiveState()
     {
         var text = await Tool(new FakeScanner(0, ScanJson)).RepoSetup(_root);
@@ -91,7 +91,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.Contains("not installed", doc.RootElement.GetProperty("live").GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AFolderOutsideGit_AndAnUnknownAction_AreErrors()
     {
         var tool = Tool(new FakeScanner(0, ScanJson));
@@ -100,7 +100,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.StartsWith("Error:", await tool.RepoSetup(_root, "apply"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AFailedScan_IsReportedAsAnError()
     {
         var text = await Tool(new FakeScanner(1, "boom")).RepoSetup(_root, "scan");
@@ -109,7 +109,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.Contains("boom", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheTool_NeverCreatesTheSetupFolder_EvenWhenGitHubAnswers()
     {
         await Tool(new FakeScanner(0, ScanJson), new FakeGh(works: true)).RepoSetup(_root, "scan");
@@ -117,7 +117,7 @@ public sealed class RepoSetupToolsTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_root, ".aidevhelpers")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task InARepoThatIsSetUp_TheLiveAnswerIsCachedForTheGitTools()
     {
         Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));

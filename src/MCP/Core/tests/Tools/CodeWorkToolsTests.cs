@@ -80,7 +80,7 @@ public sealed class CodeWorkToolsTests : IDisposable
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_disabled_server_refuses_every_action()
     {
         var reply = await Tools(enabled: false).CodeWorkStart(_root, OnePlan, "build it");
@@ -88,7 +88,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Contains("AUTO_DISABLED", reply);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_without_confirm_saves_the_plan_and_creates_nothing()
     {
         var calls = IdeCalls();
@@ -100,7 +100,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_root, ".aidevhelpers", "code-work", "s-plan.json")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_with_confirm_creates_each_step_from_its_template()
     {
         var calls = IdeCalls();
@@ -115,7 +115,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Contains("Class.cs", call.Json);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_refuses_a_file_outside_the_root()
     {
         IdeCalls();
@@ -126,7 +126,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_refuses_duplicate_step_ids()
     {
         var plan = "[{\"id\":\"s1\",\"project\":\"App\",\"file\":\"a.cs\",\"template\":\"Class.cs\"},{\"id\":\"s1\",\"project\":\"App\",\"file\":\"b.cs\",\"template\":\"Class.cs\"}]";
@@ -136,7 +136,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_session_id_with_path_characters_is_refused()
     {
         using var doc = Parse(await Tools().CodeWorkStart(_root, OnePlan, "p", sessionId: "../x"));
@@ -144,7 +144,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Continue_drafts_with_the_router_type_and_returns_a_token_without_writing()
     {
         Router();
@@ -159,7 +159,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_root, "src", "Thing.cs")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Continue_with_a_chat_draft_type_hands_off_and_calls_no_router()
     {
         var h = Router();
@@ -172,7 +172,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Empty(h.Paths);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_difficult_step_drafts_with_the_difficult_router_model()
     {
         Router();
@@ -184,7 +184,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Equal("big-model", doc.RootElement.GetProperty("model").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_step_that_is_not_difficult_uses_the_draft_model()
     {
         Router();
@@ -195,7 +195,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Equal("qwen-coder", doc.RootElement.GetProperty("model").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_difficult_step_on_a_chat_type_hands_off_and_confirm_takes_the_content()
     {
         var h = Router();
@@ -216,7 +216,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Equal("class Thing {}", File.ReadAllText(Path.Combine(_root, "src", "Thing.cs")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirm_of_a_handoff_draft_without_content_is_refused()
     {
         await Tools().CodeWorkStart(_root, DifficultPlan, "build it", sessionId: "s-nocontent");
@@ -231,7 +231,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Equal("old\n", File.ReadAllText(Path.Combine(_root, "src", "Thing.cs")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Continue_an_unknown_step_is_refused()
     {
         Router();
@@ -242,7 +242,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirm_with_a_wrong_token_writes_nothing()
     {
         Router();
@@ -257,7 +257,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         Assert.Equal("old\n", File.ReadAllText(Path.Combine(_root, "src", "Thing.cs")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirm_writes_the_checked_draft_through_file_edit()
     {
         Router();
