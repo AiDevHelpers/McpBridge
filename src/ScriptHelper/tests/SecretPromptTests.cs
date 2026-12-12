@@ -85,9 +85,9 @@ public sealed class SecretPromptTests
         var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var serving = Task.Run(async () =>
         {
-            await server.WaitForConnectionAsync();
             try
             {
+                await server.WaitForConnectionAsync();
                 using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
                 using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
                 var line = (await reader.ReadLineAsync())!;
