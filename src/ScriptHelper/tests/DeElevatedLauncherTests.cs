@@ -23,6 +23,7 @@ public sealed class RequiresElevatedShellFactAttribute : FactAttribute
     }
 }
 
+[Collection("Process timeouts")]
 public sealed class DeElevatedLauncherTests
 {
     private static readonly string System32 = Environment.GetFolderPath(Environment.SpecialFolder.System);

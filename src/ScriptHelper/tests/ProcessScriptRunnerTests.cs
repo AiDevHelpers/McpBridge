@@ -3,6 +3,7 @@ using Xunit;
 
 namespace AiDevHelpers.ScriptHelper.Core.Tests;
 
+[Collection("Process timeouts")]
 public sealed class ProcessScriptRunnerTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "sh-run-" + Guid.NewGuid());
