@@ -542,8 +542,9 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     public Task<string> IdeLaunchInstance(
         [Description("Full path of the .sln file to open")] string solutionPath,
         [Description("Only after the user agreed: when the solution needs administrator rights and its open instance is not elevated, save and close that instance and start it elevated (one UAC prompt)")] bool relaunchElevated = false,
+        [Description("Optional Visual Studio edition to start: Insiders (prerelease) or Community. Omit for the newest stable install.")] string? edition = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated);
+        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated, edition);
 
     [ToolCategory("process-exec")]
     [McpServerTool]

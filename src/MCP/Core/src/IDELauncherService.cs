@@ -267,10 +267,10 @@ internal sealed class IDELauncherService : IIDELauncher
         }
     }
 
-    internal static string? FindVisualStudioPath()
+    internal static string? FindVisualStudioPath(string? edition = null)
     {
-        // Locates the newest VS 18 install through vswhere, so Community, Professional and Insiders all resolve.
-        return DevenvLauncher.Find();
+        // Locates a VS 18 install through vswhere: the requested edition (Insiders, Community), or the newest stable one.
+        return DevenvLauncher.Find(edition);
     }
 
     private string? FindSolutionFile(string workspaceRoot)
