@@ -389,16 +389,25 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 : new GitResult(false, -1, Strings.Format("VsCodeRouteFailed", route.Action));
         }
 
+        var args = pending.Arguments;
         if (pending.Action == "worktree_remove")
         {
             var worktreePath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
-            if (await DeinitCleanSubmodulesAsync(worktreePath, ct) is { } refusal)
+            var (refusal, hasSubmodules) = await DeinitCleanSubmodulesAsync(worktreePath, ct);
+            if (refusal is not null)
             {
                 return refusal;
             }
+
+            // git refuses to remove a worktree whose index has submodule entries, even after deinit. The checks above
+            // already confirmed they are clean and pushed, so --force only skips that refusal.
+            if (hasSubmodules)
+            {
+                args = ["worktree", "remove", "--force", pending.Arguments[^1]];
+            }
         }
 
-        var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        var result = await git.RunAsync(pending.RepoPath, args, ct);
         if (pending.Action == "worktree_add" && result.Ok)
         {
             // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
@@ -424,14 +433,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // Before a worktree with submodules is removed, each submodule must have no changes and nothing unpushed.
-    // Then they are deinitialized, because git refuses to remove a worktree that still has submodules. Null when it is safe.
-    private async Task<GitResult?> DeinitCleanSubmodulesAsync(string worktreePath, CancellationToken ct)
+    // Then they are deinitialized. Returns the refusal (null when safe) and whether the worktree has any submodule entries.
+    private async Task<(GitResult? Refusal, bool HasSubmodules)> DeinitCleanSubmodulesAsync(string worktreePath, CancellationToken ct)
     {
         var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
         if (!listed.Ok)
         {
-            return null;
+            return (null, false);
         }
+
+        var hasSubmodules = listed.Output.Trim().Length > 0;
 
         var paths = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -446,7 +457,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             var unpushed = await git.RunAsync(subPath, ["log", "--branches", "--not", "--remotes", "--oneline"], ct);
             if (changes.Output.Trim().Length > 0 || unpushed.Output.Trim().Length > 0)
             {
-                return new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub));
+                return (new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub)), hasSubmodules);
             }
         }
 
@@ -455,11 +466,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             var deinit = await git.RunAsync(worktreePath, ["submodule", "deinit", "-f", "--all"], ct);
             if (!deinit.Ok)
             {
-                return new GitResult(false, deinit.ExitCode, deinit.Output);
+                return (new GitResult(false, deinit.ExitCode, deinit.Output), hasSubmodules);
             }
         }
 
-        return null;
+        return (null, hasSubmodules);
     }
 
     // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).
