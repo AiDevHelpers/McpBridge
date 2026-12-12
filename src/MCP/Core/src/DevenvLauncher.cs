@@ -7,8 +7,30 @@ internal static class DevenvLauncher
 {
     private const string VsWhere = @"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe";
 
-    /// <summary>Finds devenv.exe of the newest stable Visual Studio 18 install, or null.</summary>
-    public static string? Find()
+    /// <summary>One Visual Studio 18 install, as vswhere reports it.</summary>
+    public sealed record VsInstall(string Path, string Version, bool Prerelease, string ChannelId);
+
+    /// <summary>
+    /// Picks the install for an edition. "Insiders" or "Preview" selects the prerelease install; "Community",
+    /// "Professional", "Enterprise" or "Release" selects a stable install by name; null selects the newest stable install.
+    /// </summary>
+    public static VsInstall? Select(IReadOnlyList<VsInstall> installs, string? edition)
+    {
+        if (edition is null)
+        {
+            return installs.Where(i => !i.Prerelease).OrderByDescending(i => new Version(i.Version.Split('-')[0])).FirstOrDefault();
+        }
+
+        if (edition.Equals("Insiders", StringComparison.OrdinalIgnoreCase) || edition.Equals("Preview", StringComparison.OrdinalIgnoreCase))
+        {
+            return installs.Where(i => i.Prerelease).OrderByDescending(i => new Version(i.Version.Split('-')[0])).FirstOrDefault();
+        }
+
+        return installs.FirstOrDefault(i => !i.Prerelease && System.IO.Path.GetFileName(i.Path).Equals(edition, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Finds devenv.exe of a Visual Studio 18 install (see <see cref="Select"/>), or null.</summary>
+    public static string? Find(string? edition = null)
     {
         if (!File.Exists(VsWhere))
         {
@@ -21,13 +43,14 @@ internal static class DevenvLauncher
             RedirectStandardOutput = true,
             CreateNoWindow = true,
         };
-        psi.ArgumentList.Add("-latest");
+        psi.ArgumentList.Add("-all");
+        psi.ArgumentList.Add("-prerelease");
         psi.ArgumentList.Add("-products");
         psi.ArgumentList.Add("*");
         psi.ArgumentList.Add("-version");
         psi.ArgumentList.Add("[18.0,19.0)");
-        psi.ArgumentList.Add("-property");
-        psi.ArgumentList.Add("installationPath");
+        psi.ArgumentList.Add("-format");
+        psi.ArgumentList.Add("json");
 
         using var process = Process.Start(psi);
         if (process is null)
@@ -35,10 +58,28 @@ internal static class DevenvLauncher
             return null;
         }
 
-        var installation = process.StandardOutput.ReadToEnd().Trim();
+        var json = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        var devenv = Path.Combine(installation, "Common7", "IDE", "devenv.exe");
-        return installation.Length > 0 && File.Exists(devenv) ? devenv : null;
+        var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var installs = System.Text.Json.JsonSerializer.Deserialize<List<VsInstallJson>>(json, options)?
+            .Select(j => new VsInstall(j.InstallationPath ?? string.Empty, j.InstallationVersion ?? "0.0", j.IsPrerelease, j.ChannelId ?? string.Empty))
+            .ToList() ?? [];
+        var chosen = Select(installs, edition);
+        if (chosen is null)
+        {
+            return null;
+        }
+
+        var devenv = System.IO.Path.Combine(chosen.Path, "Common7", "IDE", "devenv.exe");
+        return File.Exists(devenv) ? devenv : null;
+    }
+
+    private sealed class VsInstallJson
+    {
+        public string? InstallationPath { get; set; }
+        public string? InstallationVersion { get; set; }
+        public bool IsPrerelease { get; set; }
+        public string? ChannelId { get; set; }
     }
 
     /// <summary>Starts devenv with the solution. Returns an error message, or null when the launch started.</summary>
