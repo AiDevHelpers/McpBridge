@@ -8,10 +8,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <!-- The helper reports in English only; drop the localized Roslyn resource folders from the publish (about 7 MB). -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" />
-    <ProjectReference Include="..\..\..\Installers\Vs2026\Engines\src\AiDevHelpers.Installers.Vs2026.Engines.csproj" />
+    <ProjectReference Include="..\..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" />
     <ProjectReference Include="..\..\RoslynHelper.Shared\src\AiDevHelpers.Helpers.RoslynHelper.Shared.csproj" />
   </ItemGroup>
 </Project>

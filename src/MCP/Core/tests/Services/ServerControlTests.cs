@@ -2,6 +2,73 @@ using AiDevHelpers.MCP.Core.Services;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
+public sealed class ToolDangerLevelTests
+{
+    [Fact]
+    public void ElevationAndExecutionToolsAreCritical()
+    {
+        Assert.Equal(DangerLevel.Critical, ToolClassification.LevelOf("run_elevated_script"));
+        Assert.Equal(DangerLevel.Critical, ToolClassification.LevelOf("container"));
+        Assert.True(ToolClassification.RequiresApproval("container"));
+    }
+
+    [Fact]
+    public void FileWritesAreLowAndAskOnlyOutsideTheFolders()
+    {
+        Assert.Equal(DangerLevel.Low, ToolClassification.LevelOf("file_edit"));
+        Assert.True(ToolClassification.IsDangerous("file_edit"));
+        Assert.False(ToolClassification.RequiresApproval("file_edit"));
+    }
+
+    [Fact]
+    public void ACommandRunnerIsHighAndAlwaysAsks()
+    {
+        Assert.Equal(DangerLevel.High, ToolClassification.LevelOf("run_tests"));
+        Assert.True(ToolClassification.RequiresApproval("run_tests"));
+    }
+
+    [Fact]
+    public void AnUnknownToolHasNoLevel()
+    {
+        Assert.Equal(DangerLevel.None, ToolClassification.LevelOf("no_such_tool"));
+        Assert.Equal(DangerLevel.None, ToolClassification.LevelOf(null));
+    }
+
+    [Fact]
+    public void EveryToolSchemaGetsAReasonAndAHighToolRequiresIt()
+    {
+        var empty = System.Text.Json.JsonDocument.Parse("{\"type\":\"object\",\"properties\":{}}").RootElement.Clone();
+        var result = new ModelContextProtocol.Protocol.ListToolsResult
+        {
+            Tools =
+            [
+                new ModelContextProtocol.Protocol.Tool { Name = "run_tests", InputSchema = empty },
+                new ModelContextProtocol.Protocol.Tool { Name = "file_edit", InputSchema = empty },
+            ],
+        };
+
+        ToolPolicyFilter.AddReasonSchema(result);
+
+        var high = result.Tools[0].InputSchema;
+        Assert.True(high.GetProperty("properties").TryGetProperty("reason", out _));
+        Assert.Contains("reason", high.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
+
+        var low = result.Tools[1].InputSchema;
+        Assert.True(low.GetProperty("properties").TryGetProperty("reason", out _));
+        Assert.False(low.TryGetProperty("required", out _));
+    }
+
+    [Fact]
+    public void ARefusalNamesTheToolItsLevelAndTheReason()
+    {
+        var text = ApprovalGate.RefusalText("run_tests", "{\"reason\":\"check the build\"}");
+
+        Assert.Contains("run_tests", text);
+        Assert.Contains("High", text);
+        Assert.Contains("check the build", text);
+    }
+}
+
 
 /// <summary>These tests point the control file at a temp folder through their own variable, so they run one at a time and never touch ProgramData.</summary>
 [Collection("ServerControl")]
@@ -172,8 +239,17 @@ public sealed class ServerControlTests : IDisposable
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
 
-        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\"}", () => Now, CancellationToken.None));
+        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\",\"reason\":\"check the build\"}", () => Now, CancellationToken.None));
         Assert.Equal("terminal_session", tray.Seen!.ToolName);
+    }
+
+    [Fact]
+    public async Task ACallWithoutAReasonIsRefusedBeforeAnyPrompt()
+    {
+        var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
+
+        Assert.False(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\"}", () => Now, CancellationToken.None));
+        Assert.Null(tray.Seen);
     }
 
     [Fact]
@@ -209,9 +285,10 @@ public sealed class ServerControlTests : IDisposable
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
-        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), CancellationToken.None);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(5));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.True(approved);
@@ -222,9 +299,10 @@ public sealed class ServerControlTests : IDisposable
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
-        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), CancellationToken.None);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(5));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.False(approved);

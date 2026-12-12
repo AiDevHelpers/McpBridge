@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AiDevHelpers.Helpers.ConfigHelper.Settings;
 
@@ -12,18 +13,35 @@ public static class SettingsWriter
     public static void Set(string path, string key, bool value)
     {
         RequireKnown(key);
-        var values = Existing(path);
-        values[key] = value;
-        Save(path, values);
+        var root = Existing(path);
+        root[key] = value;
+        Save(path, root);
+    }
+
+    /// <summary>Sets a text key (ollama.strategy, models.backend). Every other key in the file is kept.</summary>
+    public static void SetText(string path, string key, string value)
+    {
+        if (!SettingKeys.ValueKeys.Contains(key))
+        {
+            throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
+        }
+
+        var root = Existing(path);
+        root[key] = value;
+        Save(path, root);
     }
 
     /// <summary>Removes a key, so the file no longer overrides it and the layer below applies.</summary>
     public static void Clear(string path, string key)
     {
-        RequireKnown(key);
-        var values = Existing(path);
-        values.Remove(key);
-        Save(path, values);
+        if (!SettingKeys.Defaults.ContainsKey(key) && !SettingKeys.ValueKeys.Contains(key))
+        {
+            throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
+        }
+
+        var root = Existing(path);
+        root.Remove(key);
+        Save(path, root);
     }
 
     private static void RequireKnown(string key)
@@ -34,24 +52,54 @@ public static class SettingsWriter
         }
     }
 
-    // A file that cannot be read is replaced; its valid entries are kept where SettingsFile can read them.
-    private static Dictionary<string, bool> Existing(string path) =>
-        new(SettingsFile.Load(path).Values, StringComparer.Ordinal);
+    // Keeps every property already in the file, so writing one key never drops another.
+    // A file that is missing or not a JSON object starts empty.
+    private static JsonObject Existing(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return new JsonObject();
+        }
 
-    private static void Save(string path, IReadOnlyDictionary<string, bool> values)
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new JsonObject();
+        }
+    }
+
+    // Windows refuses the rename while another process holds the file (a scanner, a viewer). Retry briefly, then fail.
+    private static void MoveWithRetry(string source, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException && attempt < 20)
+            {
+                Thread.Sleep(25);
+            }
+        }
+    }
+
+    private static void Save(string path, JsonObject root)
     {
         var directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
 
-        var ordered = values.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        var json = JsonSerializer.Serialize(ordered, new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
 
         var temp = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {
             File.WriteAllText(temp, json);
-            File.Move(temp, path, overwrite: true);
+            MoveWithRetry(temp, path);
         }
         finally
         {

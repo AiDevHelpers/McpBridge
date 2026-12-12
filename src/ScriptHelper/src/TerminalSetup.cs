@@ -11,7 +11,7 @@ public sealed record TerminalServices(ITerminalProbe Probe, TerminalRegistry Reg
 }
 
 /// <summary>
-/// <c>elev terminals scan</c> lists the terminal types on this machine. <c>elev terminals setup</c> asks, for each type that is
+/// <c>scripthelper terminals scan</c> lists the terminal types on this machine. <c>scripthelper terminals setup</c> asks, for each type that is
 /// installed but not registered, whether to register it, and adds a Windows Terminal profile when that has none. The question comes
 /// from the console, never from arguments. A type that is not installed is only a hint: nothing is installed here.
 /// </summary>
@@ -48,7 +48,7 @@ public static class TerminalSetup
             if (!confirmer.Confirm(question))
             {
                 services.Registry.Decline(type.Id);
-                output.WriteLine($"declined {type.Id}; it will not be asked again (elev terminals setup --all asks again)");
+                output.WriteLine($"declined {type.Id}; it will not be asked again (scripthelper terminals setup --all asks again)");
                 continue;
             }
 

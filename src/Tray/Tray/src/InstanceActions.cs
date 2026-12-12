@@ -14,9 +14,9 @@ public enum ActionOutcome
 public sealed record ActionResult(ActionOutcome Outcome, string Message);
 
 /// <summary>
-/// Closes an IDE instance from the Instances page. The rules, in order: Visual Studio only; refused while the debugger is not in design
-/// mode; the person must say yes in the tray dialog; then the bridge's closeSolution runs with save first and confirm, on that
-/// instance's pid only. Nothing is sent before the yes.
+/// Closes an IDE instance from the Instances page. The rules, in order: refused while a build or debug session runs; the person must say
+/// yes in the tray dialog; then the bridge's closeSolution runs with save first and confirm, and quitInstance (or, for VS Code, the window
+/// close) follows on that instance's pid only. Nothing is sent before the yes.
 /// </summary>
 public sealed class InstanceActions(
     Func<string, object, int, CancellationToken, Task<string>> send,
@@ -24,14 +24,8 @@ public sealed class InstanceActions(
 {
     public async Task<ActionResult> CloseAsync(VsInstance instance, CancellationToken ct)
     {
-        if (instance.Ide != "VisualStudio")
-        {
-            return new ActionResult(ActionOutcome.Refused, Strings.Get("CloseVsCodeNotSupported"));
-        }
-
         var debugState = await send("debugState", new { }, instance.Pid, ct);
-        var mode = DebuggerMode(debugState);
-        if (mode != "dbgDesignMode")
+        if (!DebuggerIdle(instance.Ide, debugState))
         {
             return new ActionResult(ActionOutcome.Refused, Strings.Get("CloseRefusedDebugging"));
         }
@@ -42,19 +36,34 @@ public sealed class InstanceActions(
         }
 
         var reply = await send("closeSolution", new { saveFirst = true, confirm = true }, instance.Pid, ct);
-        return Reply(reply) is { } error
-            ? new ActionResult(ActionOutcome.Failed, Strings.Format("CloseFailed", error))
+        if (Reply(reply) is { } error)
+        {
+            return new ActionResult(ActionOutcome.Failed, Strings.Format("CloseFailed", error));
+        }
+
+        // The solution is closed; the window goes too, so the row disappears with it.
+        var quit = await send("quitInstance", new { confirm = true }, instance.Pid, ct);
+        return Reply(quit) is { } quitError
+            ? new ActionResult(ActionOutcome.Failed, Strings.Format("CloseWindowFailed", quitError))
             : new ActionResult(ActionOutcome.Closed, Strings.Get("CloseDone"));
     }
 
-    /// <summary>The debugger mode from a debugState reply, or null when the reply does not carry one.</summary>
-    private static string? DebuggerMode(string reply)
+    /// <summary>
+    /// True when the instance is not running a build or debug session. Visual Studio reports debugger_mode (dbgDesignMode when idle);
+    /// VS Code reports mode (none when idle).
+    /// </summary>
+    private static bool DebuggerIdle(string ide, string reply) => ide == "VisualStudio"
+        ? DebuggerMode(reply, "debugger_mode") == "dbgDesignMode"
+        : DebuggerMode(reply, "mode") == "none";
+
+    /// <summary>The named mode from a debugState reply, or null when the reply does not carry one.</summary>
+    private static string? DebuggerMode(string reply, string key)
     {
         try
         {
             using var doc = JsonDocument.Parse(reply);
             return doc.RootElement.TryGetProperty("result", out var result)
-                && result.TryGetProperty("debugger_mode", out var mode)
+                && result.TryGetProperty(key, out var mode)
                 && mode.ValueKind == JsonValueKind.String
                     ? mode.GetString()
                     : null;

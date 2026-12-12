@@ -1,6 +1,7 @@
 // The streamable-HTTP MCP server (unit 1a of docs/plans/2026-11-26-tray-service.md). Loopback only. Host and Origin are checked.
 // The tools are the same as the stdio server's. /mcp needs a bearer token (McpGate); the listener is bound to 127.0.0.1 only.
 using System.Reflection;
+using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.MCP.Http;
@@ -15,6 +16,8 @@ if (!ServeSwitch.IsRequested(args))
 }
 
 var builder = WebApplication.CreateBuilder(ServeSwitch.Without(args));
+// The MCP server's own log: %ProgramData%\AiDevHelpers\logs\mcp-*.log, bounded retention (unit 9).
+builder.Logging.AddLogFileSink(LogFolders.Default, "mcp");
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();
@@ -33,6 +36,7 @@ else
     builder.WebHost.ConfigureKestrel(kestrel =>
         kestrel.Listen(System.Net.IPAddress.Loopback, port, listen => listen.UseHttps(pfxPath, password)));
 }
+builder.Configuration.AddIndexerSettings();
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).
@@ -90,6 +94,13 @@ var oauth = new OAuthEndpoints(
     tokenStore,
     new ClientConnectApprover(new NamedPipeClientConnectChannel(ApprovalWire.PipeNameForCurrentUser()), () => DateTime.UtcNow));
 
+// Every request is traced to endpoint.log after it is answered, so a failing sign-in or MCP call can be read back.
+app.Use(async (context, next) =>
+{
+    await next();
+    EndpointTrace.Write(mcpFolder, context);
+});
+
 // Host and Origin checks run first, then the bearer check on /mcp (McpGate runs them in that order).
 app.Use(async (context, next) =>
 {
@@ -120,11 +131,13 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/healthz", () => Results.Json(new
+app.MapGet("/healthz", (ToolPolicyStore policy) => Results.Json(new
 {
     ok = true,
+    policy = policy.Status(),
     pid = Environment.ProcessId,
-    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
+    version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
+        ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),
     sessions = sessions.Count,
 }));
 // Discovery and sign-in. These are open by design (McpGate exempts them); the Host and Origin checks above still run first.

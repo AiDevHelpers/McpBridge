@@ -6,13 +6,14 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Docker or Podman containers: status, logs, start, stop, restart and one-shot exec.</summary>
+[ToolCategory("containers-wsl")]
 [McpServerToolType]
 internal sealed class ContainerTools
 {
     private static readonly ContainerService Service = new();
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Docker or Podman container actions. action: 'status' (state, health, exit code), 'logs' (tailLines, errorLinesOnly), " +
         "'start', 'stop', 'restart', or 'exec' (one shell command via /bin/sh -c inside the container, timeoutSeconds 1-600). " +
@@ -26,6 +27,7 @@ internal sealed class ContainerTools
         [Description("exec: shell command, passed to /bin/sh -c")] string? command = null,
         [Description("exec: seconds before the client is killed (1-600, default 60)")] int timeoutSeconds = 60,
         [Description("'docker' or 'podman'. Omit to detect.")] string? runtime = null,
+        [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

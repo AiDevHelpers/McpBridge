@@ -40,7 +40,9 @@ public sealed class SettingsTabModel
         var local = SettingsFile.Load(TargetPath).Values;
         var effective = new SettingsResolver(_globalPath, RepoRoot is null ? null : TargetPath).Current().Values;
 
+        // Global-only keys (codeWork.*) are not per-repo toggles, so this tab does not list them.
         return SettingKeys.Defaults.Keys
+            .Where(key => !SettingKeys.GlobalOnlyToggles.Contains(key))
             .OrderBy(key => key, StringComparer.Ordinal)
             .Select(key => new SettingRow(
                 key,
@@ -49,9 +51,17 @@ public sealed class SettingsTabModel
             .ToList();
     }
 
+    /// <summary>True after a skills.* toggle changed: those gate tool registration at startup, so the server must restart.</summary>
+    public bool RestartPending { get; private set; }
+
     /// <summary>Writes the state to the target file. Inherit removes the key so the layer below applies.</summary>
     public void Apply(string key, ToggleState state)
     {
+        if (key.StartsWith("skills.", StringComparison.Ordinal))
+        {
+            RestartPending = true;
+        }
+
         switch (state)
         {
             case ToggleState.On:
@@ -73,6 +83,10 @@ public sealed class SettingsTabModel
         SettingKeys.DraftGuidance => "SettingLabelDraftGuidance",
         SettingKeys.DebuggerTelemetry => "SettingLabelDebuggerTelemetry",
         SettingKeys.InstructionStore => "SettingLabelInstructionStore",
+        SettingKeys.SkillAdaptiveContext => "SettingLabelSkillAdaptiveContext",
+        SettingKeys.SkillProcessTools => "SettingLabelSkillProcessTools",
+        SettingKeys.SkillWslTools => "SettingLabelSkillWslTools",
+        SettingKeys.CodeWorkEnabled => "SettingLabelCodeWorkEnabled",
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "No label for this setting."),
     };
 }

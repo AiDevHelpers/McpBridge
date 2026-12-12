@@ -12,6 +12,11 @@ public interface ITokenSource
 
     /// <summary>Runs the approval again. callerName is the calling client's name from its initialize request, or null before one.</summary>
     Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct);
+
+    /// <summary>Tells the source who the caller is, once its initialize request names it. A source with one shared vault ignores it.</summary>
+    void UseCaller(string? callerName)
+    {
+    }
 }
 
 /// <summary>
@@ -30,10 +35,33 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
     private string? _initializeLine;
     private string? _initializedLine;
 
+    /// <summary>Relays one line and hands each reply line to emit. Event-stream replies are emitted as they arrive, so progress notices reach the client during the call.</summary>
+    public async Task ForwardAsync(string line, Func<string, Task> emit, CancellationToken ct)
+    {
+        foreach (var reply in await ForwardCoreAsync(line, emit, ct))
+        {
+            await emit(reply);
+        }
+    }
+
+    /// <summary>Relays one line and returns the reply lines once the call is complete.</summary>
     public async Task<IReadOnlyList<string>> ForwardAsync(string line, CancellationToken ct)
     {
+        var lines = new List<string>();
+        await ForwardAsync(line, reply => { lines.Add(reply); return Task.CompletedTask; }, ct);
+        return lines;
+    }
+
+    private async Task<IReadOnlyList<string>> ForwardCoreAsync(string line, Func<string, Task> emit, CancellationToken ct)
+    {
         var id = RequestId(line);
-        CallerName ??= ReadCallerName(line);
+        var named = ReadCallerName(line);
+        if (named is not null && CallerName is null)
+        {
+            CallerName = named;
+            tokens.UseCaller(named);
+        }
+
         RememberHandshake(line);
         try
         {
@@ -41,12 +69,18 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
             if (first.StatusCode == HttpStatusCode.NotFound && SessionId is not null && await ReopenSessionAsync(ct))
             {
                 using var again = await SendAsync(line, ct);
-                return await ReadAsync(again, id, ct);
+                return await ReadAsync(again, id, emit, ct);
             }
 
             if (first.StatusCode != HttpStatusCode.Unauthorized)
             {
-                return await ReadAsync(first, id, ct);
+                return await ReadAsync(first, id, emit, ct);
+            }
+
+            if (CallerName is null)
+            {
+                // No client name yet: approving now would store and show an unnamed "AI client".
+                return ErrorFor(id, "The AiDevHelpers shim has no client name yet. Send initialize first.");
             }
 
             if (!await tokens.ReauthorizeAsync(CallerName, ct))
@@ -57,7 +91,7 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
             using var second = await SendAsync(line, ct);
             return second.StatusCode == HttpStatusCode.Unauthorized
                 ? ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.")
-                : await ReadAsync(second, id, ct);
+                : await ReadAsync(second, id, emit, ct);
         }
         catch (HttpRequestException)
         {
@@ -143,10 +177,11 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
             request.Headers.Add("Mcp-Session-Id", SessionId);
         }
 
-        return await http.SendAsync(request, ct);
+        // Headers first: the event stream is read as it arrives, not after the whole call has finished.
+        return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    private async Task<IReadOnlyList<string>> ReadAsync(HttpResponseMessage response, string? id, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> ReadAsync(HttpResponseMessage response, string? id, Func<string, Task> emit, CancellationToken ct)
     {
         if (response.Headers.TryGetValues("Mcp-Session-Id", out var ids))
         {
@@ -163,48 +198,54 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
             return ErrorFor(id, $"The AiDevHelpers server answered {(int)response.StatusCode}.");
         }
 
-        var body = await response.Content.ReadAsStringAsync(ct);
         if (response.Content.Headers.ContentType?.MediaType == "text/event-stream")
         {
-            return EventData(body);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            await ReadEventsAsync(reader, emit, ct);
+            return NoLines;
         }
+
+        var body = await response.Content.ReadAsStringAsync(ct);
 
         return string.IsNullOrWhiteSpace(body) ? NoLines : new[] { body.Trim() };
     }
 
-    /// <summary>The data of each server-sent event, one line per event. Other fields (event, id, comments) are dropped.</summary>
-    private static IReadOnlyList<string> EventData(string body)
+    /// <summary>
+    /// Emits the data of each server-sent event as it is read, one line per event. Other fields (event, id, comments) are dropped.
+    /// Each event is emitted when its blank line arrives, so a progress notice does not wait for the final reply.
+    /// </summary>
+    private static async Task ReadEventsAsync(TextReader reader, Func<string, Task> emit, CancellationToken ct)
     {
-        var lines = new List<string>();
         var data = new StringBuilder();
-        foreach (var raw in body.Split('\n'))
+        string? raw;
+        while ((raw = await reader.ReadLineAsync(ct)) is not null)
         {
-            var text = raw.TrimEnd('\r');
-            if (text.Length == 0)
+            if (raw.Length == 0)
             {
-                Flush(lines, data);
+                await FlushAsync(data, emit);
             }
-            else if (text.StartsWith("data:", StringComparison.Ordinal))
+            else if (raw.StartsWith("data:", StringComparison.Ordinal))
             {
                 if (data.Length > 0)
                 {
                     data.Append('\n');
                 }
 
-                data.Append(text.AsSpan(5).TrimStart(' ').ToString());
+                data.Append(raw.AsSpan(5).TrimStart(' ').ToString());
             }
         }
 
-        Flush(lines, data);
-        return lines;
+        await FlushAsync(data, emit);
     }
 
-    private static void Flush(List<string> lines, StringBuilder data)
+    private static async Task FlushAsync(StringBuilder data, Func<string, Task> emit)
     {
         if (data.Length > 0)
         {
-            lines.Add(data.ToString());
+            var line = data.ToString();
             data.Clear();
+            await emit(line);
         }
     }
 

@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Resets a Visual Studio instance that has stopped answering its UI thread. The instance's own watchdog reports the hang through
 /// its health reply. The reset itself is a kill, so it needs an explicit confirm: without it, nothing changes.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class IdeResetTools
 {

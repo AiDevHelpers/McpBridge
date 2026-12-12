@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Helpers.ModelServerHelper;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
@@ -10,6 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Reads the SimpleModelServer router's status and capacity over HTTP, and generates or chats with the models a model type routes to.
 /// A model type is resolved from the <c>ModelServer:ModelTypes</c> settings; a <c>chat</c> type hands the request back to the calling chat.
 /// </summary>
+[ToolCategory("models")]
 [McpServerToolType]
 internal sealed class ModelServerTools(IOptions<ModelServerOptions> options)
 {
@@ -156,6 +158,54 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options)
             return Json(new { ok = r.Ok, target = r.Target, model = r.Model, error = r.Error });
         }
         catch (Exception ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
+    }
+
+    private static readonly Lazy<HttpClient> ProbeHttp = new(() => new HttpClient());
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Ollama endpoints from the ollama.endpoints setting, each probed now for reachability and installed models, with the selection strategy (failover, roundrobin or explicit). A repo's list replaces the global list. Give solutionPath or projectPath to read that repo's settings.")]
+    public async Task<string> ListOllamaEndpoints(
+        [Description("Optional: full path of the .sln, whose folder is the repo")] string? solutionPath = null,
+        [Description("Optional: .csproj path or folder, whose folder is the repo")] string? projectPath = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var repoRoot = ConfigTools.RepoRootOf(solutionPath, projectPath);
+            var resolver = new SettingsResolver(SettingsLocations.Global(), repoRoot is null ? null : SettingsLocations.Repo(repoRoot));
+            var strategyText = resolver.OllamaStrategy();
+            if (!Enum.TryParse<OllamaSelectStrategy>(strategyText, ignoreCase: true, out var strategy) || !Enum.IsDefined(strategy))
+            {
+                return Json(new { ok = false, error = Strings.Format("OllamaStrategyInvalid", strategyText) });
+            }
+
+            var registry = new OllamaEndpointRegistry(
+                resolver.OllamaEndpoints().Select(e => new OllamaEndpoint(e.Name, e.Url, e.Primary)),
+                strategy);
+            foreach (var endpoint in registry.All())
+            {
+                var probe = await OllamaEndpointRegistry.ProbeAsync(ProbeHttp.Value, endpoint.Url, ct);
+                registry.RecordProbe(endpoint.Name, probe.Ok, probe.Ok ? probe.Models : null);
+            }
+
+            var endpoints = registry.All().Select(e => new
+            {
+                name = e.Name,
+                url = e.Url,
+                primary = e.Primary,
+                healthy = e.Healthy,
+                models = e.Models,
+                lastCheckedAt = e.LastCheckedAt,
+                failureCount = e.FailureCount,
+                nextRetryAt = e.NextRetryAt,
+            });
+            return Json(new { ok = true, strategy = strategy.ToString().ToLowerInvariant(), repoRoot, endpoints });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Json(new { ok = false, error = ex.Message });
         }

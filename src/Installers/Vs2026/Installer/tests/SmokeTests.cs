@@ -1,4 +1,4 @@
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using Xunit;
 
 namespace AiDevHelpers.Installers.Vs2026.Installer.Tests;

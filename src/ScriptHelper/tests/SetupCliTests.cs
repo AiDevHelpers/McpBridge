@@ -5,7 +5,7 @@ namespace AiDevHelpers.ScriptHelper.Core.Tests;
 
 public sealed class SetupCliTests
 {
-    private sealed class RecordingSetup : ISetupCommands
+    internal sealed class RecordingSetup : ISetupCommands
     {
         public SetupResult RegisterResult { get; set; } = new(true, "registered", "id-1");
         public SetupResult ApproveResult { get; set; } = new(true, "approved");

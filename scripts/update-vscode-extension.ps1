@@ -70,4 +70,13 @@ Write-Host "==> code --install-extension $Vsix --force"
 & $code.Source --install-extension $Vsix --force
 if ($LASTEXITCODE -ne 0) { throw "code --install-extension failed with exit code $LASTEXITCODE." }
 
+# VS Code Insiders has its own command line; install there too when it is present.
+$codeInsiders = Get-Command code-insiders -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($codeInsiders) {
+    Write-Host "==> code-insiders --install-extension $Vsix --force"
+    & $codeInsiders.Source --install-extension $Vsix --force
+    if ($LASTEXITCODE -ne 0) { throw "code-insiders --install-extension failed with exit code $LASTEXITCODE." }
+    Write-Host "Installed the AiDevHelpers IDE Bridge into VS Code Insiders."
+}
+
 Write-Host "Installed the AiDevHelpers IDE Bridge into VS Code. Reload the VS Code window to activate it."

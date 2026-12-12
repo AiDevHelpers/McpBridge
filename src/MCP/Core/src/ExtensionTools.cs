@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>List, describe and add VS Code and Visual Studio extensions. Adds are two-step and need approval.</summary>
+[ToolCategory("install-setup")]
 [McpServerToolType]
 internal sealed class ExtensionTools
 {

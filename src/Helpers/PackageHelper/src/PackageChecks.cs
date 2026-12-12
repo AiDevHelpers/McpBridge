@@ -12,7 +12,7 @@ public sealed record PackageFinding(string Ecosystem, string Severity, string Pa
 /// </summary>
 public static partial class PackageChecks
 {
-    private static readonly string[] SkipFolders = ["bin", "obj", "node_modules", "dist", ".git"];
+    private static readonly string[] SkipFolders = ["bin", "obj", "node_modules", "dist", ".git", ".tokensaver"];
 
     public static IReadOnlyList<PackageFinding> Analyze(string root)
     {
@@ -98,7 +98,7 @@ public static partial class PackageChecks
         }
     }
 
-    private static IEnumerable<string> Enumerate(string root, string pattern) =>
+    internal static IEnumerable<string> Enumerate(string root, string pattern) =>
         Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
             .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => SkipFolders.Contains(part, StringComparer.OrdinalIgnoreCase)));
 

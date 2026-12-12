@@ -1,3 +1,4 @@
+using AiDevHelpers.Data.Database.Sqlite;
 using AiDevHelpers.Helpers.TerminalControl.Contracts;
 using AiDevHelpers.Helpers.TerminalControl.Core;
 using AiDevHelpers.Helpers.TerminalControl.Discovery;
@@ -19,11 +20,16 @@ namespace AiDevHelpers.MCP.Core;
 /// <summary>Registers the IDE bridge MCP tools, resources and terminal services with a host.</summary>
 public static class McpServiceCollectionExtensions
 {
+    /// <summary>Adds the tray-edited indexer settings file as the last source, so what the tray sets wins. A missing file is fine.</summary>
+    public static IConfigurationBuilder AddIndexerSettings(this IConfigurationBuilder configuration) =>
+        configuration.AddJsonFile(Services.IndexerSettingsFile.DefaultPath(), optional: true, reloadOnChange: false);
+
     /// <summary>
     /// Adds the bridge MCP server with a stdio transport (what the AiDevHelpers.MCP exe uses).
     /// </summary>
     public static IHostApplicationBuilder AddAiDevHelpersMcp(this IHostApplicationBuilder builder)
     {
+        builder.Configuration.AddIndexerSettings();
         builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithStdioServerTransport();
         return builder;
     }
@@ -35,8 +41,27 @@ public static class McpServiceCollectionExtensions
     public static IMcpServerBuilder AddAiDevHelpersMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
-        services.Configure<ModelServerOptions>(configuration.GetSection("ModelServer"));
-        services.Configure<CodeWorkOptions>(configuration.GetSection("CodeWork"));
+        services.Configure<ModelServerOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.ModelTypes = settings.GlobalModelTypes().ToDictionary(
+                kv => kv.Key,
+                kv => new ModelTypeSetting { Target = kv.Value.Target, Model = kv.Value.Model },
+                StringComparer.OrdinalIgnoreCase);
+        });
+        services.Configure<CodeWorkOptions>(options =>
+        {
+            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+            options.Enabled = settings.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkEnabled);
+            options.DraftModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDraftModelType, options.DraftModelType);
+            options.DifficultModelType = settings.GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.CodeWorkDifficultModelType, options.DifficultModelType);
+        });
+        services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
+        services.AddHostedService<ClaudeUserSettingsSeeder>();
+        services.AddSingleton<CodeIndexHostedService>();
+        services.AddHostedService(sp => sp.GetRequiredService<CodeIndexHostedService>());
 
         // Instruction store (skills.instructionStore). Read at startup: changing it takes effect on restart.
         services.AddSingleton<AiDevHelpers.MCP.Core.Context.IContextSegmentSource, AiDevHelpers.MCP.Core.Context.UnavailableContextSegmentSource>();
@@ -62,12 +87,62 @@ public static class McpServiceCollectionExtensions
             Console.Error.WriteLine(globalAllowAll);
         }
 
+        // Semantic index (index_repo, index_status, index_pause, index_files_changed, semantic_grep). The database opens on first use.
+        services.Configure<AiDevHelpers.MCP.Core.Semantic.SemanticIndexOptions>(configuration.GetSection("SemanticIndex"));
+        services.AddAiDevSqlite(AiDevHelpers.Data.Database.Sqlite.StorageLocationProvider.ResolveDatabasePath());
+        services.AddSingleton<AiDevHelpers.Data.Core.IEmbedder>(sp => new AiDevHelpers.Data.Core.OllamaEmbedder(
+            new System.Net.Http.HttpClient
+            {
+                BaseAddress = AiDevHelpers.Helpers.ModelServerHelper.ModelServerAddress.Resolve(),
+                Timeout = TimeSpan.FromSeconds(60),
+            },
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.MCP.Core.Semantic.SemanticIndexOptions>>().Value.EmbedModel));
+        services.AddSingleton<AiDevHelpers.Data.Core.SemanticIndexService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Semantic.SemanticIndexRuntime>();
+        services.AddSingleton<AiDevHelpers.Data.Core.SessionStore>();
+        services.AddSingleton<AiDevHelpers.Data.Core.SavingsLedger>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Sessions.ISessionDistiller>(_ =>
+            new AiDevHelpers.MCP.Core.Sessions.ModelSessionDistiller(AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
+
         services.AddSingleton<ISessionRegistry, SessionRegistry>();
         services.AddSingleton<ITerminalConfigurationDiscovery, TerminalConfigurationDiscovery>();
         services.AddSingleton<ITerminalSessionManager, TerminalSessionManager>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.TestMonitorService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.ServerControlService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.BridgeSettingsService>();
+        services.AddSingleton(_ => new AiDevHelpers.Helpers.ModelServerHelper.OllamaHealthMonitor(new System.Net.Http.HttpClient()));
+        // The context-clean stages post to /api/generate on the configured model server (ModelServerAddress).
+        services.AddSingleton(_ => new System.Net.Http.HttpClient
+        {
+            BaseAddress = AiDevHelpers.Helpers.ModelServerHelper.ModelServerAddress.Resolve(),
+            Timeout = TimeSpan.FromSeconds(60),
+        });
+        services.AddHostedService<AiDevHelpers.MCP.Core.Services.OllamaHealthService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerEventService>());
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.Debugger.IDebuggerProblemCapture>(sp => sp.GetRequiredService<AiDevHelpers.MCP.Core.Debugger.DebuggerProblemService>());
+        services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new AiDevHelpers.MCP.Core.ContextClean.ContextHelperConfig()));
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.PromptAssessor>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.StrippingHealthAnalyzer>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.DeduplicationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.LogStrippingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.CodeBlockCollapsingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ConversationSummarizationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ToolCallCompressionStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.TokenBudgetStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ChunkingStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ConversationalGarbageStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.FormattingNormalizationStage>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
+        // intercepts.draftGuidance: advisory draft-model step for build_adaptive_context (unit 3d).
+        services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.IDraftModel>(_ =>
+            new AiDevHelpers.MCP.Core.SimpleModelInterceptor.ModelServerDraftModel(
+                AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
+        services.AddOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>();
+        services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
+        services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
+        services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -82,6 +157,8 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton(_ => new AiDevHelpers.Helpers.SourceControlHelper.GitHubService(new AiDevHelpers.Helpers.SourceControlHelper.ProcessGhRunner()));
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.RepoOpenService>();
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.EventAutoSubscribeService>();
+        services.AddSingleton(_ => new ToolPolicyStore(ToolPolicyStore.DefaultPath));
+        services.AddHostedService<ToolPolicyWatcher>();
 
         // Caller-aware formatting (AiDevHelpers.AgentHelpers): the model adapter and client adapter for each caller.
         services.AddAgentHelpers()
@@ -95,6 +172,14 @@ public static class McpServiceCollectionExtensions
 
         var mcpBuilder = services
             .AddMcpServer()
+            .WithRequestFilters(filters => filters.AddListToolsFilter(next => async (context, ct) =>
+            {
+                // A denied category's tools are left out of the list. The call-side refusal below is the real control.
+                var result = await next(context, ct);
+                ToolPolicyFilter.HideDenied(result, (context.Services?.GetService<ToolPolicyStore>()?.Current()) ?? ToolPolicy.Defaults);
+                ToolPolicyFilter.AddReasonSchema(result);
+                return result;
+            }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
                 // Remember this chat's server so a control change can be pushed to it, and refuse calls while not running.
@@ -109,6 +194,13 @@ public static class McpServiceCollectionExtensions
                         IsError = true,
                         Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = refusal }],
                     };
+                }
+
+                // The policy comes first, before any shortcut below (the IDE file_edit path included), so a denied or requested tool cannot skip it.
+                var (policyResult, promptedByPolicy) = await ToolPolicyFilter.CheckAsync(context, ct);
+                if (policyResult is not null)
+                {
+                    return policyResult;
                 }
 
                 // A token planned in another chat session cannot be confirmed here.
@@ -180,7 +272,7 @@ public static class McpServiceCollectionExtensions
                         mapping.Args["root"] = toolsetLock.RepoRoot;
                     }
 
-                    var reply = await AiDevHelpers.Bridge.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
+                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
                     return new ModelContextProtocol.Protocol.CallToolResult
                     {
                         Content =
@@ -195,16 +287,34 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
-                if (approvalChannel is not null && ToolClassification.IsDangerous(toolName))
+                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.IsDangerous(toolName))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
-                    if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
+                    // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
+                    // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
+                    var ourRoots = (context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
+                        .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
+                        .ToList();
+                    var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
+                        Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
+                    var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
+                    // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
+                    if (ToolClassification.RequiresApproval(toolName) || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        return new ModelContextProtocol.Protocol.CallToolResult
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
                         {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("ApprovalRefused") }],
-                        };
+                            return new ModelContextProtocol.Protocol.CallToolResult
+                            {
+                                IsError = true,
+                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
+                            };
+                        }
+
+                        if (askingForClaude)
+                        {
+                            ApprovalScope.RememberClaudeFolders(true);
+                        }
                     }
                 }
 
@@ -234,13 +344,74 @@ public static class McpServiceCollectionExtensions
 
                 return result;
             }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.contextClean: clean build_adaptive_context's prompt before the tool runs (TokenSaver's step 1).
+                var cleaner = context.Services?.GetService<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
+                var repoRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (cleaner is not null
+                    && AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.ShouldIntercept(context.Params?.Name)
+                    && AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.Enabled(repoRoot))
+                {
+                    var optimizer = context.Services?.GetService<AiDevHelpers.MCP.Core.Instructions.InstructionOptimizerService>();
+                    _ = await AiDevHelpers.MCP.Core.ContextClean.ContextCleanFilter.ApplyAsync(
+                        context.Params?.Name,
+                        context.Params?.Arguments,
+                        new AiDevHelpers.MCP.Core.ContextClean.ContextCleanerPromptCleaner(cleaner),
+                        taskType => repoRoot is null ? null : optimizer?.TryInjectRelevantDoc(repoRoot, taskType),
+                        ct).ConfigureAwait(false);
+                }
+
+                return await next(context, ct);
+            }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.draftGuidance: after context cleaning, advise on the cleaned prompt (TokenSaver's step 2).
+                var advisor = context.Services?.GetService<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
+                var draftRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (advisor is not null
+                    && AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.ShouldIntercept(context.Params?.Name)
+                    && AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.Enabled(draftRoot))
+                {
+                    _ = await AiDevHelpers.MCP.Core.SimpleModelInterceptor.DraftGuidanceFilter.ApplyAsync(
+                        context.Params?.Name,
+                        context.Params?.Arguments,
+                        (prompt, token) => advisor.TryAdviseAsync(prompt, token),
+                        ct).ConfigureAwait(false);
+                }
+
+                return await next(context, ct);
+            }))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+            {
+                // intercepts.debuggerTelemetry: one timed ToolExecution event per tool call; a thrown exception is recorded and rethrown.
+                var capture = context.Services?.GetService<AiDevHelpers.MCP.Core.Debugger.IDebuggerEventCapture>();
+                var repoRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
+                if (capture is null || !AiDevHelpers.MCP.Core.Debugger.DebuggerCallTelemetry.Enabled(repoRoot))
+                {
+                    return await next(context, ct);
+                }
+
+                return await AiDevHelpers.MCP.Core.Debugger.DebuggerCallTelemetry.RunAsync(
+                    capture,
+                    context.Params?.Name ?? string.Empty,
+                    context.Server.ClientInfo?.Name,
+                    async () => await next(context, ct),
+                    result => result.IsError == true);
+            }))
             .WithResources<McpDocumentationResources>()
             .WithTools<IdeTools>()
             .WithTools<ConfigTools>()
             .WithTools<ErrorTools>()
+            .WithTools<AiDevHelpers.MCP.Core.Tools.DebuggerAnalysisTools>()
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
+            .WithTools<CodeIndexTools>()
+            .WithTools<SemanticIndexTools>()
+            .WithTools<SessionTools>()
+            .WithTools<TokenEconomyTools>()
+            .WithTools<HelpTools>()
             .WithTools<ModelServerTools>()
             .WithTools<DiffSummarizeTools>()
             .WithTools<CodeWorkTools>()
@@ -249,7 +420,6 @@ public static class McpServiceCollectionExtensions
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
             .WithTools<ContainerTools>()
-            .WithTools<WslTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()
             .WithTools<PreferredIdeTools>()
@@ -265,10 +435,24 @@ public static class McpServiceCollectionExtensions
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()
-            .WithTools<DotnetDiagTools>()
-            .WithTools<ManagedProcessTools>();
+            .WithTools<DotnetDiagTools>();
 
-        mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
+        var skills = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillAdaptiveContext))
+        {
+            mcpBuilder.WithTools<AiDevHelpers.MCP.Core.Context.AdaptiveContextTools>();
+        }
+
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillProcessTools))
+        {
+            mcpBuilder.WithTools<ManagedProcessTools>();
+        }
+
+        if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillWslTools))
+        {
+            mcpBuilder.WithTools<WslTools>();
+        }
 
         if (instructionSkillEnabled)
         {
@@ -289,10 +473,34 @@ public sealed class SafeToolAttribute : Attribute
 }
 
 /// <summary>
-/// Marks an MCP tool that runs commands, kills processes or changes the machine. Over HTTP it needs the person's confirmation
-/// before it runs (unit 1c of docs/plans/2026-11-26-tray-service.md).
+/// How much harm a dangerous tool can do. Low: changes files; asks only for paths outside the person's folders.
+/// High: runs commands or changes configuration; always asks. Critical: runs arbitrary code, elevates, kills processes or stops
+/// test hosts; always asks.
+/// </summary>
+public enum DangerLevel
+{
+    None = 0,
+    Low = 1,
+    High = 2,
+    Critical = 3,
+}
+
+/// <summary>
+/// Marks an MCP tool that changes something outside the chat. Over HTTP the call needs the person's confirmation on the tray before it
+/// runs (unit 1c of docs/plans/2026-11-26-tray-service.md). The default level is High.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-public sealed class DangerousToolAttribute : Attribute
+public sealed class DangerousToolAttribute(DangerLevel level = DangerLevel.High) : Attribute
 {
+    public DangerLevel Level { get; } = level;
+}
+
+/// <summary>
+/// The policy category of an MCP tool. On a tool class it sets the default for every tool in it; on a tool method it overrides the class.
+/// Every registered tool must resolve to a category, and the server's per-category mode (allow, request, deny) applies to it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
+public sealed class ToolCategoryAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
 }

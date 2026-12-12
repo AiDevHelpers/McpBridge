@@ -12,6 +12,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Summarizes a git diff. Per-file stats and totals come from git; a model summary is added when a model type or model is given.
 /// The model is picked the same way as <c>model_generate</c>, so a chat type hands the diff back to the calling chat.
 /// </summary>
+[ToolCategory("models")]
 [McpServerToolType]
 internal sealed class DiffSummarizeTools(IOptions<ModelServerOptions> options)
 {

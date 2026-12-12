@@ -1,9 +1,9 @@
 #Requires -Version 7
 #Requires -RunAsAdministrator
 <#
-Installs Script Helper on this machine: builds the elev client and the broker, creates the admin-only folders and sets up the installer
-script through `elev tools` (which asks you to approve it), stops a running broker, and copies the broker into the admin-only install
-folder. Run it from an elevated PowerShell 7 shell. The broker is started later, by the first `elev run`, with one UAC prompt.
+Installs Script Helper on this machine: builds the scripthelper client and the broker, creates the admin-only folders and sets up the installer
+script through `scripthelper tools` (which asks you to approve it), stops a running broker, and copies the broker into the admin-only install
+folder. Run it from an elevated PowerShell 7 shell. The broker is started later, by the first `scripthelper run`, with one UAC prompt.
 #>
 [CmdletBinding()]
 param(
@@ -25,11 +25,11 @@ foreach ($name in 'broker', 'client') {
 }
 
 $brokerOut = Join-Path $repo "src\ScriptHelper\broker\bin\$Configuration\net10.0-windows"
-$elev = Join-Path $repo "src\ScriptHelper\client\bin\$Configuration\net10.0-windows\elev.exe"
+$scripthelper = Join-Path $repo "src\ScriptHelper\client\bin\$Configuration\net10.0-windows\scripthelper.exe"
 
 # Any setup verb creates the admin-only folders; `tools` also puts the installer script there and asks you to approve it.
-& $elev tools
-if ($LASTEXITCODE -ne 0) { throw "elev tools did not finish (exit $LASTEXITCODE)" }
+& $scripthelper tools
+if ($LASTEXITCODE -ne 0) { throw "scripthelper tools did not finish (exit $LASTEXITCODE)" }
 
 # A running broker holds its files: ask it to stop, then wait for it to go.
 $stop = Join-Path $dataRoot 'broker.stop'
@@ -47,4 +47,4 @@ if (Get-Process -Name 'scripthelper-broker' -ErrorAction SilentlyContinue) {
 New-Item -ItemType Directory -Force $installDir | Out-Null
 Copy-Item -Path (Join-Path $brokerOut '*') -Destination $installDir -Recurse -Force
 Write-Host "Installed the broker to $installDir"
-Write-Host 'Done. The first `elev run` starts the broker with one UAC prompt.'
+Write-Host 'Done. The first `scripthelper run` starts the broker with one UAC prompt.'

@@ -135,7 +135,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
     /// <summary>
     /// Plans a write and checks it against the repo's rules first, so a refused write never gets a token. A refusal records a request
-    /// the person can grant in a console (<c>elev rules override</c>); the next matching plan then uses that waiver once. With no
+    /// the person can grant in a console (<c>scripthelper rules override</c>); the next matching plan then uses that waiver once. With no
     /// rules source, or no rules, it plans like <see cref="Plan"/>.
     /// </summary>
     public async Task<PendingWrite> PlanAsync(
@@ -390,6 +390,17 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        if (pending.Action == "worktree_add" && result.Ok)
+        {
+            // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
+            var newPath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            var submodules = await git.RunAsync(newPath, ["submodule", "update", "--init", "--recursive"], ct);
+            if (!submodules.Ok)
+            {
+                return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+        }
+
         if (pending.Action == "merge" && !result.Ok)
         {
             // git prints CONFLICT lines only; the unmerged paths need their own call.

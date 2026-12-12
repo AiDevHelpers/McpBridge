@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Errors, warnings and notices from build output the caller supplies, with snapshots for "what changed since".
 /// One ErrorService per solution (or one for no solution) keeps its own suppression settings and snapshots.
 /// </summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class ErrorTools
 {

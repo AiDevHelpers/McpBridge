@@ -58,6 +58,17 @@ public sealed class OutdatedPlannerTests
         "{\"version\":2,\"problems\":[],\"searchResult\":[{\"sourceName\":\"nuget.org\",\"packages\":[" +
         string.Join(",", versions.Select(v => $"{{\"id\":\"p\",\"version\":\"{v}\"}}")) + "]}]}";
 
+    [Fact]
+    public async Task A_401_from_a_package_feed_is_named_as_a_token_failure()
+    {
+        var runner = new FakePackages("error NU1301: Unable to load the service index for source https://nuget.pkg.github.com/AiDevHelpers/index.json. Response status code does not indicate success: 401 (Unauthorized).", listExit: 1);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
+
+        Assert.Contains("401", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("AIDEVHELPERS_NUGET_TOKEN", ex.Message, StringComparison.Ordinal);
+    }
+
     private sealed class FakePackages(string list, string? search = null, int listExit = 0) : IPackageRunner
     {
         public List<string> Calls { get; } = [];
@@ -74,7 +85,7 @@ public sealed class OutdatedPlannerTests
     {
         var runner = new FakePackages(ListJson("a/Bridge.csproj", "net10.0-windows", ("System.Text.Json", "9.0.0", "11.0.0")), SearchJson("9.0.0", "10.0.3", "11.0.0"));
 
-        var updates = await new OutdatedPlanner(runner).PlanAsync("root", "App.slnx");
+        var updates = await new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx");
 
         var update = Assert.Single(updates);
         Assert.Equal("a/Bridge.csproj", update.Project);
@@ -92,7 +103,7 @@ public sealed class OutdatedPlannerTests
     {
         var runner = new FakePackages(ListJson("a/T.csproj", "net10.0", ("xunit.runner.visualstudio", "3.1.5", "4.0.1")));
 
-        var update = Assert.Single(await new OutdatedPlanner(runner).PlanAsync("root", "App.slnx"));
+        var update = Assert.Single(await new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
 
         Assert.Equal("4.0.1", update.Chosen);
         Assert.Single(runner.Calls);
@@ -103,20 +114,27 @@ public sealed class OutdatedPlannerTests
     {
         var runner = new FakePackages(ListJson("a/C.csproj", "net10.0", ("Microsoft.Extensions.Options", "10.0.1", "10.0.9")));
 
-        var update = Assert.Single(await new OutdatedPlanner(runner).PlanAsync("root", "App.slnx"));
+        var update = Assert.Single(await new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
 
         Assert.Equal("10.0.9", update.Chosen);
         Assert.Single(runner.Calls);
     }
 
     [Fact]
-    public async Task AProjectWithoutADotNetFrameworkHasNoCap()
+    public async Task ANetFrameworkProjectTakesTheNewestVersionThatSupportsItsFramework()
     {
-        var runner = new FakePackages(ListJson("a/F.csproj", "net48", ("System.Text.Json", "9.0.0", "11.0.0")));
+        var runner = new FakePackages(ListJson("a/F.csproj", "net48", ("System.Text.Json", "9.0.0", "11.0.0")), SearchJson("9.0.0", "10.0.10", "11.0.0"));
+        var support = new FakeSupport(("11.0.0", ["net8.0", "net10.0"]), ("10.0.10", ["netstandard2.0", "net8.0"]));
 
-        var update = Assert.Single(await new OutdatedPlanner(runner).PlanAsync("root", "App.slnx"));
+        var update = Assert.Single(await new OutdatedPlanner(runner, support).PlanAsync("root", "App.slnx"));
 
-        Assert.Equal("11.0.0", update.Chosen);
+        Assert.Equal("10.0.10", update.Chosen);
+    }
+
+    private sealed class FakeSupport(params (string Version, string[] Targets)[] versions) : IPackageSupport
+    {
+        public Task<IReadOnlyList<string>> FrameworksAsync(string id, string version, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>(versions.FirstOrDefault(v => v.Version == version).Targets ?? []);
     }
 
     [Fact]
@@ -124,7 +142,7 @@ public sealed class OutdatedPlannerTests
     {
         var runner = new FakePackages(ListJson("a/Bridge.csproj", "net10.0", ("System.Text.Json", "10.0.3", "11.0.0")), SearchJson("10.0.3", "11.0.0"));
 
-        var update = Assert.Single(await new OutdatedPlanner(runner).PlanAsync("root", "App.slnx"));
+        var update = Assert.Single(await new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
 
         Assert.Null(update.Chosen);
         Assert.NotEmpty(update.Note);
@@ -135,7 +153,7 @@ public sealed class OutdatedPlannerTests
     {
         var runner = new FakePackages("restore needed", listExit: 1);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new OutdatedPlanner(runner).PlanAsync("root", "App.slnx"));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
 
         Assert.Contains("restore needed", ex.Message);
     }

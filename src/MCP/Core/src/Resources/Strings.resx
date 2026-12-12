@@ -12,6 +12,126 @@
   <data name="PausedNotice" xml:space="preserve"><value>aidevtools is pausing for an update{0}. Stop calling its tools and wait for the resume signal.</value></data>
   <data name="ClosingNotice" xml:space="preserve"><value>aidevtools is closing for an update{0}. Reconnect after the resume signal.</value></data>
   <data name="BookmarkNotFound" xml:space="preserve"><value>Bookmark '{0}' was not found.</value></data>
+  <data name="CodeIndexSolutionInvalid" xml:space="preserve"><value>solution must be the full path of an existing .sln or .slnx file: {0}</value></data>
+  <data name="CodeIndexQueryEmpty" xml:space="preserve"><value>query is empty. Describe the task in a few words.</value></data>
+  <data name="IndexerPipeNoUser" xml:space="preserve"><value>The indexer admin pipe needs the current user's SID, and Windows did not give one.</value></data>
+  <data name="CodeIndexNoBase" xml:space="preserve"><value>No change set: the solution is not in a git work tree, or the base ref does not exist. Set CodeIndex:BaseRef or CodeIndex:BaseRefs.</value></data>
+  <data name="BridgeKeysFailed" xml:space="preserve"><value>The Visual Studio bridge did not return symbol keys.</value></data>
+  <data name="CodeIndexIdEmpty" xml:space="preserve"><value>id is empty. Use the key of a code_context entry.</value></data>
+  <data name="SemanticRootNotFound" xml:space="preserve"><value>Root folder not found: {0}</value></data>
+  <data name="SemanticIndexPaused" xml:space="preserve"><value>Semantic indexing is paused. Call index_pause with paused set to false first.</value></data>
+  <data name="SemanticQueryEmpty" xml:space="preserve"><value>Query is empty. Describe what to look for in a few words.</value></data>
+  <data name="SessionArgsInvalid" xml:space="preserve"><value>root and a sessionId of 1 to 200 characters are required.</value></data>
+  <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
+  <data name="HelpUnknownCategory" xml:space="preserve"><value>Unknown category {0}. Categories: {1}</value></data>
+  <data name="SavingsNoData" xml:space="preserve"><value>No savings recorded for this target in the window.</value></data>
+  <data name="AgentConfigActionUnknown" xml:space="preserve"><value>Unknown action {0}. Use get, update or save.</value></data>
+  <data name="AgentConfigAdminFailed" xml:space="preserve"><value>The model server rejected the request: {0}</value></data>
+  <data name="AgentConfigAgentRequired" xml:space="preserve"><value>agentType is required for update.</value></data>
+  <data name="AgentConfigNothingToUpdate" xml:space="preserve"><value>Give at least one of systemPrompt, temperature or topP.</value></data>
+  <data name="AgentConfigWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required for save.</value></data>
+  <data name="AgentConfigProposalsInvalid" xml:space="preserve"><value>proposalsJson must be a JSON object keyed by agent type.</value></data>
+  <data name="AgentConfigTestSetup" xml:space="preserve"><value>Before running the accuracy test, ask the user: 1) which agent type to test (current: {0}; options code, debug, planning); 2) how many cases to run (current: {1}); 3) whether the workspace root is right (current: {2}). Then call agent_config with action test and confirmed true.</value></data>
+  <data name="AgentConfigTestRootNotSet" xml:space="preserve"><value>not set</value></data>
+  <data name="AgentConfigTestNoCases" xml:space="preserve"><value>No test cases could be generated. The workspace needs .cs or .ts files with method definitions for the requested agent type.</value></data>
+  <data name="AgentConfigTestNeedsRouter" xml:space="preserve"><value>The accuracy test needs the draft model type to run on the router, not a chat hand-off.</value></data>
+  <data name="AgentConfigTestModelFailed" xml:space="preserve"><value>The model call failed.</value></data>
+  <data name="AgentConfigTestPassed" xml:space="preserve"><value>PASS</value></data>
+  <data name="AgentConfigTestFailed" xml:space="preserve"><value>FAIL</value></data>
+  <data name="AgentConfigTestReportTitle" xml:space="preserve"><value>## Accuracy report: {0} agent</value></data>
+  <data name="AgentConfigTestReportWorkspace" xml:space="preserve"><value>Workspace: {0}</value></data>
+  <data name="AgentConfigTestReportSummary" xml:space="preserve"><value>**Pass rate: {0}/{1} ({2})**  average score: {3}  average latency: {4} ms</value></data>
+  <data name="AgentConfigTestReportCategories" xml:space="preserve"><value>### By category</value></data>
+  <data name="AgentConfigTestReportCategory" xml:space="preserve"><value>- **{0}**: {1}/{2} passed, average score {3}</value></data>
+  <data name="AgentConfigTestReportMissingHeading" xml:space="preserve"><value>### Most common missing patterns</value></data>
+  <data name="AgentConfigTestReportMissing" xml:space="preserve"><value>- `{0}`: missed {1} time(s)</value></data>
+  <data name="AgentConfigTestReportResultsHeading" xml:space="preserve"><value>### Test results</value></data>
+  <data name="AgentConfigTestReportResult" xml:space="preserve"><value>{0} [{1}] {2}: score {3} ({4} ms)</value></data>
+  <data name="AgentConfigTestReportNote" xml:space="preserve"><value>  note: {0}</value></data>
+  <data name="AgentConfigTestReportJudge" xml:space="preserve"><value>  judge: {0}</value></data>
+  <data name="ContextAgentFamilyRequired" xml:space="preserve"><value>agentFamily is required (for example Copilot, Continue or Cursor).</value></data>
+  <data name="ConfigNotAttempted" xml:space="preserve"><value>Not attempted.</value></data>
+  <data name="ConfigNotCreated" xml:space="preserve"><value>{0} does not exist and is not created for this client.</value></data>
+  <data name="ConfigCannotRead" xml:space="preserve"><value>Could not read {0}: {1}</value></data>
+  <data name="ConfigContainerNotObject" xml:space="preserve"><value>'{0}' in {1} is not an object.</value></data>
+  <data name="ConfigAlreadyConfigured" xml:space="preserve"><value>Already configured in {0}.</value></data>
+  <data name="ConfigVerifyBeforeWrite" xml:space="preserve"><value>The rewritten document did not match the original apart from the new entry; nothing was written.</value></data>
+  <data name="ConfigRootNotObject" xml:space="preserve"><value>{0} does not hold a JSON object at the top level.</value></data>
+  <data name="ConfigCommentsRefused" xml:space="preserve"><value>{0} contains comments or trailing commas that cannot be kept when the file is rewritten; add the entry by hand.</value></data>
+  <data name="ConfigInvalidJson" xml:space="preserve"><value>{0} is not valid JSON, so it was not modified.</value></data>
+  <data name="ConfigChangedConcurrently" xml:space="preserve"><value>{0} changed while it was being edited.</value></data>
+  <data name="ConfigReplaceFailed" xml:space="preserve"><value>Could not replace {0}: {1}</value></data>
+  <data name="ConfigRestored" xml:space="preserve"><value>{0} did not read back as expected; the original was restored.</value></data>
+  <data name="ConfigReadBackFailed" xml:space="preserve"><value>Wrote {0} but could not read it back: {1}</value></data>
+  <data name="ConfigUpdated" xml:space="preserve"><value>Updated {0}.</value></data>
+  <data name="ConfigCreated" xml:space="preserve"><value>Created {0}.</value></data>
+  <data name="ConfigWriteFailed" xml:space="preserve"><value>Could not write {0}: {1}</value></data>
+  <data name="ProviderClaudeDesktopUnsupported" xml:space="preserve"><value>Claude Desktop does not take an http MCP endpoint in its config file; add it as a custom connector.</value></data>
+  <data name="ProviderNotInstalled" xml:space="preserve"><value>{0} is not installed.</value></data>
+  <data name="ContinueConfigTemplate" xml:space="preserve"><value>name: AiDevHelpers
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: {0}
+    type: streamable-http
+    url: {1}
+</value></data>
+  <data name="ProviderNameVsCodeCopilot" xml:space="preserve"><value>VS Code (Copilot Chat)</value></data>
+  <data name="ProviderNameClaudeDesktop" xml:space="preserve"><value>Claude Desktop</value></data>
+  <data name="ProviderNameClaudeCode" xml:space="preserve"><value>Claude Code</value></data>
+  <data name="ProviderNameContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="ProviderNameCursor" xml:space="preserve"><value>Cursor</value></data>
+  <data name="ProviderNameCline" xml:space="preserve"><value>Cline</value></data>
+  <data name="ProviderNameSixth" xml:space="preserve"><value>Sixth AI</value></data>
+  <data name="ProviderNoClients" xml:space="preserve"><value>No supported AI client is installed on this machine, so nothing was written.</value></data>
+  <data name="ContextWorkspaceRequired" xml:space="preserve"><value>An existing workspaceRoot folder is required.</value></data>
+  <data name="AccuracyLanguageCs" xml:space="preserve"><value>C#</value></data>
+  <data name="AccuracyLanguageTs" xml:space="preserve"><value>TypeScript</value></data>
+  <data name="AccuracyStubCs" xml:space="preserve"><value>{0}
+{{
+    // TODO: implement
+    throw new NotImplementedException();
+}}</value></data>
+  <data name="AccuracyStubTs" xml:space="preserve"><value>{0} {{
+    // TODO: implement
+    throw new Error('not implemented');
+}}</value></data>
+  <data name="AccuracyPromptCompletion" xml:space="preserve"><value>Implement this {0} method.
+Output only the completed method body - no explanation.
+
+```{1}
+{2}
+```</value></data>
+  <data name="AccuracyPromptReview" xml:space="preserve"><value>Review this {0} code.
+List specific issues with null safety, error handling, performance, or correctness.
+If there are no issues, say 'No issues found.'
+
+```{1}
+{2}
+```</value></data>
+  <data name="AccuracyPromptDocstring" xml:space="preserve"><value>Write an XML documentation comment for this C# method.
+Output only the comment - no code.
+
+```cs
+{0}
+```</value></data>
+  <data name="AccuracyPromptJudge" xml:space="preserve"><value>You are a code review judge. Answer only YES or NO.
+
+Task:
+{0}
+
+Response:
+{1}
+
+Does the response correctly and completely address the task? Reply YES or NO only.</value></data>
+  <data name="AccuracyNoteMissing" xml:space="preserve"><value>Missing patterns: {0}</value></data>
+  <data name="AccuracyNoteForbidden" xml:space="preserve"><value>Forbidden triggered: {0}</value></data>
+  <data name="AccuracyNoteModelError" xml:space="preserve"><value>Model error: {0}</value></data>
+  <data name="AccuracyNoteJudgeYes" xml:space="preserve"><value>[judge: YES]</value></data>
+  <data name="AgentConfigTestReportNext" xml:space="preserve"><value>To improve: call agent_config with action get to review the system prompt, then action update with a revised prompt aimed at the failing categories.</value></data>
+  <data name="SessionModelNoSummary" xml:space="preserve"><value>The model returned no summary.</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>
+  <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
   <data name="BookmarkRefused" xml:space="preserve"><value>The IDE refused '{0}'.</value></data>
   <data name="UnknownConfigKind" xml:space="preserve"><value>Unknown config kind '{0}'. Use RemoteDebugger, LaunchSettings, AppSettings, UserSettings or SolutionSettings.</value></data>
   <data name="DebuggingStarted" xml:space="preserve"><value>Debugging started in {0}</value></data>
@@ -72,6 +192,8 @@ Rules:
 - Never invent destructive commands. Prefer the simplest command that satisfies the request.</value></data>
   <data name="BuildLogPathInvalid" xml:space="preserve"><value>The build log path is not valid.</value></data>
   <data name="BuildLogNotFound" xml:space="preserve"><value>Build log not found: {0}</value></data>
+  <data name="DebuggerDiagnosticsCleared" xml:space="preserve"><value>All captured problems and events have been cleared</value></data>
+  <data name="ContextOverLimit" xml:space="preserve"><value>Context {0} tokens exceeds limit of {1}.</value></data>
   <data name="ProcessAlreadyExited" xml:space="preserve"><value>Process {0} has already exited.</value></data>
   <data name="ProcessKilled" xml:space="preserve"><value>Killed process {0} ({1}) and its child processes.</value></data>
   <data name="EmbeddedResourceNotFound" xml:space="preserve"><value>Embedded resource '{0}' not found. Available: </value></data>
@@ -91,9 +213,12 @@ Rules:
   <data name="WatchNotStarted" xml:space="preserve"><value>dotnet watch test did not start.</value></data>
   <data name="NoLiveTesting" xml:space="preserve"><value>No live testing is running for this solution.</value></data>
   <data name="IdeAlreadyRunning" xml:space="preserve"><value>{0} is already running</value></data>
-  <data name="ElevNotFound" xml:space="preserve"><value>elev.exe not found next to the MCP server ({0}).</value></data>
-  <data name="ElevDidNotStart" xml:space="preserve"><value>elev.exe did not start.</value></data>
-  <data name="ElevTimedOut" xml:space="preserve"><value>elev.exe did not finish within the time limit.</value></data>
+  <data name="CustomBackendReportedError" xml:space="preserve"><value>{0} reported an error.</value></data>
+  <data name="CustomBackendNoSolutionFile" xml:space="preserve"><value>{0} reported success, but no solution file was written.</value></data>
+  <data name="VsCodeSolutionNotOpened" xml:space="preserve"><value>VS Code did not open the solution folder.</value></data>
+  <data name="ElevNotFound" xml:space="preserve"><value>scripthelper.exe not found next to the MCP server ({0}).</value></data>
+  <data name="ElevDidNotStart" xml:space="preserve"><value>scripthelper.exe did not start.</value></data>
+  <data name="ElevTimedOut" xml:space="preserve"><value>scripthelper.exe did not finish within the time limit.</value></data>
   <data name="ScriptHelperNeedsArgs" xml:space="preserve"><value>Error: runElevatedScript needs projectRoot and script.</value></data>
   <data name="ScriptHelperError" xml:space="preserve"><value>Error: {0}</value></data>
   <data name="SolutionFileMissing" xml:space="preserve"><value>Solution file not found.</value></data>
@@ -104,10 +229,10 @@ Rules:
   <data name="RepoSettingsUnreadable" xml:space="preserve"><value>Could not read the repo settings file {0}: {1} The global settings are used.</value></data>
   <data name="GlobalAllowAllIgnored" xml:space="preserve"><value>Ignored allowAll in the global settings: it can only be requested by a repo's .aidevhelpers/settings.json.</value></data>
   <data name="RepoAllowlistUnapproved" xml:space="preserve"><value>The repo {0} lists {1} elevated script(s) you have not approved on this machine: {2}. Run "setup verify {0}" in an elevated shell to review and approve them.</value></data>
-  <data name="RepoElevationFound" xml:space="preserve"><value>The repo {0} has {1} project(s) that need administrator rights to run or debug: {2}. Run "elev repo-setup {0}" to choose which ones launch elevated.</value></data>
+  <data name="RepoElevationFound" xml:space="preserve"><value>The repo {0} has {1} project(s) that need administrator rights to run or debug: {2}. Run "scripthelper repo-setup {0}" to choose which ones launch elevated.</value></data>
   <data name="RepoSetupNeedsRepo" xml:space="preserve"><value>Error: repoPath must be a folder inside a git repo.</value></data>
   <data name="RepoSetupUnknownAction" xml:space="preserve"><value>Error: action must be scan or status.</value></data>
-  <data name="RepoSetupNextStep" xml:space="preserve"><value>Nothing was changed. Ask the user which projects should launch elevated, then have them run: elev repo-setup {0}</value></data>
+  <data name="RepoSetupNextStep" xml:space="preserve"><value>Nothing was changed. Ask the user which projects should launch elevated, then have them run: scripthelper repo-setup {0}</value></data>
   <data name="RepoSetupScanFailed" xml:space="preserve"><value>Error: the repo scan failed: {0}</value></data>
   <data name="ScriptHungSilent" xml:space="preserve"><value>it printed nothing for {0} seconds and was stopped</value></data>
   <data name="ScriptHungTimeout" xml:space="preserve"><value>it ran for the whole {0} second limit and was stopped</value></data>
@@ -117,7 +242,7 @@ Rules:
   <data name="ScriptRunUnsupported" xml:space="preserve"><value>Error: {0}.</value></data>
   <data name="ScriptRunMissingInterpreter" xml:space="preserve"><value>Error: {0} is needed to run this script but is not installed. {1}</value></data>
   <data name="ScriptRunAdvice" xml:space="preserve"><value>This script looks stuck: {0}. Ask the user whether to run it in a visible terminal so they can see errors it does not report; if they agree, call script_run again with interactive set to true.</value></data>
-  <data name="ScriptRunTerminalNote" xml:space="preserve"><value>The {0} terminal type is not registered for this user. Ask them to run: elev terminals setup</value></data>
+  <data name="ScriptRunTerminalNote" xml:space="preserve"><value>The {0} terminal type is not registered for this user. Ask them to run: scripthelper terminals setup</value></data>
   <data name="ScriptRunInteractiveUnavailable" xml:space="preserve"><value>Error: running in a visible terminal is not available in this server.</value></data>
   <data name="IdeNeedsElevatedRelaunch" xml:space="preserve"><value>This solution needs administrator rights ({0}), but the Visual Studio instance (pid {1}) is not elevated. Ask the user. If they agree, call ide_launch_instance again with relaunchElevated true: it saves every document, closes the instance and starts it elevated (one UAC prompt).</value></data>
   <data name="IdeUacDeclined" xml:space="preserve"><value>The elevated launch was cancelled at the UAC prompt.</value></data>
@@ -194,6 +319,9 @@ Rules:
   <data name="WorkloadNeedsAdmin" xml:space="preserve"><value>This runs elevated and will show a UAC prompt.</value></data>
   <data name="WorkloadUnknownToken" xml:space="preserve"><value>The token is unknown, already used, or expired. Plan again.</value></data>
   <data name="WorkloadDone" xml:space="preserve"><value>Installed the {0} workload.</value></data>
+  <data name="AddMultipleWorkloads" xml:space="preserve"><value>The template needs more than one workload ({0}). Install them with workload_install_plan first, then plan the add again.</value></data>
+  <data name="AddWorkloadStays" xml:space="preserve"><value>The workload install already ran and is not rolled back.</value></data>
+  <data name="TemplateSourceTrust" xml:space="preserve"><value>Template packages can run code when they are installed. Install only sources you trust.</value></data>
   <data name="WorkloadFailed" xml:space="preserve"><value>The workload install failed (exit {0}): {1}</value></data>
   <data name="SamplingNotSupported" xml:space="preserve"><value>The connected client does not support sampling, so translation is not available.</value></data>
   <data name="ContainerUnknownAction" xml:space="preserve"><value>Unknown action. Use 'status', 'logs', 'start', 'stop', 'restart' or 'exec'.</value></data>
@@ -205,6 +333,8 @@ Rules:
   <data name="ToolsetPathRefused" xml:space="preserve"><value>'{0}' runs only on the Standalone toolset path, and this session uses {1}. Open the repo without an IDE toolset, or set toolsetPath to Standalone for this repo.</value></data>
   <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
   <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
+  <data name="ApprovalRefusedFor" xml:space="preserve"><value>refused: {0} is a {1} tool and the person did not approve this call. Reason given: {2}. Nothing ran.</value></data>
+  <data name="ApprovalNoReason" xml:space="preserve"><value>(none given)</value></data>
   <data name="ApprovalRefused" xml:space="preserve"><value>refused: this dangerous tool needs the person's yes on the tray for this call. Nothing ran.</value></data>
   <data name="ProgressIntervalRange" xml:space="preserve"><value>progressIntervalSeconds must be {0} to {1}.</value></data>
   <data name="ProgressStallRange" xml:space="preserve"><value>stallSeconds must be {0} to {1}.</value></data>
@@ -214,6 +344,7 @@ Rules:
   <data name="ProgressEventsUnknown" xml:space="preserve"><value>progressEvents accepts only: {0}.</value></data>
   <data name="AgentToolReplyLimit" xml:space="preserve"><value>Tool replies are fitted to about {0} tokens for this client. When a reply is cut short, ask again with a narrower request (a single file, test, or log range) to get the rest.</value></data>
   <data name="ModelSelectorInvalid" xml:space="preserve"><value>Give either modelType or model, not both and not neither.</value></data>
+  <data name="OllamaStrategyInvalid" xml:space="preserve"><value>ollama.strategy must be failover, roundrobin or explicit, not '{0}'.</value></data>
   <data name="HandoffPrompt" xml:space="preserve"><value>Use the model '{0}' for this request:
 
 {1}</value></data>
@@ -260,6 +391,11 @@ Write the complete contents of the file {1}, created from the item template {2}.
   <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
   <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
   <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
+  <data name="NoEmptyVsInstance" xml:space="preserve"><value>No running Visual Studio instance has no solution open. Launch one with no solution, then try again.</value></data>
+  <data name="VsBackendSlnOnly" xml:space="preserve"><value>The vs backend creates the sln template only.</value></data>
+  <data name="VsSolutionNotCreated" xml:space="preserve"><value>Visual Studio did not create the solution.</value></data>
+  <data name="VsSolutionNotWritten" xml:space="preserve"><value>Visual Studio reported success, but the solution file was not written.</value></data>
+  <data name="ProjectTypeInvalid" xml:space="preserve"><value>type must be project or solution</value></data>
   <data name="ConfigReadPathRequired" xml:space="preserve"><value>Give the path of the file to read, or set settings to true.</value></data>
   <data name="FolderIndexMissing" xml:space="preserve"><value>docs/folder-index.md is missing; run code_index(action: 'table').</value></data>
   <data name="FolderIndexStale" xml:space="preserve"><value>docs/folder-index.md is stale; run code_index(action: 'table').</value></data>
@@ -301,8 +437,42 @@ This file was auto-generated by TokenSaver because no CLAUDE.md existed yet for 
   <data name="DevLoopLintInstruction" xml:space="preserve"><value>Group these lint findings by rule: rule, count, one representative file:line. Plain text.</value></data>
   <data name="DevLoopLintClean" xml:space="preserve"><value>Clean - no remaining lint issues.</value></data>
   <data name="DevLoopLintNotRun" xml:space="preserve"><value>Could not run dotnet format in '{0}': {1}</value></data>
+  <data name="SelfTestSolutionMissing" xml:space="preserve"><value>AiDevHelpers.slnx was not found in {0}.</value></data>
+  <data name="UnknownSelfTestRun" xml:space="preserve"><value>No self-test run has the id {0}. It may have finished and been returned already.</value></data>
+  <data name="SelfTestRunFailed" xml:space="preserve"><value>The self-test run stopped before it reported a result.</value></data>
   <data name="DevLoopFolderMissing" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="DevLoopModelUnavailable" xml:space="preserve"><value>The local model did not answer, so the raw output is shown.</value></data>
   <data name="DevLoopTruncated" xml:space="preserve"><value>[truncated: {0} more characters]</value></data>
   <data name="DevLoopTestsTimedOut" xml:space="preserve"><value>dotnet test in '{0}' did not finish and was killed.</value></data>
+  <data name="VsCodeBackendSlnOnly" xml:space="preserve">
+    <value>The vscode backend creates the sln template only.</value>
+  </data>
+  <data name="DraftArchitectureDeferral" xml:space="preserve"><value>This task appears to require architecture or design decisions. The draft model cannot make these without guidance.
+
+Please describe the high-level design, types, and interfaces needed. Once you provide the skeleton, I can implement the details.</value></data>
+  <data name="DraftUncertainDeferral" xml:space="preserve"><value>The local draft model is not confident about this request. Please provide more detail or implement this directly.
+
+If you describe the approach or skeleton design, I can help with the implementation.</value></data>
+  <data name="DraftCodeErrorDeferral" xml:space="preserve"><value>The local model encountered an error generating code. Please implement this directly or provide the exact changes needed.</value></data>
+  <data name="DraftNoOperationsDeferral" xml:space="preserve"><value>The local draft model could not generate confident code changes for this task. Please implement this directly or provide the exact changes.</value></data>
+  <data name="DraftNoneAppliedDeferral" xml:space="preserve"><value>The draft model generated code but none could be applied:
+{0}
+
+Please implement this directly.</value></data>
+  <data name="DraftSummaryHeader" xml:space="preserve"><value>**Draft Model Implementation** — {0} operation(s) applied, {1} error(s).</value></data>
+  <data name="DraftChangesAppliedHeader" xml:space="preserve"><value>**Changes applied:**</value></data>
+  <data name="DraftChangedFileLine" xml:space="preserve"><value>- `{0}` — {1} line(s) changed</value></data>
+  <data name="DraftErrorsHeader" xml:space="preserve"><value>**Errors encountered:**</value></data>
+  <data name="DraftErrorLine" xml:space="preserve"><value>- {0}</value></data>
+  <data name="DraftErrorsFooter" xml:space="preserve"><value>The remaining changes could not be applied automatically. Review the errors above and apply the changes manually or provide corrected instructions.</value></data>
+  <data name="DraftPatchDescription" xml:space="preserve"><value>Draft model auto-generated</value></data>
+  <data name="DraftModelNoText" xml:space="preserve"><value>The draft model returned no text.</value></data>
+  <data name="PolicyNotObject" xml:space="preserve"><value>The policy file is not a JSON object.</value></data>
+  <data name="PolicyCategoriesNotObject" xml:space="preserve"><value>The policy file's categories is not an object.</value></data>
+  <data name="PolicyUnknownCategories" xml:space="preserve"><value>Unknown categories ignored: {0}</value></data>
+  <data name="PolicyParseFailed" xml:space="preserve"><value>The policy file does not parse: {0}</value></data>
+  <data name="PolicyUnreadable" xml:space="preserve"><value>The policy file cannot be read: {0}</value></data>
+  <data name="PolicyDenied" xml:space="preserve"><value>{0} is turned off on this server (category {1}). Turn it on in the tray's Policy tab.</value></data>
+  <data name="PolicyNeedsTray" xml:space="preserve"><value>{0} needs the person's yes on the tray, and this connection has no tray. Run it over HTTP, or set its category to allow.</value></data>
+  <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
 </root>
