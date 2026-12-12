@@ -121,7 +121,7 @@ public sealed class WorktreeTests : IDisposable
 
         Assert.True(confirm.Ok);
         var deinit = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line == "submodule deinit -f --all");
-        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove " + Other);
+        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove --force " + Other);
         Assert.True(deinit >= 0);
         Assert.True(deinit < remove);
     }
@@ -137,7 +137,7 @@ public sealed class WorktreeTests : IDisposable
         var confirm = await service.ConfirmAsync(planned.Token);
 
         Assert.True(confirm.Ok);
-        Assert.Contains(runner.Calls, c => c == "worktree remove " + Other);
+        Assert.Contains(runner.Calls, c => c == "worktree remove --force " + Other);
     }
 
     [Fact]
