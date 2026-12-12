@@ -89,6 +89,22 @@ public sealed class DeElevatedLauncherTests
         Assert.Fail(sb.ToString());
     }
 
+    [Fact]
+    public void DiagSlowChildAttempt()
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            var r = _launcher.Run(Tool("PING.EXE"), ["-n", "40", "127.0.0.1"], null, null, TimeSpan.FromSeconds(2));
+            sb.AppendLine($"DIAG slow run ok exit={r.ExitCode} timedOut={r.TimedOut}");
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"DIAG slow run threw {ex.GetType().Name}: {ex.Message}");
+        }
+        Assert.Fail(sb.ToString());
+    }
+
     [RequiresInteractiveShellFact]
     public void ASlowChildIsKilledAtTheTimeout()
     {
