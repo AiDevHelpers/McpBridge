@@ -24,11 +24,7 @@ internal sealed class GateTools
         try
         {
             var findings = PackageChecks.Analyze(root);
-            if (findings.Count == 0)
-            {
-                return Json(new { ok = true, count = 0, findings, outdated = (object?)null });
-            }
-
+            // Always run the outdated and vulnerability checks: a vulnerable package is reported even when the setup is clean.
             var outdated = await OutdatedReportBuilder.BuildAsync(root, new ProcessPackageRunner(), new ProcessCommandRunner(), new NuGetPackageSupport(PackageTools.SharedHttp), ct);
             return Json(new { ok = true, count = findings.Count, findings, outdated });
         }
