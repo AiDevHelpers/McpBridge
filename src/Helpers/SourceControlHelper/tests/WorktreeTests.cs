@@ -154,6 +154,25 @@ public sealed class WorktreeTests : IDisposable
     }
 
     [Fact]
+    public async Task WorktreeRemoveCommitsMovedSubmodulePointersFirst()
+    {
+        // "+" means the submodule is checked out at a commit other than the one the worktree's superproject records.
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: "+1234abc external/AgentHelpers (heads/main)\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        Assert.Equal(["external/AgentHelpers"], planned.PointerSync);
+
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        var add = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line == "add -- external/AgentHelpers");
+        var commit = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line.StartsWith("commit -m Update external/AgentHelpers pointer", StringComparison.Ordinal));
+        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove --force " + Other);
+        Assert.True(add >= 0 && commit > add && remove > commit);
+    }
+
+    [Fact]
     public async Task RemoveOfAListedLinkedWorktreeIsPlanned()
     {
         var service = new SourceControlService(new Runner(worktrees: Listing(Repo, Other)));

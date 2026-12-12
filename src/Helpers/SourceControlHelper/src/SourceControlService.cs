@@ -28,7 +28,11 @@ public sealed record PendingWrite(
     string? Branch = null,
     bool Overridden = false,
     RepoState? PlannedState = null,
-    string? MergedInto = null);
+    string? MergedInto = null)
+{
+    /// <summary>Submodules of a worktree whose checked-out commit differs from the pointer the superproject records. Confirm commits those pointers first.</summary>
+    public IReadOnlyList<string> PointerSync { get; init; } = [];
+}
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
@@ -171,7 +175,24 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned });
+        var pointerSync = action == "worktree_remove" ? await MovedSubmodulePointersAsync(Path.GetFullPath(Path.Combine(repoPath, path!)), ct) : [];
+        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned, PointerSync = pointerSync });
+    }
+
+    // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
+    private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        return listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && parts[0].StartsWith('+'))
+            .Select(parts => parts[1])
+            .ToList();
     }
 
     // The path must be a linked worktree of this repo: listed by git, not the main worktree, and not the folder planned from.
@@ -397,6 +418,17 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             if (refusal is not null)
             {
                 return refusal;
+            }
+
+            // The clean check above has confirmed each moved submodule is pushed, so its new commit can be recorded.
+            foreach (var sub in pending.PointerSync)
+            {
+                var add = await git.RunAsync(worktreePath, ["add", "--", sub], ct);
+                var commit = add.Ok ? await git.RunAsync(worktreePath, ["commit", "-m", $"Update {sub} pointer"], ct) : add;
+                if (!commit.Ok)
+                {
+                    return new GitResult(false, commit.ExitCode, commit.Output);
+                }
             }
 
             // git refuses to remove a worktree whose index has submodule entries, even after deinit. The checks above
