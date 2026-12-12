@@ -15,7 +15,7 @@ public sealed class WorktreeTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private sealed class Runner(bool ancestor = true, string worktrees = "") : IGitRunner
+    private sealed class Runner(bool ancestor = true, string worktrees = "", string submodules = "", string dirty = "") : IGitRunner
     {
         public bool Ancestor { get; set; } = ancestor;
         public List<string> Calls { get; } = [];
@@ -30,6 +30,8 @@ public sealed class WorktreeTests : IDisposable
             {
                 "worktree" when arguments[1] == "list" => new GitResult(true, 0, worktrees),
                 "merge-base" => new GitResult(Ancestor, Ancestor ? 0 : 1, string.Empty),
+                "submodule" when arguments[1] == "status" => new GitResult(true, 0, submodules),
+                "status" => new GitResult(true, 0, dirty),
                 _ => new GitResult(true, 0, string.Empty),
             };
             return Task.FromResult(result);
@@ -106,6 +108,35 @@ public sealed class WorktreeTests : IDisposable
 
         Assert.True(confirm.Ok);
         Assert.Contains((Other, "submodule update --init --recursive"), runner.Invocations);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveDeinitsSubmodulesBeforeRemoving()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        var deinit = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line == "submodule deinit -f --all");
+        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove " + Other);
+        Assert.True(deinit >= 0);
+        Assert.True(deinit < remove);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveRefusesWhenASubmoduleHasChanges()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n", dirty: " M file.cs\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.False(confirm.Ok);
+        Assert.DoesNotContain(runner.Calls, c => c == "worktree remove " + Other);
     }
 
     [Fact]
