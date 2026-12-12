@@ -435,7 +435,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
         var paths = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length >= 2)
+            .Where(parts => parts.Length >= 2 && !parts[0].StartsWith('-')) // "-" means not initialized: no checkout to inspect
             .Select(parts => parts[1])
             .ToList();
 
