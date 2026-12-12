@@ -239,7 +239,7 @@ public sealed class ServerControlTests : IDisposable
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
 
-        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\"}", () => Now, CancellationToken.None));
+        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\",\"reason\":\"check the build\"}", () => Now, CancellationToken.None));
         Assert.Equal("terminal_session", tray.Seen!.ToolName);
     }
 
@@ -285,9 +285,10 @@ public sealed class ServerControlTests : IDisposable
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
-        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), CancellationToken.None);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.True(approved);
@@ -298,9 +299,10 @@ public sealed class ServerControlTests : IDisposable
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
         using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
-        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), CancellationToken.None);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.False(approved);
