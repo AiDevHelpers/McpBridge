@@ -19,11 +19,13 @@ public sealed class WorktreeTests : IDisposable
     {
         public bool Ancestor { get; set; } = ancestor;
         public List<string> Calls { get; } = [];
+        public List<(string Dir, string Line)> Invocations { get; } = [];
 
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
             var line = string.Join(' ', arguments);
             Calls.Add(line);
+            Invocations.Add((workingDirectory, line));
             GitResult result = arguments[0] switch
             {
                 "worktree" when arguments[1] == "list" => new GitResult(true, 0, worktrees),
@@ -91,6 +93,19 @@ public sealed class WorktreeTests : IDisposable
         var service = new SourceControlService(new Runner(worktrees: Listing(Repo)));
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(Repo, "worktree_remove", path: Other));
+    }
+
+    [Fact]
+    public async Task WorktreeAddInitsSubmodulesInTheNewWorktree()
+    {
+        var runner = new Runner();
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_add", branch: "feat/y", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        Assert.Contains((Other, "submodule update --init --recursive"), runner.Invocations);
     }
 
     [Fact]
