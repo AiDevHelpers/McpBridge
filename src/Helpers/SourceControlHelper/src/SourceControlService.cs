@@ -390,6 +390,17 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        if (pending.Action == "worktree_add" && result.Ok)
+        {
+            // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
+            var newPath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            var submodules = await git.RunAsync(newPath, ["submodule", "update", "--init", "--recursive"], ct);
+            if (!submodules.Ok)
+            {
+                return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+        }
+
         if (pending.Action == "merge" && !result.Ok)
         {
             // git prints CONFLICT lines only; the unmerged paths need their own call.
