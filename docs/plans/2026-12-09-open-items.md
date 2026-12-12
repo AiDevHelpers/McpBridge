@@ -1,0 +1,148 @@
+# Implementation plan: open items from McpBridge sessions (2026-12-09)
+
+Source: `docs/open-items-2026-12-08.md` (on `wip`, commit 15c8f43). Scope: all open items, per the user's answer on 2026-12-09.
+Revised after read-only Sonnet review (2026-12-09). Review changes are marked "Review:".
+
+Rules for every unit:
+- Failing test first, red run recorded in the unit. If a unit is manual or live-only, the done-state is a checked list with date and evidence.
+- Branch from `wip`; finished work merges into local `wip`. No push to remote unless the user says so. Never push `main` or `dev`.
+- Lite gate before each commit. Full gate before any PR to `dev` or `main`.
+- HELD units need a yes in chat before any outward-facing, UAC, install, uninstall or logoff step.
+
+Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
+
+## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (user-observed 2026-12-09: no e2e rows in the Clients tab)
+- Check: `registered-clients.json` unchanged since 2026-12-07 21:31; `clients.json` written 2026-12-09 09:11. Not confirmed which store held the e2e records; no regression test added yet.
+- Progress 2026-12-09: baseline `ClientAdmin` tests green (4/4) in `feat/open-items-plan` worktree. Records live in `%LOCALAPPDATA%\AiDevHelpers\mcp-http\registered-clients.json` (DPAPI, mtime 2026-12-07 21:31, so no registry save since then) and `clients.json` (token store, mtime 2026-12-09 09:11). Contents not read.
+- Code path reads correct: `ClientAdmin.Revoke` removes from registry and tokens, and saves. Not reproduced by reading; a live tray run is needed.
+- Review: the Deny button is the approval window (`ApprovalWindow.xaml.cs:32`); Revoke is `TrayApp.cs:347` → `ClientAdminPipe.RevokeAsync` → `ClientAdmin.Revoke` (`ClientAdmin.cs:18-24`). `ClientAdminTests.RevokeRemovesClient` already covers a successful revoke.
+- Step 1: reproduce the tray confirm path and record which path leaves the two rows.
+- Step 2 (failing test): add a tray-side test for the path reproduced in step 1.
+- Done when: `e2e` and `e2e-103003` are gone after restart; test green.
+- Review: the two rows may be stale records. Find where client records are stored first. Ask the user before deleting any record.
+
+## Unit 2: Version stamp shows 1.0.0 — DONE (code verified 2026-12-09; installed copy still old, see 3b)
+- Verified: `dotnet publish -p:Version=1.0.12` gives ProductVersion `1.0.12+<hash>`; `AboutInfo.TrimBuild` reads `1.0.12`. Scratch output `F:\scratch\unit2-publish`.
+- No new test: the path already works. Regression guard is Unit 3b's check on the installed build.
+- Review: `scripts/build-package.ps1` already passes `-p:Version=$Version` (lines 23, 29). The default is `0.1.0-dev` (line 5); `version.txt` is written from that parameter (line 33) under `artifacts/package/`. The 1.0.12 value is a build argument, not a repo file.
+- Failing test: a script test (Pester) that `build-package.ps1` passes `-p:Version` and writes `version.txt` from the same value.
+- Done when: the test is green and Unit 3 shows About at 1.0.12 from a build run with `-Version 1.0.12`.
+
+## Unit 3a: Shim stderr logging — DONE (red run recorded: with the Console.SetOut line removed, both StdoutIsOnlyJsonRpcTests failed; restored, 2/2 green)
+- Fix present: `src/MCP/Shim/src/Program.cs:7-8` sends the logger's console sink to stderr (`Console.SetOut(Console.Error)`). No shim test covers stderr routing yet, so the regression guard is still missing.
+- Review: the stdio stderr fix is listed in the source as a fix to make, not as done. No implementation exists in this plan yet.
+- Failing test: shim writes stderr to the log.
+- Done when: test green; fix on `wip`.
+
+## Unit 3b: Rebuild and reinstall package — HELD (needs yes)
+- Depends on: Units 1, 2, 3a.
+- Needs a yes before running `build-package` and the installer (system change).
+- Done when: installed build shows About 1.0.12; shim stderr appears in the log.
+
+## Unit 4: Tray visual checks (source "Unit 5") — HELD
+- Manual: icon, menu, windows, theme, 150% DPI.
+- Done when: checklist recorded with screenshots or notes. Needs a person at the screen.
+
+## Unit 5: Live IDE checklist (source "Unit 6") — TODO
+- Manual with a running IDE: rows appear within 5 s, branch switch updates, close removes the row, tray close.
+- Done when: each row checked with evidence. Start a VS and VS Code instance first.
+
+## Unit 6: Config form save (source "Unit 7") — AUTOMATED DONE (SettingsWriterTests 8/8 green; existing round-trip test, no bug, so no red run). Tray manual save check: pending a person
+- Failing test: edit and save a setting round-trips through `ConfigHelper`.
+- Done when: test green; manual save checked in the tray.
+
+## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — HELD (needs yes)
+- Needs UAC and a person. Run after Unit 3b.
+- Done when: install, uninstall, and extension install from the Services page each recorded.
+
+## Unit 8: HTTP client checks (Spike B) — HELD
+- Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
+- Done when: each client connects or a failure is recorded. HTTP stays opt-in until verified.
+
+## Unit 9: Tray context menu and Explorer restart (Spike C) — TODO
+- Review: no test is possible; use an evidence checklist.
+- Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
+
+## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — HELD (needs yes)
+- Review: the plan-confirm collision (source line 17) was missing; added here.
+- Needs a logoff and logon, which need a yes.
+- Done when: each item recorded; if the service-based path fails, record it and stop that path.
+
+## Unit 11: Unit 11a and 11b remaining checks — TODO
+- Depends on Unit 17.
+- Elevated `set-tool-policy` apply, tabs on screen, real client seeing a hidden category; stdio-only check after uninstall.
+- Done when: each check recorded.
+
+## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
+- Review: `ServiceActions.cs:60-95` already uses `Strings.Format` and `Strings.Get`. The English-string claim may be stale.
+- Step 1: confirm which strings are still hardcoded; record the result.
+- Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
+- Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
+- Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
+
+## Unit 13: Release signing key, protected environment, release-package.yml, live update — HELD (needs yes)
+- Publishes outward. Do not run without a yes from the user.
+- Done when: user confirms; then run and record.
+
+## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — HELD (needs yes)
+- Review: live upgrade and repair change the installed SMS; hold until a yes.
+- Done when: S2, S3, S4 recorded.
+
+## Unit 15: SMS installer download path — HELD (needs yes)
+- Failing test: download path works when SMS is absent.
+- Requires SMS uninstalled first; needs a yes.
+- Done when: test green and a manual run recorded.
+
+## Unit 16: Installer dev12 targets page — AUTOMATED DONE (seam = IProcessList in ExtensionInstall; ExtensionInstallTests 3/3 green, incl. RefusesWhileVisualStudioRuns). Manual run on screen: pending a person
+- Built, not run on screen. Targets page, silent VS and VS Code installs, skip when Visual Studio is running, progress bar split.
+- Review: name the seam first (an injectable running-process check) so the skip can be tested without VS running.
+- Failing test: running-VS skip via the seam; manual run recorded.
+
+## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green)
+- Review: `scripts/set-tool-policy.ps1`, its `.sha256`, and `SetToolPolicyScriptTests.cs` (five tests: manifest, installer copy, pin, category list, ACL) exist. No test covers an approval path.
+- Step 1: ASK THE USER what approval behaviour should be tested (the term is undefined).
+- Step 2 (failing test): add that test.
+- Done when: test green.
+
+## Unit 18: Roslyn net48 helper NU1507 — DONE (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
+- Review: `NuGet.config` and `nuget.config` are identical and list four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), not three. No `packageSourceMapping` and no NU1507 text in the repo. Two copies differ only by case, which is a Windows hazard.
+- Step 1: reproduce the restore; record the exit code.
+- Step 2: ASK THE USER before adding source mapping, since it changes dependency sourcing.
+- Step 3 (failing test): restore command exits non-zero before the fix, zero after.
+- Done when: restore passes; the duplicate config question answered.
+
+## Unit 19: ScriptHelper flaky tests — WATCH (FingerprintBuilderTests cleanup fixed in Unit 26. New one seen once in 3 full ScriptHelper runs: GateTpmScriptTests.A_missing_process_exit_code_is_a_failure; not reproduced in 4 isolated reruns; error text not captured)
+
+## Unit 26: FingerprintBuilderTests cleanup under a held file — DONE (red: Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file failed with IOException; fix: DeleteTree retries up to 40 x 25 ms; ScriptHelper 681/682 with one skip)
+
+## Unit 24: SettingsWriter rename under a file lock — DONE (red: A_briefly_locked_file_is_written_after_the_lock_clears failed with UnauthorizedAccessException; fix: MoveWithRetry, 20 tries x 25 ms; ConfigHelper 42/42; Tray GlobalSettingsForm flake gone over 5 runs)
+
+## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
+- No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
+
+## Unit 20: MCP `gate_run` UAC path — HELD (needs yes)
+- Review: this changes how the gate elevates; needs a yes.
+- Failing test: `gate_run` uses the broker path (`scripthelper run`).
+- Done when: test green.
+
+## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
+- Review: done-state was not checkable. Make it concrete.
+- Step 1: identify the auth source the step uses; record it.
+- Step 2 (failing test): a 401 returns a clear, named auth error, not a generic failure.
+- Done when: test green and the step's output recorded.
+
+## Unit 22: lint CHARSET in Sqlite `InitialCreate.cs` — HELD (not ours)
+- Owned by another session. Do not edit until the owner confirms.
+
+## Unit 23: Git state — PARTLY DONE
+- Review: local `wip` is ahead of origin by the plan commit `3708ffc`. Origin `wip` is `15c8f43`. Plan is unpushed.
+- Remote push only on explicit instruction.
+- The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
+
+## Open questions for the user
+- Unit 1: may I delete the two e2e client records once found? (The plan does not delete them without a yes.)
+- Unit 12: what does "reinstall scope to remove" mean?
+- Unit 17: what approval behaviour should the test cover?
+- Unit 18: should I add `packageSourceMapping`, and which duplicate `NuGet.config` should be kept?
+- Units 3b, 7, 10, 13, 14, 15, 20: confirm each before the outward, UAC, install, uninstall or logoff step.
+- Unit 22: confirm with the other session's owner before any edit.

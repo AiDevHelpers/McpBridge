@@ -17,3 +17,4 @@ Window check: `src/ScriptHelper/tests/e2e/Test-ForegroundTerminal.ps1`. Run `-Mo
 - Unit tests: `dotnet test src/ScriptHelper/tests/AiDevHelpers.ScriptHelper.Core.Tests.csproj`. PASS when every test passes (Tpm tests excluded unless elevated).
 
 Record each as PASS, FAIL or NOT RUN with the exact arguments and reply.
+- Fewer prompts (needs UAC): in a fresh `git worktree add` of a registered repo, call `RunElevatedScript` for a script already approved in the main repo. Expect no registration prompt; expect it to ask for approval (the worktree has its own approvals). Then run `scripthelper approve-all <worktree> --approved-in-chat` once (one UAC) and `RunElevatedScript` again with no prompt. PASS when each of those happens. Forge check: make a folder whose `.git` file names a registered repo's `.git\worktrees\x` without the back-link; PASS when `RunElevatedScript` says the project is not registered.

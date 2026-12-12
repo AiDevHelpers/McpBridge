@@ -12,6 +12,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// fix_code: automated fixes. enable-analysis writes a managed block into the repo's .editorconfig through file_edit (backed up, idempotent).
 /// format asks the Visual Studio bridge to format the document the file is open as. The other operations refuse and name the existing tool.
 /// </summary>
+[ToolCategory("code-work")]
 [McpServerToolType]
 internal sealed class FixCodeTools
 {
@@ -33,13 +34,13 @@ internal sealed class FixCodeTools
     internal static Func<string, object, CancellationToken, Task<string>>? IdeCall { get; set; }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Apply an automated fix in the repo. operation: enable-analysis (writes the managed IDE0005 block into the repo's .editorconfig; needs an existing .editorconfig; plan unless confirm), or format (formats one file through the open Visual Studio instance, which formats the document it has active; needs path and confirm). fix-syntax, fix-imports and fix-namespace are not built here: they name the existing tool to use.")]
     public static async Task<string> FixCode(
         [Description("enable-analysis, or format")] string operation,
         [Description("Repo folder")] string root,
         [Description("For format: the file, inside the repo")] string? path = null,
-        [Description("Set true to apply. Default false returns the plan only.")] bool confirm = false,
+        [Description("Set true to apply. Default false returns the plan only.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

@@ -10,11 +10,11 @@
     <ProjectReference Include="..\..\WindowsSession\src\AiDevHelpers.Helpers.WindowsSession.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Update="Nerdbank.GitVersioning" Version="3.10.94" />
+    <PackageReference Update="Nerdbank.GitVersioning" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Scripts\terminal-tab.ps1" CopyToOutputDirectory="PreserveNewest" />

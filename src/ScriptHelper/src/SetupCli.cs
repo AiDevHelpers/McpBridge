@@ -17,6 +17,7 @@ public static class SetupCli
         "  setup approve <projectRoot> <relativeScript>\n" +
         "  setup approve <projectRoot> <relativeScript> --prepare\n" +
         "  setup approve <projectRoot> <relativeScript> --confirm <fingerprint> <allowlistHash>\n" +
+        "  setup approve-all <projectRoot> --approved-in-chat\n" +
         "  setup unregister <projectRoot>\n" +
         "  setup tools\n" +
         "  setup allow-script <projectRoot> <relativeScript> [args...]\n" +
@@ -48,6 +49,11 @@ public static class SetupCli
         if (args.Length == 2 && args[0] == "verify" && verify is not null && confirmer is not null)
         {
             return Verify(args[1], verify, confirmer, output);
+        }
+
+        if (args.Length == 3 && args[0] == "approve-all" && args[2] == "--approved-in-chat" && verify is not null)
+        {
+            return ApproveAll(args[1], verify, output);
         }
 
         if (args.Length == 2 && args[0] == "register")
@@ -119,6 +125,37 @@ public static class SetupCli
         }
 
         return results.All(r => r.Ok) ? 0 : 1;
+    }
+
+    // After the person's yes in chat (which listed the scripts): approves every allowlisted script that is not approved, in this one
+    // elevated step. The status of each is printed first, so a script that changed since its last approval is visible in the transcript.
+    private static int ApproveAll(string root, IVerifyCommands verify, TextWriter output)
+    {
+        var report = verify.Verify(root);
+        if (!report.Ok)
+        {
+            output.WriteLine($"refused: {report.Reason}");
+            return 1;
+        }
+
+        foreach (var script in report.Scripts)
+        {
+            output.WriteLine($"  {script.Status,-16} {script.Path}");
+        }
+
+        if (report.FullyApproved)
+        {
+            output.WriteLine($"All {report.Scripts.Count} allowlisted scripts are approved.");
+            return 0;
+        }
+
+        var results = verify.ApproveUnsigned(root, _ => true);
+        foreach (var result in results)
+        {
+            output.WriteLine(result.Ok ? result.Reason : $"refused: {result.Reason}");
+        }
+
+        return results.All(r => r.Ok) && verify.Verify(root).FullyApproved ? 0 : 1;
     }
 
     // Lists each allowlisted file's approval status, then asks per file whether to approve the ones that are not approved.

@@ -44,6 +44,7 @@ public static class TrayEntry
         {
             tray = new TrayApp();
             _ = tray.RunApprovalsAsync();
+            _ = tray.RunSecretPromptsAsync();
             StartHeartbeat();
             // A tray the user starts after Quit re-arms the watchdog for this session.
             QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Started);

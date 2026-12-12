@@ -1,5 +1,5 @@
 using System.Text.Json;
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;

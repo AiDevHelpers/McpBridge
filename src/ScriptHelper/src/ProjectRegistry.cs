@@ -106,6 +106,45 @@ public sealed class ProjectRegistry
     }
 
     /// <summary>
+    /// <see cref="Find"/>, and for a folder that is not registered but is a linked worktree of a registered repo, registers it with the
+    /// same owner, with no prompt: the main repo's own worktree record must point back at the folder (<see cref="WorktreeLink"/>), the
+    /// requester must be the main repo's owner, and this registry must be elevated (the broker is). The worktree gets its own project id,
+    /// so approvals are never shared with the main repo; each script is approved for it separately.
+    /// </summary>
+    public ProjectEntry? FindOrAdopt(string root, string requesterSid)
+    {
+        var existing = Find(root);
+        if (existing is not null || string.IsNullOrWhiteSpace(requesterSid) || !_elevation.IsElevated())
+            return existing;
+
+        string full;
+        try
+        {
+            full = Normalize(root);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        var mainRoot = WorktreeLink.MainRootOf(full, out _);
+        var main = mainRoot is null ? null : Find(mainRoot);
+        if (main is null || !string.Equals(main.OwnerSid, requesterSid, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        if (!TryLoad(out var projects, out _))
+            return null;
+
+        var entry = new ProjectEntry(Guid.NewGuid().ToString("N"), full, main.OwnerSid);
+        projects.Add(entry);
+        Save(projects);
+        return entry;
+    }
+
+    /// <summary><see cref="FindOrAdopt(string, string)"/> for the current user, which is the owner the setup steps register for.</summary>
+    public ProjectEntry? FindOrAdopt(string root) => FindOrAdopt(root, _currentUserSid());
+
+    /// <summary>
     /// Removes the registry entry, approvals, allows and version files for a project whose folder no longer exists. Other entries
     /// and folders that still exist are left alone. Needs an elevated shell, like Register.
     /// </summary>

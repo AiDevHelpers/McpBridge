@@ -199,7 +199,7 @@ public sealed class ScriptRunService(
             TabId: tab.TabId);
     }
 
-    // The advice for a run that did not go through script_run (an elev run), or null when the script is not flagged.
+    // The advice for a run that did not go through script_run (an scripthelper run), or null when the script is not flagged.
     public static string? AdviceFor(ScriptAssessment assessment) =>
         assessment.Flag == ScriptFlag.None ? null : Strings.Format("ScriptRunAdvice", assessment.Reason);
 

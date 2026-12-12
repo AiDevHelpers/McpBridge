@@ -11,6 +11,9 @@ public sealed record OllamaEndpointSetting(string Name, string Url, bool Primary
 /// <summary>The endpoint list from one file (null when the file has no such key) and the problems found in it.</summary>
 public sealed record EndpointsLayer(IReadOnlyList<OllamaEndpointSetting>? Endpoints, IReadOnlyList<string> Problems);
 
+/// <summary>One model type from modelServer.modelTypes: Target is "router" or "chat", Model the model name.</summary>
+public sealed record ModelTypeSettingValue(string Target, string Model);
+
 /// <summary>Parses one settings file. Bad content is reported as a problem and ignored; it never throws.</summary>
 public static class SettingsFile
 {
@@ -36,9 +39,9 @@ public static class SettingsFile
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (property.Name is SettingKeys.OllamaEndpoints or SettingKeys.OllamaStrategy)
+                if (SettingKeys.ValueKeys.Contains(property.Name))
                 {
-                    // Read by LoadEndpoints or LoadStrategy.
+                    // Read by LoadEndpoints or LoadText.
                 }
                 else if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {
@@ -110,7 +113,10 @@ public static class SettingsFile
     }
 
     /// <summary>Reads the ollama.strategy text from one file. Null when the key is absent or not a string.</summary>
-    public static string? LoadStrategy(string path)
+    public static string? LoadStrategy(string path) => LoadText(path, SettingKeys.OllamaStrategy);
+
+    /// <summary>Reads one text value from a file. Null when the file or key is absent, or the value is not a string.</summary>
+    public static string? LoadText(string path, string key)
     {
         if (!File.Exists(path))
         {
@@ -121,7 +127,7 @@ public static class SettingsFile
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             return doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty(SettingKeys.OllamaStrategy, out var value)
+                && doc.RootElement.TryGetProperty(key, out var value)
                 && value.ValueKind == JsonValueKind.String
                     ? value.GetString()
                     : null;
@@ -130,6 +136,43 @@ public static class SettingsFile
         {
             return null;
         }
+    }
+
+    /// <summary>Reads modelServer.modelTypes from one file. Empty when the file or key is absent, or an entry is malformed (that entry is skipped).</summary>
+    public static IReadOnlyDictionary<string, ModelTypeSettingValue> LoadModelTypes(string path)
+    {
+        var result = new Dictionary<string, ModelTypeSettingValue>(StringComparer.OrdinalIgnoreCase);
+        if (!File.Exists(path))
+        {
+            return result;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty(SettingKeys.ModelServerModelTypes, out var types)
+                || types.ValueKind != JsonValueKind.Object)
+            {
+                return result;
+            }
+
+            foreach (var entry in types.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.Object
+                    && entry.Value.TryGetProperty("target", out var target) && target.ValueKind == JsonValueKind.String
+                    && entry.Value.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.String)
+                {
+                    result[entry.Name] = new ModelTypeSettingValue(target.GetString()!, model.GetString()!);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Unreadable file: no model types, reported by the callers as unconfigured.
+        }
+
+        return result;
     }
 
     private static bool TryParseEndpoint(JsonElement item, out OllamaEndpointSetting endpoint)

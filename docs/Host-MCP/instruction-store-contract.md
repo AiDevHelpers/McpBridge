@@ -52,3 +52,4 @@ Body...
 - A settings-store key for the store path (env vars only for now).
 - Installer copy from repo defaults to the store folder.
 - Stubs replacing the harness skill files (requires approval).
+- Tray "restart pending" notice when a `skills.*` toggle changes (decided 2026-12-01).

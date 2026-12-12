@@ -2,7 +2,7 @@
 
 Branch: `feat/modelserver-file-edit` (user choice 2026-11-27, same branch). Worktree: `F:\aidevhelpers\wip-worktree`.
 Source of behavior: TokenSaver repo `F:\aidevhelpers\TokenSaver` (read only; its code stays untouched, no removal, no forwarders).
-Status: draft, Sonnet review folded in, awaiting approval to start.
+Status (2026-12-06, audited against wip): IN_PROGRESS. U1-U8 done (760d582, 18b2768); U9 open: full gate and Podman and running-container live checks.
 
 ## Source files (TokenSaver, read only)
 - WSL: `TokenSaver.Core/TokenSaver.WslControl/` (`Core/WslProvider.cs`, `SessionWsl.cs`, `WslDebugConfigService.cs`; contracts, models), tools

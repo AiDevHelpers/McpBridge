@@ -18,6 +18,28 @@ public sealed class SettingsWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_briefly_locked_file_is_written_after_the_lock_clears()
+    {
+        var path = Path.Combine(_root, ".aidevhelpers", "config.json");
+        SettingsWriter.Set(path, SettingKeys.ContextClean, false);
+
+        // Another reader holds the file without FileShare.Delete, as a scanner or a viewer can.
+        using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var release = Task.Run(async () =>
+            {
+                await Task.Delay(150);
+                reader.Dispose();
+            });
+
+            SettingsWriter.Set(path, SettingKeys.ContextClean, true);
+            await release;
+        }
+
+        Assert.True(new SettingsResolver(Path.Combine(_root, "none.json"), path).IsEnabled(SettingKeys.ContextClean));
+    }
+
+    [Fact]
     public void Set_writes_the_value_and_the_resolver_reads_it_back()
     {
         var path = Path.Combine(_root, ".aidevhelpers", "config.json");
@@ -70,6 +92,39 @@ public sealed class SettingsWriterTests : IDisposable
 
         Assert.Empty(SettingsFile.Load(path).Problems);
         Assert.False(SettingsFile.Load(path).Values[SettingKeys.ContextClean]);
+    }
+
+    [Fact]
+    public void Toggle_writes_keep_the_ollama_and_backend_values()
+    {
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, """
+            {
+              "ollama.endpoints": [ { "name": "main", "url": "http://h:11434", "primary": true } ],
+              "ollama.strategy": "roundrobin",
+              "models.backend": "ollama"
+            }
+            """);
+
+        SettingsWriter.Set(path, SettingKeys.ContextClean, false);
+
+        Assert.Equal("roundrobin", SettingsFile.LoadStrategy(path));
+        Assert.Equal("ollama", SettingsFile.LoadText(path, SettingKeys.ModelsBackend));
+        Assert.Single(SettingsFile.LoadEndpoints(path).Endpoints!);
+        Assert.False(SettingsFile.Load(path).Values[SettingKeys.ContextClean]);
+    }
+
+    [Fact]
+    public void Clear_on_a_text_key_removes_only_that_key()
+    {
+        var path = Path.Combine(_root, "config.json");
+        SettingsWriter.SetText(path, SettingKeys.ModelsBackend, "ollama");
+        SettingsWriter.SetText(path, SettingKeys.OllamaStrategy, "explicit");
+
+        SettingsWriter.Clear(path, SettingKeys.ModelsBackend);
+
+        Assert.Null(SettingsFile.LoadText(path, SettingKeys.ModelsBackend));
+        Assert.Equal("explicit", SettingsFile.LoadStrategy(path));
     }
 
     [Fact]

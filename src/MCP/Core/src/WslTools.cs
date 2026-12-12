@@ -9,6 +9,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>WSL distributions: status, health, bash commands, debug-target setup, and plain-language requests planned by the local model.</summary>
+[ToolCategory("containers-wsl")]
 [McpServerToolType]
 internal sealed class WslTools
 {
@@ -17,7 +18,7 @@ internal sealed class WslTools
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description(
         "WSL actions. action: 'status' (distros, default, state), 'health' (OS, kernel, user, apt and sudo usable), " +
         "'run' (one bash command line via /bin/bash -c in the distro, timeoutSeconds 1-600), 'debug_setup' " +
@@ -35,7 +36,7 @@ internal sealed class WslTools
         [Description("debug_setup: workspace folder for .vscode/launch.json")] string? workspaceRoot = null,
         [Description("debug_setup: create .vscode/launch.json when it does not exist")] bool write = false,
         [Description("do: what to do in WSL, in plain language")] string? request = null,
-        [Description("do: true only after the user approves a plan that changes the system")] bool confirm = false,
+        [Description("do: true only after the user approves a plan that changes the system")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

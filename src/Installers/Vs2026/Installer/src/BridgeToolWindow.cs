@@ -1,4 +1,4 @@
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using AiDevHelpers.Bridge;
 using System;
 using System.Drawing;
@@ -65,7 +65,7 @@ public sealed class BridgeToolWindow : ToolWindowPane
             Dock = DockStyle.Top,
             AutoSize = true,
             Padding = new Padding(12),
-            Text = AiDevHelpers.Installers.Vs2026.Core.Strings.Get("BridgeSettingsNote"),
+            Text = AiDevHelpers.IdeHelpers.Engines.Strings.Get("BridgeSettingsNote"),
         });
         return page;
     }

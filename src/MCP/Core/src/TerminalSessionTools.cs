@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 ///     MCP surface for terminal sessions. A session's launchMode decides where its terminal runs: InteractiveUser
 ///     shows it on the logged-on user's desktop, ServiceAccount runs it headless under the host's own account.
 /// </summary>
+[ToolCategory("process-exec")]
 [McpServerToolType]
 internal sealed class TerminalSessionTools
 {
@@ -37,7 +38,7 @@ internal sealed class TerminalSessionTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser " +
         "(visible on the user's desktop, default) or ServiceAccount (headless, under the service account) and a first tab; " +
@@ -45,7 +46,7 @@ internal sealed class TerminalSessionTools
         "tab (new tab in sessionId; tabName optional), exec (run command in sessionId + tabId; " +
         "timeoutSeconds optional, default 60), list (open sessions), close (end sessionId), types (read only: the terminal types " +
         "installed on this machine, which the helper and Windows Terminal know, and install hints; a type with missing=true is installed but " +
-        "not registered, so ask the user to run 'elev terminals setup').")]
+        "not registered, so ask the user to run 'scripthelper terminals setup').")]
     public async Task<string> TerminalSession(
         string action = "list",
         string? launchMode = null,
@@ -54,7 +55,7 @@ internal sealed class TerminalSessionTools
         string? tabId = null,
         string? tabName = null,
         string? command = null,
-        int timeoutSeconds = 60,
+        int timeoutSeconds = 60, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         switch (action.ToUpperInvariant())

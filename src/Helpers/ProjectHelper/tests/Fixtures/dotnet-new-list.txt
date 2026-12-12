@@ -9,3 +9,4 @@ Console App                             console                             [C#]
 xUnit Test Project                      xunit                               [C#],F#,VB  Test/xUnit/Test Project
 NUnit 3 Test Project                    nunit                               [C#],F#,VB  Test/NUnit/Test Project
 
+Blazor Web App                          blazor                              [C#]        Web/Blazor/WebAssembly
