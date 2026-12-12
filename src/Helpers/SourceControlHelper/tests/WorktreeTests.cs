@@ -127,6 +127,20 @@ public sealed class WorktreeTests : IDisposable
     }
 
     [Fact]
+    public async Task WorktreeRemoveSkipsUninitializedSubmodules()
+    {
+        // An uninitialized submodule (status "-") has no checkout; git in its folder would read the parent repo.
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: "-1234abc external/AgentHelpers\n", dirty: " M file.cs\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        Assert.Contains(runner.Calls, c => c == "worktree remove " + Other);
+    }
+
+    [Fact]
     public async Task WorktreeRemoveRefusesWhenASubmoduleHasChanges()
     {
         var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n", dirty: " M file.cs\n");
