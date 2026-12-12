@@ -22,7 +22,7 @@ public sealed class CodeIndexHostedServiceTests : IDisposable
         Directory.Delete(_root, true);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoRootsMeansNoBackgroundIndexer()
     {
         using var service = new CodeIndexHostedService(Options.Create(new CodeIndexOptions()));
@@ -32,7 +32,7 @@ public sealed class CodeIndexHostedServiceTests : IDisposable
         Assert.Null(service.Coordinator);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ConfiguredRootsAreIndexedInTheBackgroundAndQueryable()
     {
         var options = new CodeIndexOptions { Roots = [Path.Combine(_root, "src")], IndexDirectory = Path.Combine(_root, "idx"), DebounceMilliseconds = 50 };

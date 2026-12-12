@@ -14,7 +14,7 @@ public sealed class AdaptiveContextToolsTests
             Task.FromResult<IReadOnlyList<string>>(lines);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Unavailable_index_says_so_instead_of_planning()
     {
         var reply = await new AdaptiveContextTools(new UnavailableContextSegmentSource()).BuildAdaptiveContext("fix the bug");
@@ -22,7 +22,7 @@ public sealed class AdaptiveContextToolsTests
         Assert.Contains("segment index", reply);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Available_index_returns_the_planned_segments()
     {
         var reply = await new AdaptiveContextTools(new FixedSource(true, "src/**/*.cs", "docs/**/*.md")).BuildAdaptiveContext("refactor");
@@ -31,7 +31,7 @@ public sealed class AdaptiveContextToolsTests
         Assert.Contains("docs/**/*.md", reply);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Available_index_with_no_match_says_so()
     {
         var reply = await new AdaptiveContextTools(new FixedSource(true)).BuildAdaptiveContext("nothing");

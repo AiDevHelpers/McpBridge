@@ -8,7 +8,7 @@ public sealed class GitConfirmVsCodeRouteTests
 {
     private const string Repo = "F:/work/app";
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PlannedStage_RoutesToVsCodeGitStage_AndSkipsGit()
     {
         var git = new FakeGit();
@@ -26,7 +26,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PlannedPush_StaysLocal_AndNeverReachesVsCode()
     {
         var git = new FakeGit();
@@ -42,7 +42,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Equal(new[] { "push" }, git.Calls[0].Arguments);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task VsCodeFailure_ConsumesToken_DoesNotFallBackToGit_AndSecondConfirmIsUnknown()
     {
         var git = new FakeGit();
@@ -63,7 +63,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoVsCodeWindowOpen_RunsGitExactlyAsBefore()
     {
         var git = new FakeGit();
@@ -79,7 +79,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Equal(new[] { "add", "--", "a.txt" }, git.Calls[0].Arguments);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Sequence_RoutesEachStep_AndStopsAtFirstVsCodeFailure()
     {
         var git = new FakeGit();
@@ -95,7 +95,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Sequence_StageAndCommitRouted_PushStaysLocal()
     {
         var git = new FakeGit();

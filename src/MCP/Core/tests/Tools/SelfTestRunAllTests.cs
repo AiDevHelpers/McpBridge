@@ -23,7 +23,7 @@ public sealed class SelfTestRunAllTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Run_all_returns_a_run_id_before_the_suite_finishes_and_status_reports_the_result()
     {
         var release = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -28,7 +28,7 @@ public sealed class ModelServerToolsTests : IDisposable
         ModelServerTools.ClientFactory = () => new ModelServerClient(
             new HttpClient(new Handler(respond)), new Uri("http://localhost:11435"), TimeProvider.System, TimeSpan.FromSeconds(2));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Status_running_reports_models()
     {
         Use(p => p == "/api/tags" ? Json("{\"models\":[{\"name\":\"HelperModel\"}]}") : Json("{\"models\":[]}"));
@@ -43,7 +43,7 @@ public sealed class ModelServerToolsTests : IDisposable
         Assert.Equal("idle", root.GetProperty("vramState").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Status_unreachable_is_ok_but_not_running()
     {
         Use(_ => throw new HttpRequestException("refused"));
@@ -54,7 +54,7 @@ public sealed class ModelServerToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("running").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Capacity_returns_values()
     {
         Use(_ => Json("{\"cpuThreads\":4,\"gpu\":{\"detected\":false},\"maxConcurrentSummaryRequests\":2}"));
@@ -68,7 +68,7 @@ public sealed class ModelServerToolsTests : IDisposable
         Assert.False(root.GetProperty("fromFallback").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Capacity_unreachable_uses_fallback()
     {
         Use(_ => throw new HttpRequestException("refused"));

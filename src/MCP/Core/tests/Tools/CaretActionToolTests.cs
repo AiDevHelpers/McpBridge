@@ -8,7 +8,7 @@ public sealed class CaretActionToolTests
 {
     private static IdeTools Tools() => new(Microsoft.Extensions.Options.Options.Create(new IdeToolsOptions()));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task GoToDefinition_NoInstance_ReportsError()
     {
         var reply = await Tools().IdeGoToDefinition(@"C:\__caret_no_such__\a.cs", 3, 1, @"C:\__caret_no_such__\Missing.sln");
@@ -16,7 +16,7 @@ public sealed class CaretActionToolTests
         Assert.Contains("\"ok\":false", reply.Replace(" ", string.Empty));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task FindAllReferences_NoInstance_ReportsError()
     {
         var reply = await Tools().IdeFindAllReferences(@"C:\__caret_no_such__\a.cs", 3, 1, @"C:\__caret_no_such__\Missing.sln");

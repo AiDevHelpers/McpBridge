@@ -44,7 +44,7 @@ public sealed class AccuracyTestRunnerTests
         Assert.Contains("I cannot", result.TriggeredForbidden);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Run_gives_judge_yes_a_bump_on_a_failing_answer()
     {
         var calls = new List<string>();
@@ -62,7 +62,7 @@ public sealed class AccuracyTestRunnerTests
         Assert.Equal(0.2, report.Results[0].Score, 3);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Model_error_scores_zero_and_keeps_running()
     {
         Task<string> Model(string prompt, CancellationToken ct) => throw new InvalidOperationException("router down");
@@ -74,7 +74,7 @@ public sealed class AccuracyTestRunnerTests
         Assert.Contains("router down", report.Results[0].Notes);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Report_counts_passes_and_groups_by_category()
     {
         Task<string> Model(string prompt, CancellationToken ct) => Task.FromResult("null exception handling is missing");

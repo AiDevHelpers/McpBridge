@@ -134,7 +134,7 @@ public sealed class ToolPolicyGateTests : IDisposable
         return policy!;
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_denied_tool_is_hidden_and_a_direct_call_is_refused()
     {
         var (client, _) = await StartAsync("""{"categories":{"build-test":"deny"}}""", withChannel: true);
@@ -147,7 +147,7 @@ public sealed class ToolPolicyGateTests : IDisposable
         Assert.True(call.IsError);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_requested_tool_asks_the_tray_and_a_no_stops_the_call()
     {
         var (client, channel) = await StartAsync("""{"categories":{"ide-read":"request"}}""", withChannel: true, approve: false);
@@ -158,7 +158,7 @@ public sealed class ToolPolicyGateTests : IDisposable
         Assert.Equal(1, channel!.Asked);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_requested_tool_with_no_tray_is_refused()
     {
         var (client, _) = await StartAsync("""{"categories":{"ide-read":"request"}}""", withChannel: false);

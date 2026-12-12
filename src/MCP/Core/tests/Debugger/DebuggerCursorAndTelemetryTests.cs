@@ -48,7 +48,7 @@ public sealed class DebuggerCursorAndTelemetryTests
         Assert.Equal(new long[] { 4, 5 }, latest.Select(e => e.Seq).ToArray());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Successful_call_records_one_tool_execution_with_timing()
     {
         DebuggerEventService store = NewStore();
@@ -69,7 +69,7 @@ public sealed class DebuggerCursorAndTelemetryTests
         Assert.Equal(DebugSeverity.Info, evt.Severity);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Error_result_is_recorded_as_an_error_execution()
     {
         DebuggerEventService store = NewStore();
@@ -85,7 +85,7 @@ public sealed class DebuggerCursorAndTelemetryTests
         Assert.Equal(DebugSeverity.Error, evt.Severity);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Exception_is_recorded_and_rethrown()
     {
         DebuggerEventService store = NewStore();
