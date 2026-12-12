@@ -832,6 +832,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
 
+    [McpServerTool]
+    [SafeTool]
+    [Description("List every project in the open solution, with solution folders expanded: name, file path and project kind. Read-only.")]
+    public Task<string> IdeListProjects(
+        [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        CancellationToken ct = default) =>
+        IdeInstanceRouter.CallAsync("listProjects", new { }, solutionPath, ct, ide, instancePid);
+
     [ToolCategory("ide-edit")]
     [McpServerTool]
     [SafeTool]

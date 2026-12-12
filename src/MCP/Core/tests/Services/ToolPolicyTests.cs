@@ -35,6 +35,7 @@ public sealed class ToolPolicyTests : IDisposable
         var policy = Parse("""{"categories":{"ide-read":"request"}}""");
 
         Assert.Equal(PolicyDecision.Ask, policy.Decide("ide_list_documents"));
+        Assert.Equal(PolicyDecision.Ask, policy.Decide("ide_list_projects"));
         Assert.Equal(PolicyDecision.Allow, policy.Decide("ide_build"));
     }
 
