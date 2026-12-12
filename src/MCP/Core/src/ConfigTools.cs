@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Finds real config file paths and reads them with secrets redacted. Reads are limited to allowed roots.</summary>
+[ToolCategory("config")]
 [McpServerToolType]
 internal sealed class ConfigTools
 {
@@ -76,7 +77,7 @@ internal sealed class ConfigTools
     private const string SettingsKind = "Settings";
 
     /// <summary>The repo whose settings apply: the folder of the .sln, or of the project; null when neither is given.</summary>
-    private static string? RepoRootOf(string? solutionPath, string? projectPath)
+    internal static string? RepoRootOf(string? solutionPath, string? projectPath)
     {
         if (!string.IsNullOrWhiteSpace(solutionPath))
         {

@@ -26,7 +26,41 @@ public sealed class FingerprintBuilderTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_root)) DeleteTree(_root);
+    }
+
+    // Deletes a test folder. Windows can still hold a handle on a file just written (a scanner, the indexer); retry until it lets go.
+    private static void DeleteTree(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 40)
+            {
+                Thread.Sleep(25);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file()
+    {
+        Write("scripts/reset.ps1", "x");
+        using var held = new FileStream(Path.Combine(_root, "scripts", "reset.ps1"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            held.Dispose();
+        });
+
+        DeleteTree(_root);
+        await release;
+
+        Assert.False(Directory.Exists(_root));
     }
 
     private void Write(string rel, string text)

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AiDevHelpers.Installers.Vs2026.Core;
+using AiDevHelpers.IdeHelpers.Engines;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 

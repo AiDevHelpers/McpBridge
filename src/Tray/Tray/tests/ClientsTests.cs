@@ -18,7 +18,8 @@ public sealed class ClientsTests
     private static async Task ServeOnceAsync(string pipeName, string reply)
     {
         await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-        await server.WaitForConnectionAsync();
+        using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await server.WaitForConnectionAsync(connect.Token);
         using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
         using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
         await reader.ReadLineAsync();

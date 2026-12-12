@@ -1,0 +1,131 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
+
+namespace AiDevHelpers.Tray;
+
+/// <summary>The global settings form on the Config tab: a checkbox per toggle, the backend and strategy, and the code_work model types.</summary>
+public partial class StatusWindow
+{
+    private readonly Dictionary<string, CheckBox> _configToggles = new(StringComparer.Ordinal);
+    private ComboBox? _configBackend;
+    private ComboBox? _configStrategy;
+    private TextBox? _configDraftModel;
+    private TextBox? _configDifficultModel;
+    private TextBlock? _configFormStatus;
+    private GlobalSettingsForm? _globalForm;
+
+    private void InitializeConfigForm()
+    {
+        ConfigTab.Header = Strings.Get("TabConfig");
+        ConfigSecretsNote.Text = Strings.Get("ConfigSecretsNote");
+        _globalForm = new GlobalSettingsForm(SettingsLocations.Global());
+        ConfigFormGroup.Header = Strings.Get("ConfigFormTitle");
+        ConfigFormPanel.Children.Clear();
+        _configToggles.Clear();
+
+        foreach (var key in SettingKeys.Defaults.Keys.OrderBy(key => key, StringComparer.Ordinal))
+        {
+            var box = new CheckBox { Content = Strings.Get(SettingsTabModel.LabelResource(key)), Margin = new Thickness(0, 2, 0, 2) };
+            _configToggles[key] = box;
+            ConfigFormPanel.Children.Add(box);
+        }
+
+        _configBackend = ChoiceBox(Strings.Get("ModelsBackendLabel"),
+            (ModelBackends.SimpleModelServer, Strings.Get("ModelBackendSimpleModelServer")),
+            (ModelBackends.Ollama, Strings.Get("ModelBackendOllama")));
+        _configStrategy = ChoiceBox(Strings.Get("ModelsStrategyLabel"),
+            (ModelStrategies.Failover, Strings.Get("ModelsStrategyFailover")),
+            (ModelStrategies.RoundRobin, Strings.Get("ModelsStrategyRoundRobin")),
+            (ModelStrategies.Explicit, Strings.Get("ModelsStrategyExplicit")));
+        _configDraftModel = TextField(Strings.Get("ConfigFormDraftModelType"));
+        _configDifficultModel = TextField(Strings.Get("ConfigFormDifficultModelType"));
+
+        var save = new Button { Content = Strings.Get("ConfigFormSave"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(12, 2, 12, 2) };
+        save.Click += (_, _) => SaveConfigForm();
+        ConfigFormPanel.Children.Add(save);
+
+        _configFormStatus = new TextBlock { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+        ConfigFormPanel.Children.Add(_configFormStatus);
+
+        LoadConfigForm();
+    }
+
+    private void LoadConfigForm()
+    {
+        if (_globalForm is null)
+        {
+            return;
+        }
+
+        var draft = _globalForm.Load();
+        foreach (var (key, box) in _configToggles)
+        {
+            box.IsChecked = draft.Toggles[key];
+        }
+
+        SelectChoice(_configBackend!, draft.Backend);
+        SelectChoice(_configStrategy!, draft.Strategy);
+        _configDraftModel!.Text = draft.DraftModelType;
+        _configDifficultModel!.Text = draft.DifficultModelType;
+    }
+
+    private void SaveConfigForm()
+    {
+        if (_globalForm is null)
+        {
+            return;
+        }
+
+        var toggles = _configToggles.ToDictionary(pair => pair.Key, pair => pair.Value.IsChecked == true, StringComparer.Ordinal);
+        var draft = new GlobalSettingsDraft(
+            toggles,
+            ChoiceValue(_configBackend!),
+            ChoiceValue(_configStrategy!),
+            _configDraftModel!.Text,
+            _configDifficultModel!.Text);
+
+        try
+        {
+            _globalForm.Save(draft);
+            _configFormStatus!.Text = Strings.Get("ConfigFormSaved");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _configFormStatus!.Text = Strings.Format("ConfigFormFailed", ex.Message);
+        }
+    }
+
+    private void AddRow(string label, UIElement control)
+    {
+        ConfigFormPanel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 8, 0, 0) });
+        ConfigFormPanel.Children.Add(control);
+    }
+
+    private ComboBox ChoiceBox(string label, params (string Value, string Text)[] choices)
+    {
+        var box = new ComboBox { Margin = new Thickness(0, 2, 0, 0), MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (value, text) in choices)
+        {
+            box.Items.Add(new ComboBoxItem { Content = text, Tag = value });
+        }
+
+        AddRow(label, box);
+        return box;
+    }
+
+    private TextBox TextField(string label)
+    {
+        var box = new TextBox { Margin = new Thickness(0, 2, 0, 0), MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        AddRow(label, box);
+        return box;
+    }
+
+    private static void SelectChoice(ComboBox box, string value)
+    {
+        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag! == value);
+    }
+
+    private static string ChoiceValue(ComboBox box) => (string)((ComboBoxItem)box.SelectedItem).Tag!;
+}

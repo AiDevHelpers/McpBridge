@@ -1,20 +1,24 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Lists the helpers with their versions and reads each helper's embedded self-test markdown (Q4: full self test).</summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class SelfTestTools
 {
     /// <summary>Helper names without the AiDevHelpers.Helpers. prefix. Each has an embedded AiDevHelpers.SelfTest.md.</summary>
     public static readonly string[] HelperNames =
     [
-        "BookmarkHelper", "ConfigHelper", "ErrorHelper", "ExtensionsHelper", "FileEditHelper", "ContainerHelper", "WslHelper", "LintHelper", "LocalizationHelper", "LogHelper",
+        "BookmarkHelper", "CodeIndexHelper", "ConfigHelper", "ErrorHelper", "ExtensionsHelper", "FileEditHelper", "ContainerHelper", "WslHelper", "LintHelper", "LocalizationHelper", "LogHelper",
         "ModelServerHelper", "OutputHelper", "PackageHelper", "ProjectHelper", "GateHelper", "SourceControlHelper", "TerminalControl", "TestingHelper", "WindowsSession",
         ScriptHelperName,
     ];
@@ -68,6 +72,53 @@ internal sealed class SelfTestTools
         return markdown is null
             ? JsonSerializer.Serialize(new { ok = false, error = Strings.Format("HelperHasNoSelfTest", name) })
             : JsonSerializer.Serialize(new { ok = true, helper = name, markdown });
+    }
+
+    /// <summary>Runs the suite for a root. Replaced in tests; the default is 'dotnet test' through TestingTools.</summary>
+    internal static Func<string, CancellationToken, Task<string>> SuiteRunner { get; set; } =
+        (root, ct) => TestingTools.RunTests(root, verbose: true, ct: ct);
+
+    private static readonly ConcurrentDictionary<string, Task<string>> Runs = new(StringComparer.Ordinal);
+
+    [McpServerTool]
+    [DangerousTool]
+    [Description("Start the full automated self-test suite ('dotnet test' for the AiDevHelpers solution) in the background. Returns a run_id at once; " +
+                 "poll self_test_status with it. This does not run manual IDE or live integration checks.")]
+    public static string SelfTestRunAll(
+        [Description("Full path to the AiDevHelpers repository root containing AiDevHelpers.slnx")] string root, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
+    {
+        if (!Directory.Exists(root) || !File.Exists(Path.Combine(root, "AiDevHelpers.slnx")))
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = Strings.Format("SelfTestSolutionMissing", root) });
+        }
+
+        var runId = Guid.NewGuid().ToString("N");
+        Runs[runId] = Task.Run(() => SuiteRunner(root, CancellationToken.None));
+        return JsonSerializer.Serialize(new { ok = true, state = "running", run_id = runId });
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Return the state of a self_test_run_all run: running, or done with its result. A finished run is returned once and then forgotten.")]
+    public static string SelfTestStatus([Description("run_id returned by self_test_run_all")] string runId)
+    {
+        if (!Runs.TryGetValue(runId, out var run))
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = Strings.Format("UnknownSelfTestRun", runId) });
+        }
+
+        if (!run.IsCompleted)
+        {
+            return JsonSerializer.Serialize(new { ok = true, state = "running", run_id = runId });
+        }
+
+        Runs.TryRemove(runId, out _);
+        if (!run.IsCompletedSuccessfully)
+        {
+            return JsonSerializer.Serialize(new { ok = false, state = "done", run_id = runId, error = Strings.Get("SelfTestRunFailed") });
+        }
+
+        return JsonSerializer.Serialize(new { ok = true, state = "done", run_id = runId, result = JsonNode.Parse(run.Result) });
     }
 
     /// <summary>The embedded self-test markdown for a helper, or null when it has none.</summary>

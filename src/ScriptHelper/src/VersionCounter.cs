@@ -30,7 +30,10 @@ public sealed class VersionCounter
             throw new InvalidOperationException($"version {version} is lower than the stored high-water mark {current}");
 
         Directory.CreateDirectory(_dir);
-        File.WriteAllText(PathFor(projectId), version.ToString(CultureInfo.InvariantCulture));
+        var path = PathFor(projectId);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temporary, version.ToString(CultureInfo.InvariantCulture));
+        File.Move(temporary, path, overwrite: true);
     }
 
     private string PathFor(string projectId)

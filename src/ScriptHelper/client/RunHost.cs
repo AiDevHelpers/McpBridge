@@ -58,7 +58,7 @@ internal sealed class RunHost(string repo, string script, string[] scriptArgs, b
         };
 
         var exit = ElevatedSetup.Run(setupArgs, allowNoTpm);
-        return new SetupResult(exit == 0, exit == 0 ? "done" : "that step did not finish");
+        return new SetupResult(exit == 0, exit == 0 ? "done" : RunStepHint.For(step, repo, script, scriptArgs));
     }
 
     public void Say(string text) => Console.Error.WriteLine(text);

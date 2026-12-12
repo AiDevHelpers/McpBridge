@@ -135,7 +135,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
     /// <summary>
     /// Plans a write and checks it against the repo's rules first, so a refused write never gets a token. A refusal records a request
-    /// the person can grant in a console (<c>elev rules override</c>); the next matching plan then uses that waiver once. With no
+    /// the person can grant in a console (<c>scripthelper rules override</c>); the next matching plan then uses that waiver once. With no
     /// rules source, or no rules, it plans like <see cref="Plan"/>.
     /// </summary>
     public async Task<PendingWrite> PlanAsync(

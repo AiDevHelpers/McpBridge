@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Pause, close and resume every aidevtools server on this machine for an update. These tools work in every state.</summary>
+[ToolCategory("server-control")]
 [McpServerToolType]
 internal sealed class ServerControlTools
 {

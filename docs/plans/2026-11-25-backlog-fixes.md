@@ -1,7 +1,7 @@
 # Backlog fixes: implementation plan, 2026-11-25
 
 Source: `C:\Users\rsper\.claude\docs\tool-backlog.md` (the 14 open table rows).
-Status: revision 2, after the read-only Sonnet review of revision 1. Not approved for implementation.
+Status (2026-12-06, audited against wip): NOT_STARTED. Units 10b and 10c partly built via chat-first approvals; units 1-9 not started; Q2, Q3, Q5, Q6, Q7 and Q8 answered 2026-12-07 (see section 5); the unit 2 cancel item is dropped. Not approved for implementation.
 
 ## 1. Scope
 
@@ -50,7 +50,7 @@ Verify, with a test or a live check, the behaviour the backlog row asks for, the
 
 - Map the bridge `refused` hresult to a reason string (`IdeActions.cs` `RunTests`).
 - Add `filter` to `ide_run_tests`. It is passed to `dotnet test --filter` (Test Explorer cannot take a filter). `project` already exists.
-- Cancel a stuck run: name the DTE command, or drop this item. Open question Q5.
+- Cancel a stuck run: dropped 2026-12-07. No documented DTE cancel command could be confirmed (Q5).
 - Report `still_running: true` when the pane is busy.
 - Tests: `IdeToolsCallTests`, fake pane reader, hresult to reason table.
 
@@ -133,12 +133,12 @@ Unit 0 and unit 4 start first: they decide which rows close and which remain.
 
 ## 5. Open questions
 
-- Q2 (unit 6): can a live modal dialog be triggered for the check, or is a unit-level check enough?
-- Q3 (unit 1d): may the default gates be written to `~/.claude/` on first use? Proposed: copy only if absent, never overwrite; if the home folder is unwritable, use the embedded default with no error.
-- Q5 (unit 2): is there a DTE command to cancel a stuck test run, or drop the cancel item?
-- Q6 (unit 6b): may the build-error run guard change VS's run-on-error option, or suppress the prompt?
-- Q7 (unit 10a): does `sudo` mean `sudo.exe` (Windows 11) or a bash `sudo` in a launch script?
-- Q8 (section 4): confirm two PRs to `dev`, and a base of `main` (repo convention, current branch `wip`).
+- Q2 (unit 6): can a live modal dialog be triggered for the check, or is a unit-level check enough? **Answered 2026-12-07: unit-level check only.**
+- Q3 (unit 1d): may the default gates be written to `~/.claude/` on first use? Proposed: copy only if absent, never overwrite; if the home folder is unwritable, use the embedded default with no error. **Answered 2026-12-07: yes, copy only if absent.**
+- Q5 (unit 2): is there a DTE command to cancel a stuck test run, or drop the cancel item? **Answered 2026-12-07: drop the cancel item.**
+- Q6 (unit 6b): may the build-error run guard change VS's run-on-error option, or suppress the prompt? **Answered 2026-12-07: suppress the prompt; do not change VS's option.**
+- Q7 (unit 10a): does `sudo` mean `sudo.exe` (Windows 11) or a bash `sudo` in a launch script? **Answered 2026-12-07: `sudo.exe`.**
+- Q8 (section 4): confirm two PRs to `dev`, and a base of `main` (repo convention, current branch `wip`). **Answered 2026-12-07: confirmed.**
 
 Answered by this revision: the attach scope (already built), the elevated-script pin question (pin only on a reviewed `scripts/*.ps1` change; expected none).
 

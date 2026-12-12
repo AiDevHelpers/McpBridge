@@ -10,6 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// MCP surface for the .NET diagnostic global tools: dotnet-dump, dotnet-stack, dotnet-counters, dotnet-gcdump, dotnet-trace and
 /// dotnet-symbol. Each action is a fixed operation; the caller gives a pid, seconds or a path, never a command line.
 /// </summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class DotnetDiagTools(DotnetDiagService service)
 {

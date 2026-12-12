@@ -94,6 +94,12 @@ public sealed class OAuthEndpoints(ClientRegistry registry, AuthCodeStore codes,
             return Task.FromResult(Error(400, "invalid_redirect_uri"));
         }
 
+        // One registration per client name: a second one would be a duplicate of a client that is already known.
+        if (registry.NameTaken(name))
+        {
+            return Task.FromResult(Error(409, "duplicate_client_name"));
+        }
+
         var client = registry.Register(name, uris);
         if (client is null)
         {

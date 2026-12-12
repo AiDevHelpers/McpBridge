@@ -8,6 +8,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// Lists the Visual Studio code snippets the user has: the <c>Code Snippets</c> folders under Documents\Visual Studio *.
 /// Read-only; the snippet text is not returned, only its header, so the list stays small.
 /// </summary>
+[ToolCategory("files")]
 [McpServerToolType]
 internal sealed class SnippetTools
 {
@@ -35,7 +36,7 @@ internal sealed class SnippetTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Add a Visual Studio code snippet to the user's My Code Snippets folder. Use it for a recurring need: the calling AI drafts title, shortcut (letters, digits, underscore), description, language (CSharp or VisualBasic) and code, with $end$ and $name$ placeholders. Without confirm it returns the target path and the XML only; show them and set confirm true to write. An existing snippet is never overwritten.")]
     public static string IdeAddSnippet(
         [Description("Snippet title")] string title,
@@ -43,7 +44,7 @@ internal sealed class SnippetTools
         [Description("What the snippet does")] string description,
         [Description("CSharp or VisualBasic")] string language,
         [Description("Snippet code; $end$ marks the final cursor position")] string code,
-        [Description("Set true to write the file. Default false returns the plan only.")] bool confirm = false)
+        [Description("Set true to write the file. Default false returns the plan only.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")
     {
         try
         {

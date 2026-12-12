@@ -8,6 +8,7 @@ using System.Text;
 
 namespace AiDevHelpers.MCP.Core.Instructions;
 
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class InstructionTools(InstructionStoreService store)
 {

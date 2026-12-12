@@ -127,3 +127,22 @@ public static class RunFlow
         return result;
     }
 }
+
+/// <summary>
+/// What to tell the caller when a setup step did not finish (the person declined the prompt, or the elevated window needed the yes
+/// from chat first): the exact command, so the next try does not start from a bare "that step did not finish".
+/// </summary>
+public static class RunStepHint
+{
+    public static string For(RunStep step, string repo, string script, IReadOnlyList<string> scriptArgs)
+    {
+        var command = step switch
+        {
+            RunStep.Register => $"scripthelper register {repo} --approved-in-chat",
+            RunStep.Approve => $"scripthelper approve {repo} {script} --approved-in-chat",
+            RunStep.AllowScript => $"scripthelper allow-script {repo} {string.Join(' ', new[] { script }.Concat(scriptArgs))}",
+            _ => string.Empty,
+        };
+        return $"{step} did not finish. After the person agrees in chat, run: {command} (approve the UAC prompt), then run the script again.";
+    }
+}

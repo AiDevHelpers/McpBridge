@@ -14,6 +14,7 @@ import {
     refuseDirtySolution,
     requireOpenDocument,
     sameFile,
+    shapeDirtyDocuments,
     shapeDocumentList,
 } from "./documentActions.js";
 import { OutputBuffer } from "./vendor/core/index.js";
@@ -601,6 +602,18 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             return { folder, opened: true, note: "VS Code opens the solution folder; .sln files are not opened." };
         }
 
+        case "newSolution": {
+            // VS Code has no solution API. The .NET side creates the file with dotnet; this opens its folder.
+            const solutionPath = requireString(args, "solutionPath");
+            if (!fs.existsSync(solutionPath)) {
+                throw new Error(t("solutionFileNotFound", solutionPath));
+            }
+
+            const folder = path.dirname(solutionPath);
+            await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(folder), false);
+            return { solution_path: solutionPath, folder, created: true, opened: true };
+        }
+
         case "continuousTestingStart":
             await vscode.commands.executeCommand("testing.startContinuousRun");
             continuousOn = true;
@@ -778,6 +791,9 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
                 vscode.workspace.textDocuments.map((d) => ({ fullName: d.uri.fsPath, saved: !d.isDirty, readOnly: isReadOnlyOnDisk(d.uri) })),
             );
 
+        case "dirtyDocuments":
+            return shapeDirtyDocuments(vscode.workspace.textDocuments);
+
         case "saveDocument": {
             const file = requireString(args, "file");
             const document = requireOpenDocument(vscode.workspace.textDocuments, resolveFile(file).fsPath, file);
@@ -826,6 +842,16 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             // VS Code has no solution; the closest equivalent is closing the workspace folder.
             await vscode.commands.executeCommand("workbench.action.closeFolder");
             return appliedCloseSolutionReply(savedDocuments);
+        }
+
+        case "quitInstance": {
+            // Closes the VS Code window. Like VS's quitInstance, unsaved documents refuse it: nothing is saved here.
+            if (optionalBool(args, "confirm") !== true) {
+                return { planned: true, would: { closeWindow: true } };
+            }
+            refuseDirtySolution(dirtyPaths(vscode.workspace.textDocuments), false);
+            await vscode.commands.executeCommand("workbench.action.closeWindow");
+            return { planned: false, applied: { closed: true } };
         }
 
         case "setBreakpoint": {

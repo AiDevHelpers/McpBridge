@@ -151,6 +151,18 @@ approve.Add(prepare);
 approve.Add(confirm);
 approve.Add(approvedInChatForApprove);
 
+var approveAll = Verb("approve-all", "Approve every script in the repo's .elevated.json that is not approved, in one step (administrator, one UAC prompt). Needs --approved-in-chat after the person agreed in chat to the listed scripts.", Sync(pr =>
+{
+    if (!pr.GetValue(approvedInChat))
+    {
+        return Refuse($"refused: approve-all needs the person's yes in chat first. List the scripts in the .elevated.json of {pr.GetRequiredValue(repo)} for the person, then run it again with --approved-in-chat.");
+    }
+
+    return ElevatedSetup.Run(["approve-all", pr.GetRequiredValue(repo), "--approved-in-chat"], pr.GetValue(allowNoTpm));
+}));
+approveAll.Add(repo);
+approveAll.Add(approvedInChat);
+
 // allow-all is decided in chat only (preview, then apply with the hash). The console question and its elevated copy are gone,
 // so this verb refuses before any UAC prompt.
 var allowAll = Verb("allow-all", "Refused: allow-all is decided in chat. Use allow-all-preview, show the hash, then allow-all-apply.", Sync(pr =>
@@ -193,15 +205,14 @@ var elevatedStep = Verb("elevated-step", "Runs one setup step in an elevated pro
     }
 
     // Registration is decided in chat before the elevated copy starts. The copy never asks on its console.
-    var steps = pr.UnmatchedTokens.ToList();
-    var approved = steps.Remove("--approved-in-chat");
-    if (steps.Count > 0 && steps[0] == "register" && !approved)
+    var (steps, approved) = ElevatedStepArgs.Split(pr.UnmatchedTokens);
+    if (steps.Length > 0 && steps[0] == "register" && !approved)
     {
         Console.Error.WriteLine("refused: register needs the person's yes in chat first (--approved-in-chat).");
         return 1;
     }
 
-    var exit = SetupHost.Run(steps.ToArray(), pr.GetValue(allowNoTpm), confirmRegister: false);
+    var exit = SetupHost.Run(steps, pr.GetValue(allowNoTpm), confirmRegister: false);
     if (exit != 0 && !Console.IsInputRedirected)
     {
         // This window closes when the process ends, so a failure would vanish before it could be read.
@@ -237,6 +248,7 @@ root.Add(rules);
 root.Add(terminals);
 root.Add(register);
 root.Add(approve);
+root.Add(approveAll);
 root.Add(allowAll);
 root.Add(allowFolder);
 root.Add(allowScript);

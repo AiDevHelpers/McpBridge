@@ -38,6 +38,7 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
     }
 }
 
+[ToolCategory("git")]
 [McpServerToolType]
 internal sealed class SourceControlTools
 {

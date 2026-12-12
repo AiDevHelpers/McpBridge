@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Core\src\AiDevHelpers.MCP.Core.csproj" />
-    <!-- Built first so its output can be copied beside the server: the tools run the Script Helper client as elev.exe from this folder. -->
+    <!-- Built first so its output can be copied beside the server: the tools run the Script Helper client as scripthelper.exe from this folder. -->
     <ProjectReference Include="..\..\..\ScriptHelper\client\AiDevHelpers.ScriptHelper.Client.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

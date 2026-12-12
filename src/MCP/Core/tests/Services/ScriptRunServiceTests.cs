@@ -186,7 +186,7 @@ public sealed class ScriptRunServiceTests : IDisposable
     {
         _choices = new TerminalChoices([], []);
         var unregistered = await Run(Service());
-        Assert.Contains("elev terminals setup", unregistered.TerminalNote);
+        Assert.Contains("scripthelper terminals setup", unregistered.TerminalNote);
 
         _choices = new TerminalChoices([new RegisteredTerminal("pwsh", "PowerShell 7", Pwsh, "7")], []);
         Assert.Null((await Run(Service())).TerminalNote);

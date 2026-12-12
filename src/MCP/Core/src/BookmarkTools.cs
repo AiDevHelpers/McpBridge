@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Visual Studio bookmarks through the IDE bridge (D5, D8). Until the VS bookmark route is confirmed, the VS side refuses these actions.</summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class BookmarkTools
 {

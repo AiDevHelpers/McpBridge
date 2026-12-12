@@ -138,6 +138,18 @@ public sealed class OAuthEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task ASecondRegistrationOfANameIsRefused()
+    {
+        var (endpoints, _) = Build(approve: true);
+
+        Assert.Equal(201, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect))).Status);
+        var again = await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect));
+
+        Assert.Equal(409, again.Status);
+        Assert.Contains("duplicate_client_name", again.Body);
+    }
+
+    [Fact]
     public async Task UnregisteredRedirectIsNotFollowed()
     {
         var (endpoints, _) = Build(approve: true);

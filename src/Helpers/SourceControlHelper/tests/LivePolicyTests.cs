@@ -46,6 +46,18 @@ public sealed class LivePolicyTests
     }
 
     [Fact]
+    public async Task ADeleteOnlyProtection_DoesNotMakeThePushOrMergeTargetProtected()
+    {
+        const string DeleteOnly = """{"url":"https://api/x","allow_force_pushes":{"enabled":false},"allow_deletions":{"enabled":false},"enforce_admins":{"enabled":false}}""";
+        var gh = new Gh(path => path.Contains("/protection") ? new GitResult(true, 0, DeleteOnly) : new GitResult(true, 0, "[]"));
+
+        var live = await new GitHubService(gh).LivePolicyAsync(@"C:\r", ["wip"]);
+
+        Assert.True(live.Checked);
+        Assert.Empty(live.ProtectedBranches);
+    }
+
+    [Fact]
     public async Task WhenGhCannotAnswer_ItIsNotCheckedAndNeverReportedAsUnprotected()
     {
         var gh = new Gh(_ => new GitResult(false, -1, "gh is not installed"));

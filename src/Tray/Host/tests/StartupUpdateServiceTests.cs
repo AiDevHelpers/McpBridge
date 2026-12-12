@@ -43,4 +43,28 @@ public sealed class StartupUpdateServiceTests
 
         Assert.Single(installer.Events);
     }
+
+    // Without failureflag a non-zero exit does not restart the service, so the apply must not run.
+    [Fact]
+    public async Task NoInstallWhenRecoveryIsNotSet()
+    {
+        var installer = new FakeInstaller(() => new StagedInstallResult(StagedInstallOutcome.Applied, "done", "2.0.0"));
+        var service = new StartupUpdateService(installer, () => "1.0.0", "x", _ => { }, NullLogger<StartupUpdateService>.Instance, ensureRecovery: () => false);
+
+        await service.StartAsync(CancellationToken.None);
+
+        Assert.Empty(installer.Events);
+    }
+
+    // The dev flag is passed through; off by default.
+    [Fact]
+    public async Task DevFlagIsPassedToTheInstall()
+    {
+        var installer = new FakeInstaller(() => new StagedInstallResult(StagedInstallOutcome.None, "none", null));
+        var service = new StartupUpdateService(installer, () => "1.0.0", "x", _ => { }, NullLogger<StartupUpdateService>.Instance, allowDevPackages: true, ensureRecovery: () => true);
+
+        await service.StartAsync(CancellationToken.None);
+
+        Assert.Equal(["install 1.0.0 allowDev=True"], installer.Events);
+    }
 }

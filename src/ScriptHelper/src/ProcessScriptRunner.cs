@@ -12,7 +12,7 @@ public sealed class ProcessScriptRunner : IScriptRunner
 {
     public const int MaxOutputChars = 64 * 1024;
     private const string Marker = "\n[output truncated]";
-    private static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(30);
 
     public ScriptRunResult Run(string scriptPath, IReadOnlyList<string> args, TimeSpan timeout)
     {
@@ -89,6 +89,14 @@ public sealed class ProcessScriptRunner : IScriptRunner
         catch (InvalidOperationException)
         {
             // Already exited.
+        }
+        catch (AggregateException)
+        {
+            // A tree member exited while the kill ran (its handle is gone). The other members are still killed.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Same race, raised for a single member.
         }
 
         process.WaitForExit(5000);

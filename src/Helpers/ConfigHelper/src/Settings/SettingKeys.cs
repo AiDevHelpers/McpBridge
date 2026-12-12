@@ -8,11 +8,41 @@ public static class SettingKeys
     public const string DebuggerTelemetry = "intercepts.debuggerTelemetry";
     public const string InstructionStore = "skills.instructionStore";
 
+    /// <summary>Skill toggle: build_adaptive_context. On unless turned off.</summary>
+    public const string SkillAdaptiveContext = "skills.adaptiveContext";
+
+    /// <summary>Skill toggle: process_list and process_kill (ManagedProcessTools). On unless turned off.</summary>
+    public const string SkillProcessTools = "skills.processTools";
+
+    /// <summary>Skill toggle: the WSL tools (wsl_status, wsl_health, wsl_run, wsl_do, wsl_debug_setup). On unless turned off.</summary>
+    public const string SkillWslTools = "skills.wslTools";
+
     /// <summary>List-valued key (not a toggle): the Ollama endpoints. A repo list replaces the global list.</summary>
     public const string OllamaEndpoints = "ollama.endpoints";
 
     /// <summary>Text value (not a toggle): how a call picks an Ollama endpoint: failover, round-robin or explicit.</summary>
     public const string OllamaStrategy = "ollama.strategy";
+
+    /// <summary>Text value, global only (not a toggle): the model backend the tray shows, simpleModelServer or ollama.</summary>
+    public const string ModelsBackend = "models.backend";
+
+    /// <summary>Server-level code_work toggle (global file only; a repo file cannot turn it on). Off until set.</summary>
+    public const string CodeWorkEnabled = "codeWork.enabled";
+
+    /// <summary>Text value, global only: the model type that drafts ordinary code_work steps.</summary>
+    public const string CodeWorkDraftModelType = "codeWork.draftModelType";
+
+    /// <summary>Text value, global only: the model type that drafts code_work steps marked difficult.</summary>
+    public const string CodeWorkDifficultModelType = "codeWork.difficultModelType";
+
+    /// <summary>Object value (not a toggle), global only: model types by name, each {"target": "router" or "chat", "model": name}.</summary>
+    public const string ModelServerModelTypes = "modelServer.modelTypes";
+
+    /// <summary>Every key that is not a bool toggle.</summary>
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes };
+
+    /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
+    public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };
 
     public static IReadOnlyDictionary<string, bool> Defaults { get; } = new Dictionary<string, bool>(StringComparer.Ordinal)
     {
@@ -20,6 +50,10 @@ public static class SettingKeys
         [DraftGuidance] = false,
         [DebuggerTelemetry] = true,
         [InstructionStore] = true,
+        [SkillAdaptiveContext] = true,
+        [SkillProcessTools] = true,
+        [SkillWslTools] = true,
+        [CodeWorkEnabled] = false,
     };
 }
 

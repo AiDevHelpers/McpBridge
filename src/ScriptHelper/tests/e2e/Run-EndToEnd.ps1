@@ -1,5 +1,5 @@
 # End-to-end self test for Script Helper: builds the three executables, sets up a throwaway
-# project and ProgramData root, starts the broker hidden, and runs elev against it.
+# project and ProgramData root, starts the broker hidden, and runs scripthelper against it.
 # Run from an elevated PowerShell 7 shell. It never touches the real Script Helper data,
 # because ProgramData is pointed at a temp folder for the duration of the run.
 
@@ -29,7 +29,7 @@ foreach ($project in 'src/ScriptHelper/broker', 'src/ScriptHelper/client') {
 
 $brokerBin = Join-Path $repo 'src/ScriptHelper/broker/bin/Debug/net10.0-windows'
 $clientBin = Join-Path $repo 'src/ScriptHelper/client/bin/Debug/net10.0-windows'
-$elevExe = Join-Path $clientBin 'elev.exe'
+$elevExe = Join-Path $clientBin 'scripthelper.exe'
 
 Add-Type -TypeDefinition @'
 using System;
@@ -84,16 +84,16 @@ try {
     $visible = $broker.MainWindowHandle -ne [IntPtr]::Zero -and [Win32Window]::IsWindowVisible($broker.MainWindowHandle)
     Assert-Step (-not $visible) 'broker: no visible window'
 
-    # elev: an approved script runs elevated and its output and exit code come back.
+    # scripthelper: an approved script runs elevated and its output and exit code come back.
     $out = & $elevExe run $project 'scripts/debug/hello.ps1' -Port 5000 2>&1
     $code = $LASTEXITCODE
-    Assert-Step (($out -join "`n") -match 'hello from elevated') 'elev: approved script output comes back'
-    Assert-Step ($code -eq 7) "elev: script exit code passes through (got $code)"
+    Assert-Step (($out -join "`n") -match 'hello from elevated') 'scripthelper: approved script output comes back'
+    Assert-Step ($code -eq 7) "scripthelper: script exit code passes through (got $code)"
 
-    # elev: a script that is not in the manifest is refused with a reason.
+    # scripthelper: a script that is not in the manifest is refused with a reason.
     $out = & $elevExe run $project 'scripts/evil.ps1' 2>&1
     $code = $LASTEXITCODE
-    Assert-Step ($code -eq 1 -and (($out -join "`n") -match 'refused')) 'elev: unlisted script is refused with a reason'
+    Assert-Step ($code -eq 1 -and (($out -join "`n") -match 'refused')) 'scripthelper: unlisted script is refused with a reason'
 
     # Stop the broker with the stop file and check that it exits and the stop is audited.
     New-Item -ItemType File -Path (Join-Path $dataRoot 'broker.stop') | Out-Null
@@ -105,11 +105,11 @@ try {
     Write-Host "audit log ($audit):`n$auditText"
     Assert-Step ($auditText -match 'broker started' -and $auditText -match 'broker stopped') 'broker: start and stop are audited'
 
-    # After the stop, the heartbeat goes stale (5 s). elev must then report silence without queuing.
+    # After the stop, the heartbeat goes stale (5 s). scripthelper must then report silence without queuing.
     Start-Sleep -Seconds 7
     $out = & $elevExe run $project 'scripts/debug/hello.ps1' -Port 5000 2>&1
     $code = $LASTEXITCODE
-    Assert-Step ($code -eq 1 -and (($out -join "`n") -match 'not responding')) 'elev: silent broker is reported, nothing hangs'
+    Assert-Step ($code -eq 1 -and (($out -join "`n") -match 'not responding')) 'scripthelper: silent broker is reported, nothing hangs'
 }
 finally {
     if ($broker -and -not $broker.HasExited) { Stop-Process -Id $broker.Id -Force }

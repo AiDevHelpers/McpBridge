@@ -14,7 +14,7 @@ public sealed class ApprovalPipeHostTests
     private static async Task<bool> AskAsync(string pipe, string tool = "terminal_session")
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        return await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipe), tool, "{}", () => Now, cts.Token, TimeSpan.FromSeconds(5));
+        return await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipe), tool, "{\"reason\":\"test the tray approval\"}", () => Now, cts.Token, TimeSpan.FromSeconds(5));
     }
 
     [Fact]

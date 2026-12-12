@@ -196,7 +196,7 @@ public sealed class FileRepoRulesSource : IRepoRulesSource
 
 /// <summary>
 /// A one-time waiver of a refused git write. Refusing a write records a request; the person grants it in a console with
-/// <c>elev rules override</c> (the question comes from the console, never from tool arguments); the next matching plan uses it once.
+/// <c>scripthelper rules override</c> (the question comes from the console, never from tool arguments); the next matching plan uses it once.
 /// This keeps an agent from waving through its own refusal by accident. It is not a defence against a process that can edit the
 /// person's files directly.
 /// </summary>

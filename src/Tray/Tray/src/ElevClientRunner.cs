@@ -5,7 +5,7 @@ using System.IO;
 namespace AiDevHelpers.Tray;
 
 /// <summary>
-/// The elev.exe command line for one script (unit 8.3). elev runs only scripts the project's .elevated.json lists and a person approved.
+/// The scripthelper.exe command line for one script (unit 8.3). scripthelper runs only scripts the project's .elevated.json lists and a person approved.
 /// The tray never runs a script itself and never asks for administrator rights.
 /// </summary>
 public static class ElevCommand
@@ -14,7 +14,7 @@ public static class ElevCommand
         ["run", projectRoot, script, .. args];
 }
 
-/// <summary>Runs an approved script through elev.exe beside the tray and returns its exit code and output.</summary>
+/// <summary>Runs an approved script through scripthelper.exe beside the tray and returns its exit code and output.</summary>
 public sealed class ElevClientRunner(string elevExe, string projectRoot) : IElevatedRunner
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(10);
@@ -42,7 +42,7 @@ public sealed class ElevClientRunner(string elevExe, string projectRoot) : IElev
     }
 }
 
-/// <summary>Runs a tool without a window, with a time limit, and returns its exit code and output. Shared by elev and the extension scripts.</summary>
+/// <summary>Runs a tool without a window, with a time limit, and returns its exit code and output. Shared by scripthelper and the extension scripts.</summary>
 public static class ToolProcess
 {
     public static async Task<ElevatedResult> RunAsync(ProcessStartInfo startInfo, TimeSpan limitAfter, string notStartedKey, string timeoutKey, CancellationToken ct)

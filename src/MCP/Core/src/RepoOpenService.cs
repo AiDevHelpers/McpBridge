@@ -62,7 +62,7 @@ internal sealed class RepoOpenService(IElevVerifier verifier, IElevScanner scann
     private static async Task PushAsync(string text, object details)
     {
         // The MCP logging feature is deprecated as of spec 2026-07-28 (SEP-2577) with no replacement yet. A client that ignores it
-        // can still run the elev --verify check itself. Revisit when the SDK offers a replacement.
+        // can still run the scripthelper --verify check itself. Revisit when the SDK offers a replacement.
 #pragma warning disable MCP9005
         try
         {

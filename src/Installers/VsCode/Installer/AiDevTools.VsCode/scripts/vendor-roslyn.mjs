@@ -13,6 +13,8 @@ const helpers = [
 for (const { project, dest } of helpers) {
     rmSync(dest, { recursive: true, force: true });
     mkdirSync(dest, { recursive: true });
-    execSync(`dotnet publish "${project}" -c Release -o "${dest}"`, { stdio: "inherit" });
+    // CI has no F:\LocalNuget, so it restores with nuget.ci.config (the same feeds ci.yml uses). Local runs keep nuget.config.
+    const configFile = process.env.CI ? ` --configfile "${join(here, "..", "..", "..", "..", "..", "..", "nuget.ci.config")}"` : "";
+    execSync(`dotnet publish "${project}" -c Release -o "${dest}"${configFile}`, { stdio: "inherit" });
     console.log(`Published a Roslyn helper into ${dest}`);
 }

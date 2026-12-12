@@ -11,6 +11,9 @@
     <ProjectReference Include="..\..\Core\src\AiDevHelpers.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="AiDevHelpers.Common.Contracts" />
     <Using Include="AiDevHelpers.Core" />
   </ItemGroup>

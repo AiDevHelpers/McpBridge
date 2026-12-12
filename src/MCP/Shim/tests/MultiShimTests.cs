@@ -8,6 +8,7 @@ namespace AiDevHelpers.MCP.Shim.Tests;
 // Several stdio shims can run at once for one approved client. They share one token file, so none may register again (each registration
 // would show as another entry), and the refresh token is single-use: a shim must use the token another shim rotated to, because presenting
 // a spent one makes the server revoke the grant for all of them.
+[Collection("ShimCallbackPort")]
 public sealed class MultiShimTests : IDisposable
 {
     private static readonly Uri Server = new("http://127.0.0.1:5058");
@@ -155,6 +156,33 @@ public sealed class MultiShimTests : IDisposable
             await client.GetAsync("http://127.0.0.1:48717/callback?code=code-1&state=" + Uri.EscapeDataString(state!));
         });
         return true;
+    }
+
+    [Fact]
+    public async Task AfterARefusedRefreshTheNextSignInRegistersAgain()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        new TokenVault(path, new IdentityProtector()).Save(
+            new StoredTokens("client-old", "access-old", "refresh-old", DateTimeOffset.UtcNow.AddHours(-1)));
+        var server = new FirstSignInServer();
+        var shim = new ShimAuthorizer(new HttpClient(server), Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+
+        // The server refuses the stored refresh (its registration was revoked and deleted), so the shim clears it and registers again.
+        Assert.True(await shim.ReauthorizeAsync("Claude Code", CancellationToken.None));
+        Assert.Equal(1, server.Registrations);
+    }
+
+    [Fact]
+    public async Task ACleanedRecordWithAStaleClientIdRegistersInsteadOfReusingIt()
+    {
+        var path = Path.Combine(_folder, "tokens.json");
+        new TokenVault(path, new IdentityProtector()).Save(
+            new StoredTokens("client-old", "", "", DateTimeOffset.MinValue));
+        var server = new FirstSignInServer();
+        var shim = new ShimAuthorizer(new HttpClient(server), Server, new TokenVault(path, new IdentityProtector()), SimulatedBrowser);
+
+        Assert.True(await shim.ReauthorizeAsync("Claude Code", CancellationToken.None));
+        Assert.Equal(1, server.Registrations);
     }
 
     [Fact]

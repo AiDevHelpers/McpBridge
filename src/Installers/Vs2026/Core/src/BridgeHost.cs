@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AiDevHelpers.Bridge;
@@ -193,6 +195,38 @@ public sealed class BridgeHost : IDisposable
         return new { applied = true, changed };
     }
 
+    /// <summary>
+    /// Writes the Visual Studio extension's version record for the tray (the same JSON shape as the tray's ComponentVersionStore).
+    /// The Bridge targets .NET Framework 4.8, which cannot reference the net10 Contracts project, so the format is repeated here.
+    /// A failure only logs: the bridge keeps running without the record.
+    /// </summary>
+    private static void WriteVersionRecord()
+    {
+        Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            var assembly = typeof(BridgeHost).Assembly;
+            var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
+                ?? assembly.GetName().Version?.ToString(3)
+                ?? "0.0.0";
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "versions");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, "visualstudio.json");
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(new { Component = "VisualStudio", Version = version, ReportedUtc = DateTime.UtcNow }));
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            File.Move(temp, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            BridgeLog.Write("WARN", Strings.Format("VersionRecordNotWritten", ex.Message));
+        }
+    }
+
     private void Initialize()
     {
         Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
@@ -200,6 +234,7 @@ public sealed class BridgeHost : IDisposable
 
         var actions = new IdeActions(_dte);
         BridgeLog.Write("INFO", $"Visual Studio bridge package initialized for process {_pid}.");
+        WriteVersionRecord();
         var pipeName = InstanceRegistry.PipeNameFor(_pid);
         _server = new BridgeServer(
             pipeName,

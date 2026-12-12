@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag }}
+          submodules: recursive
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -32,6 +33,10 @@ jobs:
           $tag = '${{ inputs.tag }}'
           if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "tag '$tag' is not vMAJOR.MINOR.PATCH" }
           "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+
+      - name: Fetch the pinned SimpleModelServer installer
+        shell: pwsh
+        run: ./scripts/fetch-simple-model-server.ps1
 
       - name: Build package
         shell: pwsh

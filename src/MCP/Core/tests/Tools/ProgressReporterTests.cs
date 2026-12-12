@@ -7,6 +7,18 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 public sealed class ProgressReporterTests
 {
     [Fact]
+    public void EffectiveStallUsesTheConfiguredDefaultWhenTheCallerGivesNone()
+    {
+        Assert.Equal(300, ProgressReporter.EffectiveStallSeconds(null, 300));
+    }
+
+    [Fact]
+    public void EffectiveStallPrefersTheCallerValue()
+    {
+        Assert.Equal(45, ProgressReporter.EffectiveStallSeconds(45, 300));
+    }
+
+    [Fact]
     public void DefaultTimingIsAccepted()
     {
         Assert.Null(ProgressReporter.Validate(null, null));

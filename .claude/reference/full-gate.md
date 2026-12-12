@@ -31,7 +31,11 @@ instance on the solution, is below. Stop at the first failing step. Close the ru
 2. **Release build.** `mcp__aidevhelpers__ide_set_configuration` with `Release`, then `mcp__aidevhelpers__ide_build`. On failure,
    `mcp__aidevhelpers__ide_get_build_diagnostics` with severity `error`.
 3. **Warnings.** `mcp__aidevhelpers__ide_get_build_diagnostics` with severity `warning`. Any warning fails the gate.
-4. **Tests.** `mcp__aidevhelpers__ide_run_tests`, then `mcp__aidevhelpers__ide_get_test_results`. Any failure fails the gate.
+4. **Tests, in the mode the repo uses.** Pick the run by the IDE the solution is open in and the `IdeTestRunMode` setting:
+   - Visual Studio, `TestExplorer` (the default): `mcp__aidevhelpers__ide_run_tests` with `solutionPath` set to `AiDevHelpers.slnx` and no `project`, then `mcp__aidevhelpers__ide_get_test_results`.
+   - Visual Studio, `DotnetTest`, or no IDE: the same call runs `dotnet test` with a TRX file; read it with `mcp__aidevhelpers__ide_get_test_results` in `DotnetTest` mode.
+   - VS Code: `mcp__aidevhelpers__ide_run_tests` with `ide` set to `VsCode`, not a raw `dotnet test`.
+   Do not pass `project` for the gate. Any failure fails the gate.
    Test Explorer ignores the `.runsettings` filter, so it shows the key-creation Tpm test as skipped when not elevated.
    Run `scripts/gate-tpm.ps1` as well: only the tests that need administrator rights are elevated.
 5. **Format, outdated packages, npm.** No aidevtools tool covers these. Run the matching lines from the `gate` block:

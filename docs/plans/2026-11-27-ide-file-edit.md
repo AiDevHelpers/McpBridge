@@ -1,7 +1,7 @@
 # Plan: file_edit on the IDE paths (replaceInFile bridge action, full engine)
 
 Branch: `feat/modelserver-file-edit`. Worktree: `F:\aidevhelpers\wip-worktree`.
-Status: draft, awaiting approval to start. Follows the decision "full bridge engine" (2026-11-27).
+Status (2026-12-06, audited against wip): IN_PROGRESS. U1-U4 built (9d24dcc, 6db5e2c, ToolsetFileEditMapper); U3 VS MSBuild gate and U5 gates to confirm. Follows the decision "full bridge engine" (2026-11-27).
 
 ## Why
 `file_edit` is refused on the VisualStudio and VsCode paths (`ToolsetRouting`). `ide_replace_in_files` is solution-wide with no file filter, so it cannot stand in for one file's edit. The decision is a new single-file action, `replaceInFile`, in both bridges, with the same rules as `FileEditHelper`: byte-exact backup, BOM kept, atomic write, anchor match, batch stops at the first failure.

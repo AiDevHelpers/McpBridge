@@ -1,6 +1,6 @@
 # Project scaffolding tools: plan, 2026-11-25
 
-Status: revised after Sonnet review, not approved. Implementation plan: `2026-11-25-project-scaffolding-impl.md`.
+Status (2026-12-06, audited against wip): IN_PROGRESS. Design implemented per 2026-11-25-project-scaffolding-impl.md; archive with it after the U13 live install. Implementation plan: `2026-11-25-project-scaffolding-impl.md`.
 
 ## Goal
 

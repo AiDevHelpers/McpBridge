@@ -6,14 +6,18 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Outdated NuGet packages with the update rule applied. Reads and reports only; nothing is edited.</summary>
+[ToolCategory("other")]
 [McpServerToolType]
 internal sealed class PackageTools
 {
+    internal static readonly HttpClient SharedHttp = new();
+
     [McpServerTool]
     [SafeTool]
     [Description("List the outdated NuGet packages of the solution at a folder, with the version to move to. A package that versions with .NET " +
                  "(System.*, Microsoft.Extensions.* and the like) is never moved past the .NET major of its project, so a net10.0 project does not " +
-                 "get an 11.x package; chosen is null when nothing newer is allowed. Restore first. Edits nothing.")]
+                 "get an 11.x package, and a .NET Framework project (net48, netstandard) only gets a version whose package supports its framework; " +
+                 "chosen is null when nothing newer is allowed. Restore first. Edits nothing.")]
     public static async Task<string> PackageOutdated(
         [Description("Folder that holds the .slnx or .sln")] string root,
         CancellationToken ct = default)
@@ -31,7 +35,7 @@ internal sealed class PackageTools
 
         try
         {
-            var updates = await new OutdatedPlanner(new ProcessPackageRunner()).PlanAsync(root, Path.GetFileName(solution), ct);
+            var updates = await new OutdatedPlanner(new ProcessPackageRunner(), new NuGetPackageSupport(SharedHttp)).PlanAsync(root, Path.GetFileName(solution), ct);
             return Json(new
             {
                 ok = true,

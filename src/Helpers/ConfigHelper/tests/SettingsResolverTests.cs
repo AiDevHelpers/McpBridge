@@ -27,6 +27,62 @@ public sealed class SettingsResolverTests : IDisposable
     private string Missing(string name) => Path.Combine(_root, name);
 
     [Fact]
+    public void Moved_skill_toggles_default_on_when_no_file_exists()
+    {
+        var resolver = new SettingsResolver(Missing("skills-missing.json"), null);
+
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillAdaptiveContext));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillProcessTools));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillWslTools));
+    }
+
+    [Fact]
+    public void Moved_skill_toggle_turned_off_in_repo_hides_only_that_skill()
+    {
+        var repo = Write("skills-repo.json", "{\"skills.wslTools\": false}");
+        var resolver = new SettingsResolver(Missing("skills-global-missing.json"), repo);
+
+        Assert.False(resolver.IsEnabled(SettingKeys.SkillWslTools));
+        Assert.True(resolver.IsEnabled(SettingKeys.SkillProcessTools));
+    }
+
+    [Fact]
+    public void CodeWork_is_off_by_default_when_no_global_file_exists()
+    {
+        var global = Missing("cw-missing.json");
+
+        var resolver = new SettingsResolver(global, null);
+
+        Assert.False(resolver.IsEnabled(SettingKeys.CodeWorkEnabled));
+        Assert.Equal("draft", resolver.GlobalText(SettingKeys.CodeWorkDraftModelType, "draft"));
+    }
+
+    [Fact]
+    public void CodeWork_global_values_apply()
+    {
+        var global = Write("cw-global.json", "{\"codeWork.enabled\":true,\"codeWork.draftModelType\":\"main\"}");
+
+        var resolver = new SettingsResolver(global, null);
+
+        Assert.True(resolver.IsEnabled(SettingKeys.CodeWorkEnabled));
+        Assert.Equal("main", resolver.GlobalText(SettingKeys.CodeWorkDraftModelType, "draft"));
+    }
+
+    [Fact]
+    public void Model_types_load_from_the_global_file_and_skip_malformed_entries()
+    {
+        var global = Write("mt-global.json", "{\"modelServer.modelTypes\":{\"draft\":{\"target\":\"router\",\"model\":\"draft\"},\"bad\":{\"target\":3},\"main\":{\"target\":\"router\",\"model\":\"main\"}}}");
+        var repo = Write("mt-repo.json", "{\"modelServer.modelTypes\":{\"draft\":{\"target\":\"chat\",\"model\":\"x\"}}}");
+
+        var types = new SettingsResolver(global, repo).GlobalModelTypes();
+
+        Assert.Equal(2, types.Count);
+        Assert.Equal("router", types["draft"].Target);
+        Assert.Equal("main", types["main"].Model);
+        Assert.False(types.ContainsKey("bad"));
+    }
+
+    [Fact]
     public void Repo_endpoint_list_replaces_the_global_list()
     {
         var global = Write("g.json", "{\"ollama.endpoints\":[{\"name\":\"a\",\"url\":\"http://a:11434\",\"primary\":true,\"models\":[\"m1\"]},{\"name\":\"b\",\"url\":\"http://b:11434\"}]}");

@@ -16,6 +16,24 @@ public sealed record ProjectFile(
 
 public static class ProjectFiles
 {
+    /// <summary>True when a folder between the root and the file holds its own .git (a submodule or nested repo). That repo audits its own projects.</summary>
+    private static bool InNestedRepo(string root, string file)
+    {
+        var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(file));
+        while (dir is not null && dir.Length > rootFull.Length && dir.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(Path.Combine(dir, ".git")) || Directory.Exists(Path.Combine(dir, ".git")))
+            {
+                return true;
+            }
+
+            dir = Path.GetDirectoryName(dir);
+        }
+
+        return false;
+    }
+
     /// <summary>Every .csproj under the root, outside bin and obj, with paths relative to the root and forward slashes.</summary>
     public static IReadOnlyList<ProjectFile> Read(string root)
     {
@@ -25,7 +43,8 @@ public static class ProjectFiles
                      .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
                          && !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                          // Test fixtures are sample inputs, not repo projects.
-                         && !p.Contains($"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}Fixtures{Path.DirectorySeparatorChar}")))
+                         && !p.Contains($"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}Fixtures{Path.DirectorySeparatorChar}")
+                         && !InNestedRepo(root, p)))
         {
             XDocument doc;
             try

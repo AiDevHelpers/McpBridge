@@ -13,6 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// code_work: a plan the calling AI passes in. start saves it and, with confirm, creates each file from its Visual Studio item template
 /// through the IDE bridge. continue drafts a step's file content on the local model; confirm writes that draft after the calling AI has checked it.
 /// </summary>
+[ToolCategory("code-work")]
 [McpServerToolType]
 internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<ModelServerOptions> models)
 {
@@ -38,14 +39,14 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             : IdeInstanceRouter.CallAsync(action, args, null, ct);
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work start: save a plan (a JSON array of steps, each with id, project, file and template) under the repo's .aidevhelpers/code-work. Without confirm it only saves the plan. With confirm true it creates each file from its Visual Studio item template through the IDE bridge (needs an open Visual Studio instance). Off unless the CodeWork:Enabled setting is on.")]
     public async Task<string> CodeWorkStart(
         [Description("Repo folder: files are checked against it")] string root,
         [Description("The plan: a JSON array of {id, project, file, template}. file is inside the repo; template is an item template name or path.")] string plan,
         [Description("What the work is for")] string prompt,
         [Description("Optional: session id (letters, digits, '-' and '_', up to 64). A new one is made when omitted.")] string? sessionId = null,
-        [Description("Set true to create the files now. Default false only saves the plan.")] bool confirm = false,
+        [Description("Set true to create the files now. Default false only saves the plan.")] bool confirm = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try
@@ -155,14 +156,14 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work confirm: write the drafted content of one step to its file through file_edit (backed up first). Needs the token that continue returned; a file that is empty or missing is refused.")]
     public async Task<string> CodeWorkConfirm(
         [Description("Repo folder")] string root,
         [Description("Session id from start")] string sessionId,
         [Description("Step id from the plan")] string stepId,
         [Description("Token from continue for this step")] string token,
-        [Description("File content, required when continue handed the step to chat (the chat writes it)")] string? content = null,
+        [Description("File content, required when continue handed the step to chat (the chat writes it)")] string? content = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try
@@ -209,12 +210,12 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("code_work execute: run the next action for one plan step. A pending step is created from its template (through the IDE bridge). A created step is drafted (as continue does). A drafted step waits for code_work confirm with its token. A written step is done. Changes one step per call.")]
     public async Task<string> CodeWorkExecute(
         [Description("Repo folder")] string root,
         [Description("Session id from start")] string sessionId,
-        [Description("Step id from the plan")] string stepId,
+        [Description("Step id from the plan")] string stepId, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         try

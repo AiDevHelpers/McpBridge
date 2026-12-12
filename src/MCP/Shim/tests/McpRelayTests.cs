@@ -11,6 +11,7 @@ public sealed class McpRelayTests
 {
     private static readonly Uri Endpoint = new("http://127.0.0.1:5058/mcp");
     private const string Initialize = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
+    private const string InitializeNamed = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"claude-code\"}}}";
     private const string ListTools = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}";
     private const string Notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
 
@@ -65,18 +66,32 @@ public sealed class McpRelayTests
     }
 
     [Fact]
-    public async Task A401ReauthorizesAndRetriesOnce()
+    public async Task A401ReauthorizesAndRetriesOnceForANamedClient()
     {
         var server = new FakeServer(request => request.Headers.Authorization?.Parameter == "new"
-            ? Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}")
+            ? Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}")
             : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var tokens = new FakeTokens("old", afterReauth: "new");
+
+        var outputs = await Relay(server, tokens).ForwardAsync(InitializeNamed, CancellationToken.None);
+
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}" }, outputs);
+        Assert.Equal(1, tokens.Reauthorizations);
+        Assert.Equal("claude-code", tokens.LastCaller);
+        Assert.Equal(2, server.Seen.Count);
+    }
+
+    [Fact]
+    public async Task A401WithoutAClientNameIsRefusedWithoutAnApproval()
+    {
+        var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
         var tokens = new FakeTokens("old", afterReauth: "new");
 
         var outputs = await Relay(server, tokens).ForwardAsync(ListTools, CancellationToken.None);
 
-        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
-        Assert.Equal(1, tokens.Reauthorizations);
-        Assert.Equal(2, server.Seen.Count);
+        Assert.Equal(0, tokens.Reauthorizations);
+        Assert.Single(outputs);
+        Assert.Contains("no client name yet", outputs[0]);
     }
 
     [Fact]
@@ -141,6 +156,39 @@ public sealed class McpRelayTests
         Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, outputs);
         Assert.Equal("new", relay.SessionId);
         Assert.Equal("new", server.Seen.Last().Headers.GetValues("Mcp-Session-Id").Single());
+    }
+
+    [Fact]
+    public async Task ProgressNoticesAreEmittedWhileTheCallRuns()
+    {
+        var pipe = new System.IO.Pipelines.Pipe();
+        var server = new FakeServer(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(pipe.Reader.AsStream()) };
+            response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+            return response;
+        });
+        var progress = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"p\",\"progress\":1}}";
+        var result = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}";
+        var emitted = new List<string>();
+        var firstEmitted = new TaskCompletionSource();
+
+        var call = Relay(server).ForwardAsync(ListTools, line =>
+        {
+            emitted.Add(line);
+            firstEmitted.TrySetResult();
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes($"data: {progress}\n\n"));
+        await firstEmitted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new[] { progress }, emitted);
+        Assert.False(call.IsCompleted);
+
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes($"data: {result}\n\n"));
+        pipe.Writer.Complete();
+        await call;
+        Assert.Equal(new[] { progress, result }, emitted);
     }
 
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)

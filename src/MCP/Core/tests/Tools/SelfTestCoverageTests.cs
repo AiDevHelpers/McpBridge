@@ -13,6 +13,7 @@ public sealed class SelfTestCoverageTests
     private static readonly (string ToolClass, string Helper)[] ToolToHelper =
     [
         ("BookmarkTools", "BookmarkHelper"),
+        ("CodeIndexTools", "CodeIndexHelper"),
         ("ModelServerTools", "ModelServerHelper"),
         ("FileEditTools", "FileEditHelper"),
         ("ContainerTools", "ContainerHelper"),

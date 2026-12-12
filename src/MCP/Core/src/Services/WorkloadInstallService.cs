@@ -13,7 +13,7 @@ public sealed record WorkloadOutcome(bool Ok, string? Message, string? Error, Wo
 /// <summary>
 /// Plans and runs installs of the workloads in <see cref="InstallableWorkloads"/>. Plan returns the exact command and a single-use
 /// token; the user's yes in chat is the permission, then confirm runs the install through the elevated script helper. The name is
-/// checked against the table here and again by elev.exe and by the script; no id from a caller reaches dotnet.
+/// checked against the table here and again by scripthelper.exe and by the script; no id from a caller reaches dotnet.
 /// </summary>
 public sealed class WorkloadInstallService(IElevInstaller installer, Func<DateTime>? clock = null)
 {

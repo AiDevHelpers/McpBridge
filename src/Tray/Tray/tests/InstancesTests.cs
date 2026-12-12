@@ -33,7 +33,7 @@ public sealed class InstancesTests
     public void Validator_AcceptsAWellFormedManifest()
     {
         Assert.Null(InstanceValidator.Problem(Vs(42)));
-        Assert.Null(InstanceValidator.Problem(Vs(43, solution: null, ide: "VsCode") with { PipeName = "AiDevHelpers.VsCode.43" }));
+        Assert.Null(InstanceValidator.Problem(Vs(43, solution: null, ide: "VsCode") with { PipeName = "AiDevHelpers.VSCode.43" }));
     }
 
     [Fact]

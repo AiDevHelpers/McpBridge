@@ -26,7 +26,7 @@ public sealed class RequestHandler
 {
     private static readonly TimeSpan RunTimeout = TimeSpan.FromMinutes(5);
 
-    // Shorter than the 10 minutes elev waits for an answer, so the broker always answers first.
+    // Shorter than the 10 minutes scripthelper waits for an answer, so the broker always answers first.
     private static readonly TimeSpan VisibleTimeout = TimeSpan.FromMinutes(9);
 
     private readonly ProjectRegistry _registry;
@@ -88,7 +88,7 @@ public sealed class RequestHandler
     // Read-only: reports the approval status of every allowlisted file and runs nothing. Exit code 0 means all are approved.
     private BrokerResponse Verify(BrokerRequest request)
     {
-        var project = _registry.Find(request.ProjectRoot);
+        var project = _registry.FindOrAdopt(request.ProjectRoot, request.RequesterSid);
         if (project is null)
             return Deny(request, "project is not registered");
 
@@ -116,7 +116,7 @@ public sealed class RequestHandler
     {
         stageDir = null;
 
-        var project = _registry.Find(request.ProjectRoot);
+        var project = _registry.FindOrAdopt(request.ProjectRoot, request.RequesterSid);
         if (project is null)
             return Deny(request, "project is not registered");
 

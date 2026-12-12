@@ -68,11 +68,11 @@ public sealed class ScriptHelperToolsTests
     [Fact]
     public async Task A_failure_to_start_elev_is_returned_as_error_text()
     {
-        var runner = new FakeElevRunner { Throw = new InvalidOperationException("elev.exe not found") };
+        var runner = new FakeElevRunner { Throw = new InvalidOperationException("scripthelper.exe not found") };
         var tools = new ScriptHelperTools(runner);
 
         var text = await tools.RunElevatedScript(@"C:\repo", "scripts/debug/a.ps1");
 
-        Assert.Contains("elev.exe not found", text);
+        Assert.Contains("scripthelper.exe not found", text);
     }
 }

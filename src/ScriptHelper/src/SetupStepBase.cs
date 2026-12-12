@@ -50,7 +50,7 @@ public abstract class SetupStepBase
 
     protected bool TryRegisteredProject(string root, out ProjectEntry project)
     {
-        project = _registry.Find(root)!;
+        project = _registry.FindOrAdopt(root)!;
         return project is not null;
     }
 

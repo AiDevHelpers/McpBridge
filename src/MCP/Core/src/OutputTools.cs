@@ -7,6 +7,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>Named output channels in Visual Studio or VS Code. Writes go through the IDE bridge (outputWrite).</summary>
+[ToolCategory("diagnostics")]
 [McpServerToolType]
 internal sealed class OutputTools
 {

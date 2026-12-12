@@ -138,6 +138,9 @@ public static class WorkloadCheck
         ["blazorwasm"] = ["wasm-tools"],
     };
 
+    /// <summary>The project template short names the table maps to workloads.</summary>
+    public static IReadOnlyList<string> KnownTemplates => TemplateWorkloads.Keys.ToList();
+
     public static IReadOnlyList<string> ForProjectType(string shortName) =>
         TemplateWorkloads.TryGetValue(shortName, out var workloads) ? workloads : [];
 

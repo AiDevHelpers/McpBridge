@@ -4,6 +4,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Context;
 
 /// <summary>build_adaptive_context: plans which context segments to load for a prompt. Ported without the segment index for now.</summary>
+[ToolCategory("code-index")]
 [McpServerToolType]
 internal sealed class AdaptiveContextTools(IContextSegmentSource source)
 {

@@ -6,6 +6,8 @@ import { planCloseReply, planCloseSolutionReply, planSaveReply, refuseDirtyClose
 interface FakeDoc {
     uri: { fsPath: string; scheme: string };
     isDirty: boolean;
+    text: string;
+    getText(): string;
     save: Mock<() => Promise<boolean>>;
 }
 
@@ -61,6 +63,8 @@ function doc(fsPath: string, dirty: boolean): FakeDoc {
     const d: FakeDoc = {
         uri: { fsPath, scheme: "file" },
         isDirty: dirty,
+        text: "class T {}",
+        getText: () => d.text,
         save: vi.fn(async () => {
             d.isDirty = false;
             return true;
@@ -119,6 +123,29 @@ describe("listDocuments", () => {
             ],
         });
         expect(executeCommand).not.toHaveBeenCalled();
+    });
+});
+
+describe("dirtyDocuments", () => {
+    it("returns the text of unsaved file documents only", async () => {
+        const dirty = doc(A, true);
+        dirty.text = "class Edited {}";
+        const untitled = doc(B, true);
+        untitled.uri.scheme = "untitled";
+        state.docs = [dirty, doc(B, false), untitled];
+
+        const reply = await runIdeAction("dirtyDocuments", {});
+
+        expect(reply).toEqual({ documents: [{ file: A, text: "class Edited {}" }] });
+        expect(executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("leaves out a buffer over the size cap", async () => {
+        const big = doc(A, true);
+        big.text = "x".repeat(2_000_001);
+        state.docs = [big];
+
+        expect(await runIdeAction("dirtyDocuments", {})).toEqual({ documents: [] });
     });
 });
 
@@ -259,5 +286,30 @@ describe("closeSolution", () => {
 
         expect(reply).toEqual({ planned: false, applied: { closed: true, savedDocuments: [] } });
         expect(executeCommand).toHaveBeenCalledWith("workbench.action.closeFolder");
+    });
+});
+
+describe("quitInstance", () => {
+    it("changes nothing without confirm", async () => {
+        const reply = await runIdeAction("quitInstance", {});
+
+        expect(reply).toEqual({ planned: true, would: { closeWindow: true } });
+        expect(executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("closes the window with confirm when nothing is dirty", async () => {
+        state.docs = [doc(A, false)];
+
+        const reply = await runIdeAction("quitInstance", { confirm: true });
+
+        expect(reply).toEqual({ planned: false, applied: { closed: true } });
+        expect(executeCommand).toHaveBeenCalledWith("workbench.action.closeWindow");
+    });
+
+    it("refuses with confirm when a document is still dirty", async () => {
+        state.docs = [doc(A, true)];
+
+        await expect(runIdeAction("quitInstance", { confirm: true })).rejects.toThrow(A);
+        expect(executeCommand).not.toHaveBeenCalled();
     });
 });

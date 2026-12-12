@@ -55,7 +55,7 @@ public sealed partial class DocsMatchCodeTests
     public void EveryBridgeActionIsListedInTheDocs()
     {
         var docs = Docs();
-        var csharp = Read("src", "Installers", "Vs2026", "Core", "src", "IdeActions.cs");
+        var csharp = Read("external", "IdeHelpers", "src", "AiDevHelpers.IdeHelpers.Vs", "IdeActions.cs");
         var typescript = Read("src", "Installers", "VsCode", "Installer", "AiDevTools.VsCode", "src", "ideActions.ts");
 
         var actions = CSharpAction().Matches(csharp).Select(m => m.Groups["name"].Value)

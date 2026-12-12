@@ -51,7 +51,7 @@ public sealed class RuleEnforcementTests : IDisposable
         var ex = await Assert.ThrowsAsync<RuleRefusedException>(() => Service(runner, Rules(["main"])).PlanAsync(_root, "commit", message: "m"));
 
         Assert.Contains("protected", ex.Message);
-        Assert.Contains("elev rules override", ex.Message);
+        Assert.Contains("scripthelper rules override", ex.Message);
         Assert.Contains("create_branch", ex.Message);
     }
 

@@ -49,6 +49,15 @@ public sealed class ClientRegistry
         }
     }
 
+    /// <summary>True when a client with this name (ignoring case) is already registered.</summary>
+    public bool NameTaken(string clientName)
+    {
+        lock (_lock)
+        {
+            return _clients.Any(c => string.Equals(c.ClientName, clientName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>Records a new client. Returns null when the cap is reached.</summary>
     public RegisteredClient? Register(string clientName, string[] redirectUris)
     {
