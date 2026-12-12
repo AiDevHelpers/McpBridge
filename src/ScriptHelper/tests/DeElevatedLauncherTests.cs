@@ -72,6 +72,23 @@ public sealed class DeElevatedLauncherTests
         Assert.Contains("no-such-file", result.StdErr);
     }
 
+    [Fact]
+    public void DiagLauncherState()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"DIAG elevated={DeElevatedLauncher.IsElevated()} shell={DeElevatedLauncher.HasInteractiveShell()} session={System.Diagnostics.Process.GetCurrentProcess().SessionId} user={Environment.UserName} interactive={Environment.UserInteractive}");
+        try
+        {
+            var r = _launcher.Run(Tool("PING.EXE"), ["-n", "3", "127.0.0.1"], null, null, TimeSpan.FromSeconds(10));
+            sb.AppendLine($"DIAG run ok exit={r.ExitCode} timedOut={r.TimedOut}");
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"DIAG run threw {ex.GetType().Name}: {ex.Message}");
+        }
+        Assert.Fail(sb.ToString());
+    }
+
     [RequiresInteractiveShellFact]
     public void ASlowChildIsKilledAtTheTimeout()
     {
