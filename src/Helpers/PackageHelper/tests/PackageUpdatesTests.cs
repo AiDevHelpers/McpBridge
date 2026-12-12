@@ -58,6 +58,17 @@ public sealed class OutdatedPlannerTests
         "{\"version\":2,\"problems\":[],\"searchResult\":[{\"sourceName\":\"nuget.org\",\"packages\":[" +
         string.Join(",", versions.Select(v => $"{{\"id\":\"p\",\"version\":\"{v}\"}}")) + "]}]}";
 
+    [Fact]
+    public async Task A_401_from_a_package_feed_is_named_as_a_token_failure()
+    {
+        var runner = new FakePackages("error NU1301: Unable to load the service index for source https://nuget.pkg.github.com/AiDevHelpers/index.json. Response status code does not indicate success: 401 (Unauthorized).", listExit: 1);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new OutdatedPlanner(runner, new FakeSupport()).PlanAsync("root", "App.slnx"));
+
+        Assert.Contains("401", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("AIDEVHELPERS_NUGET_TOKEN", ex.Message, StringComparison.Ordinal);
+    }
+
     private sealed class FakePackages(string list, string? search = null, int listExit = 0) : IPackageRunner
     {
         public List<string> Calls { get; } = [];

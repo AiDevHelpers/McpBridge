@@ -89,6 +89,11 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner, IPackageSuppo
         var (exit, output) = await runner.RunAsync(workingDirectory, ["list", solution, "package", "--outdated", "--format", "json"], ct);
         if (exit != 0)
         {
+            if (output.Contains("401", StringComparison.Ordinal) || output.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(Strings.Get("PackageListAuthFailed"));
+            }
+
             throw new InvalidOperationException(Strings.Format("PackageListFailed", exit, output.Trim()));
         }
 

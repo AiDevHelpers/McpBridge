@@ -137,6 +137,45 @@ public sealed class SetToolPolicyScriptTests
         Assert.True(exit == 5, output);
     }
 
+    [Theory]
+    [InlineData("git=request")]
+    [InlineData("files=allow;git=request")]
+    public void Approval_mode_request_validates(string changes)
+    {
+        var (exit, output) = Run(changes);
+
+        Assert.True(exit == 0, output);
+        Assert.Contains("valid: ", output);
+    }
+
+    [Fact]
+    public void Allow_mode_validates_as_the_default_that_clears_the_entry()
+    {
+        var (exit, output) = Run("git=allow");
+
+        Assert.True(exit == 0, output);
+    }
+
+    [Fact]
+    public void Unelevated_apply_is_refused_with_exit_1_and_writes_nothing()
+    {
+        var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+        {
+            // An elevated test host would really apply the change; the refusal path only runs unelevated.
+            return;
+        }
+
+        var policy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "mcp-http", "policy", "policy.json");
+        var before = File.Exists(policy) ? File.GetLastWriteTimeUtc(policy) : (DateTime?)null;
+
+        var (exit, output) = Run("git=deny", validate: false);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("elevated", output);
+        Assert.Equal(before, File.Exists(policy) ? File.GetLastWriteTimeUtc(policy) : (DateTime?)null);
+    }
+
     [Fact]
     public void A_changed_script_is_refused_by_its_pin()
     {
