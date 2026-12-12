@@ -11,7 +11,7 @@ Rules for every unit:
 
 Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
-## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (user-observed 2026-12-09: no e2e rows in the Clients tab)
+## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (2026-12-12: user approved deleting the two e2e client records once found; not yet located or deleted) (user-observed 2026-12-09: no e2e rows in the Clients tab)
 - Check: `registered-clients.json` unchanged since 2026-12-07 21:31; `clients.json` written 2026-12-09 09:11. Not confirmed which store held the e2e records; no regression test added yet.
 - Progress 2026-12-09: baseline `ClientAdmin` tests green (4/4) in `feat/open-items-plan` worktree. Records live in `%LOCALAPPDATA%\AiDevHelpers\mcp-http\registered-clients.json` (DPAPI, mtime 2026-12-07 21:31, so no registry save since then) and `clients.json` (token store, mtime 2026-12-09 09:11). Contents not read.
 - Code path reads correct: `ClientAdmin.Revoke` removes from registry and tokens, and saves. Not reproduced by reading; a live tray run is needed.
@@ -34,7 +34,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: shim writes stderr to the log.
 - Done when: test green; fix on `wip`.
 
-## Unit 3b: Rebuild and reinstall package — HELD (needs yes)
+## Unit 3b: Rebuild and reinstall package — DONE 2026-12-12. Wip merged with feat/open-items-plan; package 1.0.12 built; installed via scripthelper.exe run (MCP server was disconnected). Tray About shows 1.0.12 for Tray, Service host, MCP HTTP server, MCP stdio shim, Script helper (VS and VS Code extensions not found, not in scope). Shim run: log line on stderr, stdout 0 bytes.
 - Depends on: Units 1, 2, 3a.
 - Needs a yes before running `build-package` and the installer (system change).
 - Done when: installed build shows About 1.0.12; shim stderr appears in the log.
@@ -51,7 +51,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: edit and save a setting round-trips through `ConfigHelper`.
 - Done when: test green; manual save checked in the tray.
 
-## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — HELD (needs yes)
+## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — APPROVED 2026-12-12 (yes in chat); UAC clicks need you present
 - Needs UAC and a person. Run after Unit 3b.
 - Done when: install, uninstall, and extension install from the Services page each recorded.
 
@@ -63,7 +63,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: no test is possible; use an evidence checklist.
 - Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
 
-## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — HELD (needs yes)
+## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — APPROVED 2026-12-12 (yes in chat); logoff needs you to log back on
 - Review: the plan-confirm collision (source line 17) was missing; added here.
 - Needs a logoff and logon, which need a yes.
 - Done when: each item recorded; if the service-based path fails, record it and stop that path.
@@ -80,15 +80,15 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
 
-## Unit 13: Release signing key, protected environment, release-package.yml, live update — HELD (needs yes)
+## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward)
 - Publishes outward. Do not run without a yes from the user.
 - Done when: user confirms; then run and record.
 
-## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — HELD (needs yes)
+## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — APPROVED 2026-12-12 (yes in chat); changes installed SMS
 - Review: live upgrade and repair change the installed SMS; hold until a yes.
 - Done when: S2, S3, S4 recorded.
 
-## Unit 15: SMS installer download path — HELD (needs yes)
+## Unit 15: SMS installer download path — APPROVED 2026-12-12 (yes in chat); SMS uninstall first
 - Failing test: download path works when SMS is absent.
 - Requires SMS uninstalled first; needs a yes.
 - Done when: test green and a manual run recorded.
@@ -120,7 +120,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 ## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 
-## Unit 20: MCP `gate_run` UAC path — HELD (needs yes)
+## Unit 20: MCP `gate_run` UAC path — APPROVED 2026-12-12 (yes in chat); test first
 - Review: this changes how the gate elevates; needs a yes.
 - Failing test: `gate_run` uses the broker path (`scripthelper run`).
 - Done when: test green.
@@ -131,8 +131,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 2 (failing test): a 401 returns a clear, named auth error, not a generic failure.
 - Done when: test green and the step's output recorded.
 
-## Unit 22: lint CHARSET in Sqlite `InitialCreate.cs` — HELD (not ours)
-- Owned by another session. Do not edit until the owner confirms.
+## Unit 22: lint CHARSET in Sqlite `InitialCreate.cs` — DONE 2026-12-12 (user chose edit now; cause: UTF-8 BOM in main checkout F:\source\McpBridge, removed, uncommitted on feat/tray-unit9-logs)
+- Owned by another session; user approved editing now. Commit left to that session's owner.
 
 ## Unit 23: Git state — PARTLY DONE
 - Review: local `wip` is ahead of origin by the plan commit `3708ffc`. Origin `wip` is `15c8f43`. Plan is unpushed.
