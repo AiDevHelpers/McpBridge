@@ -99,7 +99,9 @@ internal static class IdeInstanceLifecycle
             }
         }
 
-        var deadline = DateTime.UtcNow + LaunchTimeout;
+        var launchedAt = DateTime.UtcNow;
+        var deadline = launchedAt + LaunchTimeout;
+        var responding = new List<bool>();
         while (DateTime.UtcNow < deadline)
         {
             ct.ThrowIfCancellationRequested();
@@ -114,6 +116,18 @@ internal static class IdeInstanceLifecycle
                 }
 
                 return Ok(new { already_running = false, instance_pid = found.Pid, solution_path = found.SolutionPath, elevated });
+            }
+
+            // A devenv started for this launch that stops responding before its bridge starts is hung. Report it and
+            // leave it running: stopping it could lose unsaved work.
+            var starting = StartingInstances(devenv, launchedAt);
+            if (starting.Count > 0)
+            {
+                responding.Add(starting[0].Responding);
+                if (IsStalled(responding, StallWindowSeconds))
+                {
+                    return Error(Strings.Format("BridgeHungAtStartup", starting[0].Id, StallWindowSeconds));
+                }
             }
 
             await Task.Delay(TimeSpan.FromSeconds(1), ct);
@@ -175,6 +189,43 @@ internal static class IdeInstanceLifecycle
     /// </summary>
     public static bool IsReusable(string? runningExe, string devenv) =>
         runningExe is null || string.Equals(Path.GetFullPath(runningExe), Path.GetFullPath(devenv), StringComparison.OrdinalIgnoreCase);
+
+    private const int StallWindowSeconds = 20;
+
+    /// <summary>True when the last <paramref name="window"/> samples (one per second, oldest first) are all "not responding".</summary>
+    public static bool IsStalled(IReadOnlyList<bool> responding, int window) =>
+        responding.Count >= window && responding.Skip(responding.Count - window).All(r => !r);
+
+    /// <summary>devenv processes of this install that started for the launch, with whether each is responding.</summary>
+    private static List<(int Id, bool Responding)> StartingInstances(string devenv, DateTime launchedAt)
+    {
+        var result = new List<(int Id, bool Responding)>();
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("devenv"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.StartTime.ToUniversalTime() < launchedAt.AddSeconds(-2))
+                    {
+                        continue;
+                    }
+
+                    var path = ExecutablePathOf(process.Id);
+                    if (path is not null && string.Equals(Path.GetFullPath(path), Path.GetFullPath(devenv), StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.Add((process.Id, process.Responding));
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // The process exited while it was being read; it is not a starting instance any more.
+                }
+            }
+        }
+
+        return result;
+    }
 
     private static string? ExecutablePathOf(int pid)
     {

@@ -39,4 +39,23 @@ public sealed class IdeInstanceLifecycleTests
         // The process path cannot be read (for example an elevated process); keep the previous reuse behaviour.
         Assert.True(IdeInstanceLifecycle.IsReusable(null, @"C:\devenv.exe"));
     }
+
+    [Fact]
+    public void IsStalled_TrueAfterTheWindowOfNotRespondingSamples()
+    {
+        // Samples are one per second, oldest first. Three in a row not responding is a stall.
+        Assert.True(IdeInstanceLifecycle.IsStalled([true, false, false, false], 3));
+    }
+
+    [Fact]
+    public void IsStalled_FalseWhenTheLastSamplesIncludeAResponse()
+    {
+        Assert.False(IdeInstanceLifecycle.IsStalled([false, false, true, false], 3));
+    }
+
+    [Fact]
+    public void IsStalled_FalseBeforeTheWindowIsFull()
+    {
+        Assert.False(IdeInstanceLifecycle.IsStalled([false, false], 3));
+    }
 }
