@@ -102,8 +102,9 @@ if ($LASTEXITCODE -ne 0) { Write-ActionResult $false "sc.exe create failed with 
 # Members of the AiDevTools group can start, stop, reconfigure and query the service without UAC (unit 8.3). The installing
 # user joins the group, and the group's SID gets the ACE, so the grant is not tied to one account. Runs on fresh installs and
 # in-place upgrades; the ACE is added only when it is missing. Uninstall removes the service and the grant with it.
-& net.exe localgroup AiDevTools /add | Out-Null
-& net.exe localgroup AiDevTools ([Security.Principal.WindowsIdentity]::GetCurrent().Name) /add | Out-Null
+if (-not (Get-LocalGroup -Name AiDevTools -ErrorAction SilentlyContinue)) { New-LocalGroup -Name AiDevTools | Out-Null }
+$installer = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+if (-not (Get-LocalGroupMember -Group AiDevTools -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $installer })) { Add-LocalGroupMember -Group AiDevTools -Member $installer }
 $groupSid = (New-Object System.Security.Principal.NTAccount 'AiDevTools').Translate([System.Security.Principal.SecurityIdentifier]).Value
 $grant = "(A;;RPWPDCLCCCLORC;;;$groupSid)"
 $sddl = (& sc.exe sdshow $serviceName | Where-Object { $_ -match '^D:' } | Select-Object -First 1)
