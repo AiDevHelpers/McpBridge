@@ -120,10 +120,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 ## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 
-## Unit 20: MCP `gate_run` UAC path — APPROVED 2026-12-12 (yes in chat); test first
-- Review: this changes how the gate elevates; needs a yes.
-- Failing test: `gate_run` uses the broker path (`scripthelper run`).
-- Done when: test green.
+## Unit 20: MCP `gate_run` UAC path — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Red: the two `GateStepRouter` tests in `ScriptHelperToolsTests.cs` failed to compile (type missing).
+- Fix: `GateStepRouter` sends `scripts/gate-tpm.ps1` through `scripthelper run`; other steps run as before.
+- Green: MCP.Core tests pass. Branch `fix/gate-run-broker` (`ac0f2f5`) merged into local `wip` (`bf0a3c8`); not pushed.
+- Not verified: lite gate, and a live `gate_run` through the broker (the script must be allowlisted for the repo).
 
 ## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
 - Review: done-state was not checkable. Make it concrete.
