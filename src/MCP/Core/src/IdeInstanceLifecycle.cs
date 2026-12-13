@@ -29,7 +29,13 @@ internal static class IdeInstanceLifecycle
         }
 
         var decision = AiDevHelpers.Common.ElevationPolicy.Decide(solutionPath);
+        var devenv = IDELauncherService.FindVisualStudioPath(edition);
         var existing = Find(solutionPath);
+        if (existing is not null && devenv is not null && !IsReusable(ExecutablePathOf(existing.Pid), devenv))
+        {
+            existing = null;
+        }
+
         var state = existing is null ? AiDevHelpers.Common.Processes.ElevationState.Unknown : AiDevHelpers.Common.Processes.ProcessElevation.Of(existing.Pid);
         var action = ElevatedLaunch.Plan(decision, existing is not null, state, relaunchElevated);
 
@@ -58,7 +64,6 @@ internal static class IdeInstanceLifecycle
                 break;
         }
 
-        var devenv = IDELauncherService.FindVisualStudioPath(edition);
         if (devenv is null)
         {
             return Error(Strings.Get("DevenvNotFoundByVswhere"));
@@ -163,6 +168,26 @@ internal static class IdeInstanceLifecycle
         VsInstanceRegistry.ListRunning().FirstOrDefault(i =>
             !string.IsNullOrEmpty(i.SolutionPath) &&
             string.Equals(Path.GetFullPath(i.SolutionPath), Path.GetFullPath(solutionPath), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// True when a running instance may be reused for a launch that needs <paramref name="devenv"/>: the same install,
+    /// or an unknown install path (an elevated process cannot be read), which keeps the old reuse behaviour.
+    /// </summary>
+    public static bool IsReusable(string? runningExe, string devenv) =>
+        runningExe is null || string.Equals(Path.GetFullPath(runningExe), Path.GetFullPath(devenv), StringComparison.OrdinalIgnoreCase);
+
+    private static string? ExecutablePathOf(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.MainModule?.FileName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
 
     private static string Ok(object payload) => JsonSerializer.Serialize(new { ok = true, ide = "VisualStudio", result = payload });
 
