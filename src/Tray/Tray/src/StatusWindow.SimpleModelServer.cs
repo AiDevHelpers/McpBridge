@@ -37,6 +37,7 @@ public partial class StatusWindow
         SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceStartType.Disabled });
         _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
+        SmsReinstallButton.Content = Strings.Get("SmsReinstall");
         SmsVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         McpVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         UpdatesTab.Header = Strings.Get("TabUpdates");
@@ -124,6 +125,8 @@ public partial class StatusWindow
             _ => "SmsInstall",
         });
         SmsInstallButton.IsEnabled = !_smsBusy && _smsAction is SimpleModelServerAction.Install or SimpleModelServerAction.Upgrade or SimpleModelServerAction.Repair;
+        // Reinstall runs the latest release's installer over an existing install, so it needs the service installed and not changing.
+        SmsReinstallButton.IsEnabled = !_smsBusy && installed && state != ServiceState.Transitioning;
         SyncSmsStartMode();
     }
 
@@ -214,6 +217,8 @@ public partial class StatusWindow
 
         await InstallSimpleModelServerAsync().ConfigureAwait(true);
     }
+
+    private async void SmsReinstall_Click(object sender, RoutedEventArgs e) => await InstallSimpleModelServerAsync().ConfigureAwait(true);
 
     private async Task InstallSimpleModelServerAsync()
     {

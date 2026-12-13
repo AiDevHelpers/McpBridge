@@ -49,6 +49,7 @@ public partial class StatusWindow : Window
         StartModeBox.IsEnabled = _services.CanRun(ServiceAction.StartupAutomatic) || _services.CanRun(ServiceAction.StartupManual) || _services.CanRun(ServiceAction.StartupDisabled);
         InstallButton.IsEnabled = _services.CanRun(ServiceAction.Install);
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
+        ReinstallButton.IsEnabled = _services.CanRun(ServiceAction.Reinstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
         ExtensionCodeButton.IsEnabled = _services.CanInstallExtension;
         RefreshSimpleModelServer();
@@ -99,6 +100,8 @@ public partial class StatusWindow : Window
 
     private void ServiceUninstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Uninstall);
 
+    private void ServiceReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.RunAsync(ServiceAction.Reinstall);
+
     private void ExtensionVs_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
 
     private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
@@ -147,6 +150,7 @@ public partial class StatusWindow : Window
         TrayServiceGroup.Header = Strings.Get("TrayServiceSection");
         InstallButton.Content = Strings.Get("ServiceInstall");
         UninstallButton.Content = Strings.Get("ServiceUninstall");
+        ReinstallButton.Content = Strings.Get("ServiceReinstall");
         ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
         ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
         services.PropertyChanged += (_, _) =>

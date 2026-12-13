@@ -44,6 +44,9 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
                 return await Elevated(installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false);
             case ServiceAction.Uninstall:
                 return await Elevated(uninstallScript, [], ct).ConfigureAwait(false);
+            case ServiceAction.Reinstall:
+                var removed = await Elevated(uninstallScript, [], ct).ConfigureAwait(false);
+                return removed.Ok ? await Elevated(installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false) : removed;
             default:
                 try
                 {
@@ -82,6 +85,7 @@ internal static class ActionLabel
     {
         ServiceAction.Install => "ServiceInstall",
         ServiceAction.Uninstall => "ServiceUninstall",
+        ServiceAction.Reinstall => "ServiceReinstall",
         ServiceAction.Start => "ServiceStart",
         ServiceAction.Stop => "ServiceStop",
         ServiceAction.Restart => "ServiceRestart",

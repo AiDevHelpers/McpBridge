@@ -97,6 +97,31 @@ public sealed class ServiceActionsTests
     }
 
     [Fact]
+    public async Task ReinstallRunsUninstallThenInstall()
+    {
+        var runner = new FakeRunner(0);
+
+        var result = await Build(new FakeControl(), runner).RunAsync(ServiceAction.Reinstall, ServiceState.Running, Source, CancellationToken.None);
+
+        Assert.True(result.Ok);
+        Assert.Equal(2, runner.Commands.Count);
+        Assert.StartsWith(@"C:\scripts\service-uninstall.ps1", runner.Commands[0], StringComparison.Ordinal);
+        Assert.StartsWith(@"C:\scripts\service-install.ps1", runner.Commands[1], StringComparison.Ordinal);
+        Assert.Contains(Source, runner.Commands[1]);
+    }
+
+    [Fact]
+    public async Task ReinstallStopsWhenUninstallFails()
+    {
+        var runner = new FakeRunner(5);
+
+        var result = await Build(new FakeControl(), runner).RunAsync(ServiceAction.Reinstall, ServiceState.Stopped, Source, CancellationToken.None);
+
+        Assert.False(result.Ok);
+        Assert.Single(runner.Commands);
+    }
+
+    [Fact]
     public async Task ActionRefusedWhenRuleForbidsIt()
     {
         var control = new FakeControl();
