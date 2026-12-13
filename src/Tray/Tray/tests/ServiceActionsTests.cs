@@ -36,29 +36,43 @@ public sealed class ServiceActionsTests
         }
     }
 
-    private static ServiceActions Build(FakeControl control, FakeRunner runner) =>
-        new(control, runner, @"C:\scripts\service-install.ps1", @"C:\scripts\service-uninstall.ps1");
+    private static ServiceActions Build(FakeControl control, FakeRunner runner, FakeRunner? direct = null) =>
+        new(control, direct ?? runner, @"C:\scripts\service-install.ps1", @"C:\scripts\service-uninstall.ps1", @"C:\scripts\service-reinstall.ps1");
 
     [Fact]
     public async Task InstallPassesSourceFolder()
     {
-        var runner = new FakeRunner(0);
+        var direct = new FakeRunner(0);
 
-        var result = await Build(new FakeControl(), runner).RunAsync(ServiceAction.Install, ServiceState.NotInstalled, Source, CancellationToken.None);
+        var result = await Build(new FakeControl(), new FakeRunner(0), direct).RunAsync(ServiceAction.Install, ServiceState.NotInstalled, Source, CancellationToken.None);
 
         Assert.True(result.Ok);
-        Assert.Contains("-SourceFolder", runner.Commands.Single());
-        Assert.Contains(Source, runner.Commands.Single());
+        Assert.Contains("-SourceFolder", direct.Commands.Single());
+        Assert.Contains(Source, direct.Commands.Single());
     }
 
     [Fact]
     public async Task UninstallRunsUninstallScript()
     {
-        var runner = new FakeRunner(0);
+        var direct = new FakeRunner(0);
 
-        await Build(new FakeControl(), runner).RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
+        await Build(new FakeControl(), new FakeRunner(0), direct).RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
 
-        Assert.StartsWith(@"C:\scripts\service-uninstall.ps1", runner.Commands.Single(), StringComparison.Ordinal);
+        Assert.StartsWith(@"C:\scripts\service-uninstall.ps1", direct.Commands.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InstallAndUninstallRunDirectUacNotScriptHelper()
+    {
+        var scripthelper = new FakeRunner(0);
+        var direct = new FakeRunner(0);
+        var actions = Build(new FakeControl(), scripthelper, direct);
+
+        await actions.RunAsync(ServiceAction.Install, ServiceState.NotInstalled, Source, CancellationToken.None);
+        await actions.RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
+
+        Assert.Empty(scripthelper.Commands);
+        Assert.Equal(2, direct.Commands.Count);
     }
 
     [Fact]
@@ -90,35 +104,32 @@ public sealed class ServiceActionsTests
     [Fact]
     public async Task NonZeroExitIsReported()
     {
-        var result = await Build(new FakeControl(), new FakeRunner(5)).RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
+        var result = await Build(new FakeControl(), new FakeRunner(0), new FakeRunner(5)).RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
 
         Assert.False(result.Ok);
         Assert.Contains("5", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task ReinstallRunsUninstallThenInstall()
+    public async Task ReinstallRunsOneDirectElevatedScript()
     {
-        var runner = new FakeRunner(0);
+        var direct = new FakeRunner(0);
 
-        var result = await Build(new FakeControl(), runner).RunAsync(ServiceAction.Reinstall, ServiceState.Running, Source, CancellationToken.None);
+        var result = await Build(new FakeControl(), new FakeRunner(0), direct).RunAsync(ServiceAction.Reinstall, ServiceState.Running, Source, CancellationToken.None);
 
         Assert.True(result.Ok);
-        Assert.Equal(2, runner.Commands.Count);
-        Assert.StartsWith(@"C:\scripts\service-uninstall.ps1", runner.Commands[0], StringComparison.Ordinal);
-        Assert.StartsWith(@"C:\scripts\service-install.ps1", runner.Commands[1], StringComparison.Ordinal);
-        Assert.Contains(Source, runner.Commands[1]);
+        Assert.Single(direct.Commands);
+        Assert.StartsWith(@"C:\scripts\service-reinstall.ps1", direct.Commands[0], StringComparison.Ordinal);
+        Assert.Contains(Source, direct.Commands[0]);
     }
 
     [Fact]
-    public async Task ReinstallStopsWhenUninstallFails()
+    public async Task ReinstallReportsItsFailure()
     {
-        var runner = new FakeRunner(5);
-
-        var result = await Build(new FakeControl(), runner).RunAsync(ServiceAction.Reinstall, ServiceState.Stopped, Source, CancellationToken.None);
+        var result = await Build(new FakeControl(), new FakeRunner(0), new FakeRunner(5)).RunAsync(ServiceAction.Reinstall, ServiceState.Stopped, Source, CancellationToken.None);
 
         Assert.False(result.Ok);
-        Assert.Single(runner.Commands);
+        Assert.Contains("5", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]

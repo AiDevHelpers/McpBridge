@@ -39,7 +39,7 @@ public sealed class ServicesViewModelTests
         var type = ServiceStartType.Automatic;
         var vm = new ServicesViewModel(
             () => ServiceState.Running,
-            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             startType: () => type);
@@ -55,7 +55,7 @@ public sealed class ServicesViewModelTests
     private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner, FakeRunKey key) =>
         new(
             () => state,
-            new ServiceActions(new FakeControl(), runner, "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), runner, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(key, TrayPath),
             @"C:\pkg");
 
@@ -117,7 +117,7 @@ public sealed class ServicesViewModelTests
     public async Task SmsUninstallRunsItsScriptElevated()
     {
         var recorder = new RecordingRunner();
-        var actions = new ServiceActions(new FakeControl(), recorder, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall);
+        var actions = new ServiceActions(new FakeControl(), recorder, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall, PackageScripts.ServiceReinstall);
         var vm = new ServicesViewModel(() => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg", elevated: recorder);
 
         await vm.RunSmsUninstallAsync();
@@ -145,7 +145,7 @@ public sealed class ServicesViewModelTests
     private static ServicesViewModel BuildWithScripts(IProcessList processes, IScriptRunner scripts) =>
         new(
             () => ServiceState.Running,
-            new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             processes,
