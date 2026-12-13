@@ -146,6 +146,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
 
 ## Open questions for the user
+- Answered 2026-12-13: Unit 1 — yes, delete the two e2e client records once found. Unit 12 — reinstall scope is "Everything" (service, extensions and tray). Unit 17 — test both approval paths (request and allow). Unit 18 — keep the root `NuGet.config`. Unit 22 — other session's owner confirmed; the lint CHARSET edit may go ahead.
 - Unit 1: may I delete the two e2e client records once found? (The plan does not delete them without a yes.)
 - Unit 12: what does "reinstall scope to remove" mean?
 - Unit 17: what approval behaviour should the test cover?
