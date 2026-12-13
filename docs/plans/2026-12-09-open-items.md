@@ -103,7 +103,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: name the seam first (an injectable running-process check) so the skip can be tested without VS running.
 - Failing test: running-VS skip via the seam; manual run recorded.
 
-## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green)
+## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green; re-run 2026-12-13: 21/21 passed)
 - Review: `scripts/set-tool-policy.ps1`, its `.sha256`, and `SetToolPolicyScriptTests.cs` (five tests: manifest, installer copy, pin, category list, ACL) exist. No test covers an approval path.
 - Step 1: ASK THE USER what approval behaviour should be tested (the term is undefined).
 - Step 2 (failing test): add that test.
