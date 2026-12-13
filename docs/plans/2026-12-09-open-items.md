@@ -76,7 +76,13 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 ## Unit 11: Unit 11a and 11b remaining checks — PARTLY DONE (2026-12-13)
 - Depends on Unit 17.
 - DONE: `.elevated.json` now lists `scripts/set-tool-policy.ps1` (pin `scripts/set-tool-policy.sha256`); approved for wip (user yes in chat); elevated apply `files=request` exit 0; reverted to `files=allow` exit 0 (`policy.json` now `{"categories": {}}`).
-- NOT DONE: tabs on screen; real client seeing a hidden category (needs the user at the screen); stdio-only check after uninstall (needs the user's yes to uninstall the service).
+- DECIDED 2026-12-13 (user): the tool policy is written by the service/tray on the user's click, not by an elevated script per change. Clients can read the policy but never write it. No repo-root policy file (a client with repo write access could loosen its own policy). Needs a plan change before code: the tray writes `ProgramData\AiDevHelpers\mcp-http\policy\policy.json` through the service; `set-tool-policy.ps1` and its `.elevated.json` entry are retired once that lands.
+- Current state: policy.json is `files=request` for the on-screen check (set 2026-12-13).
+- DONE 2026-12-13: service uninstalled (folder and leftover processes removed); service reinstalled from artifacts\package to run the shim; stdio check passed (initialize and tools/list over stdio; shim relays to 127.0.0.1:5058).
+- DONE 2026-12-13: tray Policy tab shows the files row; policy set to files=request by the user in the tray, verified in policy.json.
+- RESULT 2026-12-13: with files=request a stdio client still lists the 3 files tools (ide_list_snippets, ide_add_snippet, file_edit). Hiding happens only for deny, so the "hidden category" check is not met under request; a deny check is still open if wanted. Reverted to files=allow (policy.json is {"categories": {}}).
+- DONE 2026-12-13 (deny check): with files=deny, a stdio client's tools/list omits all 3 files tools (file_edit, ide_list_snippets, ide_add_snippet). Reverted to files=allow (policy.json is {"categories": {}}).
+- Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client was revoked in the tray by the user, but not verified; the later checks re-created it, so it needs revoking again and checking in the Clients tab.
 - Done when: each check recorded.
 
 ## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
