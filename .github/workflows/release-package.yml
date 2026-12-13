@@ -16,6 +16,10 @@ jobs:
   package:
     runs-on: windows-latest
     environment: release
+    env:
+      # nuget.ci.config reads the GitHub Packages tokens from these variables (as ci.yml does). Local restores use nuget.config and F:\LocalNuget.
+      AIDEVHELPERS_NUGET_TOKEN: ${{ secrets.AIDEVHELPERS_PACKAGES_TOKEN }}
+      SPERRYDEV_NUGET_TOKEN: ${{ secrets.SPERRYDEV_PACKAGES_TOKEN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -33,6 +37,10 @@ jobs:
           $tag = '${{ inputs.tag }}'
           if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "tag '$tag' is not vMAJOR.MINOR.PATCH" }
           "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore AiDevHelpers.slnx --configfile nuget.ci.config
 
       - name: Fetch the pinned SimpleModelServer installer
         shell: pwsh
