@@ -109,7 +109,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 2 (failing test): add that test.
 - Done when: test green.
 
-## Unit 18: Roslyn net48 helper NU1507 — DONE (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
+## Unit 18: Roslyn net48 helper NU1507 — DONE (2026-12-13: duplicate `external/IdeHelpers/nuget.config` removed on submodule branch `chore/remove-duplicate-nuget-config` (`1e36838`, pushed); wip pin `80a264e`; IdeHelpers.Core restore exit 0) (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
 - Review: `NuGet.config` and `nuget.config` are identical and list four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), not three. No `packageSourceMapping` and no NU1507 text in the repo. Two copies differ only by case, which is a Windows hazard.
 - Step 1: reproduce the restore; record the exit code.
 - Step 2: ASK THE USER before adding source mapping, since it changes dependency sourcing.
