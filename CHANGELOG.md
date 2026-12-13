@@ -1,5 +1,11 @@
 # Changelog
 
+## Danger levels and required reason (unreleased)
+
+- Dangerous tools have a level: Low, High or Critical (`[DangerousTool(DangerLevel.X)]`). High and Critical always ask the tray over HTTP; Low asks only for paths outside the person's folders.
+- Every tool's schema has an optional `reason`. High and Critical calls must give one, or the call is refused before the tray is asked.
+- A refused call names the tool, its danger level and the reason given. The tray's approval dialog shows the level, action, container and reason.
+
 ## Template options and workload gating (unreleased)
 
 - `project_add_plan` takes `templateOptions` (name/value map), checked against `dotnet new <template> --help` for the language before `dotnet new` runs. Reserved names and dash-prefixed values are refused.

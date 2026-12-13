@@ -90,6 +90,14 @@ public sealed class ProcessScriptRunner : IScriptRunner
         {
             // Already exited.
         }
+        catch (AggregateException)
+        {
+            // A tree member exited while the kill ran (its handle is gone). The other members are still killed.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Same race, raised for a single member.
+        }
 
         process.WaitForExit(5000);
     }

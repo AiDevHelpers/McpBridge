@@ -2,7 +2,8 @@ using AiDevHelpers.Bridge;
 using AiDevHelpers.Helpers.RoslynHelper;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Helpers.RoslynHelper.Tests;
@@ -36,9 +37,9 @@ public class PipeRoundTripTests
             var line = await reader.ReadLineAsync();
 
             Assert.NotNull(line);
-            using var doc = JsonDocument.Parse(line!);
-            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-            Assert.Equal(Environment.ProcessId, doc.RootElement.GetProperty("pid").GetInt32());
+            var doc = JObject.Parse(line!);
+            Assert.True((bool)doc["ok"]!);
+            Assert.Equal(Environment.ProcessId, (int)doc["pid"]!);
         }
         finally
         {

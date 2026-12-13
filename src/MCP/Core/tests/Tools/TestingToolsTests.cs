@@ -40,7 +40,7 @@ public sealed class TestingToolsTests
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TestCoverage_UnknownProvider_ReportsError()
     {
         using var doc = JsonDocument.Parse(await TestingTools.TestCoverage(@"C:\__testing_none__\App.sln", "Nope"));

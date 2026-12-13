@@ -23,7 +23,7 @@ public sealed class VsOutputLogSourceTests
 
     private static string Ok(object result) => JsonSerializer.Serialize(new { ok = true, pid = 1, result });
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Vsout_ListChannels_FromListOutputPanes()
     {
         var bridge = new FakeIdeLogBridge { Reply = _ => Ok(new { count = 2, panes = new[] { "Build", "Debug" } }) };
@@ -34,7 +34,7 @@ public sealed class VsOutputLogSourceTests
         Assert.Equal(new[] { "vsout:Build", "vsout:Debug" }, channels.Select(c => c.Id.ToString()));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Vsout_Read_UsesFromOffsetAndAnchor()
     {
         var bridge = new FakeIdeLogBridge
@@ -53,7 +53,7 @@ public sealed class VsOutputLogSourceTests
         Assert.Equal(new[] { "a", "b" }, second.Entries.Select(e => e.Message));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Reset_WhenBridgeReportsReset()
     {
         var bridge = new FakeIdeLogBridge
@@ -67,7 +67,7 @@ public sealed class VsOutputLogSourceTests
         Assert.True(batch.Reset);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task OldExtension_WithoutFromOffset_FallsBackToMaxLines()
     {
         var bridge = new FakeIdeLogBridge

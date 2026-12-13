@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Services;
 
 public sealed class MethodTestRunnerTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ARepliesThatWasNotAppliedIsReturnedUnchanged()
     {
         const string reply = "{\"ok\":true,\"solution_path\":\"C:\\\\s\\\\a.slnx\",\"result\":{\"planned\":true,\"applied\":false,\"check\":{}}}";
@@ -14,7 +14,7 @@ public sealed class MethodTestRunnerTests
         Assert.Equal(reply, await MethodTestRunner.AttachAsync(reply, true, CancellationToken.None));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ADisabledRunAndAReplyThatIsNotJsonAreReturnedUnchanged()
     {
         const string applied = "{\"solution_path\":\"C:\\\\s\\\\a.slnx\",\"result\":{\"applied\":true,\"check\":{}}}";
@@ -23,7 +23,7 @@ public sealed class MethodTestRunnerTests
         Assert.Equal("not json", await MethodTestRunner.AttachAsync("not json", true, CancellationToken.None));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task WithNoTestAndNoTestProjectNothingRunsAndItIsSaid()
     {
         var folder = Directory.CreateTempSubdirectory("methodtests").FullName;
@@ -43,7 +43,7 @@ public sealed class MethodTestRunnerTests
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnAppliedReplyWhoseRunFailsGetsATestRunErrorNotAnException()
     {
         var folder = Directory.CreateTempSubdirectory("methodtests").FullName;

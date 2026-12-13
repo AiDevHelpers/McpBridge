@@ -71,6 +71,23 @@ public static class SettingsWriter
         }
     }
 
+    // Windows refuses the rename while another process holds the file (a scanner, a viewer). Retry briefly, then fail.
+    private static void MoveWithRetry(string source, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException && attempt < 20)
+            {
+                Thread.Sleep(25);
+            }
+        }
+    }
+
     private static void Save(string path, JsonObject root)
     {
         var directory = Path.GetDirectoryName(path)!;
@@ -82,7 +99,7 @@ public static class SettingsWriter
         try
         {
             File.WriteAllText(temp, json);
-            File.Move(temp, path, overwrite: true);
+            MoveWithRetry(temp, path);
         }
         finally
         {

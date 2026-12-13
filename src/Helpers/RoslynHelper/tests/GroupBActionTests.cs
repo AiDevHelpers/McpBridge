@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -41,11 +42,11 @@ public class GroupBActionTests
         return (dispatcher, () => current, goodFile, dependentFile);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task change_signature_rewrites_a_caller_in_a_second_project()
@@ -55,12 +56,12 @@ public class GroupBActionTests
         var parameters = """[{"declaration":"int a","fromOld":0},{"declaration":"int b","valueForCallers":"2"}]""";
         var shown = Json(await dispatcher.InvokeAsync("changeSignature", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":5,"column":5,"parameters":{{parameters}}}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("changeSignature", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":5,"column":5,"parameters":{{parameters}},"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.Contains("int b", File.ReadAllText(goodFile));
         Assert.Contains("Add(1, 2)", File.ReadAllText(dependentFile));
     }
@@ -74,8 +75,8 @@ public class GroupBActionTests
         var reply = Json(await dispatcher.InvokeAsync("addMethod", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":3,"newMethodText":"public int Twice() { return 2; }","members":[]}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(GoodSource, File.ReadAllText(goodFile));
     }
 
@@ -88,8 +89,8 @@ public class GroupBActionTests
         var reply = Json(await dispatcher.InvokeAsync("addOverload", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":5,"newMethodText":"public int Add(int a, int b) { return a + b; }","members":[]}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(GoodSource, File.ReadAllText(goodFile));
     }
 
@@ -102,8 +103,8 @@ public class GroupBActionTests
         var reply = Json(await dispatcher.InvokeAsync("deleteMember", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":5,"column":5}""")));
 
-        Assert.False(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.False((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(GoodSource, File.ReadAllText(goodFile));
         Assert.Equal(DependentSource, File.ReadAllText(dependentFile));
     }

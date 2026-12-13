@@ -21,7 +21,7 @@ internal static class IdeInstanceLifecycle
     /// <summary>The devenv arguments that open <paramref name="solutionPath"/> in a new instance.</summary>
     internal static IReadOnlyList<string> LaunchArguments(string solutionPath) => [solutionPath];
 
-    public static async Task<string> LaunchAsync(string solutionPath, CancellationToken ct, bool relaunchElevated = false)
+    public static async Task<string> LaunchAsync(string solutionPath, CancellationToken ct, bool relaunchElevated = false, string? edition = null)
     {
         if (!File.Exists(solutionPath))
         {
@@ -58,7 +58,7 @@ internal static class IdeInstanceLifecycle
                 break;
         }
 
-        var devenv = IDELauncherService.FindVisualStudioPath();
+        var devenv = IDELauncherService.FindVisualStudioPath(edition);
         if (devenv is null)
         {
             return Error(Strings.Get("DevenvNotFoundByVswhere"));

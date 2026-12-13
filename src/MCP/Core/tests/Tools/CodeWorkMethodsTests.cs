@@ -54,7 +54,7 @@ public sealed class CodeWorkMethodsTests : IDisposable
         return Path.Combine(_root, "src", "Thing.cs");
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_with_confirm_adds_each_method_to_the_class_after_creating_the_file()
     {
         WriteClass("public class Thing\n{\n}\n");
@@ -70,7 +70,7 @@ public sealed class CodeWorkMethodsTests : IDisposable
         Assert.Contains("\"confirm\":true", add);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_file_without_a_class_is_refused_and_no_method_is_added()
     {
         WriteClass("// nothing here\n");
@@ -82,7 +82,7 @@ public sealed class CodeWorkMethodsTests : IDisposable
         Assert.DoesNotContain(calls, c => c.Action == "addMethod");
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Plan_only_saves_the_methods_and_calls_no_ide()
     {
         var calls = IdeCalls();
@@ -94,7 +94,7 @@ public sealed class CodeWorkMethodsTests : IDisposable
         Assert.Contains("public void Run() { }", File.ReadAllText(Path.Combine(_root, ".aidevhelpers", "code-work", "m-plan.json")));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_method_with_no_text_is_refused_at_plan_time()
     {
         var calls = IdeCalls();

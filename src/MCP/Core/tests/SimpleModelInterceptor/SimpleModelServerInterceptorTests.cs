@@ -42,7 +42,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         new(draft, new PatchEngine(Options.Create(new CodeWorkOptions()), new NoOpFileReindexer(), NullLogger<PatchEngine>.Instance),
             NullLogger<SimpleModelServerInterceptorService>.Instance);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_prompt_that_is_not_a_build_request_passes_through_without_a_model_call()
     {
         var draft = new ScriptedDraft();
@@ -53,7 +53,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         Assert.Equal(0, draft.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_architecture_answer_defers_with_architecture_help()
     {
         var draft = new ScriptedDraft("ARCHITECTURE");
@@ -64,7 +64,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         Assert.True(result.NeedsArchitectureHelp);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_uncertain_answer_defers_without_architecture_help()
     {
         var draft = new ScriptedDraft("UNCERTAIN");
@@ -75,7 +75,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         Assert.False(result.NeedsArchitectureHelp);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_model_failure_during_classification_defers_as_uncertain()
     {
         var draft = new ScriptedDraft();
@@ -86,7 +86,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         Assert.False(result.NeedsArchitectureHelp);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Try_intercept_applies_a_draft_replace_to_the_file()
     {
         string file = Path.Combine(_root, "Hello.txt");
@@ -103,7 +103,7 @@ public sealed class SimpleModelServerInterceptorTests : IDisposable
         Assert.Contains("new line", File.ReadAllText(file));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Try_intercept_defers_when_the_draft_returns_no_operations()
     {
         var draft = new ScriptedDraft("CODE", "[]");
@@ -131,7 +131,7 @@ public sealed class DraftGuidanceFilterTests
     private static Dictionary<string, JsonElement> Args(string prompt) =>
         new() { ["prompt"] = JsonSerializer.SerializeToElement(prompt) };
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_deferred_prompt_gets_the_guidance_prefix_and_markers()
     {
         var args = Args("design the cache");
@@ -147,7 +147,7 @@ public sealed class DraftGuidanceFilterTests
         Assert.True(args["_needsArchitectureHelp"].GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_pass_through_leaves_the_prompt_alone()
     {
         var args = Args("explain");

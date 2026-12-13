@@ -25,7 +25,7 @@ public sealed class ScriptHelperToolsTests
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Run_passes_the_project_script_and_arguments_to_elev()
     {
         var runner = new FakeElevRunner();
@@ -41,7 +41,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Contains("hello", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_nonzero_exit_code_and_output_are_returned()
     {
         var runner = new FakeElevRunner { Result = new ElevRunResult(7, "partial") };
@@ -53,7 +53,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Contains("partial", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_missing_script_is_rejected_before_elev_runs()
     {
         var runner = new FakeElevRunner();
@@ -65,7 +65,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Equal(0, runner.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_failure_to_start_elev_is_returned_as_error_text()
     {
         var runner = new FakeElevRunner { Throw = new InvalidOperationException("scripthelper.exe not found") };

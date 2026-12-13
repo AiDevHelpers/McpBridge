@@ -84,6 +84,9 @@ MCP.Core|Bookmark id
 MCP.Core|Full path of the .sln or its folder
 
 # MCP.Core: log message templates passed to a logger.
+# MCP.Core: the system prompt sent to the model when a session is condensed. Model input, not shown to users.
+MCP.Core|You condense coding-session context. Keep goals, decisions, open items and file names.
+MCP.Core|Condense this session context to at most 400 tokens so the work can be resumed:\n\n
 MCP.Core|Client registered: {ClientType} v{Version} (ID: {ClientId}, PID: {ProcessId})
 MCP.Core|Debug session started: {SessionName} (ID: {SessionId}) for client {ClientId}
 MCP.Core|Debug session ended: {SessionId} (duration: {DurationMs}ms)
@@ -363,3 +366,12 @@ MCP.Core|what are
 MCP.Core|tell me
 # Debug log line for a patch parse failure: developer-facing.
 MCP.Core|ParsePatchOperations failed: {ex.Message}
+# Accuracy case: regex keyword list the model reply is scored against, not shown to the user.
+MCP.Core|(?i)(issue|problem|bug|error|warning|null|exception|No issues)
+# Accuracy case: forbidden reply phrases the scorer matches, not shown to the user.
+MCP.Core|I cannot
+MCP.Core|I don't know
+MCP.Core|I don't understand
+# Tool schema text for the required reason argument (metadata the client reads, not UI text).
+MCP.Core|Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.
+

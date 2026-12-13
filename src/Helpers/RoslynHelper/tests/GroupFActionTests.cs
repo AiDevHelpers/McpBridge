@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -46,11 +47,11 @@ public class GroupFActionTests
         return (dispatcher, classFile, testFile);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task tdd_add_test_confirmed_writes_the_method_and_the_test_beside_it()
@@ -59,11 +60,11 @@ public class GroupFActionTests
         var (dispatcher, classFile, testFile) = await Setup(fixture);
         var args = $$"""{"testFile":{{Quote(testFile)}},"testLine":3,"testMethodText":"[Fact] public void Triple_triples() { var value = new Widget().Triple(1); }","methodFile":{{Quote(classFile)}},"methodLine":7,"methodText":"public int Triple(int a)","members":[]""";
         var shown = Json(await dispatcher.InvokeAsync("tddAddTest", Args(args + "}")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("tddAddTest", Args(args + ",\"confirm\":true,\"planHash\":" + Quote(hash!) + "}")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.Contains("Triple(int a)", File.ReadAllText(classFile));
         Assert.Contains("Triple_triples", File.ReadAllText(testFile));
     }
@@ -77,7 +78,7 @@ public class GroupFActionTests
         var reply = Json(await dispatcher.InvokeAsync("tddAddTest", Args(
             $$"""{"testFile":{{Quote(classFile)}},"testLine":7,"testMethodText":"[Fact] public void Triple_triples() { }","methodFile":{{Quote(classFile)}},"methodLine":7,"methodText":"public int Triple(int a)"}""")));
 
-        Assert.False(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
+        Assert.False((bool)reply["planned"]!, reply.ToString());
         Assert.Equal(ClassSource, File.ReadAllText(classFile));
     }
 
@@ -90,8 +91,8 @@ public class GroupFActionTests
         var reply = Json(await dispatcher.InvokeAsync("tddUpdateTest", Args(
             $$"""{"file":{{Quote(testFile)}},"line":6,"newBody":"{ var value = new Widget().Twice(1); }"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(TestSource, File.ReadAllText(testFile));
     }
 }

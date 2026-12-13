@@ -26,7 +26,7 @@ public sealed class IndexerAdminTests : IDisposable
 
     private IndexCoordinator Coordinator() => new([_root], Path.Combine(_root, "idx"), TimeSpan.FromMilliseconds(10));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task WithNoIndexerTheStatusSaysNotRunningAndCommandsAreRefused()
     {
         var admin = new IndexerAdmin(() => null);
@@ -39,7 +39,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.False(IndexerAdminWire.DecodeAck((await admin.AnswerAsync(IndexerAdminWire.EncodeRequest(IndexerAdminWire.ReindexKind, _solution)))!));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheStatusListsRootsSolutionsAndTheirLayer()
     {
         using var coordinator = Coordinator();
@@ -58,7 +58,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.Equal(1, solution.FilesTotal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PauseAndResumeReachTheIndexer()
     {
         using var coordinator = Coordinator();
@@ -73,7 +73,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.False(coordinator.IsPaused);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ReindexParsesTheSolutionAgain()
     {
         using var coordinator = Coordinator();
@@ -88,7 +88,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.False(IndexerAdminWire.DecodeAck((await admin.AnswerAsync(IndexerAdminWire.EncodeRequest(IndexerAdminWire.ReindexKind, Path.Combine(_root, "Other.sln"))))!));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ThePipeAnswersAStatusRequestForTheSignedInUser()
     {
         using var coordinator = Coordinator();
@@ -116,7 +116,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.Single(status.Solutions);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AnUnreadableOrUnknownLineGetsNoAnswer()
     {
         var admin = new IndexerAdmin(() => null);
@@ -148,7 +148,7 @@ public sealed class IndexerAdminTests : IDisposable
         Assert.False(IndexerAdminWire.DecodeAck("{\"v\":2,\"kind\":\"indexer-ack\",\"ok\":true}"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task TheSettingsFileKeepsRootsIndexFolderAndBaseRef()
     {
         var file = Path.Combine(_root, "indexer.json");

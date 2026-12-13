@@ -82,13 +82,18 @@ public static partial class PackageUpdateRule
 }
 
 /// <summary>Lists the outdated packages of a solution with <c>dotnet list package --outdated</c> and applies <see cref="PackageUpdateRule"/>. Edits nothing.</summary>
-public sealed partial class OutdatedPlanner(IPackageRunner runner)
+public sealed partial class OutdatedPlanner(IPackageRunner runner, IPackageSupport support)
 {
     public async Task<IReadOnlyList<PackageUpdate>> PlanAsync(string workingDirectory, string solution, CancellationToken ct = default)
     {
         var (exit, output) = await runner.RunAsync(workingDirectory, ["list", solution, "package", "--outdated", "--format", "json"], ct);
         if (exit != 0)
         {
+            if (output.Contains("401", StringComparison.Ordinal) || output.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(Strings.Get("PackageListAuthFailed"));
+            }
+
             throw new InvalidOperationException(Strings.Format("PackageListFailed", exit, output.Trim()));
         }
 
@@ -103,7 +108,9 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner)
         {
             var path = project.GetProperty("path").GetString() ?? string.Empty;
             var frameworks = project.TryGetProperty("frameworks", out var f) ? f.EnumerateArray().ToList() : [];
-            var cap = PackageUpdateRule.MaxMajor(frameworks.Select(x => x.GetProperty("framework").GetString() ?? string.Empty));
+            var names = frameworks.Select(x => x.GetProperty("framework").GetString() ?? string.Empty).ToList();
+            var cap = PackageUpdateRule.MaxMajor(names);
+            var netFramework = names.FirstOrDefault(n => FrameworkCompatibility.Normalize(n) is var t && t is not null && t.Value.Family is "netframework" or "netstandard");
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var framework in frameworks)
             {
@@ -119,7 +126,7 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner)
                     var latest = package.GetProperty("latestVersion").GetString() ?? string.Empty;
                     if (seen.Add($"{id}|{current}"))
                     {
-                        updates.Add(await PlanOneAsync(workingDirectory, path, id, current, latest, cap, ct));
+                        updates.Add(await PlanOneAsync(workingDirectory, path, id, current, latest, cap, netFramework, ct));
                     }
                 }
             }
@@ -128,8 +135,13 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner)
         return updates;
     }
 
-    private async Task<PackageUpdate> PlanOneAsync(string workingDirectory, string project, string id, string current, string latest, int? cap, CancellationToken ct)
+    private async Task<PackageUpdate> PlanOneAsync(string workingDirectory, string project, string id, string current, string latest, int? cap, string? framework, CancellationToken ct)
     {
+        if (cap is null && framework is not null)
+        {
+            return await PlanForFrameworkAsync(workingDirectory, project, id, current, latest, framework, ct);
+        }
+
         var latestMajor = PackageUpdateRule.Parse(latest)?.Major;
         if (cap is not int max || !PackageUpdateRule.VersionsWithDotNet(id) || latestMajor is not int major || major <= max)
         {
@@ -143,6 +155,38 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner)
         return newer
             ? new PackageUpdate(project, id, current, latest, chosen, Strings.Format("UpdateCapped", latest, major, max, chosen!))
             : new PackageUpdate(project, id, current, latest, null, Strings.Format("UpdateNothingAllowed", latest, major, max));
+    }
+
+    // A .NET Framework or netstandard project takes the newest stable version whose package supports its framework, never one it does not.
+    private async Task<PackageUpdate> PlanForFrameworkAsync(string workingDirectory, string project, string id, string current, string latest, string framework, CancellationToken ct)
+    {
+        if (FrameworkCompatibility.Supports(await support.FrameworksAsync(id, latest, ct), framework))
+        {
+            return new PackageUpdate(project, id, current, latest, latest, string.Empty);
+        }
+
+        var (_, output) = await runner.RunAsync(workingDirectory, ["package", "search", id, "--exact-match", "--format", "json"], ct);
+        var latestVersion = PackageUpdateRule.Parse(latest);
+        var candidates = Versions(output)
+            .Where(v => !v.Contains('-') && PackageUpdateRule.Parse(v) is { } parsed && (latestVersion is null || parsed <= latestVersion))
+            .OrderByDescending(v => PackageUpdateRule.Parse(v))
+            .ToList();
+        var current0 = PackageUpdateRule.Parse(current);
+        foreach (var candidate in candidates)
+        {
+            var parsed = PackageUpdateRule.Parse(candidate);
+            if (parsed is null || (current0 is not null && parsed <= current0))
+            {
+                continue;
+            }
+
+            if (FrameworkCompatibility.Supports(await support.FrameworksAsync(id, candidate, ct), framework))
+            {
+                return new PackageUpdate(project, id, current, latest, candidate, Strings.Format("UpdateFrameworkLimited", latest, framework, candidate));
+            }
+        }
+
+        return new PackageUpdate(project, id, current, latest, null, Strings.Format("UpdateNoFrameworkMatch", latest, framework));
     }
 
     private static IEnumerable<string> Versions(string output)
@@ -163,6 +207,62 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner)
     }
 
     // dotnet can print warnings before the JSON, and the runner merges stderr into the output.
+    /// <summary>Vulnerable NuGet packages in one solution or project: "project id version severity advisory-url" per finding.</summary>
+    public async Task<IReadOnlyList<string>> VulnerableAsync(string workingDirectory, string target, CancellationToken ct = default)
+    {
+        var (exit, output) = await runner.RunAsync(workingDirectory, ["list", target, "package", "--vulnerable", "--include-transitive", "--format", "json"], ct);
+        if (exit != 0)
+        {
+            throw new InvalidOperationException(Strings.Format("PackageListFailed", exit, output.Trim()));
+        }
+
+        var found = new List<string>();
+        using var doc = JsonDocument.Parse(JsonFrom(output));
+        if (!doc.RootElement.TryGetProperty("projects", out var projects))
+        {
+            return found;
+        }
+
+        foreach (var project in projects.EnumerateArray())
+        {
+            var path = project.GetProperty("path").GetString() ?? string.Empty;
+            if (!project.TryGetProperty("frameworks", out var frameworks))
+            {
+                continue;
+            }
+
+            foreach (var framework in frameworks.EnumerateArray())
+            {
+                foreach (var group in new[] { "topLevelPackages", "transitivePackages" })
+                {
+                    if (!framework.TryGetProperty(group, out var packages))
+                    {
+                        continue;
+                    }
+
+                    foreach (var package in packages.EnumerateArray())
+                    {
+                        if (!package.TryGetProperty("vulnerabilities", out var vulns))
+                        {
+                            continue;
+                        }
+
+                        var id = package.GetProperty("id").GetString() ?? string.Empty;
+                        var version = package.TryGetProperty("resolvedVersion", out var v) ? v.GetString() ?? string.Empty : string.Empty;
+                        foreach (var vuln in vulns.EnumerateArray())
+                        {
+                            var severity = vuln.TryGetProperty("severity", out var s) ? s.GetString() ?? string.Empty : string.Empty;
+                            var url = vuln.TryGetProperty("url", out var u) ? u.GetString() ?? string.Empty : string.Empty;
+                            found.Add($"{path} {id} {version} {severity} {url}");
+                        }
+                    }
+                }
+            }
+        }
+
+        return found.Distinct(StringComparer.Ordinal).ToList();
+    }
+
     private static string JsonFrom(string output)
     {
         var start = OpeningBrace().Match(output);

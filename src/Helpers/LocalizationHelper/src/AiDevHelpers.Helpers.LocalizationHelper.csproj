@@ -15,10 +15,10 @@
          on numeric and date types; a line regex cannot know the receiver type. Newest stable on nuget.org (5.12.0), MIT, maintained by the .NET team.
          Transitive: Microsoft.CodeAnalysis.Common 5.12.0, System.Collections.Immutable and System.Reflection.Metadata (in the net10.0 shared runtime).
          Pinned exactly. The Vs2026 installer uses a VS-matched prerelease with ExcludeAssets="runtime", which a shipped library cannot use. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Update="Nerdbank.GitVersioning" Version="3.10.94" />
+    <PackageReference Update="Nerdbank.GitVersioning" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="SelfTest.md" LogicalName="AiDevHelpers.SelfTest.md" />

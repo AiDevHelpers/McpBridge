@@ -30,6 +30,18 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
   (Visual Studio only). A hung UI thread shows as `ui_responsive: false`. If the whole process is frozen, nothing answers.
   `ide_reset_instance` uses that: it refuses a responsive instance, and kills an unresponsive one only with `confirm` true.
 
+## Danger levels and the reason argument
+
+Every MCP tool's schema has an optional `reason` argument. Dangerous tools (`[DangerousTool]`) have a level, which decides when the tray asks over HTTP:
+
+| Level | Tools | Over HTTP |
+| --- | --- | --- |
+| Low | `file_edit`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
+| High | `run_tests`, `self_test_run_all`, `register_mcp_providers` | Always asks |
+| Critical | `run_elevated_script`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
+
+High and Critical calls need a non-blank `reason`, and the schema lists it as required for them. A refused call says the tool, its level and the reason given.
+
 ## Tools
 
 | Tool | Action | Notes |
@@ -80,6 +92,7 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
 | `ide_move_type` (`IdeMoveType`) | `moveType` | VS only. Moves one top-level type to another namespace: its declaration (every part of a partial type), each qualified use, a using of the new namespace in code that used the type by its simple name, the usings the moved type used to get for free from its old namespace and its parents, and removal of an old-namespace using nothing needs any more. Refused when the type is nested or in the global namespace, when its file also declares other types, when the target already has a type of that name, and for relative qualified uses without a `callerEdits` entry. `moveFiles` works as for `ide_rename_namespace`. |
 | `ide_delete_member` (`IdeDeleteMember`) | `deleteMember` | VS only. Deletes a method, property, field, event, constructor, operator, indexer, enum member or interface member with its doc comment. Refused while any reference remains (each needs a `callerEdits` entry; an empty `newText` removes the call only where the code stays valid), while it overrides or implements something, while an interface member has implementers, and while tests call it unless their names are in `deleteTests` (those tests are not deleted). A new compile error refuses the change. `pullUp: true` moves the member to its base class (`toType` is ignored); the base must be a class declared in the solution. Push down is the same move with `toType` set to the derived class: a base-typed use of the member then fails to compile, which the checks refuse. Without `confirm` it returns the checks. |
 | `ide_delete_type` (`IdeDeleteType`) | `deleteType` | VS only. Deletes a top-level or nested class, struct, interface, record or enum. Refused while any reference outside the type remains (each needs a `callerEdits` entry), and while tests call it unless their names are in `deleteTests`. `deleteFile: true` also deletes the file when the type was its only declaration (SDK-style projects only). `pullUp: true` moves the member to its base class (`toType` is ignored); the base must be a class declared in the solution. Push down is the same move with `toType` set to the derived class: a base-typed use of the member then fails to compile, which the checks refuse. Without `confirm` it returns the checks. |
+| `ide_list_projects` (`IdeListProjects`) | `listProjects` | VS only. Read only. Lists every project in the open solution with solution folders expanded: name, file path and project kind. |
 | `ide_list_unused` (`IdeListUnused`) | `listUnused` | VS only. Read only. Lists private and internal members and types with no references (public ones with `includePublic`), with kind, name, file, line and confidence. Members with attributes, interfaces or constructors are marked low confidence: reflection, serialization or DI may use them. Feeds `ide_delete_member` and `ide_delete_type`. |
 | `IdeFormatSolution` | `formatSolution` | Formats every C# file of the solution with the IDE's Format Document command and saves each one. Opens each file. |
 | `IdeGoToDefinition` | `goToDefinition` | Places the caret on file:line:column and runs `Edit.GoToDefinition`. Moves the IDE's active document. Returns the IDE state, not the target location. |
@@ -358,6 +371,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 | `ide_list_configurations` | List the solution build configurations (e.g. Debug, Release) of an IDE instance and the active one. |
 | `ide_list_debugged_processes` | List the processes the IDE's debugger is currently attached to. Read-only. |
 | `ide_list_documents` | List the open documents with saved state and read-only flag. Read-only. |
+| `ide_list_projects` | List every project in the open solution, with solution folders expanded: name, file path and project kind. VS only. Read-only. |
 | `ide_list_exceptions` | List the debugger's exception settings, grouped as the debugger groups them, with break-when-thrown and break-when-user-unhandled. Read-only. |
 | `ide_list_instances` | List running IDE instances (currently Visual Studio) with their process id, solution, git branch and worktree. Pass solutionPath to add a `check`: whether the solution is open and whether an instance is open on the expected branch and worktree (default: those of the solution's checkout). |
 | `ide_list_snippets` | (MCP only) | Lists Visual Studio code snippets from the user's `Documents\Visual Studio *\Code Snippets` folders: title, shortcut, description, language, snippet types and path. Reads the `.snippet` files directly; does not use the bridge. Read-only. |
@@ -409,5 +423,26 @@ The semantic index embeds 60-line windows of a repo's text files through the mod
 | `index_status` | Count the indexed windows of a root and show whether indexing is paused. |
 | `index_pause` | Pause or resume indexing. While paused, `index_repo` and `index_files_changed` refuse to run. Search still works. |
 | `semantic_grep` | Search a root's index by meaning and return the best windows with path, line range and score. |
+
+## Sessions and token savings
+
+| Tool | What it does |
+|---|---|
+| `session_snapshot` | Save a context blob under a name for a repo root. Blobs over about 4000 characters are condensed by the model first; the full blob is kept too. |
+| `session_restore` | Return a saved snapshot: the summary, or the full blob with `full` set. |
+| `token_budget` | Estimate a text's token cost and whether it is over a threshold. No model call. |
+| `token_savings_report` | Savings per tool for a repo root over the last N days, ranked, with a worth-it verdict. |
+| `worth_keeping` | The worth-it verdict for one tool. Needs five calls before it judges. |
+| `help` | List the tools this server registers with their categories. Pass a category to filter; the list comes from the tool catalog. |
+
+Savings are recorded by `session_snapshot`. Tokens are estimated as words times 1.3. The report groups by tool only; the TokenSaver role grouping is not ported.
+
+## Agent settings
+
+| Tool | What it does |
+|---|---|
+| `set_agent_preference` | Saves per-agent context preferences (`preferFullFileContent`, `maxFileSizeTokens`, `splitLargeFiles`) to `.aidevhelpers/preferences.json` under the workspace root. Only the fields given change; the rest keep their stored values. |
+| `register_mcp_providers` | Adds this server's entry (key `aidevhelpers`, endpoint `http://localhost:<port>/mcp`) to the config of each installed AI client (VS Code Copilot, Claude Code, Cursor, Continue, Cline, Sixth). Each file is backed up, replaced atomically and read back; a file that cannot be rewritten faithfully is left alone and reported. Restart the client afterwards. Claude Desktop needs a custom connector. |
+| `agent_config` | `get` returns the live agents section. `update` changes one agent's `systemPrompt`, `temperature` or `topP`; the server persists it to its config file. `save` stages proposed prompts in `.aidevhelpers/agent-prompts.json` for review without applying them. `test` asks the setup questions first; with `confirmed` true it scores accuracy cases built from the workspace's `.cs` and `.ts` methods on the draft model and returns a pass-rate report. |
 
 Bridge actions behind these tools are listed in conformance/protocol.md. Hit-count types for `ide_set_breakpoint_condition`: `always`, `equal`, `multiple`, `greaterOrEqual`.

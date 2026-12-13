@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -40,9 +41,9 @@ public class RenameSymbolActionTests
         return (dispatcher, goodFile, dependentFile);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
     [Fact]
     public async Task rename_changes_the_declaration_and_every_reference_in_another_project()
@@ -51,9 +52,9 @@ public class RenameSymbolActionTests
         var (dispatcher, goodFile, dependentFile) = await Setup(fixture);
 
         var reply = Json(await dispatcher.InvokeAsync("renameSymbol", Args(
-            $$"""{"file":{{JsonSerializer.Serialize(goodFile)}},"line":5,"column":16,"newName":"Total","confirm":true}""")));
+            $$"""{"file":{{JsonConvert.SerializeObject(goodFile)}},"line":5,"column":16,"newName":"Total","confirm":true}""")));
 
-        Assert.False(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
+        Assert.False((bool)reply["planned"]!, reply.ToString());
         Assert.Contains("public int Total", File.ReadAllText(goodFile));
         Assert.Contains("=> Total;", File.ReadAllText(goodFile));
         Assert.Contains(".Total;", File.ReadAllText(dependentFile));
@@ -68,9 +69,9 @@ public class RenameSymbolActionTests
         var (dispatcher, goodFile, dependentFile) = await Setup(fixture);
 
         var reply = Json(await dispatcher.InvokeAsync("renameSymbol", Args(
-            $$"""{"file":{{JsonSerializer.Serialize(goodFile)}},"line":5,"column":16,"newName":"Total"}""")));
+            $$"""{"file":{{JsonConvert.SerializeObject(goodFile)}},"line":5,"column":16,"newName":"Total"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
         Assert.Equal(GoodSource, File.ReadAllText(goodFile));
         Assert.Equal(DependentSource, File.ReadAllText(dependentFile));
     }

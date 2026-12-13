@@ -18,7 +18,7 @@ public sealed class UnusedFinderTests
     {
         var found = await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false);
 
-        var names = found.Select(f => System.Text.Json.JsonSerializer.Serialize(f)).ToList();
+        var names = found.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
         Assert.Contains(names, n => n.Contains("C.Unused()", StringComparison.Ordinal));
     }
 
@@ -27,7 +27,7 @@ public sealed class UnusedFinderTests
     {
         var found = await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false);
 
-        var names = found.Select(f => System.Text.Json.JsonSerializer.Serialize(f)).ToList();
+        var names = found.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
         Assert.DoesNotContain(names, n => n.Contains("C.Used()", StringComparison.Ordinal));
     }
 
@@ -39,8 +39,8 @@ public sealed class UnusedFinderTests
         var without = await UnusedFinder.FindAsync(solution, null, includePublic: false);
         var with = await UnusedFinder.FindAsync(solution, null, includePublic: true);
 
-        var withNames = with.Select(f => System.Text.Json.JsonSerializer.Serialize(f)).ToList();
-        Assert.DoesNotContain(without.Select(f => System.Text.Json.JsonSerializer.Serialize(f)), n => n.Contains("C.Api()", StringComparison.Ordinal));
+        var withNames = with.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
+        Assert.DoesNotContain(without.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)), n => n.Contains("C.Api()", StringComparison.Ordinal));
         Assert.Contains(withNames, n => n.Contains("C.Api()", StringComparison.Ordinal));
     }
 }

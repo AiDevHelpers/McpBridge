@@ -28,7 +28,11 @@ public sealed record PendingWrite(
     string? Branch = null,
     bool Overridden = false,
     RepoState? PlannedState = null,
-    string? MergedInto = null);
+    string? MergedInto = null)
+{
+    /// <summary>Submodules of a worktree whose checked-out commit differs from the pointer the superproject records. Confirm commits those pointers first.</summary>
+    public IReadOnlyList<string> PointerSync { get; init; } = [];
+}
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
@@ -171,7 +175,24 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned });
+        var pointerSync = action == "worktree_remove" ? await MovedSubmodulePointersAsync(Path.GetFullPath(Path.Combine(repoPath, path!)), ct) : [];
+        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned, PointerSync = pointerSync });
+    }
+
+    // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
+    private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        return listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && parts[0].StartsWith('+'))
+            .Select(parts => parts[1])
+            .ToList();
     }
 
     // The path must be a linked worktree of this repo: listed by git, not the main worktree, and not the folder planned from.
@@ -389,7 +410,47 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 : new GitResult(false, -1, Strings.Format("VsCodeRouteFailed", route.Action));
         }
 
-        var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        var args = pending.Arguments;
+        if (pending.Action == "worktree_remove")
+        {
+            var worktreePath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            var (refusal, hasSubmodules) = await DeinitCleanSubmodulesAsync(worktreePath, ct);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            // The clean check above has confirmed each moved submodule is pushed, so its new commit can be recorded.
+            foreach (var sub in pending.PointerSync)
+            {
+                var add = await git.RunAsync(worktreePath, ["add", "--", sub], ct);
+                var commit = add.Ok ? await git.RunAsync(worktreePath, ["commit", "-m", $"Update {sub} pointer"], ct) : add;
+                if (!commit.Ok)
+                {
+                    return new GitResult(false, commit.ExitCode, commit.Output);
+                }
+            }
+
+            // git refuses to remove a worktree whose index has submodule entries, even after deinit. The checks above
+            // already confirmed they are clean and pushed, so --force only skips that refusal.
+            if (hasSubmodules)
+            {
+                args = ["worktree", "remove", "--force", pending.Arguments[^1]];
+            }
+        }
+
+        var result = await git.RunAsync(pending.RepoPath, args, ct);
+        if (pending.Action == "worktree_add" && result.Ok)
+        {
+            // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
+            var newPath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            var submodules = await git.RunAsync(newPath, ["submodule", "update", "--init", "--recursive"], ct);
+            if (!submodules.Ok)
+            {
+                return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+        }
+
         if (pending.Action == "merge" && !result.Ok)
         {
             // git prints CONFLICT lines only; the unmerged paths need their own call.
@@ -401,6 +462,47 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         return result;
+    }
+
+    // Before a worktree with submodules is removed, each submodule must have no changes and nothing unpushed.
+    // Then they are deinitialized. Returns the refusal (null when safe) and whether the worktree has any submodule entries.
+    private async Task<(GitResult? Refusal, bool HasSubmodules)> DeinitCleanSubmodulesAsync(string worktreePath, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return (null, false);
+        }
+
+        var hasSubmodules = listed.Output.Trim().Length > 0;
+
+        var paths = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && !parts[0].StartsWith('-')) // "-" means not initialized: no checkout to inspect
+            .Select(parts => parts[1])
+            .ToList();
+
+        foreach (var sub in paths)
+        {
+            var subPath = Path.Combine(worktreePath, sub);
+            var changes = await git.RunAsync(subPath, ["status", "--porcelain"], ct);
+            var unpushed = await git.RunAsync(subPath, ["log", "--branches", "--not", "--remotes", "--oneline"], ct);
+            if (changes.Output.Trim().Length > 0 || unpushed.Output.Trim().Length > 0)
+            {
+                return (new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub)), hasSubmodules);
+            }
+        }
+
+        if (paths.Count > 0)
+        {
+            var deinit = await git.RunAsync(worktreePath, ["submodule", "deinit", "-f", "--all"], ct);
+            if (!deinit.Ok)
+            {
+                return (new GitResult(false, deinit.ExitCode, deinit.Output), hasSubmodules);
+            }
+        }
+
+        return (null, hasSubmodules);
     }
 
     // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).

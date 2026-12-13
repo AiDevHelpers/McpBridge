@@ -13,9 +13,10 @@ namespace AiDevHelpers.MCP.Core;
 /// </summary>
 public static class ClaudeUserSettings
 {
-    /// <summary>Read-only and test-run tools that Claude Code may run without asking. Every other tool keeps asking.</summary>
+    /// <summary>Read-only, test-run and file-edit tools that Claude Code may run without asking. Every other tool keeps asking.</summary>
     public static readonly IReadOnlyList<string> BuiltInAllow =
     [
+        "mcp__AiDevHelpers__file_edit",
         "mcp__AiDevHelpers__self_test_run_all",
         "mcp__AiDevHelpers__self_test_status",
         "mcp__AiDevHelpers__self_test_list",

@@ -74,7 +74,7 @@ internal sealed class TestingTools
                  "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
     public static async Task<string> RunTests(
         [Description("Folder with the solution or project to test")] string root,
-        [Description("Return only the raw output on failure, without a model summary")] bool verbose = false,
+        [Description("Return only the raw output on failure, without a model summary")] bool verbose = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         if (!Directory.Exists(root))

@@ -4,6 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="PackageToolNotFound" xml:space="preserve"><value>{0} was not found on PATH.</value></data>
+  <data name="NpmOutdatedFailed" xml:space="preserve"><value>npm outdated failed (exit {0}) in {1}: {2}</value></data>
+  <data name="PipOutdatedFailed" xml:space="preserve"><value>pip list --outdated failed (exit {0}) in {1}: {2}</value></data>
   <data name="FolderNotFound" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="NoNugetConfig" xml:space="preserve"><value>No nuget.config. Package sources come from the machine defaults.</value></data>
   <data name="NoCentralPackageManagement" xml:space="preserve"><value>No Directory.Packages.props. Package versions are not centrally managed.</value></data>
@@ -13,8 +16,11 @@
   <data name="NoLockfile" xml:space="preserve"><value>No lockfile next to package.json. npm ci needs one.</value></data>
   <data name="DotnetNotFound" xml:space="preserve"><value>dotnet was not found, or is not on PATH.</value></data>
   <data name="PackageListFailed" xml:space="preserve"><value>dotnet list package failed (exit {0}): {1}</value></data>
+  <data name="PackageListAuthFailed" xml:space="preserve"><value>A package feed refused the request (401 Unauthorized). Check the feed token: AIDEVHELPERS_NUGET_TOKEN or SPERRYDEV_NUGET_TOKEN.</value></data>
   <data name="UpdateCapped" xml:space="preserve"><value>Latest {0} needs .NET {1}; this project targets .NET {2}, so {3} is the newest allowed.</value></data>
   <data name="UpdateNothingAllowed" xml:space="preserve"><value>Latest {0} needs .NET {1}; no newer version up to {2}.x exists, so the package stays.</value></data>
+  <data name="UpdateFrameworkLimited" xml:space="preserve"><value>Latest {0} does not support {1}; {2} is the newest version that does.</value></data>
+  <data name="UpdateNoFrameworkMatch" xml:space="preserve"><value>Latest {0} does not support {1}, and no newer version does, so the package stays.</value></data>
   <data name="VersionNotReferenced" xml:space="preserve"><value>not referenced</value></data>
   <data name="VersionFloatingOnly" xml:space="preserve"><value>floating version only</value></data>
   <data name="VersionNonePinned" xml:space="preserve"><value>no version pinned</value></data>

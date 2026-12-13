@@ -9,6 +9,7 @@ namespace AiDevHelpers.Tray;
 public partial class StatusWindow
 {
     private SettingsTabModel? _settingsModel;
+    private bool _restartPending;
     private bool _loadingSettings;
 
     private void InitializeSettingsTab()
@@ -41,6 +42,11 @@ public partial class StatusWindow
         _loadingSettings = true;
         try
         {
+            if (_restartPending)
+            {
+                SettingsPanel.Children.Add(new TextBlock { Text = Strings.Get("SettingsRestartPending"), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
+            }
+
             foreach (var row in _settingsModel.Rows())
             {
                 SettingsPanel.Children.Add(BuildSettingRow(row));
@@ -94,6 +100,7 @@ public partial class StatusWindow
         try
         {
             _settingsModel.Apply(key, state);
+            _restartPending |= _settingsModel.RestartPending;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

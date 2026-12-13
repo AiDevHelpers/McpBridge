@@ -6,7 +6,11 @@ pwsh -File as the signed-in user (not through scripthelper). Visual Studio must 
 #>
 [CmdletBinding()]
 param(
-    [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\AiDevHelpers.Installers.Vs2026.Installer.vsix')
+    [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\AiDevHelpers.Installers.Vs2026.Installer.vsix'),
+    # Comma-separated instance ids to install into; empty means every Visual Studio 18 instance.
+    [string]$InstanceIds = '',
+    # No VsixInstaller window (the setup wizard already asked which instances).
+    [switch]$Quiet
 )
 
 Set-StrictMode -Version Latest
@@ -22,6 +26,10 @@ if ($running.Count -gt 0) { throw "Visual Studio is running (pid $($running.Id -
 $instances = @(& $vswhere -all -prerelease -format json | ConvertFrom-Json | Where-Object {
     [version]($_.installationVersion -replace '-.*$') -ge [version]'18.0'
 })
+if ($InstanceIds) {
+    $wanted = @($InstanceIds -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $instances = @($instances | Where-Object { $wanted -contains $_.instanceId })
+}
 if ($instances.Count -eq 0) { throw 'No Visual Studio 18 instances were found.' }
 
 $installer = $instances |
@@ -41,7 +49,13 @@ foreach ($instance in $instances) {
 }
 
 $ids = ($instances | ForEach-Object { $_.instanceId }) -join ','
-$process = Start-Process -FilePath $installer -ArgumentList @("/instanceIds:$ids", "`"$Vsix`"") -Wait -PassThru
+$installArgs = @("/instanceIds:$ids", "`"$Vsix`"")
+$startOptions = @{}
+if ($Quiet) {
+    $installArgs = @('/quiet') + $installArgs
+    $startOptions.WindowStyle = 'Hidden'
+}
+$process = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru @startOptions
 if ($process.ExitCode -ne 0) { throw "VsixInstaller exited with code $($process.ExitCode)." }
 Write-Output "Installed the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s)."
 

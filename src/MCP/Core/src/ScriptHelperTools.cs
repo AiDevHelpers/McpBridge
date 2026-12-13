@@ -126,7 +126,7 @@ internal sealed class ScriptHelperTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run an approved debug script elevated through the Script Helper broker. projectRoot is the folder with " +
         "the .elevated.json manifest; script is the path relative to it; args are passed to the script in order. " +
@@ -134,7 +134,7 @@ internal sealed class ScriptHelperTools
     public async Task<string> RunElevatedScript(
         string projectRoot,
         string script,
-        string[]? args = null,
+        string[]? args = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(projectRoot) || string.IsNullOrWhiteSpace(script))

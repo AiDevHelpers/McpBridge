@@ -23,6 +23,7 @@ public sealed class RequiresElevatedShellFactAttribute : FactAttribute
     }
 }
 
+[Collection("Process timeouts")]
 public sealed class DeElevatedLauncherTests
 {
     private static readonly string System32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
@@ -31,7 +32,7 @@ public sealed class DeElevatedLauncherTests
 
     private readonly DeElevatedLauncher _launcher = new();
 
-    [RequiresInteractiveShellFact]
+    [RequiresInteractiveShellFact, Trait("Category", "Admin")]
     public void StdinReachesTheChildAndItsOutputComesBack()
     {
         var result = _launcher.Run(Tool("findstr.exe"), ["^"], null, "canary-line-1\r\ncanary-line-2\r\n", TimeSpan.FromSeconds(20));
@@ -42,7 +43,7 @@ public sealed class DeElevatedLauncherTests
         Assert.Contains("canary-line-2", result.StdOut);
     }
 
-    [RequiresInteractiveShellFact]
+    [RequiresInteractiveShellFact, Trait("Category", "Admin")]
     public void LargeOutputComesBackWhole()
     {
         // Well past one pipe buffer, so the readers must keep up with the child; the caller must not close their handles early.
@@ -63,7 +64,7 @@ public sealed class DeElevatedLauncherTests
         Assert.Equal(string.Empty, result.StdOut.Trim());
     }
 
-    [RequiresInteractiveShellFact]
+    [RequiresInteractiveShellFact, Trait("Category", "Admin")]
     public void StandardErrorIsCapturedSeparately()
     {
         var result = _launcher.Run(Tool("findstr.exe"), ["/F:no-such-file.txt", "x"], null, null, TimeSpan.FromSeconds(20));

@@ -31,7 +31,7 @@ public sealed class RepoSetupCheckerTests
     private static RepoSetupChecker Checker(FakeScanner scanner, Func<IReadOnlyList<string>> solutions, List<RepoElevationNotice> notices, bool hasFolder = false) =>
         new(solutions, scanner, s => s.Contains("norepo") ? null : Path.GetDirectoryName(s), _ => hasFolder, notices.Add);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ARepoWithNoSetupFolder_IsScannedOnce_AndTheClientIsToldAboutPendingProjects()
     {
         var scanner = Returns(Pending);
@@ -47,7 +47,7 @@ public sealed class RepoSetupCheckerTests
         Assert.Equal(["src/Drv/Drv.csproj"], notice.Projects);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AReopenedRepo_IsNotScannedAgainInTheSameSession()
     {
         var scanner = Returns(NonePending);
@@ -64,7 +64,7 @@ public sealed class RepoSetupCheckerTests
         Assert.Single(scanner.Roots);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ARepoThatHasASetupFolder_OrIsNotInGit_IsSkipped()
     {
         var scanner = Returns(Pending);
@@ -79,7 +79,7 @@ public sealed class RepoSetupCheckerTests
         Assert.Empty(notices);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NothingPending_RaisesNoNotice()
     {
         var notices = new List<RepoElevationNotice>();
@@ -91,7 +91,7 @@ public sealed class RepoSetupCheckerTests
         Assert.Empty(notices);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData("not json", 0)]
     [InlineData("{}", 0)]
     [InlineData(Pending, 2)]
@@ -106,7 +106,7 @@ public sealed class RepoSetupCheckerTests
         Assert.Empty(notices);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AScannerThatThrows_IsContained()
     {
         var scanner = new FakeScanner(_ => throw new InvalidOperationException("scripthelper missing"));
@@ -117,7 +117,7 @@ public sealed class RepoSetupCheckerTests
         await checker.WhenIdleAsync();
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ASlowScan_DoesNotDelayTheNextLook_AtAnotherRepo()
     {
         var gate = new TaskCompletionSource<ElevRunResult>();

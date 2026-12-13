@@ -38,7 +38,7 @@ internal sealed class TerminalSessionTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser " +
         "(visible on the user's desktop, default) or ServiceAccount (headless, under the service account) and a first tab; " +
@@ -55,7 +55,7 @@ internal sealed class TerminalSessionTools
         string? tabId = null,
         string? tabName = null,
         string? command = null,
-        int timeoutSeconds = 60,
+        int timeoutSeconds = 60, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default)
     {
         switch (action.ToUpperInvariant())

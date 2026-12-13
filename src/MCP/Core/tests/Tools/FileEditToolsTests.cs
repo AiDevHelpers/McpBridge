@@ -18,7 +18,7 @@ public sealed class FileEditToolsTests : IDisposable
 
     private string Text => File.ReadAllText(Path.Combine(_root, "sample.txt"));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task DryRun_reports_and_changes_nothing()
     {
         using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(
@@ -29,7 +29,7 @@ public sealed class FileEditToolsTests : IDisposable
         Assert.Equal("alpha beta alpha", Text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Apply_then_rollback_round_trips()
     {
         using var edit = JsonDocument.Parse(await FileEditTools.FileEdit(
@@ -45,7 +45,7 @@ public sealed class FileEditToolsTests : IDisposable
         Assert.Equal("alpha beta alpha", Text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Path_outside_root_is_refused()
     {
         using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(
@@ -55,7 +55,7 @@ public sealed class FileEditToolsTests : IDisposable
         Assert.Contains("outside the workspace root", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Missing_parameter_is_reported()
     {
         using var doc = JsonDocument.Parse(await FileEditTools.FileEdit("apply", filePath: "sample.txt", root: _root));
@@ -64,7 +64,7 @@ public sealed class FileEditToolsTests : IDisposable
         Assert.Equal("oldText is required for action 'apply'.", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Without_root_falls_back_to_the_repo_of_the_current_folder()
     {
         // The test host runs inside the repo, so a root is found; the edit then fails on a missing file, not on the root.

@@ -64,6 +64,15 @@ namespace AiDevHelpers.Data.Database.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("DistilledTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RawTokens")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("RecordedUtc")
                         .HasColumnType("TEXT");
 

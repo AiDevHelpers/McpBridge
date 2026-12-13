@@ -25,6 +25,8 @@ public sealed class SetToolPolicyScriptTests
         throw new FileNotFoundException(Path.Combine(parts));
     }
 
+    private static readonly TimeSpan ScriptTimeout = TimeSpan.FromSeconds(60);
+
     private static (int Exit, string Output) Run(string changes, bool validate = true)
     {
         var info = new ProcessStartInfo("pwsh") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
@@ -39,8 +41,15 @@ public sealed class SetToolPolicyScriptTests
         }
 
         using var process = Process.Start(info)!;
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(ScriptTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"set-tool-policy.ps1 did not exit within {ScriptTimeout}.");
+        }
+
+        var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
         return (process.ExitCode, output);
     }
 
@@ -128,6 +137,45 @@ public sealed class SetToolPolicyScriptTests
         Assert.True(exit == 5, output);
     }
 
+    [Theory]
+    [InlineData("git=request")]
+    [InlineData("files=allow;git=request")]
+    public void Approval_mode_request_validates(string changes)
+    {
+        var (exit, output) = Run(changes);
+
+        Assert.True(exit == 0, output);
+        Assert.Contains("valid: ", output);
+    }
+
+    [Fact]
+    public void Allow_mode_validates_as_the_default_that_clears_the_entry()
+    {
+        var (exit, output) = Run("git=allow");
+
+        Assert.True(exit == 0, output);
+    }
+
+    [Fact]
+    public void Unelevated_apply_is_refused_with_exit_1_and_writes_nothing()
+    {
+        var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+        {
+            // An elevated test host would really apply the change; the refusal path only runs unelevated.
+            return;
+        }
+
+        var policy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "mcp-http", "policy", "policy.json");
+        var before = File.Exists(policy) ? File.GetLastWriteTimeUtc(policy) : (DateTime?)null;
+
+        var (exit, output) = Run("git=deny", validate: false);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("elevated", output);
+        Assert.Equal(before, File.Exists(policy) ? File.GetLastWriteTimeUtc(policy) : (DateTime?)null);
+    }
+
     [Fact]
     public void A_changed_script_is_refused_by_its_pin()
     {
@@ -147,9 +195,16 @@ public sealed class SetToolPolicyScriptTests
             info.ArgumentList.Add("-Validate");
 
             using var process = Process.Start(info)!;
-            process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(ScriptTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException($"set-tool-policy.ps1 did not exit within {ScriptTimeout}.");
+            }
+
+            stdout.GetAwaiter().GetResult();
+            stderr.GetAwaiter().GetResult();
 
             Assert.Equal(4, process.ExitCode);
         }

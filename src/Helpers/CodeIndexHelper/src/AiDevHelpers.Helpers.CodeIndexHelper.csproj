@@ -15,10 +15,10 @@
     <InternalsVisibleTo Include="AiDevHelpers.Helpers.CodeIndexHelper.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Update="Nerdbank.GitVersioning" Version="3.10.94" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Update="Nerdbank.GitVersioning" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <ProjectReference Include="..\..\Data\Database.Sqlite\src\AiDevHelpers.Data.Database.Sqlite.csproj" />
-    <PackageReference Include="Microsoft.Security.Utilities.Core" Version="1.21.0" />
+    <PackageReference Include="Microsoft.Security.Utilities.Core" />
   </ItemGroup>
 </Project>

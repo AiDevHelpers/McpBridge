@@ -30,6 +30,7 @@ Standalone MCP server and IDE integrations for Visual Studio and VS Code. The se
 - `src/Helpers/OutputHelper` — writes to named output channels in Visual Studio and VS Code.
 - `src/Helpers/PackageHelper` — NuGet, pip and npm package setup checks.
 - `src/Helpers/GateHelper` — the full gate, from the repo reference file or the detected stack.
+- `external/IdeHelpers` — submodule with the IDE-facing libraries (Common, Core, Dotnet, Engines, Vs, Vsc), consumed by ProjectReference. Published separately as `AiDevHelpers.IdeHelpers`.
 
 ## Setup
 

@@ -146,7 +146,8 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         }
 
         Task<string> Timed(Func<Task<string>> work) =>
-            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds, stallSeconds, work,
+            ProgressReporter.RunAsync(context, "test", progressIntervalSeconds,
+                ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds), work,
                 instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents);
 
         if (project is not null)
@@ -390,7 +391,8 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         }
 
         // The bridge build blocks until the build finishes. The reply is a summary: status, and on failure the errors (capped).
-        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds, stallSeconds,
+        var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds,
+            ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds),
             () => IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid),
             instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents).ConfigureAwait(false);
         using var reply = JsonDocument.Parse(raw);
@@ -520,13 +522,13 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [ToolCategory("process-exec")]
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description("Kill a process that an IDE instance started for clean or publish. Refuses any other process id.")]
     public Task<string> IdeKillProcess(
         [Description("Process id returned by IdeClean or IdePublish")] int pid,
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
-        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("killProcess", new { pid }, solutionPath, ct, ide, instancePid);
 
@@ -540,16 +542,17 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     public Task<string> IdeLaunchInstance(
         [Description("Full path of the .sln file to open")] string solutionPath,
         [Description("Only after the user agreed: when the solution needs administrator rights and its open instance is not elevated, save and close that instance and start it elevated (one UAC prompt)")] bool relaunchElevated = false,
+        [Description("Optional Visual Studio edition to start: Insiders (prerelease) or Community. Omit for the newest stable install.")] string? edition = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated);
+        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated, edition);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Critical)]
     [Description("Save all documents and then kill a Visual Studio instance. Refuses, killing nothing, if any document is still unsaved.")]
     public Task<string> IdeKillInstance(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
-        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
         IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
 
@@ -828,6 +831,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("List every project in the open solution, with solution folders expanded: name, file path and project kind. Read-only.")]
+    public Task<string> IdeListProjects(
+        [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        CancellationToken ct = default) =>
+        IdeInstanceRouter.CallAsync("listProjects", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]

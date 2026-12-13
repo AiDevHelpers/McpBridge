@@ -57,9 +57,15 @@ $version = "0.1.$height"
 $original = [IO.File]::ReadAllText($sourceManifest)
 $patched = [regex]::Replace($original, '(<Identity [^>]*?Version=")[^"]*(")', "`${1}$version`${2}", 1)
 Write-Host "VSIX version $version" -ForegroundColor Cyan
+# CI has no F:\LocalNuget, so the restore uses nuget.ci.config (the feeds ci.yml uses). Local runs keep nuget.config.
+$restoreArgs = @()
+if ($env:CI) {
+    $restoreArgs += "/p:RestoreConfigFile=$(Join-Path $RepoRoot 'nuget.ci.config')"
+}
+
 try {
     [IO.File]::WriteAllText($sourceManifest, $patched)
-    & $MSBuildPath $Project "/t:Build;CreateVsixContainer" /restore "/p:Configuration=$Configuration" "/p:VsSdkTargetsPath=$($vsSdkTargets.FullName)" "/p:InformationalVersion=$version" /verbosity:minimal
+    & $MSBuildPath $Project "/t:Build;CreateVsixContainer" /restore "/p:Configuration=$Configuration" "/p:VsSdkTargetsPath=$($vsSdkTargets.FullName)" "/p:InformationalVersion=$version" @restoreArgs /verbosity:minimal
     if ($LASTEXITCODE -ne 0) {
         throw "MSBuild failed for $Project with exit code $LASTEXITCODE."
     }

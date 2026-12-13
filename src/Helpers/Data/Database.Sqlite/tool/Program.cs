@@ -21,29 +21,29 @@ try
     switch (command)
     {
         case "init":
-        {
-            ServiceCollection services = new();
-            _ = services.AddLogging();
-            _ = services.AddAiDevSqlite(file);
-            await services.BuildServiceProvider().GetRequiredService<DatabaseInitializer>().InitializeAsync();
-            Console.WriteLine($"Initialized {file}");
-            return 0;
-        }
+            {
+                ServiceCollection services = new();
+                _ = services.AddLogging();
+                _ = services.AddAiDevSqlite(file);
+                await services.BuildServiceProvider().GetRequiredService<DatabaseInitializer>().InitializeAsync();
+                Console.WriteLine($"Initialized {file}");
+                return 0;
+            }
 
         case "check":
-        {
-            string result = await DatabaseMaintenance.IntegrityCheckAsync(file);
-            Console.WriteLine(result);
-            return result == "ok" ? 0 : 1;
-        }
+            {
+                string result = await DatabaseMaintenance.IntegrityCheckAsync(file);
+                Console.WriteLine(result);
+                return result == "ok" ? 0 : 1;
+            }
 
         case "backup" when args.Length >= 3:
-        {
-            string destination = Path.GetFullPath(args[2]);
-            await DatabaseMaintenance.BackupAsync(file, destination);
-            Console.WriteLine($"Backed up to {destination}");
-            return 0;
-        }
+            {
+                string destination = Path.GetFullPath(args[2]);
+                await DatabaseMaintenance.BackupAsync(file, destination);
+                Console.WriteLine($"Backed up to {destination}");
+                return 0;
+            }
 
         default:
             Console.Error.WriteLine(Usage);

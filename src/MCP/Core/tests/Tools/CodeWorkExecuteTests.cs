@@ -67,7 +67,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task The_first_execute_creates_the_file_from_its_template()
     {
         var actions = IdeCalls();
@@ -80,7 +80,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         Assert.Equal(["addProjectItem"], actions);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task The_second_execute_drafts_the_content()
     {
         IdeCalls();
@@ -95,7 +95,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("token").GetString()));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_third_execute_asks_for_confirm_and_changes_nothing()
     {
         var actions = IdeCalls();
@@ -112,7 +112,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         Assert.Contains("confirm", doc.RootElement.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task An_unknown_step_is_refused()
     {
         IdeCalls();
@@ -123,7 +123,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_disabled_server_refuses_execute()
     {
         var actions = IdeCalls();
@@ -135,7 +135,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         Assert.Empty(actions);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Start_with_confirm_marks_the_steps_created()
     {
         IdeCalls();

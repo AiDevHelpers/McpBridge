@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -32,11 +33,11 @@ public class GroupAActionTests
         return (dispatcher, () => current, file);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     private const string NewMethod = "public string Describe() { return \"changed\"; }";
 
@@ -49,9 +50,9 @@ public class GroupAActionTests
         var reply = Json(await dispatcher.InvokeAsync("editMethod", Args(
             $$"""{"file":{{Quote(file)}},"line":9,"column":5,"newMethodText":{{Quote(NewMethod)}}}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
-        Assert.NotEqual(JsonValueKind.Null, reply.GetProperty("check").GetProperty("plan_hash").ValueKind);
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
+        Assert.NotEqual(JTokenType.Null, reply["check"]!["plan_hash"]!.Type);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -62,12 +63,12 @@ public class GroupAActionTests
         var (dispatcher, current, file) = await Setup(fixture);
         var shown = Json(await dispatcher.InvokeAsync("editMethod", Args(
             $$"""{"file":{{Quote(file)}},"line":9,"column":5,"newMethodText":{{Quote(NewMethod)}}}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("editMethod", Args(
             $$"""{"file":{{Quote(file)}},"line":9,"column":5,"newMethodText":{{Quote(NewMethod)}},"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.Contains("\"changed\"", File.ReadAllText(file));
         var documentId = current()!.GetDocumentIdsWithFilePath(file).Single();
         var cached = await current()!.GetDocument(documentId)!.GetTextAsync();
@@ -83,8 +84,8 @@ public class GroupAActionTests
         var reply = Json(await dispatcher.InvokeAsync("editMethod", Args(
             $$"""{"file":{{Quote(file)}},"line":9,"column":5,"newMethodText":{{Quote(NewMethod)}},"confirm":true,"planHash":"stale"}""")));
 
-        Assert.False(reply.GetProperty("applied").GetBoolean());
-        Assert.False(reply.GetProperty("planned").GetBoolean());
+        Assert.False((bool)reply["applied"]!);
+        Assert.False((bool)reply["planned"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -97,8 +98,8 @@ public class GroupAActionTests
         var reply = Json(await dispatcher.InvokeAsync("addMember", Args(
             $$"""{"file":{{Quote(file)}},"line":3,"members":[{"name":"Count","type":"int","accessibility":"public"}]}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -111,8 +112,8 @@ public class GroupAActionTests
         var reply = Json(await dispatcher.InvokeAsync("editMember", Args(
             $$"""{"file":{{Quote(file)}},"line":5,"newSummary":"Gives the name."}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 }

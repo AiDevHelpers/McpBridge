@@ -18,6 +18,28 @@ public sealed class SettingsWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_briefly_locked_file_is_written_after_the_lock_clears()
+    {
+        var path = Path.Combine(_root, ".aidevhelpers", "config.json");
+        SettingsWriter.Set(path, SettingKeys.ContextClean, false);
+
+        // Another reader holds the file without FileShare.Delete, as a scanner or a viewer can.
+        using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var release = Task.Run(async () =>
+            {
+                await Task.Delay(150);
+                reader.Dispose();
+            });
+
+            SettingsWriter.Set(path, SettingKeys.ContextClean, true);
+            await release;
+        }
+
+        Assert.True(new SettingsResolver(Path.Combine(_root, "none.json"), path).IsEnabled(SettingKeys.ContextClean));
+    }
+
+    [Fact]
     public void Set_writes_the_value_and_the_resolver_reads_it_back()
     {
         var path = Path.Combine(_root, ".aidevhelpers", "config.json");

@@ -1,5 +1,5 @@
 using AiDevHelpers.Helpers.RoslynHelper;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Helpers.RoslynHelper.Tests;
@@ -15,10 +15,10 @@ public class RoslynRequestHandlerTests
 
         var reply = await handler.HandleLineAsync("{\"action\":\"health\"}");
 
-        using var doc = JsonDocument.Parse(reply);
-        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal(Environment.ProcessId, doc.RootElement.GetProperty("pid").GetInt32());
-        Assert.Equal(Solution, doc.RootElement.GetProperty("solutionPath").GetString());
+        var doc = JObject.Parse(reply);
+        Assert.True((bool)doc["ok"]!);
+        Assert.Equal(Environment.ProcessId, (int)doc["pid"]!);
+        Assert.Equal(Solution, (string?)doc["solutionPath"]);
     }
 
     [Fact]
@@ -28,9 +28,9 @@ public class RoslynRequestHandlerTests
 
         var reply = await handler.HandleLineAsync("{\"action\":\"nope\"}");
 
-        using var doc = JsonDocument.Parse(reply);
-        Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal("Unknown action: nope.", doc.RootElement.GetProperty("error").GetString());
+        var doc = JObject.Parse(reply);
+        Assert.False((bool)doc["ok"]!);
+        Assert.Equal("Unknown action: nope.", (string?)doc["error"]);
     }
 
     [Fact]
@@ -40,8 +40,8 @@ public class RoslynRequestHandlerTests
 
         var reply = await handler.HandleLineAsync("{not json");
 
-        using var doc = JsonDocument.Parse(reply);
-        Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("error").GetString()));
+        var doc = JObject.Parse(reply);
+        Assert.False((bool)doc["ok"]!);
+        Assert.False(string.IsNullOrWhiteSpace((string?)doc["error"]));
     }
 }

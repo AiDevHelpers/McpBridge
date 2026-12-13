@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -40,11 +41,11 @@ public class UnsavedBufferActionTests
         return (dispatcher, file);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task a_plan_reads_the_buffer_text_not_the_disk()
@@ -55,7 +56,7 @@ public class UnsavedBufferActionTests
         var reply = Json(await dispatcher.InvokeAsync("deleteMember", Args(
             $$"""{"file":{{Quote(file)}},"line":7,"column":5,"documents":[{"path":{{Quote(file)}},"text":{{Quote(BufferSource)}}}]}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
         Assert.Equal(DiskSource, File.ReadAllText(file));
     }
 
@@ -67,17 +68,18 @@ public class UnsavedBufferActionTests
         var documents = $$"""[{"path":{{Quote(file)}},"text":{{Quote(BufferSource)}}}]""";
         var shown = Json(await dispatcher.InvokeAsync("deleteMember", Args(
             $$"""{"file":{{Quote(file)}},"line":7,"column":5,"documents":{{documents}}}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("deleteMember", Args(
             $$"""{"file":{{Quote(file)}},"line":7,"column":5,"documents":{{documents}},"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.Equal(DiskSource, File.ReadAllText(file));
-        Assert.True(reply.TryGetProperty("unsaved", out var unsaved), reply.GetRawText());
-        Assert.Equal(JsonValueKind.Array, unsaved.ValueKind);
-        var edit = unsaved.EnumerateArray().Single();
-        Assert.Equal(file, edit.GetProperty("path").GetString());
-        Assert.DoesNotContain("Thrice", edit.GetProperty("text").GetString());
+        var unsaved = reply["unsaved"];
+        Assert.NotNull(unsaved);
+        Assert.Equal(JTokenType.Array, unsaved!.Type);
+        var edit = unsaved.Children().Single();
+        Assert.Equal(file, (string?)edit["path"]);
+        Assert.DoesNotContain("Thrice", (string?)edit["text"]);
     }
 }
