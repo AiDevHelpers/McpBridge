@@ -153,6 +153,7 @@ Does the response correctly and completely address the task? Reply YES or NO onl
   <data name="CouldNotStart" xml:space="preserve"><value>Could not start {0}.</value></data>
   <data name="SolutionFileNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
   <data name="BridgeNotRegistered" xml:space="preserve"><value>Visual Studio did not register a bridge for {0} within {1} seconds.</value></data>
+  <data name="BridgeHungAtStartup" xml:space="preserve"><value>Visual Studio process {0} stopped responding before its bridge started ({1} seconds). It was not stopped; close it yourself, then retry.</value></data>
   <data name="NotKilledUnsaved" xml:space="preserve"><value>Not killed: these documents are still unsaved.</value></data>
   <data name="NotKilledWrongProcess" xml:space="preserve"><value>Not killed: process {0} is {1}, not devenv.</value></data>
   <data name="WorkspaceRootMissing" xml:space="preserve"><value>Workspace root does not exist: {0}</value></data>
