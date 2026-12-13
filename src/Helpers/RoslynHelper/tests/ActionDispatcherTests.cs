@@ -24,7 +24,7 @@ public class ActionDispatcherTests
     {
         var dispatcher = new ActionDispatcher();
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.InvokeAsync("nope", default));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.InvokeAsync("nope", Args("{}")));
 
         Assert.Contains("nope", error.Message);
     }
