@@ -73,9 +73,10 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Needs a logoff and logon, which need a yes.
 - Done when: each item recorded; if the service-based path fails, record it and stop that path.
 
-## Unit 11: Unit 11a and 11b remaining checks — TODO
+## Unit 11: Unit 11a and 11b remaining checks — PARTLY DONE (2026-12-13)
 - Depends on Unit 17.
-- Elevated `set-tool-policy` apply, tabs on screen, real client seeing a hidden category; stdio-only check after uninstall.
+- DONE: `.elevated.json` now lists `scripts/set-tool-policy.ps1` (pin `scripts/set-tool-policy.sha256`); approved for wip (user yes in chat); elevated apply `files=request` exit 0; reverted to `files=allow` exit 0 (`policy.json` now `{"categories": {}}`).
+- NOT DONE: tabs on screen; real client seeing a hidden category (needs the user at the screen); stdio-only check after uninstall (needs the user's yes to uninstall the service).
 - Done when: each check recorded.
 
 ## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
