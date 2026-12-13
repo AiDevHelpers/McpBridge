@@ -416,6 +416,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
+  Cancelled: Boolean;
 begin
   // The notice is for a SimpleModelServer this setup did not install; one it just installed may still be starting.
   if (CurStep = ssDone) and not SmsJustInstalled then
@@ -434,9 +435,14 @@ begin
     WizardForm.ProgressGauge.Position := 60;
     if SelectedVsIds() <> '' then
     begin
+      // Wait for Visual Studio to close: Retry checks again, Cancel skips the extension.
+      Cancelled := False;
+      while IsRunning('devenv.exe') and not Cancelled do
+        if MsgBox('Visual Studio is running, so its extension cannot be installed yet. Close Visual Studio, then click Retry.', mbError, MB_RETRYCANCEL) = IDCANCEL then
+          Cancelled := True;
       if IsRunning('devenv.exe') then
       begin
-        MsgBox('Visual Studio is running, so its extension was not installed. Close Visual Studio and run this setup again.', mbError, MB_OK);
+        MsgBox('Visual Studio is still running, so its extension was skipped. Run this setup again after closing it.', mbError, MB_OK);
         WizardForm.ProgressGauge.Position := 80;
       end
       else
