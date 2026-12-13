@@ -94,9 +94,13 @@ public sealed class InstanceEventsTests
         Assert.Equal(SessionEnd.Refused, end);
     }
 
-    private static Task ServeOnce(string pipeName, string[] lines, int holdOpenMs = 0) => Task.Run(async () =>
+    private static Task ServeOnce(string pipeName, string[] lines, int holdOpenMs = 0)
     {
-        await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        // The pipe exists before this returns, so a client started right after the call never finds it missing.
+        var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        return Task.Run(async () =>
+        {
+            await using var _ = pipe;
         using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await pipe.WaitForConnectionAsync(connect.Token);
         using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
@@ -111,5 +115,6 @@ public sealed class InstanceEventsTests
         {
             await Task.Delay(holdOpenMs);
         }
-    });
+        });
+    }
 }

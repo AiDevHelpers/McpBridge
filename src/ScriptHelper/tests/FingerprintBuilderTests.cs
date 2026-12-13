@@ -30,7 +30,7 @@ public sealed class FingerprintBuilderTests : IDisposable
     }
 
     // Deletes a test folder. Windows can still hold a handle on a file just written (a scanner, the indexer); retry until it lets go.
-    private static void DeleteTree(string path)
+    private static void DeleteTree(string path, Action? onFirstFailure = null)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -41,24 +41,24 @@ public sealed class FingerprintBuilderTests : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 40)
             {
+                if (attempt == 1)
+                {
+                    onFirstFailure?.Invoke();
+                }
+
                 Thread.Sleep(25);
             }
         }
     }
 
     [Fact]
-    public async Task Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file()
+    public void Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file()
     {
         Write("scripts/reset.ps1", "x");
-        using var held = new FileStream(Path.Combine(_root, "scripts", "reset.ps1"), FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Run(async () =>
-        {
-            await Task.Delay(150);
-            held.Dispose();
-        });
+        var held = new FileStream(Path.Combine(_root, "scripts", "reset.ps1"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        DeleteTree(_root);
-        await release;
+        // The scanner lets go after the first failed delete, so the retry is what removes the tree. No timer, no race.
+        DeleteTree(_root, onFirstFailure: held.Dispose);
 
         Assert.False(Directory.Exists(_root));
     }
