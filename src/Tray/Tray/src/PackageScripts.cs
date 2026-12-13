@@ -10,4 +10,5 @@ public static class PackageScripts
     public const string ServiceUninstall = "service-uninstall.ps1";
     public const string SetToolPolicy = "set-tool-policy.ps1";
     public const string SmsUninstall = "sms-uninstall.ps1";
+    public const string ServiceReinstall = "service-reinstall.ps1";
 }
