@@ -39,6 +39,10 @@ Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vscode-extension.ps1') 
 $vsix = Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix'
 if (-not (Test-Path -LiteralPath $vsix)) { throw "missing VSIX: $vsix (run scripts/build-vs-extension-vsix.ps1 first)" }
 Copy-Item -LiteralPath $vsix -Destination $vsixOut -Force
+# The VS Code installer reads extensions\aidevhelpers-vscode.vsix beside it.
+$codeVsix = Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\aidevhelpers-vscode.vsix'
+if (-not (Test-Path -LiteralPath $codeVsix)) { throw "missing VS Code VSIX: $codeVsix" }
+Copy-Item -LiteralPath $codeVsix -Destination $vsixOut -Force
 
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
 foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'AiDevHelpers.MCP.Shim.exe', 'scripthelper.exe') {
