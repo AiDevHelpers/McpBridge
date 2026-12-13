@@ -82,7 +82,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - DONE 2026-12-13: tray Policy tab shows the files row; policy set to files=request by the user in the tray, verified in policy.json.
 - RESULT 2026-12-13: with files=request a stdio client still lists the 3 files tools (ide_list_snippets, ide_add_snippet, file_edit). Hiding happens only for deny, so the "hidden category" check is not met under request; a deny check is still open if wanted. Reverted to files=allow (policy.json is {"categories": {}}).
 - DONE 2026-12-13 (deny check): with files=deny, a stdio client's tools/list omits all 3 files tools (file_edit, ide_list_snippets, ide_add_snippet). Reverted to files=allow (policy.json is {"categories": {}}).
-- Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client was revoked in the tray by the user, but not verified; the later checks re-created it, so it needs revoking again and checking in the Clients tab.
+- Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client is not listed in the tray's Clients tab (checked 2026-12-13 10:01; rows: codex-mcp-client, vscode-agent-host, Claude Code). No revoke was needed.
 - Done when: each check recorded.
 
 ## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
