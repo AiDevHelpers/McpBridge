@@ -21,6 +21,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
     <PackageReference Include="Microsoft.Build.Locator" />
+    <!-- Pins the patched System.Text.Json (10.0.16, central version) over the vulnerable 10.0.10 Roslyn pulls in on net48 (NU1903). -->
+    <PackageReference Include="System.Text.Json" />
     <!-- Records and init-only setters need IsExternalInit on .NET Framework; PolySharp supplies it at compile time only. -->
     <PackageReference Include="PolySharp" PrivateAssets="all" />
     <!-- Runtime comes from the registered Framework MSBuild, not a copy in the output (Locator error MSBL001). -->

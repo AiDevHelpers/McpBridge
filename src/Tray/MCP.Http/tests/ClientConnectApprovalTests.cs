@@ -183,7 +183,7 @@ public sealed class ClientConnectApprovalTests
     private sealed class FixedReplyChannel(ClientConnectReply? reply, string? replyDigest = null) : IClientConnectChannel
     {
         public Task<ClientConnectReply?> RequestAsync(ClientConnectRequest request, CancellationToken ct) =>
-            Task.FromResult(reply ?? new ClientConnectReply(request.Nonce, replyDigest ?? request.Digest, true));
+            Task.FromResult<ClientConnectReply?>(reply ?? new ClientConnectReply(request.Nonce, replyDigest ?? request.Digest, true));
     }
 
     private sealed class ClockAdvancingChannel(Action advance) : IClientConnectChannel

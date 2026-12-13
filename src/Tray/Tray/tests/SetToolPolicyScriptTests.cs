@@ -177,7 +177,7 @@ public sealed class SetToolPolicyScriptTests
     }
 
     [Fact]
-    public void A_changed_script_is_refused_by_its_pin()
+    public async Task A_changed_script_is_refused_by_its_pin()
     {
         var folder = Path.Combine(Path.GetTempPath(), "policy-script-pin", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -203,8 +203,8 @@ public sealed class SetToolPolicyScriptTests
                 throw new TimeoutException($"set-tool-policy.ps1 did not exit within {ScriptTimeout}.");
             }
 
-            stdout.GetAwaiter().GetResult();
-            stderr.GetAwaiter().GetResult();
+            await stdout;
+            await stderr;
 
             Assert.Equal(4, process.ExitCode);
         }

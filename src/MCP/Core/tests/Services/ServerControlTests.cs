@@ -2,6 +2,7 @@ using AiDevHelpers.MCP.Core.Services;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
+
 public sealed class ToolDangerLevelTests
 {
     [Fact]
