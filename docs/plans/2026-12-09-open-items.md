@@ -91,6 +91,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
+- 2026-12-13: the Services page MCP Service row has Start, Stop and Restart only; no Reinstall button exists there. Restart check done: "Restart done.", service Running, version 1.0.17 (tray, 10:04).
+- Scope conflict still open: 2026-12-10 says service only; 2026-12-13 says Everything. Unit 12 is PARTLY DONE; the reinstall check needs a page that has the button.
 
 ## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward)
 - Publishes outward. Do not run without a yes from the user.
