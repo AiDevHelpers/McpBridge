@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Threading.Tasks;
 using AiDevHelpers.Bridge;
 using EnvDTE;
@@ -164,21 +165,21 @@ public sealed class BridgeHost : IDisposable
     }
 
     // The MCP server sends its global dialog settings here. Only values that differ are applied, and a change is published as settingsChanged.
-    private object Configure(IdeActions actions, JsonElement args)
+    private object Configure(IdeActions actions, JToken args)
     {
         var changed = new List<string>();
-        if (args.ValueKind == JsonValueKind.Object
-            && args.TryGetProperty("autoDismissDialogs", out var dismiss)
-            && (dismiss.ValueKind == JsonValueKind.True || dismiss.ValueKind == JsonValueKind.False)
-            && actions.AutoDismissDialogs != dismiss.GetBoolean())
+        if (args is JObject
+            && args["autoDismissDialogs"] is JValue { Type: JTokenType.Boolean } dismiss
+            && actions.AutoDismissDialogs != (bool)dismiss)
         {
-            actions.AutoDismissDialogs = dismiss.GetBoolean();
+            actions.AutoDismissDialogs = (bool)dismiss;
             changed.Add("autoDismissDialogs");
         }
 
-        if (args.ValueKind == JsonValueKind.Object
-            && args.TryGetProperty("actionTimeoutSeconds", out var seconds)
-            && seconds.TryGetInt32(out var limitSeconds)
+        if (args is JObject
+            && args["actionTimeoutSeconds"] is JValue { Type: JTokenType.Integer } seconds
+            && (long)seconds is > 0 and <= int.MaxValue
+            && (int)seconds is var limitSeconds
             && limitSeconds > 0
             && _server is not null
             && _server.ActionLimit != TimeSpan.FromSeconds(limitSeconds))
@@ -213,7 +214,7 @@ public sealed class BridgeHost : IDisposable
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, "visualstudio.json");
             var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(new { Component = "VisualStudio", Version = version, ReportedUtc = DateTime.UtcNow }));
+            File.WriteAllText(temp, JsonConvert.SerializeObject(new { Component = "VisualStudio", Version = version, ReportedUtc = DateTime.UtcNow }));
             if (File.Exists(path))
             {
                 File.Delete(path);

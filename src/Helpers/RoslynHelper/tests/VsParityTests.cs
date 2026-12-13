@@ -1,5 +1,5 @@
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Helpers.RoslynHelper.Tests;
@@ -71,8 +71,8 @@ public class VsParityTests
                 dir = Path.GetDirectoryName(dir);
             }
 
-            using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir ?? throw new InvalidOperationException("conformance/roslyn-actions.json not found."), "conformance", "roslyn-actions.json")));
-            return json.RootElement.GetProperty("editActions").EnumerateArray().Select(e => e.GetString()!).ToList();
+            var json = JObject.Parse(File.ReadAllText(Path.Combine(dir ?? throw new InvalidOperationException("conformance/roslyn-actions.json not found."), "conformance", "roslyn-actions.json")));
+            return json["editActions"]!.Children().Select(e => (string)e!).ToList();
         }
     }
 

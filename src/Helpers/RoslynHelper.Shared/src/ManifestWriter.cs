@@ -1,28 +1,30 @@
 using System.Diagnostics;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.Helpers.RoslynHelper;
 
-/// <summary>One helper process's entry in the manifest folder: <c>{"pid","pipeName","solutionPath"}</c>.</summary>
+/// <summary>One helper process's entry in the manifest folder: <c>{"pid","pipeName","solutionPath","framework"}</c>.</summary>
 public sealed record Manifest(
-    [property: JsonPropertyName("pid")] int Pid,
-    [property: JsonPropertyName("pipeName")] string PipeName,
-    [property: JsonPropertyName("solutionPath")] string SolutionPath,
-    [property: JsonPropertyName("framework")] string Framework = "net10");
+    [property: JsonProperty("pid")] int Pid,
+    [property: JsonProperty("pipeName")] string PipeName,
+    [property: JsonProperty("solutionPath")] string SolutionPath,
+    [property: JsonProperty("framework")] string? RawFramework = null)
+{
+    // Newtonsoft passes null for a missing constructor argument (it ignores C# defaults), so the fallback lives here.
+    [JsonIgnore]
+    public string Framework => RawFramework ?? "net10";
+}
 
 /// <summary>Writes, reads and removes <c>&lt;pid&gt;.json</c> manifests in the helper folder.</summary>
 public static class ManifestWriter
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
     /// <summary>Writes the manifest atomically: a temp file in the same folder, then a move over the target.</summary>
     public static void Write(string folder, int pid, string pipeName, string solutionPath, string framework = "net10")
     {
         Directory.CreateDirectory(folder);
         var target = PathFor(folder, pid);
         var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var json = JsonSerializer.Serialize(new Manifest(pid, pipeName, solutionPath, framework), Options);
+        var json = JsonConvert.SerializeObject(new Manifest(pid, pipeName, solutionPath, framework), Formatting.Indented);
         File.WriteAllText(temp, json);
 #if NETFRAMEWORK
         // .NET Framework's File.Move has no overwrite flag; the target is removed first.
@@ -48,7 +50,7 @@ public static class ManifestWriter
 
         try
         {
-            return JsonSerializer.Deserialize<Manifest>(File.ReadAllText(target));
+            return JsonConvert.DeserializeObject<Manifest>(File.ReadAllText(target));
         }
         catch (IOException)
         {

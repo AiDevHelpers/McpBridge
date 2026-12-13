@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using AiDevHelpers.IdeHelpers.Engines;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -24,7 +25,7 @@ public class PlanFlowTests
         return plan;
     };
 
-    private static JsonElement ToJson(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken ToJson(object reply) => JToken.FromObject(reply);
 
     [Fact]
     public async Task unconfirmed_plan_reply_has_planned_true_and_applied_false()
@@ -38,9 +39,9 @@ public class PlanFlowTests
             apply: _ => { applied = true; return Task.CompletedTask; },
             afterApply: _ => (new List<object>(), new List<object>())));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
-        Assert.True(reply.TryGetProperty("check", out _));
+        Assert.True((bool)reply["planned"]!);
+        Assert.False((bool)reply["applied"]!);
+        Assert.True(reply["check"] is not null);
         Assert.False(applied);
     }
 
@@ -57,10 +58,10 @@ public class PlanFlowTests
             afterApply: _ => (new List<object> { "moved" }, new List<object> { "deleted" })));
 
         Assert.True(applied);
-        Assert.False(reply.GetProperty("planned").GetBoolean());
-        Assert.True(reply.GetProperty("applied").GetBoolean());
-        Assert.Equal("moved", reply.GetProperty("moved")[0].GetString());
-        Assert.Equal("deleted", reply.GetProperty("deleted")[0].GetString());
+        Assert.False((bool)reply["planned"]!);
+        Assert.True((bool)reply["applied"]!);
+        Assert.Equal("moved", (string?)reply["moved"]![0]);
+        Assert.Equal("deleted", (string?)reply["deleted"]![0]);
     }
 
     [Fact]
@@ -82,7 +83,7 @@ public class PlanFlowTests
             afterApply: _ => (new List<object>(), new List<object>())));
 
         Assert.False(applied);
-        Assert.False(reply.GetProperty("planned").GetBoolean());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.False((bool)reply["planned"]!);
+        Assert.False((bool)reply["applied"]!);
     }
 }

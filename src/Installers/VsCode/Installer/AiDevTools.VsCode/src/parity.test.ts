@@ -37,6 +37,7 @@ const unsupported: Record<string, string> = {
     clearTasks: "Task List is unsupported in v1 (plan answer 4)",
     listOutputPanes: "VS Code's API cannot enumerate output channels",
     listItemTemplates: "Visual Studio item templates have no VS Code equivalent",
+    listProjects: "The solution project tree (ide_list_projects) is read from the Visual Studio solution; VS Code has no equivalent in v1",
     symbolKeys: "Documentation comment IDs come from Roslyn in the open Visual Studio solution; VS Code has no equivalent",
     testHotReloadState: "VS-only name; VS Code serves hotReloadState",
     // Roslyn refactorings run on the C# engines, which VS Code cannot host (plan answer 1).

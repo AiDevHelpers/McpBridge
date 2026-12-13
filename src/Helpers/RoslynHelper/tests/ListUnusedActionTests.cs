@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -33,7 +34,7 @@ public class ListUnusedActionTests
         return dispatcher;
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
     [Fact]
     public async Task unused_private_method_is_listed_and_public_one_is_not()
@@ -41,9 +42,9 @@ public class ListUnusedActionTests
         using var fixture = FixtureCopy.Create();
         var dispatcher = await Setup(fixture);
 
-        var reply = JsonSerializer.SerializeToElement(await dispatcher.InvokeAsync("listUnused", Args("{}")));
+        var reply = JToken.FromObject(await dispatcher.InvokeAsync("listUnused", Args("{}")));
 
-        var text = reply.GetRawText();
+        var text = reply.ToString();
         Assert.Contains("Orphan", text);
         Assert.DoesNotContain("Helper", text);
         Assert.DoesNotContain("Shown", text);
@@ -55,8 +56,8 @@ public class ListUnusedActionTests
         using var fixture = FixtureCopy.Create();
         var dispatcher = await Setup(fixture);
 
-        var reply = JsonSerializer.SerializeToElement(await dispatcher.InvokeAsync("listUnused", Args("""{"includePublic":true}""")));
+        var reply = JToken.FromObject(await dispatcher.InvokeAsync("listUnused", Args("""{"includePublic":true}""")));
 
-        Assert.Contains("Shown", reply.GetRawText());
+        Assert.Contains("Shown", reply.ToString());
     }
 }

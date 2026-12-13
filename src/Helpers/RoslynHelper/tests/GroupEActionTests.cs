@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -36,11 +37,11 @@ public class GroupEActionTests
         return (dispatcher, goodFile);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task move_type_confirmed_moves_its_file_in_an_sdk_project()
@@ -49,12 +50,12 @@ public class GroupEActionTests
         var (dispatcher, goodFile) = await Setup(fixture);
         var shown = Json(await dispatcher.InvokeAsync("moveType", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":3,"newNamespace":"Good.Moved","moveFiles":true}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("moveType", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":3,"newNamespace":"Good.Moved","moveFiles":true,"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.False(File.Exists(goodFile));
         var movedFile = Directory.GetFiles(fixture.Root, "*.cs", SearchOption.AllDirectories)
             .Single(f => File.ReadAllText(f).Contains("namespace Good.Moved"));
@@ -68,12 +69,12 @@ public class GroupEActionTests
         var (dispatcher, goodFile) = await Setup(fixture);
         var shown = Json(await dispatcher.InvokeAsync("deleteType", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":3,"deleteFile":true}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("deleteType", Args(
             $$"""{"file":{{Quote(goodFile)}},"line":3,"deleteFile":true,"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.False(File.Exists(goodFile));
     }
 
@@ -86,8 +87,8 @@ public class GroupEActionTests
         var reply = Json(await dispatcher.InvokeAsync("renameNamespace", Args(
             """{"oldNamespace":"Good","newNamespace":"Better","moveFiles":false}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(GoodSource, File.ReadAllText(goodFile));
     }
 }

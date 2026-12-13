@@ -4,11 +4,12 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 
 
@@ -27,7 +28,7 @@ public sealed class BridgeServer : IDisposable
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
     private readonly string _pipeName;
-    private readonly Func<string, JsonElement, Task<object>> _invoke;
+    private readonly Func<string, JToken, Task<object>> _invoke;
     private readonly Func<string?> _solutionPath;
     private readonly IBridgeLogger _logger;
     private CancellationTokenSource _cts = new();
@@ -39,7 +40,7 @@ public sealed class BridgeServer : IDisposable
     /// <summary>Creates a server for one instance's request pipe. <paramref name="invoke"/> runs each action; <paramref name="solutionPath"/> reports the open solution for health.</summary>
     public BridgeServer(
         string pipeName,
-        Func<string, JsonElement, Task<object>> invoke,
+        Func<string, JToken, Task<object>> invoke,
         Func<string?> solutionPath,
         IBridgeLogger logger)
     {
@@ -153,16 +154,16 @@ public sealed class BridgeServer : IDisposable
 
         try
         {
-            using var doc = JsonDocument.Parse(line ?? string.Empty);
-            var root = doc.RootElement;
-            var action = root.GetProperty("action").GetString() ?? string.Empty;
+            var root = JObject.Parse(line ?? string.Empty);
+            var action = (string?)root["action"] ?? string.Empty;
 
             if (action == "health")
             {
-                return JsonSerializer.Serialize(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result = Health() });
+                return JsonConvert.SerializeObject(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result = Health() });
             }
 
-            var args = root.TryGetProperty("args", out var a) ? a.Clone() : default;
+            // A missing args reads as an empty object, which the actions treat the same as no arguments.
+            var args = root["args"]?.DeepClone() ?? new JObject();
             var call = _invoke(action, args);
             var finished = await Task.WhenAny(call, Task.Delay(ActionLimit)).ConfigureAwait(false);
             if (finished != call)
@@ -177,16 +178,16 @@ public sealed class BridgeServer : IDisposable
                     _logger.LogException(ex);
                 }
 
-                return JsonSerializer.Serialize(new { ok = false, pid = System.Diagnostics.Process.GetCurrentProcess().Id, error = "The IDE did not answer in time; a dialog may be open." });
+                return JsonConvert.SerializeObject(new { ok = false, pid = System.Diagnostics.Process.GetCurrentProcess().Id, error = "The IDE did not answer in time; a dialog may be open." });
             }
 
             var result = await call.ConfigureAwait(false);
-            return JsonSerializer.Serialize(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result });
+            return JsonConvert.SerializeObject(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result });
         }
         catch (Exception ex)
         {
             // Every failure gets an error reply. A connection closed without one looks like an empty reply to the caller.
-            return JsonSerializer.Serialize(new { ok = false, pid = System.Diagnostics.Process.GetCurrentProcess().Id, error = ex.Message });
+            return JsonConvert.SerializeObject(new { ok = false, pid = System.Diagnostics.Process.GetCurrentProcess().Id, error = ex.Message });
         }
     }
 

@@ -1,5 +1,6 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 using AiDevHelpers.IdeHelpers.Engines;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -74,7 +75,7 @@ public static class PlanActions
         {
             var file = ArgumentParsers.RequireString(a, "file");
             var line = ArgumentParsers.RequireInt(a, "line");
-            var baseList = a.ValueKind == JsonValueKind.Object && a.TryGetProperty("baseList", out _)
+            var baseList = ArgumentParsers.Property(a, "baseList") is not null
                 ? ArgumentParsers.StringList(a, "baseList").ToList()
                 : null;
             return EditTypeEngine.PlanAsync(solution, file, line, ArgumentParsers.OptionalString(a, "modifiers"), baseList,
@@ -170,7 +171,7 @@ public static class PlanActions
     }
 
     // addMethod and addOverload share one planner: a method added to the type at a line, or an overload of the method at that line.
-    private static Task<MethodEditPlan> AddMethodPlan(Solution solution, JsonElement a, bool overload)
+    private static Task<MethodEditPlan> AddMethodPlan(Solution solution, JToken a, bool overload)
     {
         var file = ArgumentParsers.RequireString(a, "file");
         var line = ArgumentParsers.RequireInt(a, "line");
@@ -183,10 +184,10 @@ public static class PlanActions
     }
 
     private static async Task<object> RunAsync(
-        JsonElement args,
+        JToken args,
         Func<Solution?> current,
         Action<Solution> setCurrent,
-        Func<Solution, JsonElement, Task<MethodEditPlan>> plan)
+        Func<Solution, JToken, Task<MethodEditPlan>> plan)
     {
         var disk = current() ?? throw new InvalidOperationException(Strings.Get("NoSolutionLoaded"));
         var confirm = ArgumentParsers.OptionalBool(args, "confirm") == true;
@@ -244,8 +245,8 @@ public static class PlanActions
 
         if (unsavedEdits is { Count: > 0 })
         {
-            var node = JsonSerializer.SerializeToNode(reply)!.AsObject();
-            node["unsaved"] = JsonSerializer.SerializeToNode(unsavedEdits, CamelCase);
+            var node = JObject.FromObject(reply);
+            node["unsaved"] = JToken.FromObject(unsavedEdits, CamelCase);
             return node;
         }
 
@@ -253,16 +254,17 @@ public static class PlanActions
     }
 
     // The reply keys are camelCase, as the bridge's replies are.
-    private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private static readonly JsonSerializer CamelCase = new() { ContractResolver = new CamelCasePropertyNamesContractResolver() };
 
-    private static List<(string Path, string Text)> ParseBuffers(JsonElement args)
+    private static List<(string Path, string Text)> ParseBuffers(JToken args)
     {
         var buffers = new List<(string Path, string Text)>();
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("documents", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (args is JObject && ArgumentParsers.Property(args, "documents") is JArray array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
-                buffers.Add((ArgumentParsers.RequireString(e, "path"), e.GetProperty("text").GetString() ?? string.Empty));
+                var text = e["text"] ?? throw new KeyNotFoundException("text");
+                buffers.Add((ArgumentParsers.RequireString(e, "path"), (string?)text ?? string.Empty));
             }
         }
 

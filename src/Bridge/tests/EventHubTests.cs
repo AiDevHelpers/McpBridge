@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using AiDevHelpers.Bridge;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Bridge.Tests;
 
 public sealed class EventHubTests
 {
-    private static JsonElement Parse(string line) => JsonDocument.Parse(line).RootElement.Clone();
+    private static JObject Parse(string line) => JObject.Parse(line);
 
     [Fact]
     public void Subscriber_receives_published_events_in_order_with_sequence_numbers()
@@ -21,10 +21,10 @@ public sealed class EventHubTests
 
         var first = Parse(subscriber.Next()!);
         var second = Parse(subscriber.Next()!);
-        Assert.Equal("buildBegin", first.GetProperty("event").GetString());
-        Assert.Equal(1, first.GetProperty("seq").GetInt64());
-        Assert.Equal("buildDone", second.GetProperty("event").GetString());
-        Assert.Equal(2, second.GetProperty("seq").GetInt64());
+        Assert.Equal("buildBegin", (string?)first["event"]);
+        Assert.Equal(1L, (long?)first["seq"]);
+        Assert.Equal("buildDone", (string?)second["event"]);
+        Assert.Equal(2L, (long?)second["seq"]);
         Assert.Null(subscriber.Next());
     }
 
@@ -37,7 +37,7 @@ public sealed class EventHubTests
         hub.Publish("buildBegin", null);
         hub.Publish("buildDone", null);
 
-        Assert.Equal("buildDone", Parse(subscriber.Next()!).GetProperty("event").GetString());
+        Assert.Equal("buildDone", (string?)Parse(subscriber.Next()!)["event"]);
         Assert.Null(subscriber.Next());
     }
 
@@ -53,11 +53,11 @@ public sealed class EventHubTests
         }
 
         var dropped = Parse(subscriber.Next()!);
-        Assert.Equal("dropped", dropped.GetProperty("event").GetString());
-        Assert.Equal(3, dropped.GetProperty("data").GetProperty("count").GetInt32());
+        Assert.Equal("dropped", (string?)dropped["event"]);
+        Assert.Equal(3L, (long?)dropped["data"]?["count"]);
 
         var oldest = Parse(subscriber.Next()!);
-        Assert.Equal(3, oldest.GetProperty("data").GetProperty("i").GetInt32());
+        Assert.Equal(3L, (long?)oldest["data"]?["i"]);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class EventHubTests
         subscriber.Next();
 
         var heartbeat = Parse(subscriber.Heartbeat());
-        Assert.Equal("heartbeat", heartbeat.GetProperty("event").GetString());
-        Assert.Equal(2, heartbeat.GetProperty("seq").GetInt64());
+        Assert.Equal("heartbeat", (string?)heartbeat["event"]);
+        Assert.Equal(2L, (long?)heartbeat["seq"]);
     }
 }

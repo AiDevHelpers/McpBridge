@@ -16,7 +16,7 @@ public sealed class CoverageOfReferencesTests
         var uncovered = CoverageOfReferences.Uncovered(references, [new CallerEdit(@"C:\a.cs", 9, 1, "x")]);
 
         Assert.Single(uncovered);
-        Assert.Contains("\"line\":3", System.Text.Json.JsonSerializer.Serialize(uncovered[0]));
+        Assert.Contains("\"line\":3", Newtonsoft.Json.JsonConvert.SerializeObject(uncovered[0]));
     }
 
     [Fact]

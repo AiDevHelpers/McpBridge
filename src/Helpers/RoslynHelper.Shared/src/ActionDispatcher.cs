@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.Helpers.RoslynHelper;
 
@@ -8,9 +8,9 @@ namespace AiDevHelpers.Helpers.RoslynHelper;
 /// </summary>
 public sealed class ActionDispatcher
 {
-    private readonly Dictionary<string, Func<JsonElement, Task<object>>> _handlers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<JToken, Task<object>>> _handlers = new(StringComparer.Ordinal);
 
-    public void Register(string action, Func<JsonElement, Task<object>> handler)
+    public void Register(string action, Func<JToken, Task<object>> handler)
     {
         if (handler is null)
         {
@@ -31,7 +31,7 @@ public sealed class ActionDispatcher
     public IReadOnlyList<string> Names => _handlers.Keys.ToList();
 
     /// <summary>Runs one registered action. An unknown action throws, and the pipe server turns the message into an error reply.</summary>
-    public Task<object> InvokeAsync(string action, JsonElement args)
+    public Task<object> InvokeAsync(string action, JToken args)
     {
         if (!_handlers.TryGetValue(action, out var handler))
         {

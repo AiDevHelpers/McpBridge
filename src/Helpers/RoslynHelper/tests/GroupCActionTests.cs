@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -40,11 +41,11 @@ public class GroupCActionTests
         return (dispatcher, file);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task implement_members_confirmed_with_the_shown_hash_stubs_the_interface_member()
@@ -53,12 +54,12 @@ public class GroupCActionTests
         var (dispatcher, file) = await Setup(fixture);
         var shown = Json(await dispatcher.InvokeAsync("implementMembers", Args(
             $$"""{"file":{{Quote(file)}},"line":13,"mode":"interface","members":[]}""")));
-        var hash = shown.GetProperty("check").GetProperty("plan_hash").GetString();
+        var hash = (string?)shown["check"]!["plan_hash"];
 
         var reply = Json(await dispatcher.InvokeAsync("implementMembers", Args(
             $$"""{"file":{{Quote(file)}},"line":13,"mode":"interface","members":[],"confirm":true,"planHash":{{Quote(hash!)}}}""")));
 
-        Assert.True(reply.GetProperty("applied").GetBoolean(), reply.GetRawText());
+        Assert.True((bool)reply["applied"]!, reply.ToString());
         Assert.Equal(2, File.ReadAllText(file).Split("Greet(string name)").Length - 1);
     }
 
@@ -71,8 +72,8 @@ public class GroupCActionTests
         var reply = Json(await dispatcher.InvokeAsync("editType", Args(
             $$"""{"file":{{Quote(file)}},"line":8,"modifiers":"public sealed"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -85,8 +86,8 @@ public class GroupCActionTests
         var reply = Json(await dispatcher.InvokeAsync("addType", Args(
             $$"""{"anchorFile":{{Quote(file)}},"declaration":"public class Other { }","usings":[]}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -99,8 +100,8 @@ public class GroupCActionTests
         var reply = Json(await dispatcher.InvokeAsync("addInterfaceMember", Args(
             $$"""{"file":{{Quote(file)}},"line":17,"declaration":"int Count { get; }"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -113,8 +114,8 @@ public class GroupCActionTests
         var reply = Json(await dispatcher.InvokeAsync("generateConstructor", Args(
             $$"""{"file":{{Quote(file)}},"line":8,"members":["Name"],"accessibility":"public"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 }
