@@ -102,6 +102,30 @@ public sealed class ServicesViewModelTests
         await pending;
     }
 
+    private sealed class RecordingRunner : IElevatedRunner
+    {
+        public List<string> Scripts { get; } = [];
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct)
+        {
+            Scripts.Add(scriptPath);
+            return Task.FromResult(new ElevatedResult(0, "uninstalled"));
+        }
+    }
+
+    [Fact]
+    public async Task SmsUninstallRunsItsScriptElevated()
+    {
+        var recorder = new RecordingRunner();
+        var actions = new ServiceActions(new FakeControl(), recorder, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall);
+        var vm = new ServicesViewModel(() => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg", elevated: recorder);
+
+        await vm.RunSmsUninstallAsync();
+
+        Assert.Equal([PackageScripts.SmsUninstall], recorder.Scripts);
+        Assert.Equal("uninstalled", vm.StatusLine);
+    }
+
     private sealed class FakeProcesses(params string[] names) : IProcessList
     {
         public IReadOnlyList<string> RunningNames() => names;

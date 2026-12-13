@@ -78,8 +78,9 @@
   <data name="ServiceStartDisabled"><value>Disabled</value></data>
   <data name="ServiceInstall"><value>Install MCP service</value></data>
   <data name="ServiceUninstall"><value>Uninstall MCP service</value></data>
-  <data name="ServiceReinstall"><value>Reinstall MCP service</value></data>
-  <data name="SmsReinstall"><value>Reinstall SimpleModelServer</value></data>
+  <data name="ServiceReinstall"><value>Repair</value></data>
+  <data name="SmsReinstall"><value>Repair</value></data>
+  <data name="SmsUninstall"><value>Uninstall</value></data>
   <data name="McpServiceSection"><value>MCP Service</value></data>
   <data name="ExtensionsSection"><value>Extensions</value></data>
   <data name="RepairSection"><value>Services</value></data>

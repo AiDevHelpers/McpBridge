@@ -109,7 +109,8 @@ public sealed class TrayApp : IDisposable
             new SystemProcessList(),
             new PwshScriptRunner(),
             packageFolder,
-            startType: () => ServiceStatus.StartType(ServiceName));
+            startType: () => ServiceStatus.StartType(ServiceName),
+            elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder));
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {

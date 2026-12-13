@@ -68,6 +68,9 @@
             <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="RestartButton" Click="ServiceRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="ReinstallButton" Click="ServiceReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
             <ComboBox x:Name="StartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="StartMode_SelectionChanged"/>
           </WrapPanel>
           </StackPanel>
@@ -89,6 +92,9 @@
             <Button x:Name="SmsStartButton" Click="SmsStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="SmsStopButton" Click="SmsStop_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="SmsRestartButton" Click="SmsRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsReinstallButton" Click="SmsReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+            <Button x:Name="SmsUninstallButton" Click="SmsUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
             <ComboBox x:Name="SmsStartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="SmsStartMode_SelectionChanged"/>
           </WrapPanel>
           </StackPanel>
@@ -98,6 +104,7 @@
         </Border>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
         <StackPanel>
+        <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
         <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock x:Name="ExtensionsVersionsText" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <WrapPanel>
@@ -113,34 +120,6 @@
       <StackPanel Margin="8">
         <TextBlock x:Name="UpdatesVersionsHeading" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,4"/>
         <TextBlock x:Name="UpdatesVersionsText" TextWrapping="Wrap"/>
-        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,8,0,8">
-        <local:ServicePage Title="{Binding InstallTitle}" HeadingLevel="1">
-          <local:ServicePage.Details>
-           <StackPanel>
-            <local:ServicePage Title="{Binding Title}" HeadingLevel="2">
-              <local:ServicePage.Details>
-                <WrapPanel>
-                  <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-                  <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-                  <Button x:Name="ReinstallButton" Click="ServiceReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-                </WrapPanel>
-              </local:ServicePage.Details>
-            </local:ServicePage>
-            <local:ServicePage x:Name="SmsInstallPage" HeadingLevel="2">
-              <local:ServicePage.Details>
-                <StackPanel>
-                  <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
-                  <WrapPanel>
-                    <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-                    <Button x:Name="SmsReinstallButton" Click="SmsReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-                  </WrapPanel>
-                </StackPanel>
-              </local:ServicePage.Details>
-            </local:ServicePage>
-           </StackPanel>
-          </local:ServicePage.Details>
-        </local:ServicePage>
-        </Border>
         <TextBlock x:Name="UpdatesTodoText" Margin="0,12,0,0" TextWrapping="Wrap" FontStyle="Italic"/>
       </StackPanel>
     </TabItem>

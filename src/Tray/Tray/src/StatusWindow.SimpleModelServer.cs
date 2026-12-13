@@ -27,7 +27,6 @@ public partial class StatusWindow
     {
         var title = Strings.Get("SmsSectionTitle");
         SmsServicePage.Title = title;
-        SmsInstallPage.Title = title;
         SmsStartButton.Content = Strings.Get("ServiceStart");
         SmsStopButton.Content = Strings.Get("ServiceStop");
         SmsRestartButton.Content = Strings.Get("ServiceRestart");
@@ -38,6 +37,7 @@ public partial class StatusWindow
         _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
         SmsReinstallButton.Content = Strings.Get("SmsReinstall");
+        SmsUninstallButton.Content = Strings.Get("SmsUninstall");
         SmsVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         McpVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         UpdatesTab.Header = Strings.Get("TabUpdates");
@@ -127,6 +127,7 @@ public partial class StatusWindow
         SmsInstallButton.IsEnabled = !_smsBusy && _smsAction is SimpleModelServerAction.Install or SimpleModelServerAction.Upgrade or SimpleModelServerAction.Repair;
         // Reinstall runs the latest release's installer over an existing install, so it needs the service installed and not changing.
         SmsReinstallButton.IsEnabled = !_smsBusy && installed && state != ServiceState.Transitioning;
+        SmsUninstallButton.IsEnabled = !_smsBusy && installed && state != ServiceState.Transitioning;
         SyncSmsStartMode();
     }
 
@@ -219,6 +220,22 @@ public partial class StatusWindow
     }
 
     private async void SmsReinstall_Click(object sender, RoutedEventArgs e) => await InstallSimpleModelServerAsync().ConfigureAwait(true);
+
+    private async void SmsUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        _smsBusy = true;
+        RefreshSimpleModelServer();
+        try
+        {
+            await _services.RunSmsUninstallAsync().ConfigureAwait(true);
+        }
+        finally
+        {
+            _smsBusy = false;
+            RefreshSimpleModelServer();
+            _ = RefreshVersionsAsync();
+        }
+    }
 
     private async Task InstallSimpleModelServerAsync()
     {

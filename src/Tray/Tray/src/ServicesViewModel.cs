@@ -20,6 +20,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly IScriptRunner? _scripts;
     private readonly string _scriptsFolder;
     private readonly Func<ServiceStartType?>? _startType;
+    private readonly IElevatedRunner? _elevated;
 
     public ServicesViewModel(
         Func<ServiceState> state,
@@ -29,8 +30,10 @@ public sealed class ServicesViewModel : ObservableObject
         IProcessList? processes = null,
         IScriptRunner? scripts = null,
         string? scriptsFolder = null,
-        Func<ServiceStartType?>? startType = null)
+        Func<ServiceStartType?>? startType = null,
+        IElevatedRunner? elevated = null)
     {
+        _elevated = elevated;
         _startType = startType;
         _state = state;
         _actions = actions;
@@ -72,6 +75,29 @@ public sealed class ServicesViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(CanInstallExtension));
+        }
+    }
+
+    /// <summary>
+    /// Uninstalls SimpleModelServer through its own script, elevated (one UAC prompt through scripthelper). Refused while another
+    /// action runs. The result goes to the status line.
+    /// </summary>
+    public async Task RunSmsUninstallAsync()
+    {
+        if (IsBusy || _elevated is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _elevated.RunAsync(PackageScripts.SmsUninstall, [], CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
