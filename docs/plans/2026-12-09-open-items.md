@@ -11,7 +11,7 @@ Rules for every unit:
 
 Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
-## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (2026-12-12: user approved deleting the two e2e client records once found; not yet located or deleted) (user-observed 2026-12-09: no e2e rows in the Clients tab)
+## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE 2026-12-13: closed as no rows present. The Clients tab lists only codex-mcp-client, vscode-agent-host and Claude Code; no e2e rows. Nothing revoked. (user-observed 2026-12-09: no e2e rows in the Clients tab)
 - Check: `registered-clients.json` unchanged since 2026-12-07 21:31; `clients.json` written 2026-12-09 09:11. Not confirmed which store held the e2e records; no regression test added yet.
 - Progress 2026-12-09: baseline `ClientAdmin` tests green (4/4) in `feat/open-items-plan` worktree. Records live in `%LOCALAPPDATA%\AiDevHelpers\mcp-http\registered-clients.json` (DPAPI, mtime 2026-12-07 21:31, so no registry save since then) and `clients.json` (token store, mtime 2026-12-09 09:11). Contents not read.
 - Code path reads correct: `ClientAdmin.Revoke` removes from registry and tokens, and saves. Not reproduced by reading; a live tray run is needed.
