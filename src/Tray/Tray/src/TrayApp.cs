@@ -101,9 +101,10 @@ public sealed class TrayApp : IDisposable
             () => serviceState,
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
-                new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
+                new UacScriptRunner(packageFolder),
                 PackageScripts.ServiceInstall,
-                PackageScripts.ServiceUninstall),
+                PackageScripts.ServiceUninstall,
+                PackageScripts.ServiceReinstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
             packageFolder,
             new SystemProcessList(),

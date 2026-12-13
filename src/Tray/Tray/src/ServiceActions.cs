@@ -29,7 +29,7 @@ public sealed record ServiceActionResult(bool Ok, string Message);
 /// Runs one Services page action (unit 8.3). Each action is checked against ServiceActionRules first, so a stale button cannot run an
 /// action the current state forbids. Install and uninstall run their script elevated; the others go to the service controller.
 /// </summary>
-public sealed class ServiceActions(IServiceControl control, IElevatedRunner runner, string installScript, string uninstallScript)
+public sealed class ServiceActions(IServiceControl control, IElevatedRunner directUac, string installScript, string uninstallScript, string reinstallScript)
 {
     public async Task<ServiceActionResult> RunAsync(ServiceAction action, ServiceState state, string sourceFolder, CancellationToken ct)
     {
@@ -41,12 +41,17 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
         switch (action)
         {
             case ServiceAction.Install:
-                return await Elevated(installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false);
+                // Installs run through the direct UAC runner, not the scripthelper broker.
+                return await Elevated(directUac, installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false);
             case ServiceAction.Uninstall:
-                return await Elevated(uninstallScript, [], ct).ConfigureAwait(false);
+                return await Elevated(directUac, uninstallScript, [], ct).ConfigureAwait(false);
             case ServiceAction.Reinstall:
-                var removed = await Elevated(uninstallScript, [], ct).ConfigureAwait(false);
-                return removed.Ok ? await Elevated(installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false) : removed;
+                // One script does uninstall then install, so the tray can stop during the uninstall without leaving the service removed.
+                // It runs through the direct UAC runner, not the scripthelper broker.
+                var reinstalled = await directUac.RunAsync(reinstallScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false);
+                return reinstalled.ExitCode == 0
+                    ? new ServiceActionResult(true, reinstalled.Message)
+                    : new ServiceActionResult(false, Strings.Format("ActionExit", reinstalled.ExitCode, reinstalled.Message));
             default:
                 try
                 {
@@ -69,9 +74,9 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner runn
         }
     }
 
-    private async Task<ServiceActionResult> Elevated(string script, string[] args, CancellationToken ct)
+    private static async Task<ServiceActionResult> Elevated(IElevatedRunner elevatedRunner, string script, string[] args, CancellationToken ct)
     {
-        var result = await runner.RunAsync(script, args, ct).ConfigureAwait(false);
+        var result = await elevatedRunner.RunAsync(script, args, ct).ConfigureAwait(false);
         return result.ExitCode == 0
             ? new ServiceActionResult(true, result.Message)
             : new ServiceActionResult(false, Strings.Format("ActionExit", result.ExitCode, result.Message));
