@@ -105,8 +105,12 @@
   <data name="ExtensionCodeInstalling"><value>Installing the VS Code extension. Reload its window afterwards.</value></data>
   <data name="PwshNotStarted"><value>PowerShell 7 (pwsh.exe) did not start.</value></data>
   <data name="ScriptTimeout"><value>The script did not finish within the time limit.</value></data>
-  <data name="ExtensionVsButton"><value>Install Visual Studio extension</value></data>
-  <data name="ExtensionCodeButton"><value>Install VS Code extension</value></data>
+  <data name="ExtensionVsButton"><value>Install</value></data>
+  <data name="ExtensionCodeButton"><value>Install</value></data>
+  <data name="ExtensionReinstallButton"><value>Reinstall</value></data>
+  <data name="ExtensionRepairButton"><value>Repair</value></data>
+  <data name="VsExtensionTitle"><value>Visual Studio</value></data>
+  <data name="CodeExtensionTitle"><value>Visual Studio Code</value></data>
   <data name="TabSettings"><value>Settings</value></data>
   <data name="SettingsScopeGlobal"><value>All repos (global)</value></data>
   <data name="SettingsScopeRepo"><value>One repo</value></data>

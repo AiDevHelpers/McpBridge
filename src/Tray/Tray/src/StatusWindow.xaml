@@ -68,11 +68,13 @@
             <Button x:Name="StartButton" Click="ServiceStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="StopButton" Click="ServiceStop_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="RestartButton" Click="ServiceRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="InstallButton" Click="ServiceInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="ReinstallButton" Click="ServiceReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
             <ComboBox x:Name="StartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="StartMode_SelectionChanged"/>
           </WrapPanel>
+          <StackPanel Margin="0,4,0,0">
+            <Button x:Name="InstallButton" Click="ServiceInstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+            <Button x:Name="UninstallButton" Click="ServiceUninstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+            <Button x:Name="ReinstallButton" Click="ServiceReinstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+          </StackPanel>
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
@@ -92,11 +94,13 @@
             <Button x:Name="SmsStartButton" Click="SmsStart_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="SmsStopButton" Click="SmsStop_Click" Padding="10,3" Margin="0,0,6,6"/>
             <Button x:Name="SmsRestartButton" Click="SmsRestart_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="SmsReinstallButton" Click="SmsReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" Padding="10,3" Margin="0,0,6,6"/>
-            <Button x:Name="SmsUninstallButton" Click="SmsUninstall_Click" Padding="10,3" Margin="0,0,6,6"/>
             <ComboBox x:Name="SmsStartModeBox" Width="200" Margin="0,0,6,6" SelectionChanged="SmsStartMode_SelectionChanged"/>
           </WrapPanel>
+          <StackPanel Margin="0,4,0,0">
+            <Button x:Name="SmsInstallButton" Click="SmsInstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+            <Button x:Name="SmsUninstallButton" Click="SmsUninstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+            <Button x:Name="SmsReinstallButton" Click="SmsReinstall_Click" HorizontalAlignment="Left" Padding="10,3" Margin="0,0,0,6"/>
+          </StackPanel>
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>
@@ -107,9 +111,17 @@
         <TextBlock x:Name="SmsStatusText" Margin="0,0,0,4" TextWrapping="Wrap"/>
         <TextBlock x:Name="ExtensionsSectionLabel" Margin="0,4,0,4" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock x:Name="ExtensionsVersionsText" Margin="0,0,0,6" TextWrapping="Wrap"/>
+        <TextBlock x:Name="VsExtensionTitle" Margin="0,4,0,2" FontWeight="SemiBold"/>
         <WrapPanel>
           <Button x:Name="ExtensionVsButton" Click="ExtensionVs_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ExtensionVsReinstallButton" Click="ExtensionVsReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ExtensionVsRepairButton" Click="ExtensionVsRepair_Click" Padding="10,3" Margin="0,0,6,6"/>
+        </WrapPanel>
+        <TextBlock x:Name="CodeExtensionTitle" Margin="0,4,0,2" FontWeight="SemiBold"/>
+        <WrapPanel>
           <Button x:Name="ExtensionCodeButton" Click="ExtensionCode_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ExtensionCodeReinstallButton" Click="ExtensionCodeReinstall_Click" Padding="10,3" Margin="0,0,6,6"/>
+          <Button x:Name="ExtensionCodeRepairButton" Click="ExtensionCodeRepair_Click" Padding="10,3" Margin="0,0,6,6"/>
         </WrapPanel>
         </StackPanel>
         </Border>

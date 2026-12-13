@@ -51,7 +51,11 @@ public partial class StatusWindow : Window
         UninstallButton.IsEnabled = _services.CanRun(ServiceAction.Uninstall);
         ReinstallButton.IsEnabled = _services.CanRun(ServiceAction.Reinstall);
         ExtensionVsButton.IsEnabled = _services.CanInstallExtension;
+        ExtensionVsReinstallButton.IsEnabled = _services.CanInstallExtension;
+        ExtensionVsRepairButton.IsEnabled = _services.CanInstallExtension;
         ExtensionCodeButton.IsEnabled = _services.CanInstallExtension;
+        ExtensionCodeReinstallButton.IsEnabled = _services.CanInstallExtension;
+        ExtensionCodeRepairButton.IsEnabled = _services.CanInstallExtension;
         RefreshSimpleModelServer();
     }
 
@@ -104,7 +108,16 @@ public partial class StatusWindow : Window
 
     private void ExtensionVs_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
 
+    // The install script removes the current extension before installing, so Reinstall and Repair run the same script for now.
+    private void ExtensionVsReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+
+    private void ExtensionVsRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+
     private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
+
+    private void ExtensionCodeReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
+
+    private void ExtensionCodeRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
 
     private void CloseRow_Click(object sender, RoutedEventArgs e)
     {
@@ -153,6 +166,12 @@ public partial class StatusWindow : Window
         ReinstallButton.Content = Strings.Get("ServiceReinstall");
         ExtensionVsButton.Content = Strings.Get("ExtensionVsButton");
         ExtensionCodeButton.Content = Strings.Get("ExtensionCodeButton");
+        ExtensionVsReinstallButton.Content = Strings.Get("ExtensionReinstallButton");
+        ExtensionVsRepairButton.Content = Strings.Get("ExtensionRepairButton");
+        ExtensionCodeReinstallButton.Content = Strings.Get("ExtensionReinstallButton");
+        ExtensionCodeRepairButton.Content = Strings.Get("ExtensionRepairButton");
+        VsExtensionTitle.Text = Strings.Get("VsExtensionTitle");
+        CodeExtensionTitle.Text = Strings.Get("CodeExtensionTitle");
         services.PropertyChanged += (_, _) =>
         {
             RefreshServiceButtons();
