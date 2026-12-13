@@ -51,9 +51,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: edit and save a setting round-trips through `ConfigHelper`.
 - Done when: test green; manual save checked in the tray.
 
-## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — APPROVED 2026-12-12 (yes in chat); UAC clicks need you present
-- Needs UAC and a person. Run after Unit 3b.
-- Done when: install, uninstall, and extension install from the Services page each recorded.
+## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Uninstall: `scripts/service-uninstall.ps1` through scripthelper, exit 0; the old folder was removed by hand (elevated).
+- Install: `scripts/service-install.ps1` through scripthelper from wip, 1.0.17; service Running, version 1.0.17.
+- Extension install: the Services page's Install Visual Studio extension button, clicked by the person. First click failed (pwsh exit 64: `Scripts\install-vs-extension.ps1` missing from the package); fixed in `scripts/build-package.ps1` (copies the script and VSIX into `Scripts`), rebuilt 1.0.17, reinstalled. Insiders bridge DLL rewritten 01:32 on 2026-12-13. The page's status message was not seen.
+- Not verified: the page's status message; the VS Code extension buttons were not run.
 
 ## Unit 8: HTTP client checks (Spike B) — HELD
 - Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
