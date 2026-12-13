@@ -30,6 +30,16 @@ dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelp
 if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
 if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
 
+# The tray runs install-vs-extension.ps1 from the package root (its folder is the tray's package folder), as the signed-in user.
+# The script finds its VSIX beside it, under extensions\.
+$vsixOut = Join-Path $out 'extensions'
+New-Item -ItemType Directory -Path $vsixOut -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vs-extension.ps1') -Destination $out -Force
+Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vscode-extension.ps1') -Destination $out -Force
+$vsix = Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix'
+if (-not (Test-Path -LiteralPath $vsix)) { throw "missing VSIX: $vsix (run scripts/build-vs-extension-vsix.ps1 first)" }
+Copy-Item -LiteralPath $vsix -Destination $vsixOut -Force
+
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
 foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'AiDevHelpers.MCP.Shim.exe', 'scripthelper.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $exe))) { throw "missing $exe in the package" }
