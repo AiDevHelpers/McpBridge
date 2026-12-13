@@ -65,7 +65,10 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: no test is possible; use an evidence checklist.
 - Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
 
-## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — APPROVED 2026-12-12 (yes in chat); logoff needs you to log back on
+## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — PARTLY DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Logon 2026-12-13 02:21 (after logoff): service AiDevHelpers Running; Host, MCP.Http and Tray processes running.
+- `terminal_session` through the service: open (InteractiveUser), exec `whoami` = `dragonfire\rsper`, close. Works.
+- Plan-confirm collision: NOT TESTED. Still open.
 - Review: the plan-confirm collision (source line 17) was missing; added here.
 - Needs a logoff and logon, which need a yes.
 - Done when: each item recorded; if the service-based path fails, record it and stop that path.
