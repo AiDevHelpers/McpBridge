@@ -66,8 +66,10 @@ public sealed class ProcessScriptRunnerTests : IDisposable
 
         var r = new ProcessScriptRunner().Run(script, Array.Empty<string>(), Generous);
 
-        Assert.True(r.Stdout.Length <= ProcessScriptRunner.MaxOutputChars + 64, $"length {r.Stdout.Length}");
-        Assert.Contains("output truncated", r.Stdout, StringComparison.Ordinal);
+        var why = $"timedOut={r.TimedOut} exit={r.ExitCode} length={r.Stdout.Length} stderr={r.Stderr}";
+        Assert.True(r.Stdout.Length <= ProcessScriptRunner.MaxOutputChars + 64, why);
+        Assert.True(r.Stdout.Contains("output truncated", StringComparison.Ordinal), why);
+        Assert.False(r.TimedOut, why);
         Assert.Equal(0, r.ExitCode);
     }
 
