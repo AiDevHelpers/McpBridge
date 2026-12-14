@@ -204,6 +204,8 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         if (action == "worktree_add")
         {
             path = ResolveWorktreeAddPath(repoPath, branch, path);
+            // Without a from, a new branch starts at the base branch, so it does not depend on what the planning folder is on.
+            from ??= (await _base.ReadAsync(repoPath, ct))?.Branch;
         }
 
         if (action == "worktree_remove")
@@ -253,9 +255,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
-    private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct) =>
+        MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status"], ct));
+
+    // Every moved submodule, nested ones included. Nested pointers are recorded by their parent submodule, not the worktree.
+    private async Task<IReadOnlyList<string>> MovedAnywhereAsync(string worktreePath, CancellationToken ct) =>
+        MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct));
+
+    private static IReadOnlyList<string> MovedPaths(GitResult listed)
     {
-        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
         if (!listed.Ok)
         {
             return [];
@@ -267,6 +275,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             .Select(parts => parts[1])
             .ToList();
     }
+
+    // The submodules directly inside a parent: none of them sits between the parent and the child.
+    private static IReadOnlyList<SubmoduleInfo> DirectChildren(SubmoduleInfo parent, IReadOnlyList<SubmoduleInfo> all) =>
+        all.Where(c => c.Path.StartsWith(parent.Path + "/", StringComparison.Ordinal)
+            && !all.Any(m => m.Path.StartsWith(parent.Path + "/", StringComparison.Ordinal) && c.Path.StartsWith(m.Path + "/", StringComparison.Ordinal)))
+            .ToList();
 
     // The path must be a linked worktree of this repo: listed by git, not the main worktree, and not the folder planned from.
     private async Task CheckWorktreeRemoveAsync(string repoPath, string? path, CancellationToken ct)
@@ -473,11 +487,21 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         await CheckWorktreeRemoveAsync(repoPath, path, ct);
         var worktree = Path.GetFullPath(Path.Combine(repoPath, path));
         var submodules = await SubmoduleStatusAsync(worktree, ct);
-        var moved = await MovedSubmodulePointersAsync(worktree, ct);
+        var moved = (await MovedAnywhereAsync(worktree, ct)).ToHashSet(StringComparer.Ordinal);
+
+        // Deepest first, so a submodule's children are decided before it. A submodule commits when it has changes, or when a direct
+        // child commits or has a moved pointer: the commit records the child's new commit in the submodule's own tree.
+        var ordered = submodules.Where(s => s.Branch is not null).OrderByDescending(s => s.Path.Count(c => c == '/')).ToList();
+        var willCommit = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var sub in ordered)
+        {
+            var childMoves = DirectChildren(sub, submodules).Any(c => willCommit.GetValueOrDefault(c.Path) || moved.Contains(c.Path));
+            willCommit[sub.Path] = sub.Dirty || childMoves;
+        }
 
         var steps = new List<PendingWrite>();
         var committed = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var sub in submodules.Where(s => s.Branch is not null && (s.Dirty || s.Unpushed > 0)).OrderByDescending(s => s.Path.Count(c => c == '/')))
+        foreach (var sub in ordered.Where(s => willCommit[s.Path] || s.Unpushed > 0))
         {
             if (sub.Branch == "HEAD")
             {
@@ -486,7 +510,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
             var folder = Path.Combine(worktree, sub.Path);
             var state = await ReadStateAsync(folder, ct);
-            if (sub.Dirty)
+            if (willCommit[sub.Path])
             {
                 if (string.IsNullOrWhiteSpace(message))
                 {
@@ -501,11 +525,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
             var pushOverridden = await CheckRulesAsync(repoPath, "push", sub.Branch, ct);
             var push = BuildPending(folder, "push", null, null, sub.Branch, pushOverridden) with { RulesPath = repoPath };
-            steps.Add(sub.Dirty ? push : push with { PlannedState = state });
+            steps.Add(willCommit[sub.Path] ? push : push with { PlannedState = state });
         }
 
-        // The remove commits a pointer for every submodule that is moved now or will be after its commit above.
-        var pointers = submodules.Where(s => moved.Contains(s.Path) || committed.Contains(s.Path)).Select(s => s.Path).ToList();
+        // The worktree's own index holds only top-level submodule pointers. Nested ones are recorded by their parents above.
+        var topLevel = submodules.Where(s => !submodules.Any(m => s.Path.StartsWith(m.Path + "/", StringComparison.Ordinal))).ToList();
+        var pointers = topLevel.Where(s => moved.Contains(s.Path) || committed.Contains(s.Path)).Select(s => s.Path).ToList();
         steps.Add(BuildPending(repoPath, "worktree_remove", null, null, null, overriddenRemove, null, path, null) with { PointerSync = pointers });
 
         var sequence = new PendingSequence(

@@ -462,11 +462,11 @@ internal sealed class GitHubTools
     internal static readonly GhWriteService Writes = new(new ProcessGhRunner(), rules: new FileRepoRulesSource());
 
     [SafeTool]
-    [Description("Plan a gh write and return its exact command and a token. Nothing runs until gh_confirm. " +
+    [Description("Plan a gh write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "group and action: pr create, edit, comment, review_comment, review_request_changes, ready, close, reopen, merge; " +
                  "issue create, edit, comment, close, reopen; run rerun, cancel; workflow run, enable, disable; release create, edit, delete; " +
                  "repo edit (description and topics); label create, edit, delete. There is no approve and no gh api. " +
-                 "merge needs number and method (merge, squash or rebase). Its head commit is pinned now, and gh_confirm refuses the merge if the base or head has moved. " +
+                 "merge needs number and method (merge, squash or rebase). Its head commit is pinned now, and git_confirm refuses the merge if the base or head has moved. " +
                  "A write on a protected branch, a release tag delete, or a write the repo's rules do not cover is refused until the user waives it.")]
     public static async Task<string> GhPlan(
         [Description("Repo folder")] string repoPath,
