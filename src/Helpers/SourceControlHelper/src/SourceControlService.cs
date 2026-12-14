@@ -167,8 +167,19 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         CancellationToken ct = default,
         string? pushRef = null,
         string? path = null,
-        string? mergedInto = null)
+        string? mergedInto = null,
+        string? from = null)
     {
+        if (from is not null && action != "worktree_add")
+        {
+            throw new ArgumentException(Strings.Get("FromNeedsWorktreeAdd"), nameof(from));
+        }
+
+        if (from is not null && !IsValidRefName(from))
+        {
+            throw new ArgumentException(Strings.Get("FromRefInvalid"), nameof(from));
+        }
+
         if (pushRef is not null && action != "push")
         {
             throw new ArgumentException(Strings.Get("PushRefNeedsPush"), nameof(pushRef));
@@ -208,7 +219,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
         var pointerSync = action == "worktree_remove" ? await MovedSubmodulePointersAsync(Path.GetFullPath(Path.Combine(repoPath, path!)), ct) : [];
         var needsHigh = await _base.NeedsHighAsync(repoPath, action, branch, ct);
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh });
+        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh });
     }
 
     // A new worktree is a new folder under the configured root: the repo's worktreeRoot, else the machine setting. With no root set,
@@ -770,14 +781,14 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // A conservative branch-name check: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.
     private static bool IsValidRefName(string name) => RefName.IsValid(name);
 
-    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null)
+    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null, string? from = null)
     {
         if (!WriteActions.Contains(action))
         {
             throw new ArgumentException(Strings.Format("UnknownWriteAction", action, string.Join(", ", WriteActions)), nameof(action));
         }
 
-        var args = BuildArguments(action, paths, message, branch, pushRef, path, mergedInto);
+        var args = BuildArguments(action, paths, message, branch, pushRef, path, mergedInto, from);
         return new PendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: action,
@@ -1092,7 +1103,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return result.Ok && text.Length > 0 && !text.Contains('\n') ? text : null;
     }
 
-    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch, string? pushRef = null, string? path = null, string? mergedInto = null)
+    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch, string? pushRef = null, string? path = null, string? mergedInto = null, string? from = null)
     {
         switch (action)
         {
@@ -1130,7 +1141,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             case "worktree_add":
                 RequireText(branch, Strings.Get("WorktreeAddNeedsBranch"));
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
-                return ["worktree", "add", "-b", branch!, path!];
+                return from is null ? ["worktree", "add", "-b", branch!, path!] : ["worktree", "add", "-b", branch!, path!, from];
             case "worktree_remove":
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
                 return ["worktree", "remove", path!];

@@ -178,6 +178,7 @@ internal sealed class SourceControlTools
         [Description("Ref to merge in, for a merge step in a sequence. branch is not used for merge steps.")] string? mergeRef = null,
         [Description("Version tag name vX.Y.Z, for tag and push_tag")] string? tagName = null,
         [Description("Revision to tag, for tag. Default HEAD.")] string? rev = null,
+        [Description("Start ref for worktree_add: the new branch starts at this ref. Default: the HEAD of the folder it is planned from.")] string? from = null,
         CancellationToken ct = default)
     {
         if (action == "tag")
@@ -220,7 +221,7 @@ internal sealed class SourceControlTools
                 return Json(new { ok = true, token = removal.Token, action, command = removal.Description });
             }
 
-            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto);
+            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto, from);
             return Json(new { ok = true, token = pending.Token, action = pending.Action, command = pending.Description });
         }
         catch (ArgumentException ex)
@@ -296,11 +297,12 @@ internal sealed class SourceControlTools
         [Description("git: version tag name vX.Y.Z, for tag and push_tag")] string? tagName = null,
         [Description("git: revision to tag, for tag. Default HEAD.")] string? rev = null,
         [Description("gh: workflow inputs as key and value, for workflow run. A tag input makes the run High.")] Dictionary<string, string>? inputs = null,
+        [Description("git: start ref for worktree_add. The new branch starts there.")] string? from = null,
         CancellationToken ct = default)
     {
         if (tool == "git")
         {
-            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, ct);
+            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
         }
 
         if (tool == "gh")
