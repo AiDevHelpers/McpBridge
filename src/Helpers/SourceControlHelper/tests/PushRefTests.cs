@@ -290,6 +290,78 @@ public sealed class PushRefTests : IDisposable
         Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
     }
 
+    // Fakes tag reads: ls-remote lists origin's tags (or fails), the local tag may or may not exist, and rev resolves to a commit.
+    private sealed class TagRunner(bool lsOk, string remoteLines, string? localTagCommit, string revCommit) : IGitRunner
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            Calls.Add(string.Join(' ', arguments));
+            GitResult result = arguments is ["ls-remote", "--tags", "origin"] ? (lsOk ? new GitResult(true, 0, remoteLines) : new GitResult(false, 128, string.Empty))
+                : arguments is ["rev-parse", "-q", "--verify", "refs/tags/v1.0.20^{commit}"] ? (localTagCommit is null ? new GitResult(false, 1, string.Empty) : new GitResult(true, 0, localTagCommit + "\n"))
+                : arguments is ["rev-parse", "--verify", "-q", "HEAD^{commit}"] || arguments[0] == "rev-parse" && arguments.Count == 3 && arguments[2] == "HEAD^{commit}" ? new GitResult(true, 0, revCommit + "\n")
+                : arguments[0] == "rev-parse" && arguments.Count == 3 && arguments[1] == "--verify" ? new GitResult(true, 0, revCommit + "\n")
+                : new GitResult(true, 0, string.Empty);
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task TagRefusesANameThatIsNotAVersion()
+    {
+        var service = new SourceControlService(new TagRunner(true, string.Empty, null, "abc"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanTagAsync(_root, "release-1", "HEAD", "release"));
+    }
+
+    [Fact]
+    public async Task TagRefusesAVersionAlreadyOnOrigin()
+    {
+        var service = new SourceControlService(new TagRunner(true, "abc\trefs/tags/v1.0.20\n", null, "abc"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanTagAsync(_root, "v1.0.20", "HEAD", "release"));
+    }
+
+    [Fact]
+    public async Task TagRefusesWhenOriginCannotBeReadAsUnknownNotMissing()
+    {
+        var service = new SourceControlService(new TagRunner(false, string.Empty, null, "abc"));
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanTagAsync(_root, "v1.0.20", "HEAD", "release"));
+        Assert.Contains("could not", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task TagPlansAnAnnotatedTagAtTheCommit()
+    {
+        var service = new SourceControlService(new TagRunner(true, string.Empty, null, "abc123"));
+
+        var planned = await service.PlanTagAsync(_root, "v1.0.20", "HEAD", "release");
+
+        Assert.Equal("tag", planned.Action);
+        Assert.Equal(["tag", "-a", "v1.0.20", "-m", "release", "abc123"], planned.Arguments);
+    }
+
+    [Fact]
+    public async Task PushTagIsPlannedAsHighWithAnExplicitRefspec()
+    {
+        var service = new SourceControlService(new TagRunner(true, string.Empty, "abc123", "abc123"));
+
+        var planned = await service.PlanPushTagAsync(_root, "v1.0.20");
+
+        Assert.Equal(["push", "origin", "refs/tags/v1.0.20:refs/tags/v1.0.20"], planned.Arguments);
+        Assert.True(service.IsDestructive(planned.Token));
+    }
+
+    [Fact]
+    public async Task PushTagRefusesAMovedTag()
+    {
+        var service = new SourceControlService(new TagRunner(true, "old999\trefs/tags/v1.0.20^{}\n", "abc123", "abc123"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanPushTagAsync(_root, "v1.0.20"));
+    }
+
     // Fakes the origin check before the pointer commit: fetch can fail, and the pointer commit can be missing from origin.
     private sealed class OriginCheckRunner(bool fetchOk, int ancestorExit) : IGitRunner
     {

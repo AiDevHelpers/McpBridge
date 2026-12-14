@@ -410,6 +410,112 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return sequence;
     }
 
+    // Version tags only: vX.Y.Z. Anything else is a name a release does not use.
+    private static readonly System.Text.RegularExpressions.Regex VersionTagName = new(@"^v\d+\.\d+\.\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The commit each tag on origin points to (peeled for annotated tags), or null when origin cannot be read.</summary>
+    private async Task<IReadOnlyDictionary<string, string>?> RemoteTagCommitsAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await git.RunAsync(repoPath, ["ls-remote", "--tags", "origin"], ct);
+        if (!result.Ok)
+        {
+            return null;
+        }
+
+        var commits = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\t');
+            if (parts.Length != 2 || !parts[1].StartsWith("refs/tags/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // A peeled line (^{}) is the commit an annotated tag points to, so it wins over the tag object's own line.
+            var peeled = parts[1].EndsWith("^{}", StringComparison.Ordinal);
+            var name = parts[1]["refs/tags/".Length..].Replace("^{}", string.Empty, StringComparison.Ordinal);
+            if (peeled || !commits.ContainsKey(name))
+            {
+                commits[name] = parts[0];
+            }
+        }
+
+        return commits;
+    }
+
+    /// <summary>Plans an annotated version tag at rev. Refused when the tag exists locally or on origin, or origin cannot be read.</summary>
+    public async Task<PendingWrite> PlanTagAsync(string repoPath, string name, string rev, string message, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException(Strings.Get("TagNeedsMessage"), nameof(message));
+        }
+
+        if ((await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct)).Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagExistsLocally", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.ContainsKey(name))
+        {
+            throw new ArgumentException(Strings.Format("TagExistsOnOrigin", name), nameof(name));
+        }
+
+        var resolved = await git.RunAsync(repoPath, ["rev-parse", "--verify", rev + "^{commit}"], ct);
+        if (!resolved.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagRevUnknown", rev), nameof(rev));
+        }
+
+        var sha = resolved.Output.Trim();
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "tag",
+            Description: $"git tag -a {name} {sha}",
+            Arguments: ["tag", "-a", name, "-m", message, sha],
+            RepoPath: repoPath));
+    }
+
+    /// <summary>Plans a push of a local version tag to origin. Refused when the tag is not local, is already on origin, or has moved.</summary>
+    public async Task<PendingWrite> PlanPushTagAsync(string repoPath, string name, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        var local = await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct);
+        if (!local.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagNotLocal", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.TryGetValue(name, out var onOrigin))
+        {
+            if (onOrigin == local.Output.Trim())
+            {
+                throw new ArgumentException(Strings.Format("TagAlreadyOnOrigin", name), nameof(name));
+            }
+
+            throw new ArgumentException(Strings.Format("TagMoved", name), nameof(name));
+        }
+
+        var refspec = $"refs/tags/{name}:refs/tags/{name}";
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "push_tag",
+            Description: $"git push origin {refspec}",
+            Arguments: ["push", "origin", refspec],
+            RepoPath: repoPath));
+    }
+
     // The submodule commit must be on origin/<branch> before the pointer commit. A fetch or git error is "could not verify", never "not pushed".
     private async Task<string?> PointerNotOnOriginAsync(PointerOnOrigin pointer, CancellationToken ct)
     {
@@ -604,7 +710,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
     public static bool IsDestructiveStep(PendingWrite write) =>
-        write.Action is "delete_branch" or "worktree_remove" or "reset"
+        write.Action is "delete_branch" or "worktree_remove" or "reset" or "push_tag"
         || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+') || a.StartsWith(':')));
 
     private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge", "reset"];

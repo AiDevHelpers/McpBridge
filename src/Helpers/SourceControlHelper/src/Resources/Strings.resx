@@ -22,6 +22,15 @@
   <data name="SubmoduleNoHead" xml:space="preserve"><value>The submodule has no checked-out commit to record in the superproject.</value></data>
   <data name="SubmoduleNotOnOrigin" xml:space="preserve"><value>Submodule commit {0} is not on origin/{1}, so the pointer is not committed. Push the submodule branch first.</value></data>
   <data name="SubmoduleCouldNotVerify" xml:space="preserve"><value>Could not verify the submodule commit is on origin (fetch or ancestor check failed), so the pointer is not committed.</value></data>
+  <data name="TagNameRefused" xml:space="preserve"><value>Tag name "{0}" is refused: a release tag must be vX.Y.Z.</value></data>
+  <data name="TagNeedsMessage" xml:space="preserve"><value>An annotated tag needs a message.</value></data>
+  <data name="TagExistsLocally" xml:space="preserve"><value>Tag {0} already exists locally.</value></data>
+  <data name="TagExistsOnOrigin" xml:space="preserve"><value>Tag {0} already exists on origin.</value></data>
+  <data name="TagRemoteUnknown" xml:space="preserve"><value>Could not read the tags on origin, so tag {0} cannot be checked for a clash. Nothing was planned.</value></data>
+  <data name="TagRevUnknown" xml:space="preserve"><value>Revision {0} does not resolve to a commit.</value></data>
+  <data name="TagNotLocal" xml:space="preserve"><value>Tag {0} does not exist locally. Create it first.</value></data>
+  <data name="TagAlreadyOnOrigin" xml:space="preserve"><value>Tag {0} is already on origin at this commit. Nothing to push.</value></data>
+  <data name="TagMoved" xml:space="preserve"><value>Tag {0} on origin points to a different commit than the local tag. A moved tag is refused.</value></data>
   <data name="RuleActionUnmapped" xml:space="preserve"><value>{0} has no rule check, so it is refused until one is added.</value></data>
   <data name="ResetNeedsRef" xml:space="preserve"><value>reset needs a branch, tag or commit to reset to, with no leading dash.</value></data>
   <data name="RemoteDeleteNeedsBranches" xml:space="preserve"><value>delete_remote_branches needs a non-empty list of branches.</value></data>
