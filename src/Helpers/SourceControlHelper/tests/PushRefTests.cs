@@ -119,6 +119,7 @@ public sealed class PushRefTests : IDisposable
             Calls.Add(line);
             GitResult result = arguments[0] == "status"
                 ? new GitResult(true, 0, line.Contains("--ignore-submodules=untracked") ? string.Empty : " M external/ProcessHelpers\n")
+                : arguments is ["rev-parse", "--abbrev-ref", "HEAD"] ? new GitResult(true, 0, "feat/x\n")
                 : new GitResult(true, 0, string.Empty);
             return Task.FromResult(result);
         }
@@ -287,6 +288,58 @@ public sealed class PushRefTests : IDisposable
 
         Assert.False(result.Ok);
         Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
+
+    // Answers the current branch and how many commits the branch is ahead of its upstream; a clean tree otherwise.
+    private sealed class StateRunner(string head, string aheadCount) : IGitRunner
+    {
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            GitResult result = arguments is ["rev-parse", "--abbrev-ref", "HEAD"] ? new GitResult(true, 0, head + "\n")
+                : arguments is ["rev-list", "--count", "@{u}..HEAD"] ? new GitResult(true, 0, aheadCount + "\n")
+                : arguments[0] == "status" ? new GitResult(true, 0, string.Empty)
+                : new GitResult(true, 0, "aaa\n");
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task PushWithNothingNewIsRefusedAtPlan()
+    {
+        var service = new SourceControlService(new StateRunner("feat/x", "0"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_root, "push"));
+    }
+
+    [Fact]
+    public async Task PushFromADetachedHeadIsRefusedAtPlan()
+    {
+        var service = new SourceControlService(new StateRunner("HEAD", "2"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_root, "push"));
+    }
+
+    [Fact]
+    public async Task PushWithSomethingNewIsPlanned()
+    {
+        var planned = await new SourceControlService(new StateRunner("feat/x", "2")).PlanAsync(_root, "push");
+
+        Assert.Equal(["push"], planned.Arguments);
+    }
+
+    [Fact]
+    public async Task SequenceMergeUsesMergeRefAndNotTheSequenceBranch()
+    {
+        var sequence = await new SourceControlService(new Runner()).PlanSequenceAsync(_root, ["merge", "push"], branch: "wip", mergeRef: "feat/x");
+
+        Assert.Contains("feat/x", sequence.Steps[0].Arguments);
+        Assert.DoesNotContain("wip", sequence.Steps[0].Arguments);
+    }
+
+    [Fact]
+    public async Task SequenceMergeWithoutMergeRefIsRefused()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => new SourceControlService(new Runner()).PlanSequenceAsync(_root, ["merge", "push"], branch: "wip"));
     }
 
     // Answers merge-base --is-ancestor from a fixed set of merged remote refs; every other command succeeds.

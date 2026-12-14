@@ -156,6 +156,7 @@ internal sealed class SourceControlTools
         [Description("Folder, for worktree_add and worktree_remove (a linked worktree of this repo)")] string? path = null,
         [Description("Branch that must already be merged into this ref, for delete_branch. Makes the delete a force delete (-D) after an ancestor check. Also required by delete_remote_branches.")] string? mergedInto = null,
         [Description("Remote branches to delete on origin, for delete_remote_branches. Each must be merged into mergedInto. One approval covers the whole list.")] string[]? branches = null,
+        [Description("Ref to merge in, for a merge step in a sequence. branch is not used for merge steps.")] string? mergeRef = null,
         CancellationToken ct = default)
     {
         var hasSequence = sequence is { Length: > 0 };
@@ -175,7 +176,7 @@ internal sealed class SourceControlTools
 
             if (hasSequence)
             {
-                var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef);
+                var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef, mergeRef);
                 return Json(new { ok = true, token = planned.Token, sequence = sequence, command = planned.Description });
             }
 
@@ -226,6 +227,7 @@ internal sealed class SourceControlTools
         [Description("git: folder, for worktree_add and worktree_remove")] string? path = null,
         [Description("git: branch that must already be merged, for delete_branch (force delete after an ancestor check) and delete_remote_branches")] string? mergedInto = null,
         [Description("git: remote branches to delete on origin, for delete_remote_branches. One approval covers the list.")] string[]? branches = null,
+        [Description("git: ref to merge in, for a merge step in a sequence. branch is not used for merge steps.")] string? mergeRef = null,
         [Description("gh: pull request, issue or run number")] int? number = null,
         [Description("gh: title, for create and edit")] string? title = null,
         [Description("gh: body text, for create, edit and comment")] string? body = null,
@@ -243,7 +245,7 @@ internal sealed class SourceControlTools
     {
         if (tool == "git")
         {
-            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, ct);
+            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, ct);
         }
 
         if (tool == "gh")

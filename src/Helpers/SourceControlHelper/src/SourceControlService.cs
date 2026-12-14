@@ -169,6 +169,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             await RequireCleanTreeAsync(repoPath, ct, includeUntracked: action == "push");
         }
 
+        if (action == "push" && pushRef is null && string.IsNullOrWhiteSpace(branch))
+        {
+            await RequireAPushableBranchAsync(repoPath, action, ct);
+        }
+
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
         {
             throw new ArgumentException(Strings.Get("MergeAbortNotMerging"), nameof(action));
@@ -253,7 +258,8 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         string? message = null,
         string? branch = null,
         CancellationToken ct = default,
-        string? pushRef = null)
+        string? pushRef = null,
+        string? mergeRef = null)
     {
         // A sequence that commits first may run on a dirty tree; one without a commit may not merge, pull or push a dirty tree.
         if (!actions.Contains("commit") && actions.Any(CommitFirstActions.Contains))
@@ -276,9 +282,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         foreach (var action in actions)
         {
             // pushRef goes only to push steps; other steps keep the plain branch.
+            // A merge step merges mergeRef; branch is the target of the other steps and is not its ref.
+            var stepBranch = action == "merge" ? mergeRef ?? throw new ArgumentException(Strings.Get("SequenceMergeNeedsMergeRef"), nameof(mergeRef)) : branch;
             var stepPushRef = action == "push" ? pushRef : null;
-            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? branch : DestinationOf(stepPushRef), ct);
-            steps.Add(BuildPending(repoPath, action, paths, message, branch, overridden, stepPushRef));
+            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? stepBranch : DestinationOf(stepPushRef), ct);
+            steps.Add(BuildPending(repoPath, action, paths, message, stepBranch, overridden, stepPushRef));
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
@@ -393,6 +401,23 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             Description: string.Join(" && ", push.Description, stage.Description, commit.Description));
         _sequences[sequence.Token] = sequence;
         return sequence;
+    }
+
+    // A push with no branch pushes the checked-out branch: refuse a detached HEAD, and a branch with no commits ahead of its upstream.
+    // When git cannot count (no upstream), the push is planned and git decides.
+    private async Task RequireAPushableBranchAsync(string repoPath, string action, CancellationToken ct)
+    {
+        var head = await CurrentBranchAsync(repoPath, ct);
+        if (head is null || head == "HEAD")
+        {
+            throw new ArgumentException(Strings.Get("PushDetachedHead"), nameof(action));
+        }
+
+        var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", "@{u}..HEAD"], ct);
+        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(action));
+        }
     }
 
     // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
