@@ -386,6 +386,22 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // Actions whose result depends on which commit or branch is checked out. Only these take a plan-time state.
+    /// <summary>True when a planned write, or any step of a planned sequence, is a delete or a forced push. Confirm asks the person at High for these.</summary>
+    public bool IsDestructive(string token)
+    {
+        if (_sequences.TryGetValue(token, out var sequence))
+        {
+            return sequence.Steps.Any(IsDestructiveStep);
+        }
+
+        return _pending.TryGetValue(token, out var pending) && IsDestructiveStep(pending);
+    }
+
+    /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
+    public static bool IsDestructiveStep(PendingWrite write) =>
+        write.Action is "delete_branch" or "worktree_remove"
+        || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+')));
+
     private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge"];
 
     // HEAD and branch now. A failed rev-parse (an unborn HEAD, or no repo) reads as null, which still compares as a value.

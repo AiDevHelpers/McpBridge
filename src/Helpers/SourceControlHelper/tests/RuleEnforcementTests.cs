@@ -160,4 +160,38 @@ public sealed class RuleEnforcementTests : IDisposable
 
         Assert.DoesNotContain(runner.Calls, c => c.StartsWith("rev-parse", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task ADeleteIsDestructiveAndAStageIsNot()
+    {
+        var service = Service(new Runner("main"), null);
+        var delete = await service.PlanAsync(_root, "delete_branch", branch: "feat/x");
+        var stage = await service.PlanAsync(_root, "stage", paths: ["a.txt"]);
+
+        Assert.True(service.IsDestructive(delete.Token));
+        Assert.False(service.IsDestructive(stage.Token));
+    }
+
+    [Fact]
+    public async Task ASequenceWithADeleteIsDestructive()
+    {
+        var service = Service(new Runner("main"), null);
+        var sequence = await service.PlanSequenceAsync(_root, ["stage", "delete_branch"], paths: ["a.txt"], branch: "feat/x");
+
+        Assert.True(service.IsDestructive(sequence.Token));
+    }
+
+    [Fact]
+    public void AForcePushIsDestructiveAndAPlainPushIsNot()
+    {
+        Assert.True(SourceControlService.IsDestructiveStep(new PendingWrite("t", "push", "d", ["push", "--force", "origin", "x"], _root)));
+        Assert.True(SourceControlService.IsDestructiveStep(new PendingWrite("t", "push", "d", ["push", "origin", "+HEAD:refs/heads/x"], _root)));
+        Assert.False(SourceControlService.IsDestructiveStep(new PendingWrite("t", "push", "d", ["push", "origin", "HEAD:refs/heads/x"], _root)));
+    }
+
+    [Fact]
+    public void AnUnknownTokenIsNotDestructive()
+    {
+        Assert.False(Service(new Runner("main"), null).IsDestructive("nope"));
+    }
 }

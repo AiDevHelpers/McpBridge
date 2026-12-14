@@ -1,3 +1,4 @@
+using System.Reflection;
 using AiDevHelpers.MCP.Core.Services;
 using Xunit;
 
@@ -215,6 +216,31 @@ public sealed class ServerControlTests : IDisposable
         Assert.Contains("IdeTools.IdeKillProcess", dangerous);
         Assert.Contains("TerminalSessionTools.TerminalSession", dangerous);
         Assert.Contains("ScriptRunTools.ScriptRun", dangerous);
+    }
+
+    [Fact]
+    public void AnApprovalCanBeRaisedToHighForOneCall()
+    {
+        const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
+
+        Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
+        Assert.Equal("Low", ApprovalGate.CreateRequest("git_confirm", json, Now).Level);
+    }
+
+    [Fact]
+    public void GitConfirmIsLowNotSafe()
+    {
+        var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;
+
+        Assert.Equal(AiDevHelpers.MCP.Core.DangerLevel.Low, method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false)!.Level);
+        Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
+    }
+
+    [Fact]
+    public void ConfirmOfAnUnknownTokenIsNotHigh()
+    {
+        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"nope\",\"reason\":\"r\"}"));
+        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("pr_checks", "{}"));
     }
 
     private sealed class FakeTray(ApprovalReply? reply, Exception? failure = null) : IApprovalChannel

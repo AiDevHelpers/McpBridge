@@ -116,12 +116,12 @@ public static class ApprovalGate
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc) =>
+    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
             Action: StringArgument(argumentsJson, "action"),
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
-            Level: ToolClassification.LevelOf(toolName).ToString());
+            Level: (level ?? ToolClassification.LevelOf(toolName)).ToString());
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
@@ -190,7 +190,7 @@ public static class ApprovalGate
         }
     }
 
-    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null)
+    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null)
     {
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
         if (channel is null || ReasonOf(argumentsJson) is null)
@@ -198,7 +198,7 @@ public static class ApprovalGate
             return false;
         }
 
-        var request = CreateRequest(toolName, argumentsJson, now());
+        var request = CreateRequest(toolName, argumentsJson, now(), level);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(wait ?? Limit);
         try
