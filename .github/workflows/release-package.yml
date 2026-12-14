@@ -47,6 +47,24 @@ jobs:
         shell: pwsh
         run: ./scripts/fetch-simple-model-server.ps1
 
+      - name: Install VSSDK
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -property installationPath
+          if (-not $install) { throw 'No Visual Studio installation was found on the runner.' }
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vs_installer.exe'
+          & $installer modify --installPath $install --add Microsoft.VisualStudio.Component.VSSDK --quiet --norestart --wait
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { exit $LASTEXITCODE }
+
+      - name: Build VSIX
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          & pwsh -NoProfile -File scripts/build-vs-extension-vsix.ps1 -MSBuildPath $msbuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build package
         shell: pwsh
         run: ./scripts/build-package.ps1 -Version '${{ steps.version.outputs.version }}'
