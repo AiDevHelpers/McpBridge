@@ -47,6 +47,10 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="GhTimedOut" xml:space="preserve"><value>gh did not finish in time, or stopped printing, and was stopped.</value></data>
   <data name="GhArgumentRefused" xml:space="preserve"><value>gh argument refused: {0}</value></data>
   <data name="GhActionUnknown" xml:space="preserve"><value>gh command is not in the read catalog: {0} {1}</value></data>
+  <data name="GhNumberRefused" xml:space="preserve"><value>number must be a positive integer</value></data>
+  <data name="GhTargetRefused" xml:space="preserve"><value>target is not a plain name</value></data>
+  <data name="GhQueryEmpty" xml:space="preserve"><value>query is empty</value></data>
+  <data name="GhLimitRefused" xml:space="preserve"><value>limit must be from 1 to 100</value></data>
   <data name="GhFailedSilently" xml:space="preserve"><value>gh exited with code {0} and printed nothing. Check that it is signed in (gh auth status).</value></data>
   <data name="NoFailingCheck" xml:space="preserve"><value>No check of this pull request has failed.</value></data>
   <data name="NoRunLink" xml:space="preserve"><value>Check '{0}' failed but has no GitHub Actions run link, so its log cannot be read.</value></data>

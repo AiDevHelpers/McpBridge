@@ -424,6 +424,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<LocalizationTools>()
             .WithTools<PreferredIdeTools>()
             .WithTools<SourceControlTools>()
+            .WithTools<GitHubTools>()
             .WithTools<IdeResetTools>()
             .WithTools<TestHostTools>()
             .WithTools<OutputTools>()
