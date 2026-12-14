@@ -142,7 +142,7 @@ internal sealed class SourceControlTools
 
     [SafeTool]
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
-                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. " +
+                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
                  "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them.")]
     public static async Task<string> PlanGit(
@@ -154,18 +154,25 @@ internal sealed class SourceControlTools
         [Description("Write actions to run in order under one token, e.g. stage, commit, push")] string[]? sequence = null,
         [Description("Destination for push: a branch name (pushes HEAD there) or source:destination. Not with branch.")] string? pushRef = null,
         [Description("Folder, for worktree_add and worktree_remove (a linked worktree of this repo)")] string? path = null,
-        [Description("Branch that must already be merged into this ref, for delete_branch. Makes the delete a force delete (-D) after an ancestor check.")] string? mergedInto = null,
+        [Description("Branch that must already be merged into this ref, for delete_branch. Makes the delete a force delete (-D) after an ancestor check. Also required by delete_remote_branches.")] string? mergedInto = null,
+        [Description("Remote branches to delete on origin, for delete_remote_branches. Each must be merged into mergedInto. One approval covers the whole list.")] string[]? branches = null,
         CancellationToken ct = default)
     {
         var hasSequence = sequence is { Length: > 0 };
         var hasAction = !string.IsNullOrWhiteSpace(action);
-        if (hasSequence == hasAction)
+        if (action != "delete_remote_branches" && hasSequence == hasAction)
         {
             return Json(new { ok = false, error = Strings.Get("SequenceChoice") });
         }
 
         try
         {
+            if (action == "delete_remote_branches")
+            {
+                var batch = await Service.PlanRemoteDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
+                return Json(new { ok = true, token = batch.Token, sequence = branches, command = batch.Description });
+            }
+
             if (hasSequence)
             {
                 var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef);
@@ -217,7 +224,8 @@ internal sealed class SourceControlTools
         [Description("git: write actions to run in order under one token")] string[]? sequence = null,
         [Description("git: push destination (a branch, source:destination, or :branch to delete it on origin)")] string? pushRef = null,
         [Description("git: folder, for worktree_add and worktree_remove")] string? path = null,
-        [Description("git: branch that must already be merged, for delete_branch (force delete after an ancestor check)")] string? mergedInto = null,
+        [Description("git: branch that must already be merged, for delete_branch (force delete after an ancestor check) and delete_remote_branches")] string? mergedInto = null,
+        [Description("git: remote branches to delete on origin, for delete_remote_branches. One approval covers the list.")] string[]? branches = null,
         [Description("gh: pull request, issue or run number")] int? number = null,
         [Description("gh: title, for create and edit")] string? title = null,
         [Description("gh: body text, for create, edit and comment")] string? body = null,
@@ -235,7 +243,7 @@ internal sealed class SourceControlTools
     {
         if (tool == "git")
         {
-            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, ct);
+            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, ct);
         }
 
         if (tool == "gh")

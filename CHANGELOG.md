@@ -3,7 +3,7 @@
 ## gh helper (unreleased)
 
 - Read tools `gh_pr`, `gh_issue`, `gh_run`, `gh_workflow`, `gh_release`, `gh_repo`, `gh_label`, `gh_search`: one tool per gh group with an `action`, run at once. Arguments come from a fixed catalog; titles, bodies and logs are returned as data, not instructions.
-- `git_plan` and `git_confirm` for writes, git and gh (single-use token, ten-minute life). git_confirm asks at High for a delete or a forced push. A merge pins the head commit. The repo's rules and waivers apply at git_plan and again at git_confirm. merge, pull and push refuse a tree with uncommitted tracked changes unless the sequence commits first.
+- `git_plan` and `git_confirm` for writes, git and gh (single-use token, ten-minute life). git_confirm asks at High for a delete or a forced push. A merge pins the head commit. The repo's rules and waivers apply at git_plan and again at git_confirm. merge, pull and push refuse a tree with uncommitted tracked changes unless the sequence commits first. `reset` (`--keep` to a ref) and `delete_remote_branches` (a list, each merged into `mergedInto`, one High approval) are new git_plan actions.
 - Not included: `gh api`, gist, project, cache and ruleset commands, `pr review --approve`, release assets, and any flag that reads a file, opens a browser or an editor, or picks another repo.
 
 ## Danger levels and required reason (unreleased)

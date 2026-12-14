@@ -58,7 +58,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
 
     public static readonly IReadOnlyList<string> WriteActions =
-        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove"];
+        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove", "reset"];
 
     public async Task<GitStatusResult> StatusAsync(string repoPath, CancellationToken ct = default)
     {
@@ -286,6 +286,50 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return sequence;
     }
 
+    /// <summary>
+    /// Plans a batch delete of remote branches under one token. Each branch must already be merged into mergedInto, checked here and
+    /// again at confirm before any delete runs. One push-delete step per branch; the whole batch is one destructive token, so one High approval.
+    /// </summary>
+    public async Task<PendingSequence> PlanRemoteDeletesAsync(string repoPath, IReadOnlyList<string> branches, string? mergedInto, CancellationToken ct = default)
+    {
+        if (branches.Count == 0)
+        {
+            throw new ArgumentException(Strings.Get("RemoteDeleteNeedsBranches"), nameof(branches));
+        }
+
+        if (string.IsNullOrWhiteSpace(mergedInto))
+        {
+            throw new ArgumentException(Strings.Get("RemoteDeleteNeedsMergedInto"), nameof(mergedInto));
+        }
+
+        var steps = new List<PendingWrite>();
+        foreach (var branch in branches)
+        {
+            if (!IsValidRefName(branch))
+            {
+                throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(branches));
+            }
+
+            if (!await IsAncestorAsync(repoPath, RemoteRef(branch), mergedInto, ct))
+            {
+                throw new ArgumentException(Strings.Format("BranchNotMerged", branch, mergedInto), nameof(branches));
+            }
+
+            var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
+            steps.Add(BuildPending(repoPath, "push", null, null, null, overridden, ":" + branch, null, mergedInto));
+        }
+
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: steps,
+            Description: string.Join(" && ", steps.Select(s => s.Description)));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
+    // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
+    private static string RemoteRef(string branch) => "refs/remotes/origin/" + branch;
+
     /// <summary>Plans a write without checking the rules. Returns the exact command and a token; runs nothing. The tools use <see cref="PlanAsync"/>.</summary>
     public PendingWrite Plan(string repoPath, string action, IReadOnlyList<string>? paths = null, string? message = null, string? branch = null) =>
         Register(BuildPending(repoPath, action, paths, message, branch, overridden: false));
@@ -440,10 +484,10 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
     public static bool IsDestructiveStep(PendingWrite write) =>
-        write.Action is "delete_branch" or "worktree_remove"
+        write.Action is "delete_branch" or "worktree_remove" or "reset"
         || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+') || a.StartsWith(':')));
 
-    private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge"];
+    private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge", "reset"];
 
     // HEAD and branch now. A failed rev-parse (an unborn HEAD, or no repo) reads as null, which still compares as a value.
     private async Task<RepoState> ReadStateAsync(string repoPath, CancellationToken ct)
@@ -592,6 +636,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
         }
 
+        // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
+        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
+        {
+            if (!await IsAncestorAsync(check.RepoPath, RemoteRef(check.Branch!), check.MergedInto!, ct))
+            {
+                return new GitResult(false, -1, Strings.Format("BranchNotMergedBeforeConfirm", check.Branch!, check.MergedInto!));
+            }
+        }
+
         foreach (var step in sequence.Steps)
         {
             log.Append("$ ").Append(step.Description).Append('\n');
@@ -692,6 +745,14 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 // branch is the ref to merge in. The rule checks the current branch, which is the merge target.
                 RequireText(branch, Strings.Get("MergeNeedsSource"));
                 return ["merge", "--no-ff", "--no-edit", branch!];
+            case "reset":
+                // --keep moves the branch to the ref and refuses when local changes would be overwritten. It never discards them.
+                if (string.IsNullOrWhiteSpace(branch) || !IsValidRefName(branch))
+                {
+                    throw new ArgumentException(Strings.Get("ResetNeedsRef"), nameof(branch));
+                }
+
+                return ["reset", "--keep", branch];
             case "merge_abort":
                 return ["merge", "--abort"];
             default:

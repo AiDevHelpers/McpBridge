@@ -16,6 +16,9 @@
   <data name="PushRefInvalid" xml:space="preserve"><value>The push destination must be a branch name, or source:destination, with no spaces, no leading dash and no "..".</value></data>
   <data name="PushRefWithBranch" xml:space="preserve"><value>Give either branch or pushRef for a push, not both.</value></data>
   <data name="CommitFirst" xml:space="preserve"><value>Commit or stash the uncommitted changes first: merge, pull and push start from a clean tree. To publish changes, plan the sequence add, commit, then push.</value></data>
+  <data name="ResetNeedsRef" xml:space="preserve"><value>reset needs a branch, tag or commit to reset to, with no leading dash.</value></data>
+  <data name="RemoteDeleteNeedsBranches" xml:space="preserve"><value>delete_remote_branches needs a non-empty list of branches.</value></data>
+  <data name="RemoteDeleteNeedsMergedInto" xml:space="preserve"><value>delete_remote_branches needs mergedInto: each branch must already be merged into it.</value></data>
   <data name="PushRefNeedsPush" xml:space="preserve"><value>pushRef is only for the push action.</value></data>
   <data name="MergeNeedsSource" xml:space="preserve"><value>merge needs the ref to merge in, given as branch.</value></data>
   <data name="MergeAbortNotMerging" xml:space="preserve"><value>No merge is in progress, so there is nothing to abort.</value></data>
