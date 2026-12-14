@@ -221,6 +221,23 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
         var pointerSync = action == "worktree_remove" ? await MovedSubmodulePointersAsync(Path.GetFullPath(Path.Combine(repoPath, path!)), ct) : [];
         var needsHigh = await _base.NeedsHighAsync(repoPath, action, branch, ct);
+        if (action == "push" && pushRef is null)
+        {
+            var baseBranch = (await _base.ReadAsync(repoPath, ct))?.Branch;
+            var target = string.IsNullOrWhiteSpace(branch) ? await CurrentBranchAsync(repoPath, ct) : branch;
+            if (baseBranch is not null && string.Equals(target, baseBranch, StringComparison.Ordinal))
+            {
+                // The base branch reaches origin only with a High approval, and only once it has an upstream to push to.
+                var upstream = await git.RunAsync(repoPath, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], ct);
+                if (!upstream.Ok)
+                {
+                    throw new ArgumentException(Strings.Format("BasePushNoUpstream", baseBranch), nameof(branch));
+                }
+
+                needsHigh = true;
+            }
+        }
+
         return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh });
     }
 
