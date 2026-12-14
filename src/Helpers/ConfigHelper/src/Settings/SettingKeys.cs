@@ -38,8 +38,11 @@ public static class SettingKeys
     /// <summary>Object value (not a toggle), global only: model types by name, each {"target": "router" or "chat", "model": name}.</summary>
     public const string ModelServerModelTypes = "modelServer.modelTypes";
 
+    /// <summary>Text value, global only: the folder that holds a worktree per branch (for example F:\wt). A repo's worktreeRoot in repo-rules.json wins.</summary>
+    public const string WorktreeRoot = "worktree.root";
+
     /// <summary>Every key that is not a bool toggle.</summary>
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes };
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes, WorktreeRoot };
 
     /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
     public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };

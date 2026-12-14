@@ -43,7 +43,15 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
 [McpServerToolType]
 internal sealed class SourceControlTools
 {
-    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter());
+    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot);
+
+    // The machine default for new worktrees, from the global settings file. Read on each plan so a change applies at once.
+    private static string? MachineWorktreeRoot()
+    {
+        var text = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)
+            .GlobalText(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.WorktreeRoot, string.Empty);
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
     private static readonly GitHubService GitHub = new(new ProcessGhRunner());
 
     [McpServerTool]
