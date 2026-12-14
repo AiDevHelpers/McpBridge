@@ -158,6 +158,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             throw new ArgumentException(Strings.Get("PushRefNeedsPush"), nameof(pushRef));
         }
 
+        if (CommitFirstActions.Contains(action))
+        {
+            await RequireCleanTreeAsync(repoPath, ct);
+        }
+
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
         {
             throw new ArgumentException(Strings.Get("MergeAbortNotMerging"), nameof(action));
@@ -244,6 +249,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         CancellationToken ct = default,
         string? pushRef = null)
     {
+        // A sequence that commits first may run on a dirty tree; one without a commit may not merge, pull or push a dirty tree.
+        if (!actions.Contains("commit") && actions.Any(CommitFirstActions.Contains))
+        {
+            await RequireCleanTreeAsync(repoPath, ct);
+        }
+
         if (actions.Contains("merge_abort"))
         {
             // Abort is a recovery step for a merge that stopped; it cannot wait behind earlier steps in a sequence.
@@ -310,6 +321,18 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     internal static string DestinationOf(string pushRef) => pushRef.Split(':')[^1];
 
     // "dst" -> "HEAD:refs/heads/dst"; "src:dst" -> "src:refs/heads/dst". Anything else is refused.
+    // Actions that publish or merge work; they start from a clean tree so the commit is not left behind.
+    private static readonly HashSet<string> CommitFirstActions = ["merge", "pull", "push"];
+
+    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct)
+    {
+        var status = await git.RunAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct);
+        if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
+        {
+            throw new ArgumentException(Strings.Get("CommitFirst"));
+        }
+    }
+
     private static string PushRefspec(string pushRef)
     {
         // A leading colon deletes the destination branch on origin (":branch"), the same as git push origin :branch.

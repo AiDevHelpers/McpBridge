@@ -145,7 +145,7 @@ internal sealed class SourceControlTools
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
                  "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them.")]
-    public static async Task<string> GitPlan(
+    public static async Task<string> PlanGit(
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
         [Description("Paths, for stage")] string[]? paths = null,
@@ -184,7 +184,7 @@ internal sealed class SourceControlTools
     /// <summary>True when a confirm call would run a delete or a forced push (git or gh). The gate asks at High for these.</summary>
     internal static bool ConfirmNeedsHigh(string? toolName, string argumentsJson)
     {
-        if (toolName != "confirm")
+        if (toolName != "git_confirm")
         {
             return false;
         }
@@ -193,7 +193,7 @@ internal sealed class SourceControlTools
         return Service.IsDestructive(token) || GitHubTools.Writes.IsDestructive(token);
     }
 
-    public static async Task<string> GitConfirm(
+    public static async Task<string> ConfirmGit(
         [Description("Token returned by git_plan")] string token)
     {
         var result = await Service.ConfirmAsync(token);
@@ -202,11 +202,11 @@ internal sealed class SourceControlTools
 
     [McpServerTool]
     [SafeTool]
-    [Description("Plan a write in git or gh and return its exact command and a token. Nothing runs until confirm. " +
+    [Description("Plan a write in git or gh and return its exact command and a token. Nothing runs until git_confirm. " +
                  "tool: git or gh. git: action or sequence (stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove). " +
                  "gh: group and action (pr, issue, run, workflow, release, repo or label; for example pr create, pr comment, pr merge). " +
                  "Each argument goes to the steps that need it.")]
-    public static async Task<string> Plan(
+    public static async Task<string> GitPlan(
         [Description("git or gh")] string tool,
         [Description("Repo folder")] string repoPath,
         [Description("git: one of the write actions (leave out when sequence is given). gh: the write, for example create, comment or merge")] string action = "",
@@ -235,7 +235,7 @@ internal sealed class SourceControlTools
     {
         if (tool == "git")
         {
-            return await GitPlan(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, ct);
+            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, ct);
         }
 
         if (tool == "gh")
@@ -248,13 +248,13 @@ internal sealed class SourceControlTools
 
     /// <summary>Run a planned write, git or gh, by its token. Unknown tokens are refused by the git service.</summary>
     internal static Task<string> ConfirmToken(string token, CancellationToken ct) =>
-        GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : GitConfirm(token);
+        GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : ConfirmGit(token);
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
-    [Description("Run a write planned by plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
-    public static Task<string> Confirm(
-        [Description("Token returned by plan")] string token,
+    [Description("Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
+    public static Task<string> GitConfirm(
+        [Description("Token returned by git_plan")] string token,
         CancellationToken ct = default) => ConfirmToken(token, ct);
 
     [McpServerTool]
