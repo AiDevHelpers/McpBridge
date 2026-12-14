@@ -32,6 +32,25 @@ public static class RuleGuard
     public static bool NeedsCurrentBranch(string action, string? branch) =>
         action == "commit" || action == "merge" || (action == "push" && string.IsNullOrWhiteSpace(branch));
 
+    /// <summary>
+    /// Checks a planned gh write. ghAction is the rule key from <see cref="GhWriteCatalog.RuleKey"/>, which is also the waiver key, so a
+    /// waiver for a git action never waives a gh action. A key with no case here is refused: a new write cannot slip past the rules.
+    /// </summary>
+    public static RuleRefusal? CheckGh(EffectiveRules rules, string ghAction, string? target)
+    {
+        switch (ghAction)
+        {
+            case "gh_pr_merge" or "gh_pr_create" or "gh_release_create" or "gh_workflow_run":
+                return !string.IsNullOrWhiteSpace(target) && rules.IsProtected(target)
+                    ? new RuleRefusal(ghAction, target, Strings.Format("RuleGhOnProtected", ghAction, target))
+                    : null;
+            case "gh_release_delete_tag":
+                return new RuleRefusal(ghAction, target ?? string.Empty, Strings.Format("RuleGhTagDelete", target ?? string.Empty));
+            default:
+                return new RuleRefusal(ghAction, target ?? string.Empty, Strings.Format("RuleGhUnmapped", ghAction));
+        }
+    }
+
     public static RuleRefusal? Check(EffectiveRules rules, string action, string? branch, string? currentBranch)
     {
         switch (action)

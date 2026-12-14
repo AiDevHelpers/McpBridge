@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AiDevHelpers.Common;
 using AiDevHelpers.Common.Processes;
 
 namespace AiDevHelpers.Helpers.SourceControlHelper;
@@ -388,7 +389,7 @@ public static class GhCatalog
 public sealed record GhWriteRequest(string Group, string Action, int? Number = null, string? Title = null, string? Body = null, string? Base = null, string? Head = null, string? Method = null);
 
 /// <summary>A gh write waiting for confirmation. Base and Head are the pull request's base branch and head commit at plan time; they are set for merge only.</summary>
-public sealed record GhPendingWrite(string Token, string Action, int? Number, string Repo, string RepoPath, IReadOnlyList<string> Arguments, string Description, DateTime Created, string? Base = null, string? Head = null);
+public sealed record GhPendingWrite(string Token, string Action, int? Number, string Repo, string RepoPath, IReadOnlyList<string> Arguments, string Description, DateTime Created, string? Base = null, string? Head = null, string? RuleKey = null, string? RuleTarget = null, bool Overridden = false);
 
 /// <summary>
 /// Builds the argument list for a gh write. Only the actions listed here can be built. Text goes in --flag=value form, so it is one
@@ -397,6 +398,24 @@ public sealed record GhPendingWrite(string Token, string Action, int? Number, st
 public static class GhWriteCatalog
 {
     public static readonly IReadOnlySet<string> MergeMethods = new HashSet<string>(StringComparer.Ordinal) { "merge", "squash", "rebase" };
+
+    /// <summary>Every write the catalog builds, as (group, action). Each one has a rule key or is on <see cref="NoRuleActions"/>.</summary>
+    public static readonly IReadOnlyList<(string Group, string Action)> Actions =
+        [("pr", "create"), ("pr", "comment"), ("pr", "close"), ("pr", "reopen"), ("pr", "merge"), ("issue", "create"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen")];
+
+    /// <summary>Writes the repo rules do not look at: they change no branch, release or workflow.</summary>
+    public static readonly IReadOnlySet<(string Group, string Action)> NoRuleActions = new HashSet<(string, string)>
+    {
+        ("pr", "comment"), ("pr", "close"), ("pr", "reopen"), ("issue", "create"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen"),
+    };
+
+    /// <summary>The rule key, which is also the waiver key, or null for a write on the no-rule list. A key must have a case in <see cref="RuleGuard.CheckGh"/>.</summary>
+    public static string? RuleKey(string group, string action) => (group, action) switch
+    {
+        ("pr", "merge") => "gh_pr_merge",
+        ("pr", "create") => "gh_pr_create",
+        _ => null,
+    };
 
     public static IReadOnlyList<string> Build(GhWriteRequest request, string? pinnedHead = null) =>
         (request.Group, request.Action) switch
@@ -471,7 +490,7 @@ public static class GhWriteCatalog
 /// Plans and confirms gh writes. A plan returns the exact command and a single-use token; nothing runs until ConfirmAsync. A token
 /// expires after ten minutes. A merge pins the pull request's head commit at plan time, and confirm refuses when the base or head has moved.
 /// </summary>
-public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null)
+public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null, IRepoRulesSource? rules = null)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, GhPendingWrite> _pending = new();
@@ -498,6 +517,9 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null)
         }
 
         var arguments = new List<string>(GhWriteCatalog.Build(request, head)) { "--repo=" + repo };
+        var ruleKey = GhWriteCatalog.RuleKey(request.Group, request.Action);
+        var ruleTarget = merge ? baseRef : request.Base ?? (ruleKey is null ? null : rules?.For(repoPath)?.Rules.Committed.DefaultBranch);
+        var overridden = ruleKey is not null && ruleTarget is not null && CheckRules(repoPath, ruleKey, ruleTarget);
         var pending = new GhPendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: request.Group + " " + request.Action,
@@ -508,9 +530,29 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null)
             Description: "gh " + string.Join(' ', arguments),
             Created: _now(),
             Base: baseRef,
-            Head: head);
+            Head: head,
+            RuleKey: ruleKey,
+            RuleTarget: ruleTarget,
+            Overridden: overridden);
         _pending[pending.Token] = pending;
         return pending;
+    }
+
+    // True when a rule refused the write and a waiver was used for it. Throws when a rule refuses and no waiver is left.
+    private bool CheckRules(string repoPath, string ruleKey, string target)
+    {
+        if (rules?.For(repoPath) is { } source && !source.Rules.IsEmpty && RuleGuard.CheckGh(source.Rules, ruleKey, target) is { } refusal)
+        {
+            if (!RuleOverrides.TryConsume(source.Root, refusal.Action, refusal.Branch, DateTime.UtcNow))
+            {
+                var id = RuleOverrides.Request(source.Root, refusal.Action, refusal.Branch, DateTime.UtcNow);
+                throw new RuleRefusedException(refusal.Message + " " + Strings.Format("RuleOverrideHint", source.Root, id));
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default)
@@ -523,6 +565,14 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null)
         if (_now() - pending.Created > Lifetime)
         {
             return new GitResult(false, -1, Strings.Get("GhTokenExpired"));
+        }
+
+        // A write waived at plan time is not checked again. Otherwise the rules may have changed since planning.
+        if (!pending.Overridden && pending.RuleKey is not null && pending.RuleTarget is not null
+            && rules?.For(pending.RepoPath) is { } source && !source.Rules.IsEmpty
+            && RuleGuard.CheckGh(source.Rules, pending.RuleKey, pending.RuleTarget) is { } refusal)
+        {
+            return new GitResult(false, -1, refusal.Message);
         }
 
         if (pending.Base is not null)

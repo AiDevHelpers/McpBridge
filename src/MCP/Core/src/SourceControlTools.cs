@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Bridge;
+using AiDevHelpers.Common;
 using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.ModelServerHelper;
 using AiDevHelpers.Helpers.SourceControlHelper;
@@ -326,7 +327,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("search", action, Query: query, Limit: limit), ct);
 
-    private static readonly GhWriteService Writes = new(new ProcessGhRunner());
+    private static readonly GhWriteService Writes = new(new ProcessGhRunner(), rules: new FileRepoRulesSource());
 
     [McpServerTool]
     [SafeTool]

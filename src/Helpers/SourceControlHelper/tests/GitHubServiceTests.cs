@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.SourceControlHelper;
 using Xunit;
@@ -371,5 +372,154 @@ public sealed class GitHubServiceTests
         var args = GhWriteCatalog.Build(new GhWriteRequest("pr", "create", Title: "Add gh", Body: "text", Base: "dev", Head: "feat/x"));
 
         Assert.Equal(["pr", "create", "--title=Add gh", "--body=text", "--base=dev", "--head=feat/x"], args);
+    }
+
+    private sealed class RulesSource(string root) : IRepoRulesSource
+    {
+        public EffectiveRules? Rules { get; set; }
+
+        public (string Root, EffectiveRules Rules)? For(string folder) => Rules is null ? null : (root, Rules);
+    }
+
+    private static EffectiveRules Protected(params string[] branches) =>
+        new(RepoRules.Empty with { ProtectedBranches = branches }, null);
+
+    private static string TempRoot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gh-rules-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, ".aidevhelpers"));
+        return root;
+    }
+
+    [Fact]
+    public async Task MergeIntoAProtectedBaseIsRefusedWithNoTokenAndARequestIsRecorded()
+    {
+        var root = TempRoot();
+        try
+        {
+            var rules = new RulesSource(root) { Rules = Protected("dev") };
+            var service = new GhWriteService(RepoAndWrites(baseRef: "dev"), rules: rules);
+
+            var ex = await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("pr", "merge", Number: 7, Method: "squash")));
+
+            Assert.Contains("protected", ex.Message);
+            Assert.Contains("scripthelper rules override", ex.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AGrantedWaiverLetsOneMergePlanThroughOnce()
+    {
+        var root = TempRoot();
+        try
+        {
+            var rules = new RulesSource(root) { Rules = Protected("dev") };
+            var service = new GhWriteService(RepoAndWrites(baseRef: "dev"), rules: rules);
+            var merge = new GhWriteRequest("pr", "merge", Number: 7, Method: "squash");
+            var id = RuleOverrides.Request(root, "gh_pr_merge", "dev", DateTime.UtcNow);
+            Assert.True(RuleOverrides.Grant(root, id, DateTime.UtcNow));
+
+            var pending = await service.PlanAsync("repo", merge);
+            var again = await Assert.ThrowsAsync<RuleRefusedException>(() => service.PlanAsync("repo", merge));
+
+            Assert.NotNull(pending.Token);
+            Assert.Contains("protected", again.Message);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ABranchWaiverForAGitActionDoesNotWaiveTheGhAction()
+    {
+        var root = TempRoot();
+        try
+        {
+            var rules = new RulesSource(root) { Rules = Protected("dev") };
+            var service = new GhWriteService(RepoAndWrites(baseRef: "dev"), rules: rules);
+            var id = RuleOverrides.Request(root, "merge", "dev", DateTime.UtcNow);
+            Assert.True(RuleOverrides.Grant(root, id, DateTime.UtcNow));
+
+            await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("pr", "merge", Number: 7, Method: "squash")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task PrCreateIntoAProtectedBaseIsRefusedButAWorkBranchAndCommentsAreNot()
+    {
+        var root = TempRoot();
+        try
+        {
+            var rules = new RulesSource(root) { Rules = Protected("main") };
+            var service = new GhWriteService(RepoAndWrites(), rules: rules);
+
+            await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("pr", "create", Title: "t", Base: "main", Head: "feat/x")));
+            Assert.NotNull(await service.PlanAsync("repo", new GhWriteRequest("pr", "create", Title: "t", Base: "wip", Head: "feat/x")));
+            Assert.NotNull(await service.PlanAsync("repo", new GhWriteRequest("pr", "comment", Number: 7, Body: "hi")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ConfirmChecksTheRulesAgainAndRefusesWhenTheyNowProtectTheBase()
+    {
+        var root = TempRoot();
+        try
+        {
+            var gh = RepoAndWrites(baseRef: "dev");
+            var rules = new RulesSource(root);
+            var service = new GhWriteService(gh, rules: rules);
+            var pending = await service.PlanAsync("repo", new GhWriteRequest("pr", "merge", Number: 7, Method: "squash"));
+
+            rules.Rules = Protected("dev");
+            var result = await service.ConfirmAsync(pending.Token);
+
+            Assert.False(result.Ok);
+            Assert.Contains("protected", result.Output);
+            Assert.DoesNotContain(gh.Calls, c => c.StartsWith("pr merge", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ARuleKeyWithNoCaseFailsClosedAndTagDeleteIsAlwaysRefused()
+    {
+        var rules = Protected("main");
+
+        Assert.NotNull(RuleGuard.CheckGh(rules, "gh_something_new", "x"));
+        Assert.NotNull(RuleGuard.CheckGh(rules, "gh_release_delete_tag", "v1"));
+        Assert.Null(RuleGuard.CheckGh(rules, "gh_pr_merge", "wip"));
+        Assert.NotNull(RuleGuard.CheckGh(rules, "gh_workflow_run", "MAIN"));
+    }
+
+    [Fact]
+    public void EveryWriteActionHasARuleKeyOrIsOnTheExplicitNoRuleList()
+    {
+        foreach (var action in GhWriteCatalog.Actions)
+        {
+            var hasKey = GhWriteCatalog.RuleKey(action.Group, action.Action) is not null;
+            var noRule = GhWriteCatalog.NoRuleActions.Contains(action);
+
+            Assert.True(hasKey ^ noRule, action + " must have a rule key or be on the no-rule list, not both and not neither");
+        }
     }
 }
