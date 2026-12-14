@@ -36,11 +36,13 @@ public sealed class BasePushTests : IDisposable
     }
 
     [Fact]
-    public async Task PushingTheBaseBranchWithNoUpstream_IsRefused()
+    public async Task PushingTheBaseBranchWithNoUpstream_NeedsHighApproval()
     {
         var service = new SourceControlService(new Runner(_repo, hasUpstream: false), new Rules(_repo));
 
-        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "main"));
+        var plan = await service.PlanAsync(_repo, "push", branch: "main");
+
+        Assert.True(plan.RequiresHigh);
     }
 
     [Fact]
