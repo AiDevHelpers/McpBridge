@@ -289,4 +289,87 @@ public sealed class GitHubServiceTests
     {
         Assert.Equal(valid, RefName.IsValid(name));
     }
+
+    private static FakeGh RepoAndWrites(string baseRef = "dev", string head = "abc1234") =>
+        new(args => args[0] == "repo" ? new GitResult(true, 0, "o/r\n")
+            : args[0] == "pr" && args[1] == "view" ? new GitResult(true, 0, $"{{\"baseRefName\":\"{baseRef}\",\"headRefOid\":\"{head}\"}}")
+            : new GitResult(true, 0, "done"));
+
+    [Fact]
+    public async Task PlannedCommentRunsOnceWithTheRepoPinned()
+    {
+        var gh = RepoAndWrites();
+        var service = new GhWriteService(gh);
+
+        var pending = await service.PlanAsync("repo", new GhWriteRequest("pr", "comment", Number: 7, Body: "hello"));
+        var first = await service.ConfirmAsync(pending.Token);
+        var second = await service.ConfirmAsync(pending.Token);
+
+        Assert.Equal("pr comment 7 --body=hello --repo=o/r", string.Join(' ', pending.Arguments));
+        Assert.True(first.Ok);
+        Assert.False(second.Ok);
+        Assert.Single(gh.Calls, c => c.StartsWith("pr comment", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ATokenPastItsLifetimeIsRefused()
+    {
+        var gh = RepoAndWrites();
+        var clock = new DateTime(2026, 12, 14, 10, 0, 0, DateTimeKind.Utc);
+        var service = new GhWriteService(gh, () => clock);
+        var pending = await service.PlanAsync("repo", new GhWriteRequest("pr", "comment", Number: 7, Body: "hello"));
+
+        clock = clock.AddMinutes(11);
+        var result = await service.ConfirmAsync(pending.Token);
+
+        Assert.False(result.Ok);
+        Assert.DoesNotContain(gh.Calls, c => c.StartsWith("pr comment", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AGitTokenIsNotAGhToken()
+    {
+        var gitToken = new SourceControlService(null!).Plan("C:\\repo", "stage", ["a.txt"]).Token;
+
+        var result = await new GhWriteService(RepoAndWrites()).ConfirmAsync(gitToken);
+
+        Assert.False(result.Ok);
+    }
+
+    [Fact]
+    public async Task MergePinsTheHeadAndRefusesWhenTheBaseMovedAfterPlanning()
+    {
+        var baseRef = "dev";
+        var gh = new FakeGh(args => args[0] == "repo" ? new GitResult(true, 0, "o/r\n")
+            : args[0] == "pr" && args[1] == "view" ? new GitResult(true, 0, $"{{\"baseRefName\":\"{baseRef}\",\"headRefOid\":\"abc1234\"}}")
+            : new GitResult(true, 0, "merged"));
+        var service = new GhWriteService(gh);
+        var pending = await service.PlanAsync("repo", new GhWriteRequest("pr", "merge", Number: 7, Method: "squash"));
+
+        baseRef = "main";
+        var result = await service.ConfirmAsync(pending.Token);
+
+        Assert.Contains("--match-head-commit=abc1234", pending.Arguments);
+        Assert.Contains("--squash", pending.Arguments);
+        Assert.False(result.Ok);
+        Assert.DoesNotContain(gh.Calls, c => c.StartsWith("pr merge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WriteBuilderRefusesReadsUnknownMethodsMissingPinsAndBadText()
+    {
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("pr", "view", Number: 7)));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("pr", "merge", Number: 7, Method: "fast"), "abc1234"));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("pr", "merge", Number: 7, Method: "squash")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("issue", "create", Title: "@secret.txt")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("issue", "create", Title: "")));
+    }
+
+    [Fact]
+    public void PrCreateBuildsTitleBodyAndBranches()
+    {
+        var args = GhWriteCatalog.Build(new GhWriteRequest("pr", "create", Title: "Add gh", Body: "text", Base: "dev", Head: "feat/x"));
+
+        Assert.Equal(["pr", "create", "--title=Add gh", "--body=text", "--base=dev", "--head=feat/x"], args);
+    }
 }

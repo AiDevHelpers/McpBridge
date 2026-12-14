@@ -383,3 +383,199 @@ public static class GhCatalog
         return ["--limit=" + limit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)];
     }
 }
+
+/// <summary>One gh write. Number, Title, Body, Base, Head and Method are used only by the actions that take them.</summary>
+public sealed record GhWriteRequest(string Group, string Action, int? Number = null, string? Title = null, string? Body = null, string? Base = null, string? Head = null, string? Method = null);
+
+/// <summary>A gh write waiting for confirmation. Base and Head are the pull request's base branch and head commit at plan time; they are set for merge only.</summary>
+public sealed record GhPendingWrite(string Token, string Action, int? Number, string Repo, string RepoPath, IReadOnlyList<string> Arguments, string Description, DateTime Created, string? Base = null, string? Head = null);
+
+/// <summary>
+/// Builds the argument list for a gh write. Only the actions listed here can be built. Text goes in --flag=value form, so it is one
+/// argument; text that is empty or starts with '@' is refused. The merge head commit must be pinned by the caller.
+/// </summary>
+public static class GhWriteCatalog
+{
+    public static readonly IReadOnlySet<string> MergeMethods = new HashSet<string>(StringComparer.Ordinal) { "merge", "squash", "rebase" };
+
+    public static IReadOnlyList<string> Build(GhWriteRequest request, string? pinnedHead = null) =>
+        (request.Group, request.Action) switch
+        {
+            ("pr", "create") => ["pr", "create", "--title=" + Text(request.Title, "title"), .. Optional("--body=", request.Body), .. Optional("--base=", Ref(request.Base)), .. Optional("--head=", Ref(request.Head))],
+            ("pr", "comment") => ["pr", "comment", Number(request), "--body=" + Text(request.Body, "body")],
+            ("pr", "close") => ["pr", "close", Number(request)],
+            ("pr", "reopen") => ["pr", "reopen", Number(request)],
+            ("pr", "merge") => ["pr", "merge", Number(request), MethodFlag(request.Method), "--match-head-commit=" + Sha(pinnedHead)],
+            ("issue", "create") => ["issue", "create", "--title=" + Text(request.Title, "title"), .. Optional("--body=", request.Body)],
+            ("issue", "comment") => ["issue", "comment", Number(request), "--body=" + Text(request.Body, "body")],
+            ("issue", "close") => ["issue", "close", Number(request)],
+            ("issue", "reopen") => ["issue", "reopen", Number(request)],
+            _ => throw new ArgumentException(Strings.Format("GhWriteActionUnknown", request.Group, request.Action), nameof(request)),
+        };
+
+    private static IReadOnlyList<string> Optional(string prefix, string? value) =>
+        string.IsNullOrEmpty(value) ? [] : [prefix + Text(value, prefix.TrimStart('-').TrimEnd('='))];
+
+    private static string Number(GhWriteRequest request)
+    {
+        if (request.Number is not { } number || number < 1)
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhNumberRefused")), nameof(request));
+        }
+
+        return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string Text(string? value, string field)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.StartsWith('@'))
+        {
+            throw new ArgumentException(Strings.Format("GhWriteTextRefused", field), field);
+        }
+
+        return value;
+    }
+
+    private static string Ref(string? name)
+    {
+        if (name is not null && !RefName.IsValid(name))
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhTargetRefused")), nameof(name));
+        }
+
+        return name!;
+    }
+
+    private static string MethodFlag(string? method)
+    {
+        if (method is null || !MergeMethods.Contains(method))
+        {
+            throw new ArgumentException(Strings.Get("GhMethodRefused"), nameof(method));
+        }
+
+        return "--" + method;
+    }
+
+    private static string Sha(string? head)
+    {
+        if (head is null || !System.Text.RegularExpressions.Regex.IsMatch(head, "^[0-9a-f]{7,40}$"))
+        {
+            throw new ArgumentException(Strings.Get("GhShaRequired"), nameof(head));
+        }
+
+        return head;
+    }
+}
+
+/// <summary>
+/// Plans and confirms gh writes. A plan returns the exact command and a single-use token; nothing runs until ConfirmAsync. A token
+/// expires after ten minutes. A merge pins the pull request's head commit at plan time, and confirm refuses when the base or head has moved.
+/// </summary>
+public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null)
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, GhPendingWrite> _pending = new();
+    private readonly Func<DateTime> _now = now ?? (() => DateTime.UtcNow);
+
+    public async Task<GhPendingWrite> PlanAsync(string repoPath, GhWriteRequest request, CancellationToken ct = default)
+    {
+        var merge = request.Group == "pr" && request.Action == "merge";
+
+        // Validate the request before any gh call. The placeholder head is only for this check; the real one is read below.
+        _ = GhWriteCatalog.Build(request, merge ? "0000000" : null);
+
+        var repo = await ResolveRepoAsync(repoPath, ct);
+        string? baseRef = null;
+        string? head = null;
+        if (merge)
+        {
+            var view = await gh.RunAsync(repoPath, ["pr", "view", request.Number!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json", "baseRefName,headRefOid", "--repo=" + repo], ct);
+            (baseRef, head) = ReadPull(view);
+            if (baseRef is null || head is null)
+            {
+                throw new ArgumentException(Strings.Format("GhViewFailed", view.Output.Trim()));
+            }
+        }
+
+        var arguments = new List<string>(GhWriteCatalog.Build(request, head)) { "--repo=" + repo };
+        var pending = new GhPendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: request.Group + " " + request.Action,
+            Number: request.Number,
+            Repo: repo,
+            RepoPath: repoPath,
+            Arguments: arguments,
+            Description: "gh " + string.Join(' ', arguments),
+            Created: _now(),
+            Base: baseRef,
+            Head: head);
+        _pending[pending.Token] = pending;
+        return pending;
+    }
+
+    public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default)
+    {
+        if (!_pending.TryRemove(token, out var pending))
+        {
+            return new GitResult(false, -1, Strings.Get("GhTokenUnknown"));
+        }
+
+        if (_now() - pending.Created > Lifetime)
+        {
+            return new GitResult(false, -1, Strings.Get("GhTokenExpired"));
+        }
+
+        if (pending.Base is not null)
+        {
+            var view = await gh.RunAsync(pending.RepoPath, ["pr", "view", pending.Number!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), "--json", "baseRefName,headRefOid", "--repo=" + pending.Repo], ct);
+            var (baseRef, head) = ReadPull(view);
+            if (baseRef is null)
+            {
+                return new GitResult(false, -1, Strings.Format("GhViewFailed", view.Output.Trim()));
+            }
+
+            if (baseRef != pending.Base)
+            {
+                return new GitResult(false, -1, Strings.Get("GhBaseMoved"));
+            }
+
+            if (head != pending.Head)
+            {
+                return new GitResult(false, -1, Strings.Get("GhHeadMoved"));
+            }
+        }
+
+        return await gh.RunAsync(pending.RepoPath, pending.Arguments, ct);
+    }
+
+    private async Task<string> ResolveRepoAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await gh.RunAsync(repoPath, ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], ct);
+        var name = result.Output.Trim();
+        if (!result.Ok || name.Length == 0 || name.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException(Strings.Format("GhRepoUnresolved", name));
+        }
+
+        return name;
+    }
+
+    // The base branch and head commit of a pull request from `gh pr view --json`; nulls when gh failed or the JSON is not what was asked for.
+    private static (string? Base, string? Head) ReadPull(GitResult view)
+    {
+        if (!view.Ok)
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse((view.Stdout ?? view.Output).Trim());
+            return (doc.RootElement.GetProperty("baseRefName").GetString(), doc.RootElement.GetProperty("headRefOid").GetString());
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return (null, null);
+        }
+    }
+}
