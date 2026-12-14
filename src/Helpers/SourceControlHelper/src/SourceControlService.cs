@@ -17,6 +17,9 @@ public sealed record GitResult(bool Ok, int ExitCode, string Output, string? Std
 /// <summary>HEAD commit and branch name of a repo at one moment. Null when git cannot say (for example an unborn HEAD).</summary>
 public sealed record RepoState(string? Head, string? Branch);
 
+/// <summary>One submodule. Branch is null when it is not initialized; Unpushed counts commits no remote has.</summary>
+public sealed record SubmoduleInfo(string Path, string Commit, string? Branch, bool Dirty, int Unpushed);
+
 /// <summary>A write waiting for approval. Nothing runs until <see cref="SourceControlService.ConfirmAsync"/> is called with its token.</summary>
 /// <param name="PlannedState">The repo state at plan time, for HEAD-sensitive actions. Null when the write is not guarded.</param>
 public sealed record PendingWrite(
@@ -32,7 +35,16 @@ public sealed record PendingWrite(
 {
     /// <summary>Submodules of a worktree whose checked-out commit differs from the pointer the superproject records. Confirm commits those pointers first.</summary>
     public IReadOnlyList<string> PointerSync { get; init; } = [];
+
+    /// <summary>The repo whose rules apply to this write. Null means RepoPath. A submodule push sets it to the superproject.</summary>
+    public string? RulesPath { get; init; }
+
+    /// <summary>A commit that must be on origin/Branch before this step runs (the superproject pointer step of a submodule push).</summary>
+    public PointerOnOrigin? OnOrigin { get; init; }
 }
+
+/// <summary>The submodule commit a pointer step records, the folder it lives in, and the branch it must be on origin for.</summary>
+public sealed record PointerOnOrigin(string Folder, string Commit, string Branch);
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
@@ -163,6 +175,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             await RequireCleanTreeAsync(repoPath, ct, includeUntracked: action == "push");
         }
 
+        if (action == "push" && pushRef is null && string.IsNullOrWhiteSpace(branch))
+        {
+            await RequireAPushableBranchAsync(repoPath, action, ct);
+        }
+
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
         {
             throw new ArgumentException(Strings.Get("MergeAbortNotMerging"), nameof(action));
@@ -247,7 +264,8 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         string? message = null,
         string? branch = null,
         CancellationToken ct = default,
-        string? pushRef = null)
+        string? pushRef = null,
+        string? mergeRef = null)
     {
         // A sequence that commits first may run on a dirty tree; one without a commit may not merge, pull or push a dirty tree.
         if (!actions.Contains("commit") && actions.Any(CommitFirstActions.Contains))
@@ -270,9 +288,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         foreach (var action in actions)
         {
             // pushRef goes only to push steps; other steps keep the plain branch.
+            // A merge step merges mergeRef; branch is the target of the other steps and is not its ref.
+            var stepBranch = action == "merge" ? mergeRef ?? throw new ArgumentException(Strings.Get("SequenceMergeNeedsMergeRef"), nameof(mergeRef)) : branch;
             var stepPushRef = action == "push" ? pushRef : null;
-            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? branch : DestinationOf(stepPushRef), ct);
-            steps.Add(BuildPending(repoPath, action, paths, message, branch, overridden, stepPushRef));
+            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? stepBranch : DestinationOf(stepPushRef), ct);
+            steps.Add(BuildPending(repoPath, action, paths, message, stepBranch, overridden, stepPushRef));
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
@@ -327,6 +347,248 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return sequence;
     }
 
+    /// <summary>Each submodule of the repo with its commit, branch, uncommitted changes and unpushed commits. Uninitialized ones are listed without checks.</summary>
+    public async Task<IReadOnlyList<SubmoduleInfo>> SubmoduleStatusAsync(string repoPath, CancellationToken ct = default)
+    {
+        var listed = await git.RunAsync(repoPath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        var result = new List<SubmoduleInfo>();
+        foreach (var line in listed.Output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 1))
+        {
+            // Status character, then the commit, a space, the path, and an optional " (describe)" at the end.
+            var state = line[0];
+            var body = line[1..];
+            var space = body.IndexOf(' ');
+            if (space <= 0)
+            {
+                continue;
+            }
+
+            var commit = body[..space];
+            var rest = body[(space + 1)..];
+            var describe = rest.LastIndexOf(" (", StringComparison.Ordinal);
+            var path = describe > 0 && rest.EndsWith(')') ? rest[..describe] : rest;
+            if (state == '-')
+            {
+                result.Add(new SubmoduleInfo(path, commit, null, false, 0));
+                continue;
+            }
+
+            var folder = Path.Combine(repoPath, path);
+            var branch = (await git.RunAsync(folder, ["rev-parse", "--abbrev-ref", "HEAD"], ct)).Output.Trim();
+            var dirty = (await git.RunAsync(folder, ["status", "--porcelain"], ct)).Output.Trim().Length > 0;
+            var unpushed = (await git.RunAsync(folder, ["log", "--branches", "--not", "--remotes", "--oneline"], ct)).Output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+            result.Add(new SubmoduleInfo(path, commit, branch, dirty, unpushed));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Plans a submodule push and the superproject pointer commit under one token: push the branch in the submodule folder, then stage and
+    /// commit the pointer. Rules are read from the superproject. The submodule HEAD is recorded at plan and checked before the push runs.
+    /// </summary>
+    public async Task<PendingSequence> PlanSubmodulePushAsync(string repoPath, string submodulePath, string branch, string message, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(repoPath, submodulePath);
+        var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
+        var subState = await ReadStateAsync(folder, ct);
+        var commit = subState.Head ?? throw new ArgumentException(Strings.Get("SubmoduleNoHead"), nameof(submodulePath));
+        var push = BuildPending(folder, "push", null, null, branch, overridden) with { RulesPath = repoPath, PlannedState = subState };
+        var stage = BuildPending(repoPath, "stage", [submodulePath], null, null, overridden: false) with { OnOrigin = new PointerOnOrigin(folder, commit, branch) };
+        var pointerCommit = BuildPending(repoPath, "commit", null, message, null, overridden: false);
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: [push, stage, pointerCommit],
+            Description: string.Join(" && ", push.Description, stage.Description, pointerCommit.Description));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
+    // Version tags only: vX.Y.Z. Anything else is a name a release does not use.
+    private static readonly System.Text.RegularExpressions.Regex VersionTagName = new(@"^v\d+\.\d+\.\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The commit each tag on origin points to (peeled for annotated tags), or null when origin cannot be read.</summary>
+    private async Task<IReadOnlyDictionary<string, string>?> RemoteTagCommitsAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await git.RunAsync(repoPath, ["ls-remote", "--tags", "origin"], ct);
+        if (!result.Ok)
+        {
+            return null;
+        }
+
+        var commits = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\t');
+            if (parts.Length != 2 || !parts[1].StartsWith("refs/tags/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // A peeled line (^{}) is the commit an annotated tag points to, so it wins over the tag object's own line.
+            var peeled = parts[1].EndsWith("^{}", StringComparison.Ordinal);
+            var name = parts[1]["refs/tags/".Length..].Replace("^{}", string.Empty, StringComparison.Ordinal);
+            if (peeled || !commits.ContainsKey(name))
+            {
+                commits[name] = parts[0];
+            }
+        }
+
+        return commits;
+    }
+
+    /// <summary>Plans an annotated version tag at rev. Refused when the tag exists locally or on origin, or origin cannot be read.</summary>
+    public async Task<PendingWrite> PlanTagAsync(string repoPath, string name, string rev, string message, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException(Strings.Get("TagNeedsMessage"), nameof(message));
+        }
+
+        if ((await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct)).Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagExistsLocally", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.ContainsKey(name))
+        {
+            throw new ArgumentException(Strings.Format("TagExistsOnOrigin", name), nameof(name));
+        }
+
+        var resolved = await git.RunAsync(repoPath, ["rev-parse", "--verify", rev + "^{commit}"], ct);
+        if (!resolved.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagRevUnknown", rev), nameof(rev));
+        }
+
+        var sha = resolved.Output.Trim();
+        string[] tagArgs = ["tag", "-a", name, "-m", message, sha];
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "tag",
+            Description: "git " + string.Join(" ", tagArgs.Select(Quote)),
+            Arguments: tagArgs,
+            RepoPath: repoPath));
+    }
+
+    /// <summary>Plans a push of a local version tag to origin. Refused when the tag is not local, is already on origin, or has moved.</summary>
+    public async Task<PendingWrite> PlanPushTagAsync(string repoPath, string name, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        var local = await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct);
+        if (!local.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagNotLocal", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.TryGetValue(name, out var onOrigin))
+        {
+            if (onOrigin == local.Output.Trim())
+            {
+                throw new ArgumentException(Strings.Format("TagAlreadyOnOrigin", name), nameof(name));
+            }
+
+            throw new ArgumentException(Strings.Format("TagMoved", name), nameof(name));
+        }
+
+        string[] pushArgs = ["push", "origin", "refs/tags/" + name + ":refs/tags/" + name];
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "push_tag",
+            Description: "git " + string.Join(" ", pushArgs.Select(Quote)),
+            Arguments: pushArgs,
+            RepoPath: repoPath));
+    }
+
+    /// <summary>
+    /// Whether a release tag is ready to publish. TagOnOrigin: the tag is on origin. CommitOnOrigin: its commit is on some origin branch.
+    /// Null means origin could not say. Ready is false when the tag is missing, null when either fact is unknown.
+    /// </summary>
+    public sealed record ReleaseReadiness(string Tag, bool? TagOnOrigin, bool? CommitOnOrigin)
+    {
+        public bool? Ready => TagOnOrigin == false ? false : TagOnOrigin is null || CommitOnOrigin is null ? null : CommitOnOrigin.Value;
+    }
+
+    /// <summary>Reads whether the tag is on origin and its commit is on an origin branch. Reads only; it changes nothing.</summary>
+    public async Task<ReleaseReadiness> ReleaseReadyAsync(string repoPath, string tag, CancellationToken ct = default)
+    {
+        var remote = await RemoteTagCommitsAsync(repoPath, ct);
+        if (remote is null)
+        {
+            return new ReleaseReadiness(tag, null, null);
+        }
+
+        if (!remote.TryGetValue(tag, out var commit))
+        {
+            return new ReleaseReadiness(tag, false, null);
+        }
+
+        var fetch = await git.RunAsync(repoPath, ["fetch", "origin"], ct);
+        var contains = fetch.Ok ? await git.RunAsync(repoPath, ["branch", "-r", "--contains", commit], ct) : null;
+        if (contains is null || !contains.Ok)
+        {
+            return new ReleaseReadiness(tag, true, null);
+        }
+
+        var onBranch = contains.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(line => line.StartsWith("origin/", StringComparison.Ordinal));
+        return new ReleaseReadiness(tag, true, onBranch);
+    }
+
+    // The submodule commit must be on origin/<branch> before the pointer commit. A fetch or git error is "could not verify", never "not pushed".
+    private async Task<string?> PointerNotOnOriginAsync(PointerOnOrigin pointer, CancellationToken ct)
+    {
+        var fetch = await git.RunAsync(pointer.Folder, ["fetch", "origin"], ct);
+        if (!fetch.Ok)
+        {
+            return Strings.Get("SubmoduleCouldNotVerify");
+        }
+
+        var ancestor = await git.RunAsync(pointer.Folder, ["merge-base", "--is-ancestor", pointer.Commit, RemoteRef(pointer.Branch)], ct);
+        if (ancestor.Ok)
+        {
+            return null;
+        }
+
+        return ancestor.ExitCode == 1
+            ? Strings.Format("SubmoduleNotOnOrigin", pointer.Commit, pointer.Branch)
+            : Strings.Get("SubmoduleCouldNotVerify");
+    }
+
+    // A push with no branch pushes the checked-out branch: refuse a detached HEAD, and a branch with no commits ahead of its upstream.
+    // When git cannot count (no upstream), the push is planned and git decides.
+    private async Task RequireAPushableBranchAsync(string repoPath, string action, CancellationToken ct)
+    {
+        var head = await CurrentBranchAsync(repoPath, ct);
+        if (head is null || head == "HEAD")
+        {
+            throw new ArgumentException(Strings.Get("PushDetachedHead"), nameof(action));
+        }
+
+        var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", "@{u}..HEAD"], ct);
+        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(action));
+        }
+    }
+
     // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
     private static string RemoteRef(string branch) => "refs/remotes/origin/" + branch;
 
@@ -371,7 +633,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, bool includeUntracked = false)
     {
         var args = includeUntracked
-            ? new[] { "status", "--porcelain" }
+            ? new[] { "status", "--porcelain", "--ignore-submodules=untracked" }
             : new[] { "status", "--porcelain", "--untracked-files=no" };
         var status = await git.RunAsync(repoPath, args, ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
@@ -490,7 +752,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
     public static bool IsDestructiveStep(PendingWrite write) =>
-        write.Action is "delete_branch" or "worktree_remove" or "reset"
+        write.Action is "delete_branch" or "worktree_remove" or "reset" or "push_tag"
         || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+') || a.StartsWith(':')));
 
     private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge", "reset"];
@@ -642,6 +904,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
         }
 
+        // Each step may carry the state it was planned on; a step whose repo moved since planning refuses the whole sequence before any runs.
+        foreach (var guarded in sequence.Steps.Where(s => s.PlannedState is not null))
+        {
+            if (await ReadStateAsync(guarded.RepoPath, ct) != guarded.PlannedState)
+            {
+                return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
+            }
+        }
+
         // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
         foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
         {
@@ -654,6 +925,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         foreach (var step in sequence.Steps)
         {
             log.Append("$ ").Append(step.Description).Append('\n');
+            if (step.OnOrigin is { } pointer && await PointerNotOnOriginAsync(pointer, ct) is { } notOnOrigin)
+            {
+                log.Append(notOnOrigin).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
             if (await RefusalAsync(step, ct) is { } refusal)
             {
                 log.Append(Strings.Format("RulesChangedBeforeConfirm", refusal)).Append('\n');
@@ -679,12 +956,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // The refusal message when the rules now refuse a planned write, or null. A write waived at plan time is not checked again.
     private async Task<string?> RefusalAsync(PendingWrite pending, CancellationToken ct)
     {
-        if (pending.Overridden || rules?.For(pending.RepoPath) is not { } source || source.Rules.IsEmpty)
+        var rulesPath = pending.RulesPath ?? pending.RepoPath;
+        if (pending.Overridden || rules?.For(rulesPath) is not { } source || source.Rules.IsEmpty)
         {
             return null;
         }
 
-        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(pending.RepoPath, ct) : null;
+        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(rulesPath, ct) : null;
         return RuleGuard.Check(source.Rules, pending.Action, pending.Branch, current)?.Message;
     }
 
