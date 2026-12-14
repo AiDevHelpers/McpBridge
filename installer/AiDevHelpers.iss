@@ -212,19 +212,35 @@ begin
     MsgBox('SimpleModelServer could not be installed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
 end;
 
+// The full path of pwsh.exe: the Store copy is an alias in the user's WindowsApps folder that the installer's PATH does not include.
+function FindPwsh(): String;
+begin
+  Result := ExpandConstant('{localappdata}\Microsoft\WindowsApps\pwsh.exe');
+  if FileExists(Result) then exit;
+  Result := ExpandConstant('{commonpf64}\PowerShell\7\pwsh.exe');
+  if FileExists(Result) then exit;
+  Result := 'pwsh.exe';
+end;
+
 // Runs one optional extension install as the signed-in user. Quiet runs it with no window (the wizard already asked) and reports a
 // failure in a message box; otherwise the script's own window shows (the Visual Studio VSIX installer).
 procedure RunExtensionStep(Script, Args, Status: String; Quiet: Boolean; ToPercent: Integer);
 var
   ResultCode, Show: Integer;
+  Started: Boolean;
+  LogFile: String;
 begin
   WizardForm.StatusLabel.Caption := Status;
   // Started normally so a script window shows (a hidden start hides it); -WindowStyle Hidden hides only the console.
   if Quiet then Show := SW_HIDE else Show := SW_SHOWNORMAL;
-  if not ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args, '', Show, ewWaitUntilTerminated, ResultCode) then
-    ResultCode := -1;
-  if Quiet and (ResultCode <> 0) then
-    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
+  // Through cmd: a Store-installed pwsh is an app-execution alias that cannot be started directly as the original user (exit code -1).
+  ForceDirectories(ExpandConstant('{localappdata}\AiDevHelpers'));
+  LogFile := ExpandConstant('{localappdata}\AiDevHelpers\setup-') + Script + '.log';
+  Started := ExecAsOriginalUser(ExpandConstant('{cmd}'), '/c ""' + FindPwsh() + '" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args + ' > "' + LogFile + '" 2>&1"', '', Show, ewWaitUntilTerminated, ResultCode);
+  if Quiet and not Started then
+    MsgBox(Status + ' could not start: ' + SysErrorMessage(ResultCode) + ' (error ' + IntToStr(ResultCode) + ').', mbError, MB_OK)
+  else if Quiet and (ResultCode <> 0) then
+    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + '). Output: ' + LogFile, mbError, MB_OK);
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
