@@ -160,7 +160,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 
         if (CommitFirstActions.Contains(action))
         {
-            await RequireCleanTreeAsync(repoPath, ct);
+            await RequireCleanTreeAsync(repoPath, ct, includeUntracked: action == "push");
         }
 
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
@@ -324,9 +324,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // Actions that publish or merge work; they start from a clean tree so the commit is not left behind.
     private static readonly HashSet<string> CommitFirstActions = ["merge", "pull", "push"];
 
-    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct)
+    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, bool includeUntracked = false)
     {
-        var status = await git.RunAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct);
+        var args = includeUntracked
+            ? new[] { "status", "--porcelain" }
+            : new[] { "status", "--porcelain", "--untracked-files=no" };
+        var status = await git.RunAsync(repoPath, args, ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
         {
             throw new ArgumentException(Strings.Get("CommitFirst"));
