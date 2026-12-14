@@ -332,18 +332,28 @@ internal sealed class GitHubTools
     [McpServerTool]
     [SafeTool]
     [Description("Plan a gh write and return its exact command and a token. Nothing runs until gh_confirm. " +
-                 "group and action: pr create, comment, close, reopen or merge; issue create, comment, close or reopen. " +
-                 "merge needs number and method (merge, squash or rebase). Its head commit is pinned now, and gh_confirm refuses the merge if the base or head has moved.")]
+                 "group and action: pr create, edit, comment, review_comment, review_request_changes, ready, close, reopen, merge; " +
+                 "issue create, edit, comment, close, reopen; run rerun, cancel; workflow run, enable, disable; release create, edit, delete; " +
+                 "repo edit (description and topics); label create, edit, delete. There is no approve and no gh api. " +
+                 "merge needs number and method (merge, squash or rebase). Its head commit is pinned now, and gh_confirm refuses the merge if the base or head has moved. " +
+                 "A write on a protected branch, a release tag delete, or a write the repo's rules do not cover is refused until the user waives it.")]
     public static async Task<string> GhPlan(
         [Description("Repo folder")] string repoPath,
-        [Description("pr or issue")] string group,
-        [Description("create, comment, close, reopen or merge")] string action,
-        [Description("Pull request or issue number")] int? number = null,
-        [Description("Title, for create")] string? title = null,
-        [Description("Body text, for create and comment")] string? body = null,
+        [Description("pr, issue, run, workflow, release, repo or label")] string group,
+        [Description("The write, for example create, comment or merge")] string action,
+        [Description("Pull request, issue or run number")] int? number = null,
+        [Description("Title, for create and edit")] string? title = null,
+        [Description("Body text (release notes for a release), for create, edit and comment")] string? body = null,
         [Description("Base branch, for pr create")] string? baseBranch = null,
         [Description("Head branch, for pr create")] string? headBranch = null,
         [Description("merge, squash or rebase, for pr merge")] string? method = null,
+        [Description("Workflow, release tag or label name")] string? name = null,
+        [Description("Branch a workflow runs on, for workflow run")] string? gitRef = null,
+        [Description("Branch or commit a release tag is cut from, for release create")] string? target = null,
+        [Description("Description, for repo edit and label create or edit")] string? description = null,
+        [Description("Comma-separated topics to add, for repo edit")] string? topics = null,
+        [Description("Six hex digits, for label create or edit")] string? color = null,
+        [Description("New name, for label edit")] string? newName = null,
         CancellationToken ct = default)
     {
         if (!Directory.Exists(repoPath))
@@ -353,7 +363,7 @@ internal sealed class GitHubTools
 
         try
         {
-            var pending = await Writes.PlanAsync(repoPath, new GhWriteRequest(group, action, number, title, body, baseBranch, headBranch, method), ct);
+            var pending = await Writes.PlanAsync(repoPath, new GhWriteRequest(group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName), ct);
             return Json(new { ok = true, token = pending.Token, command = pending.Description });
         }
         catch (ArgumentException ex)
