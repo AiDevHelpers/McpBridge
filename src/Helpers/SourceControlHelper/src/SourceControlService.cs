@@ -38,7 +38,13 @@ public sealed record PendingWrite(
 
     /// <summary>The repo whose rules apply to this write. Null means RepoPath. A submodule push sets it to the superproject.</summary>
     public string? RulesPath { get; init; }
+
+    /// <summary>A commit that must be on origin/Branch before this step runs (the superproject pointer step of a submodule push).</summary>
+    public PointerOnOrigin? OnOrigin { get; init; }
 }
+
+/// <summary>The submodule commit a pointer step records, the folder it lives in, and the branch it must be on origin for.</summary>
+public sealed record PointerOnOrigin(string Folder, string Commit, string Branch);
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
@@ -392,15 +398,36 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         var folder = Path.Combine(repoPath, submodulePath);
         var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
         var subState = await ReadStateAsync(folder, ct);
+        var commit = subState.Head ?? throw new ArgumentException(Strings.Get("SubmoduleNoHead"), nameof(submodulePath));
         var push = BuildPending(folder, "push", null, null, branch, overridden) with { RulesPath = repoPath, PlannedState = subState };
-        var stage = BuildPending(repoPath, "stage", [submodulePath], null, null, overridden: false);
-        var commit = BuildPending(repoPath, "commit", null, message, null, overridden: false);
+        var stage = BuildPending(repoPath, "stage", [submodulePath], null, null, overridden: false) with { OnOrigin = new PointerOnOrigin(folder, commit, branch) };
+        var pointerCommit = BuildPending(repoPath, "commit", null, message, null, overridden: false);
         var sequence = new PendingSequence(
             Token: Guid.NewGuid().ToString("N"),
-            Steps: [push, stage, commit],
-            Description: string.Join(" && ", push.Description, stage.Description, commit.Description));
+            Steps: [push, stage, pointerCommit],
+            Description: string.Join(" && ", push.Description, stage.Description, pointerCommit.Description));
         _sequences[sequence.Token] = sequence;
         return sequence;
+    }
+
+    // The submodule commit must be on origin/<branch> before the pointer commit. A fetch or git error is "could not verify", never "not pushed".
+    private async Task<string?> PointerNotOnOriginAsync(PointerOnOrigin pointer, CancellationToken ct)
+    {
+        var fetch = await git.RunAsync(pointer.Folder, ["fetch", "origin"], ct);
+        if (!fetch.Ok)
+        {
+            return Strings.Get("SubmoduleCouldNotVerify");
+        }
+
+        var ancestor = await git.RunAsync(pointer.Folder, ["merge-base", "--is-ancestor", pointer.Commit, RemoteRef(pointer.Branch)], ct);
+        if (ancestor.Ok)
+        {
+            return null;
+        }
+
+        return ancestor.ExitCode == 1
+            ? Strings.Format("SubmoduleNotOnOrigin", pointer.Commit, pointer.Branch)
+            : Strings.Get("SubmoduleCouldNotVerify");
     }
 
     // A push with no branch pushes the checked-out branch: refuse a detached HEAD, and a branch with no commits ahead of its upstream.
@@ -750,6 +777,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         foreach (var step in sequence.Steps)
         {
             log.Append("$ ").Append(step.Description).Append('\n');
+            if (step.OnOrigin is { } pointer && await PointerNotOnOriginAsync(pointer, ct) is { } notOnOrigin)
+            {
+                log.Append(notOnOrigin).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
             if (await RefusalAsync(step, ct) is { } refusal)
             {
                 log.Append(Strings.Format("RulesChangedBeforeConfirm", refusal)).Append('\n');

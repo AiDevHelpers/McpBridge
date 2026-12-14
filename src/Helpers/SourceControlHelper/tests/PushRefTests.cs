@@ -290,6 +290,55 @@ public sealed class PushRefTests : IDisposable
         Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
     }
 
+    // Fakes the origin check before the pointer commit: fetch can fail, and the pointer commit can be missing from origin.
+    private sealed class OriginCheckRunner(bool fetchOk, int ancestorExit) : IGitRunner
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            var line = string.Join(' ', arguments);
+            Calls.Add(line);
+            GitResult result = arguments[0] switch
+            {
+                "fetch" => new GitResult(fetchOk, fetchOk ? 0 : 128, string.Empty),
+                "merge-base" => new GitResult(ancestorExit == 0, ancestorExit, string.Empty),
+                "rev-parse" when arguments.Count == 2 => new GitResult(true, 0, "sub1\n"),
+                "rev-parse" => new GitResult(true, 0, "feat/x\n"),
+                _ => new GitResult(true, 0, string.Empty),
+            };
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task SubmodulePointerNotOnOriginStopsBeforeThePointerCommit()
+    {
+        var runner = new OriginCheckRunner(fetchOk: true, ancestorExit: 1);
+        var service = new SourceControlService(runner);
+        var sequence = await service.PlanSubmodulePushAsync(_root, "external/ProcessHelpers", "feat/x", "update pointer");
+
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.False(result.Ok);
+        Assert.Contains("merge-base --is-ancestor sub1 refs/remotes/origin/feat/x", runner.Calls);
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("commit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SubmoduleFetchFailureIsReportedAsCouldNotVerifyNotAsUnpushed()
+    {
+        var runner = new OriginCheckRunner(fetchOk: false, ancestorExit: 1);
+        var service = new SourceControlService(runner);
+        var sequence = await service.PlanSubmodulePushAsync(_root, "external/ProcessHelpers", "feat/x", "update pointer");
+
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.False(result.Ok);
+        Assert.Contains("Could not verify", result.Output);
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("commit", StringComparison.Ordinal));
+    }
+
     // Answers the current branch and how many commits the branch is ahead of its upstream; a clean tree otherwise.
     private sealed class StateRunner(string head, string aheadCount) : IGitRunner
     {

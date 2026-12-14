@@ -19,6 +19,9 @@
   <data name="PushDetachedHead" xml:space="preserve"><value>HEAD is detached: name the branch to push, or check one out first.</value></data>
   <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits ahead of its upstream.</value></data>
   <data name="SequenceMergeNeedsMergeRef" xml:space="preserve"><value>A merge step needs mergeRef, the ref to merge in. branch is the target and is not used for the merge.</value></data>
+  <data name="SubmoduleNoHead" xml:space="preserve"><value>The submodule has no checked-out commit to record in the superproject.</value></data>
+  <data name="SubmoduleNotOnOrigin" xml:space="preserve"><value>Submodule commit {0} is not on origin/{1}, so the pointer is not committed. Push the submodule branch first.</value></data>
+  <data name="SubmoduleCouldNotVerify" xml:space="preserve"><value>Could not verify the submodule commit is on origin (fetch or ancestor check failed), so the pointer is not committed.</value></data>
   <data name="RuleActionUnmapped" xml:space="preserve"><value>{0} has no rule check, so it is refused until one is added.</value></data>
   <data name="ResetNeedsRef" xml:space="preserve"><value>reset needs a branch, tag or commit to reset to, with no leading dash.</value></data>
   <data name="RemoteDeleteNeedsBranches" xml:space="preserve"><value>delete_remote_branches needs a non-empty list of branches.</value></data>
