@@ -92,5 +92,90 @@ public sealed class PushRefTests : IDisposable
         Assert.Equal("git push origin :refs/heads/feat/x", planned.Description);
         Assert.True(service.IsDestructive(planned.Token));
     }
+
+    // Answers merge-base --is-ancestor from a fixed set of merged remote refs; every other command succeeds.
+    private sealed class RemoteRunner(params string[] merged) : IGitRunner
+    {
+        public HashSet<string> Merged { get; } = [.. merged];
+        public List<string> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            Calls.Add(string.Join(' ', arguments));
+            GitResult result = arguments is ["merge-base", "--is-ancestor", var ancestor, _]
+                ? new GitResult(Merged.Contains(ancestor), Merged.Contains(ancestor) ? 0 : 1, string.Empty)
+                : arguments[0] == "status" ? new GitResult(true, 0, string.Empty)
+                : new GitResult(true, 0, "aaa\n");
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task BatchRemoteDeleteIsOneDestructiveSequenceOfPushDeletes()
+    {
+        var runner = new RemoteRunner("refs/remotes/origin/a", "refs/remotes/origin/b");
+        var service = new SourceControlService(runner);
+
+        var sequence = await service.PlanRemoteDeletesAsync(_root, ["a", "b"], "wip");
+
+        Assert.Equal(2, sequence.Steps.Count);
+        Assert.Equal(["push", "origin", ":refs/heads/a"], sequence.Steps[0].Arguments);
+        Assert.Equal(["push", "origin", ":refs/heads/b"], sequence.Steps[1].Arguments);
+        Assert.True(service.IsDestructive(sequence.Token));
+        Assert.Contains("merge-base --is-ancestor refs/remotes/origin/b wip", runner.Calls);
+    }
+
+    [Fact]
+    public async Task BatchRemoteDeleteRefusesWhenOneBranchIsNotMergedAndPlansNothing()
+    {
+        var runner = new RemoteRunner("refs/remotes/origin/a");
+        var service = new SourceControlService(runner);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanRemoteDeletesAsync(_root, ["a", "b"], "wip"));
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task BatchRemoteDeleteNeedsBranchesAndMergedInto()
+    {
+        var service = new SourceControlService(new RemoteRunner());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanRemoteDeletesAsync(_root, [], "wip"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanRemoteDeletesAsync(_root, ["a"], null));
+    }
+
+    [Fact]
+    public async Task ResetKeepToARefIsPlannedAsADestructiveStep()
+    {
+        var service = new SourceControlService(new RemoteRunner());
+
+        var planned = await service.PlanAsync(_root, "reset", branch: "ORIG_HEAD");
+
+        Assert.Equal(["reset", "--keep", "ORIG_HEAD"], planned.Arguments);
+        Assert.True(service.IsDestructive(planned.Token));
+    }
+
+    [Fact]
+    public async Task ResetWithoutAValidRefIsRefused()
+    {
+        var service = new SourceControlService(new RemoteRunner());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_root, "reset"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_root, "reset", branch: "-hard"));
+    }
+
+    [Fact]
+    public async Task BatchRemoteDeleteRefusesAtConfirmWhenAnyBranchStopsBeingMergedAndRunsNothing()
+    {
+        var runner = new RemoteRunner("refs/remotes/origin/a", "refs/remotes/origin/b");
+        var service = new SourceControlService(runner);
+        var sequence = await service.PlanRemoteDeletesAsync(_root, ["a", "b"], "wip");
+
+        runner.Merged.Remove("refs/remotes/origin/b");
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.False(result.Ok);
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
 }
 
