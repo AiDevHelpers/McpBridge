@@ -33,8 +33,10 @@ Copy-Item -LiteralPath (Join-Path $repo 'installer\package.elevated.json') -Dest
 
 $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 if (-not (Test-Path -LiteralPath $iscc)) { throw "Inno Setup not found at $iscc" }
-# The installer downloads the pinned SimpleModelServer release at setup time and checks its SHA-256 before it runs it.
-$sms = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'simple-model-server.json') -Raw | ConvertFrom-Json
+# The installer downloads the latest SimpleModelServer GitHub release at setup time and checks its SHA-256 before it runs it.
+$null = & (Join-Path $PSScriptRoot 'fetch-simple-model-server.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'fetching the SimpleModelServer release failed' }
+$sms = Get-Content -LiteralPath (Join-Path $repo 'artifacts\sms\latest.json') -Raw | ConvertFrom-Json
 & $iscc "/DAppVersion=$Version" "/DSmsUrl=$($sms.url)" "/DSmsFile=$($sms.file)" "/DSmsSha256=$($sms.sha256)" (Join-Path $repo 'installer\AiDevHelpers.iss')
 if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
 Write-Output (Join-Path $repo "artifacts\installer\AiDevHelpers-Setup-$Version.exe")

@@ -54,7 +54,9 @@ public partial class StatusWindow
     private async Task RefreshVersionsAsync()
     {
         var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
-        _smsVersionState = SimpleModelServerStatus.Evaluate(smsVersion, SimpleModelServerStatus.MinimumVersion);
+        // The latest GitHub release is the bar. If GitHub cannot be reached, nothing is treated as outdated (Current).
+        var latest = await LatestSimpleModelServerVersionAsync().ConfigureAwait(true);
+        _smsVersionState = SimpleModelServerStatus.Evaluate(smsVersion, latest ?? "0.0.0");
         RefreshSimpleModelServer();
         var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
         string Record(string component) =>
@@ -76,6 +78,21 @@ public partial class StatusWindow
     }
 
     private static readonly HttpClient _versionHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private static readonly HttpClient _latestHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    /// <summary>The newest SimpleModelServer release on GitHub, or null when it cannot be read.</summary>
+    private static async Task<string?> LatestSimpleModelServerVersionAsync()
+    {
+        try
+        {
+            var release = await new SimpleModelServerDownloader(_latestHttp).GetLatestAsync(CancellationToken.None).ConfigureAwait(false);
+            return release?.Version;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The version the running MCP server reports from /healthz, or null when it is not running or does not answer.</summary>
     private static async Task<string?> ReadMcpVersionAsync()

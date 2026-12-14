@@ -30,11 +30,10 @@ public sealed class SimpleModelServerStatusTests
     }
 
     [Fact]
-    public void TheShippedMinimumMakesTheFirstReleaseOutdated()
+    public void AnInstalledVersionBehindTheLatestReleaseIsOutdated()
     {
-        // 0.1.0 is the release before the minimum was raised, so an install of it must offer an upgrade.
-        Assert.Equal(SimpleModelServerState.Outdated, SimpleModelServerStatus.Evaluate("0.1.0", SimpleModelServerStatus.MinimumVersion));
-        Assert.Equal(SimpleModelServerState.Current, SimpleModelServerStatus.Evaluate("0.1.1", SimpleModelServerStatus.MinimumVersion));
+        Assert.Equal(SimpleModelServerState.Outdated, SimpleModelServerStatus.Evaluate("0.1.0", "0.1.1"));
+        Assert.Equal(SimpleModelServerState.Current, SimpleModelServerStatus.Evaluate("0.1.1", "0.1.1"));
     }
 
     [Theory]
