@@ -204,6 +204,8 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         if (action == "worktree_add")
         {
             path = ResolveWorktreeAddPath(repoPath, branch, path);
+            // Without a from, a new branch starts at the base branch, so it does not depend on what the planning folder is on.
+            from ??= (await _base.ReadAsync(repoPath, ct))?.Branch;
         }
 
         if (action == "worktree_remove")

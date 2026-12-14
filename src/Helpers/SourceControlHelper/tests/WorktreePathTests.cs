@@ -122,6 +122,24 @@ public sealed class WorktreePathTests : IDisposable
         Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x"), "origin/main"], plan.Arguments);
     }
 
+    private sealed class BaseOnMainRunner(string repo) : IGitRunner
+    {
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            Task.FromResult(arguments.Count >= 2 && arguments[0] == "worktree" && arguments[1] == "list"
+                ? new GitResult(true, 0, $"worktree {repo}\nbranch refs/heads/main\n\n")
+                : new GitResult(true, 0, string.Empty));
+    }
+
+    [Fact]
+    public async Task WorktreeAddWithNoFrom_StartsAtTheBaseBranch()
+    {
+        var service = new SourceControlService(new BaseOnMainRunner(_repo), new RulesWithRoot(_repo, Root));
+
+        var plan = await service.PlanAsync(_repo, "worktree_add", branch: "feat/x");
+
+        Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x"), "main"], plan.Arguments);
+    }
+
     [Fact]
     public async Task WorktreeAddFrom_IsRefusedWhenItIsNotARef()
     {
