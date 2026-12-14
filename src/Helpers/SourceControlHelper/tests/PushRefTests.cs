@@ -93,6 +93,138 @@ public sealed class PushRefTests : IDisposable
         Assert.True(service.IsDestructive(planned.Token));
     }
 
+    // One submodule at a commit on a branch, with one uncommitted file and one commit not on any remote.
+    private sealed class SubmoduleRunner : IGitRunner
+    {
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            GitResult result = arguments is ["submodule", "status", "--recursive"]
+                ? new GitResult(true, 0, " c264a86f1367 external/ProcessHelpers (heads/fix-x)\n")
+                : arguments is ["rev-parse", "--abbrev-ref", "HEAD"] ? new GitResult(true, 0, "fix/x\n")
+                : arguments is ["status", "--porcelain"] ? new GitResult(true, 0, " M a.txt\n")
+                : arguments is ["log", "--branches", "--not", "--remotes", "--oneline"] ? new GitResult(true, 0, "c264a86 unpushed\n")
+                : new GitResult(true, 0, string.Empty);
+            return Task.FromResult(result);
+        }
+    }
+
+    // The superproject reports the submodule as modified only when its untracked content is counted.
+    private sealed class UntrackedInSubmoduleRunner : IGitRunner
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            var line = string.Join(' ', arguments);
+            Calls.Add(line);
+            GitResult result = arguments[0] == "status"
+                ? new GitResult(true, 0, line.Contains("--ignore-submodules=untracked") ? string.Empty : " M external/ProcessHelpers\n")
+                : new GitResult(true, 0, string.Empty);
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task SubmoduleStatusReportsCommitBranchDirtyAndUnpushed()
+    {
+        var service = new SourceControlService(new SubmoduleRunner());
+
+        var sub = Assert.Single(await service.SubmoduleStatusAsync(_root));
+
+        Assert.Equal("external/ProcessHelpers", sub.Path);
+        Assert.Equal("c264a86f1367", sub.Commit);
+        Assert.Equal("fix/x", sub.Branch);
+        Assert.True(sub.Dirty);
+        Assert.Equal(1, sub.Unpushed);
+    }
+
+    [Fact]
+    public async Task PushIgnoresUntrackedContentInsideASubmodule()
+    {
+        var runner = new UntrackedInSubmoduleRunner();
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(_root, "push");
+
+        Assert.Equal(["push"], planned.Arguments);
+        Assert.Contains("status --porcelain --ignore-submodules=untracked", runner.Calls);
+    }
+
+    // Answers a submodule listing with the given line, and records the folder each rev-parse ran in.
+    private sealed class ListingRunner(string listed) : IGitRunner
+    {
+        public List<string> RevParseDirs { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            GitResult result;
+            if (arguments is ["submodule", "status", "--recursive"])
+            {
+                result = new GitResult(true, 0, listed);
+            }
+            else if (arguments is ["rev-parse", "--abbrev-ref", "HEAD"])
+            {
+                RevParseDirs.Add(workingDirectory);
+                result = new GitResult(true, 0, "fix/x\n");
+            }
+            else
+            {
+                result = new GitResult(true, 0, string.Empty);
+            }
+
+            return Task.FromResult(result);
+        }
+    }
+
+    // A tracked change to the submodule's commit pointer stays visible with --ignore-submodules=untracked.
+    private sealed class TrackedChangeRunner : IGitRunner
+    {
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            Task.FromResult(arguments[0] == "status" ? new GitResult(true, 0, " M external/ProcessHelpers\n") : new GitResult(true, 0, string.Empty));
+    }
+
+    [Theory]
+    [InlineData(" c264a86f1367 external/ProcessHelpers (heads/fix-x)", "external/ProcessHelpers")]
+    [InlineData("+c264a86f1367 external/ProcessHelpers (heads/fix-x)", "external/ProcessHelpers")]
+    [InlineData("Uc264a86f1367 external/ProcessHelpers (heads/fix-x)", "external/ProcessHelpers")]
+    [InlineData(" c264a86f1367 my lib (heads/fix-x)", "my lib")]
+    [InlineData(" c264a86f1367 my lib", "my lib")]
+    public async Task SubmoduleStatusParsesEveryStateAndAPathWithSpaces(string line, string path)
+    {
+        var sub = Assert.Single(await new SourceControlService(new ListingRunner(line + "\n")).SubmoduleStatusAsync(_root));
+
+        Assert.Equal(path, sub.Path);
+        Assert.Equal("c264a86f1367", sub.Commit);
+    }
+
+    [Fact]
+    public async Task UninitializedSubmoduleIsListedWithoutRunningGitInside()
+    {
+        var runner = new ListingRunner("-c264a86f1367 external/old\n");
+
+        var sub = Assert.Single(await new SourceControlService(runner).SubmoduleStatusAsync(_root));
+
+        Assert.Equal("external/old", sub.Path);
+        Assert.Null(sub.Branch);
+        Assert.Empty(runner.RevParseDirs);
+    }
+
+    [Fact]
+    public async Task SubmoduleGitChecksRunInsideTheSubmoduleFolder()
+    {
+        var runner = new ListingRunner(" c264a86f1367 external/ProcessHelpers (heads/fix-x)\n");
+
+        await new SourceControlService(runner).SubmoduleStatusAsync(_root);
+
+        Assert.Equal([Path.Combine(_root, "external/ProcessHelpers")], runner.RevParseDirs);
+    }
+
+    [Fact]
+    public async Task PushStillRefusesAModifiedSubmoduleCommitPointer()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => new SourceControlService(new TrackedChangeRunner()).PlanAsync(_root, "push"));
+    }
+
     // Answers merge-base --is-ancestor from a fixed set of merged remote refs; every other command succeeds.
     private sealed class RemoteRunner(params string[] merged) : IGitRunner
     {

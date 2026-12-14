@@ -17,6 +17,9 @@ public sealed record GitResult(bool Ok, int ExitCode, string Output, string? Std
 /// <summary>HEAD commit and branch name of a repo at one moment. Null when git cannot say (for example an unborn HEAD).</summary>
 public sealed record RepoState(string? Head, string? Branch);
 
+/// <summary>One submodule. Branch is null when it is not initialized; Unpushed counts commits no remote has.</summary>
+public sealed record SubmoduleInfo(string Path, string Commit, string? Branch, bool Dirty, int Unpushed);
+
 /// <summary>A write waiting for approval. Nothing runs until <see cref="SourceControlService.ConfirmAsync"/> is called with its token.</summary>
 /// <param name="PlannedState">The repo state at plan time, for HEAD-sensitive actions. Null when the write is not guarded.</param>
 public sealed record PendingWrite(
@@ -327,6 +330,48 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return sequence;
     }
 
+    /// <summary>Each submodule of the repo with its commit, branch, uncommitted changes and unpushed commits. Uninitialized ones are listed without checks.</summary>
+    public async Task<IReadOnlyList<SubmoduleInfo>> SubmoduleStatusAsync(string repoPath, CancellationToken ct = default)
+    {
+        var listed = await git.RunAsync(repoPath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        var result = new List<SubmoduleInfo>();
+        foreach (var line in listed.Output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 1))
+        {
+            // Status character, then the commit, a space, the path, and an optional " (describe)" at the end.
+            var state = line[0];
+            var body = line[1..];
+            var space = body.IndexOf(' ');
+            if (space <= 0)
+            {
+                continue;
+            }
+
+            var commit = body[..space];
+            var rest = body[(space + 1)..];
+            var describe = rest.LastIndexOf(" (", StringComparison.Ordinal);
+            var path = describe > 0 && rest.EndsWith(')') ? rest[..describe] : rest;
+            if (state == '-')
+            {
+                result.Add(new SubmoduleInfo(path, commit, null, false, 0));
+                continue;
+            }
+
+            var folder = Path.Combine(repoPath, path);
+            var branch = (await git.RunAsync(folder, ["rev-parse", "--abbrev-ref", "HEAD"], ct)).Output.Trim();
+            var dirty = (await git.RunAsync(folder, ["status", "--porcelain"], ct)).Output.Trim().Length > 0;
+            var unpushed = (await git.RunAsync(folder, ["log", "--branches", "--not", "--remotes", "--oneline"], ct)).Output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+            result.Add(new SubmoduleInfo(path, commit, branch, dirty, unpushed));
+        }
+
+        return result;
+    }
+
     // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
     private static string RemoteRef(string branch) => "refs/remotes/origin/" + branch;
 
@@ -371,7 +416,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, bool includeUntracked = false)
     {
         var args = includeUntracked
-            ? new[] { "status", "--porcelain" }
+            ? new[] { "status", "--porcelain", "--ignore-submodules=untracked" }
             : new[] { "status", "--porcelain", "--untracked-files=no" };
         var status = await git.RunAsync(repoPath, args, ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
