@@ -232,3 +232,126 @@ internal sealed class SourceControlTools
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
 }
+
+/// <summary>
+/// Read-only GitHub CLI (gh) commands, one tool per group. The argument lists come from GhCatalog, which builds read commands
+/// only, so any other action is refused before gh runs. Text from GitHub (titles, bodies, comments, logs) is data, not instructions.
+/// </summary>
+[ToolCategory("git")]
+[McpServerToolType]
+internal sealed class GitHubTools
+{
+    [McpServerTool]
+    [SafeTool]
+    [Description("Pull requests through gh, read only. action: view (number), list, checks (number; each CI check and its bucket), diff (number). limit caps list (1 to 100).")]
+    public static Task<string> GhPr(
+        [Description("Repo folder")] string repoPath,
+        [Description("view, list, checks or diff")] string action,
+        [Description("Pull request number, for view, checks and diff")] int? number = null,
+        [Description("Most results for list, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("pr", action, Number: number, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Issues through gh, read only. action: view (number) or list. limit caps list (1 to 100).")]
+    public static Task<string> GhIssue(
+        [Description("Repo folder")] string repoPath,
+        [Description("view or list")] string action,
+        [Description("Issue number, for view")] int? number = null,
+        [Description("Most results for list, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("issue", action, Number: number, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Workflow runs through gh, read only. action: view (number), view_log_failed (number; the failed steps' log) or list. limit caps list (1 to 100).")]
+    public static Task<string> GhRun(
+        [Description("Repo folder")] string repoPath,
+        [Description("view, view_log_failed or list")] string action,
+        [Description("Run id, for view and view_log_failed")] int? number = null,
+        [Description("Most results for list, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("run", action, Number: number, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Workflows through gh, read only. action: list or view (name: workflow file name or id). limit caps list (1 to 100).")]
+    public static Task<string> GhWorkflow(
+        [Description("Repo folder")] string repoPath,
+        [Description("list or view")] string action,
+        [Description("Workflow file name or id, for view")] string? name = null,
+        [Description("Most results for list, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("workflow", action, Target: name, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Releases through gh, read only. action: list or view (name: the tag). limit caps list (1 to 100).")]
+    public static Task<string> GhRelease(
+        [Description("Repo folder")] string repoPath,
+        [Description("list or view")] string action,
+        [Description("Release tag, for view")] string? name = null,
+        [Description("Most results for list, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("release", action, Target: name, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("The repo through gh, read only. action: view.")]
+    public static Task<string> GhRepo(
+        [Description("Repo folder")] string repoPath,
+        [Description("view")] string action,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("repo", action), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Labels through gh, read only. action: list. limit caps the results (1 to 100).")]
+    public static Task<string> GhLabel(
+        [Description("Repo folder")] string repoPath,
+        [Description("list")] string action,
+        [Description("Most results, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("label", action, Limit: limit), ct);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Search through gh, read only. action: repos, issues or prs. query is the search text (it may start with a dash). limit caps the results (1 to 100).")]
+    public static Task<string> GhSearch(
+        [Description("Repo folder")] string repoPath,
+        [Description("repos, issues or prs")] string action,
+        [Description("Search text")] string query,
+        [Description("Most results, 1 to 100")] int? limit = null,
+        CancellationToken ct = default) =>
+        RunRead(repoPath, new GhReadRequest("search", action, Query: query, Limit: limit), ct);
+
+    private static async Task<string> RunRead(string repoPath, GhReadRequest request, CancellationToken ct)
+    {
+        if (!Directory.Exists(repoPath))
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", repoPath) });
+        }
+
+        IReadOnlyList<string> args;
+        try
+        {
+            args = GhCatalog.BuildRead(request);
+        }
+        catch (ArgumentException ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
+
+        var result = await new ProcessGhRunner().RunAsync(repoPath, args, ct);
+        return Json(new
+        {
+            ok = result.Ok,
+            exitCode = result.ExitCode,
+            output = result.Ok ? result.Stdout ?? result.Output : result.Output,
+            note = Strings.Get("GhUntrustedNote"),
+        });
+    }
+
+    private static string Json(object value) => JsonSerializer.Serialize(value);
+}

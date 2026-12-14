@@ -342,7 +342,7 @@ public static class GhCatalog
     {
         if (request.Number is not { } number || number < 1)
         {
-            throw new ArgumentException(Strings.Format("GhArgumentRefused", "number must be a positive integer"), nameof(request));
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhNumberRefused")), nameof(request));
         }
 
         return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -352,7 +352,7 @@ public static class GhCatalog
     {
         if (request.Target is not { } name || !RefName.IsValid(name))
         {
-            throw new ArgumentException(Strings.Format("GhArgumentRefused", "target is not a plain name"), nameof(request));
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhTargetRefused")), nameof(request));
         }
 
         return name;
@@ -362,7 +362,7 @@ public static class GhCatalog
     {
         if (string.IsNullOrWhiteSpace(request.Query))
         {
-            throw new ArgumentException(Strings.Format("GhArgumentRefused", "query is empty"), nameof(request));
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhQueryEmpty")), nameof(request));
         }
 
         return request.Query;
@@ -377,7 +377,7 @@ public static class GhCatalog
 
         if (limit is < 1 or > 100)
         {
-            throw new ArgumentException(Strings.Format("GhArgumentRefused", "limit must be from 1 to 100"));
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhLimitRefused")));
         }
 
         return ["--limit=" + limit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)];
