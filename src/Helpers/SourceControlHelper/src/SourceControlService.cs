@@ -827,13 +827,20 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         if (pending.Action == "worktree_remove")
         {
             var worktreePath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
-            var (refusal, hasSubmodules) = await DeinitCleanSubmodulesAsync(worktreePath, ct);
+            // The pointers that were approved at plan time must still be the ones to record.
+            if (!(await MovedSubmodulePointersAsync(worktreePath, ct)).SequenceEqual(pending.PointerSync, StringComparer.Ordinal))
+            {
+                return new GitResult(false, -1, Strings.Get("WorktreeSubmodulesMoved"));
+            }
+
+            var (refusal, hasSubmodules, anyInitialized) = await CheckSubmodulesCleanAsync(worktreePath, ct);
             if (refusal is not null)
             {
                 return refusal;
             }
 
             // The clean check above has confirmed each moved submodule is pushed, so its new commit can be recorded.
+            // The pointer commits run before the deinit: a failed commit then leaves the worktree whole.
             foreach (var sub in pending.PointerSync)
             {
                 var add = await git.RunAsync(worktreePath, ["add", "--", sub], ct);
@@ -841,6 +848,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 if (!commit.Ok)
                 {
                     return new GitResult(false, commit.ExitCode, commit.Output);
+                }
+            }
+
+            if (anyInitialized)
+            {
+                var deinit = await git.RunAsync(worktreePath, ["submodule", "deinit", "-f", "--all"], ct);
+                if (!deinit.Ok)
+                {
+                    return new GitResult(false, deinit.ExitCode, deinit.Output);
                 }
             }
 
@@ -877,14 +893,14 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return result;
     }
 
-    // Before a worktree with submodules is removed, each submodule must have no changes and nothing unpushed.
-    // Then they are deinitialized. Returns the refusal (null when safe) and whether the worktree has any submodule entries.
-    private async Task<(GitResult? Refusal, bool HasSubmodules)> DeinitCleanSubmodulesAsync(string worktreePath, CancellationToken ct)
+    // Before a worktree with submodules is removed, each initialized submodule must have no changes and nothing unpushed.
+    // Returns the refusal (null when safe), whether the worktree has any submodule entries, and whether any is initialized.
+    private async Task<(GitResult? Refusal, bool HasSubmodules, bool AnyInitialized)> CheckSubmodulesCleanAsync(string worktreePath, CancellationToken ct)
     {
         var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
         if (!listed.Ok)
         {
-            return (null, false);
+            return (null, false, false);
         }
 
         var hasSubmodules = listed.Output.Trim().Length > 0;
@@ -902,20 +918,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             var unpushed = await git.RunAsync(subPath, ["log", "--branches", "--not", "--remotes", "--oneline"], ct);
             if (changes.Output.Trim().Length > 0 || unpushed.Output.Trim().Length > 0)
             {
-                return (new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub)), hasSubmodules);
+                return (new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub)), hasSubmodules, true);
             }
         }
 
-        if (paths.Count > 0)
-        {
-            var deinit = await git.RunAsync(worktreePath, ["submodule", "deinit", "-f", "--all"], ct);
-            if (!deinit.Ok)
-            {
-                return (new GitResult(false, deinit.ExitCode, deinit.Output), hasSubmodules);
-            }
-        }
-
-        return (null, hasSubmodules);
+        return (null, hasSubmodules, paths.Count > 0);
     }
 
     // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).

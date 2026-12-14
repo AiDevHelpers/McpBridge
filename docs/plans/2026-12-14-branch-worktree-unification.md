@@ -61,6 +61,15 @@ Changes to the units:
 - `worktree_add` gets a `from` ref (default the base branch). Path check: full path plus trailing-separator compare (`F:\wt2` is not under `F:\wt`), case-insensitive, no junction escape, root not inside the base folder; `feat/x` and `feat-x` folding to one folder is refused. A bare repo's first `worktree list` entry is the bare dir: handle `bare`.
 - Extra tests: sequence step per base-changing action, VS Code route base switch, `reset` and `:base` refspec, no rules file, base moved between plan and confirm.
 
+## Status (2026-12-14)
+
+- Unit 3 done (`RuleGuard` applies the name rule to `worktree_add`).
+- Unit 1 done except `from`: `RepoRules.WorktreeRoot`, the `worktree.root` settings key, `WorktreePaths`, `worktree_add` folder rules, MCP Core wiring. `from` (a start ref other than the current HEAD) is not built; a new worktree starts at the HEAD of the folder it is planned from.
+- Unit 2 done: `BasePolicy` (own step, no rules file needed), `PendingWrite.RequiresHigh`, plan and confirm checks for single writes and sequence steps, `worktree_remove` of a linked worktree is Low. Delete, `reset`, forced push and `:ref` push were already High; pinned by tests. gh has no `--delete-branch` path, so no gh change was needed. Raw terminal, script and shell routes are outside the check.
+- Unit 4 partly done: pointer commits now run before the submodule deinit, a moved submodule since the plan refuses the remove, and a dirty submodule refusal names the next call. Not built: a one-token sequence that stages, commits and pushes each dirty submodule and then removes the worktree (sequence steps carry no `path`, so it needs its own planner, modelled on `PlanSubmodulePushAsync`).
+- Unit 5 is covered by unit 2 (`RequiresHigh` feeds `IsDestructiveStep`).
+- Unit 6 done: `docs/ide-bridge.md`, `CLAUDE.md`, `SelfTest.md`. `mcp-tools.md` has no `git_plan` row to change.
+
 ## Review gate
 
 Sonnet review done 2026-12-14 (findings above). Re-run it if a unit changes `PendingWrite`, `ConfirmAsync` or `RuleGuard` again.

@@ -17,6 +17,7 @@ Fixture: a scratch git repo with one commit on `main` and one modified tracked f
 - `GitPlan` (action = push, pushRef = a branch name): PASS when `ok` is true and `command` is `git push origin HEAD:refs/heads/<name>`.
 - `GitPlan` (action = merge_abort, no merge in progress): PASS when `ok` is false and `error` says no merge is in progress.
 - `GitPlan` (action = worktree_remove, path = the main worktree): PASS when `ok` is false and `error` says the main worktree cannot be removed.
+- `GitPlan` (action = switch, branch = another branch, repoPath = the main worktree): PASS when `ok` is true; `git_confirm` for that token then asks at High. The same plan from a linked worktree stays Low.
 - `GitPlan` (action = delete_branch, branch = a branch not merged into `main`, mergedInto = main): PASS when `ok` is false and `error` names the branch as not merged.
 - `GitPlan` (action = merge, branch = a ref, on a repo where the rules protect the current branch): PASS when `ok` is false and `error` says merging into a protected branch is refused.
 
