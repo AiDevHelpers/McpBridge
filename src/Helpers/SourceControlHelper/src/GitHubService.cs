@@ -13,16 +13,41 @@ public interface IGhRunner
 /// <summary>Runs gh.exe through the shared Common runner. A missing gh is reported as a failed result, not an exception.</summary>
 public sealed class ProcessGhRunner : IGhRunner
 {
-    public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+    public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+        ToResult(await CommandRunner.RunAsync(BuildRequest(workingDirectory, arguments), ct));
+
+    // Plain and non-interactive: no prompts, update notices, colour or pager, and bounded time and output.
+    public static CommandRequest BuildRequest(string workingDirectory, IReadOnlyList<string> arguments) => new()
     {
-        var result = await CommandRunner.RunAsync(
-            new CommandRequest { FileName = "gh", Arguments = arguments, WorkingDirectory = workingDirectory }, ct);
+        FileName = "gh",
+        Arguments = arguments,
+        WorkingDirectory = workingDirectory,
+        Timeout = TimeSpan.FromMinutes(2),
+        NoOutputTimeout = TimeSpan.FromMinutes(1),
+        MaxOutputChars = 2_000_000,
+        Environment = new Dictionary<string, string?>
+        {
+            ["GH_PROMPT_DISABLED"] = "1",
+            ["GH_NO_UPDATE_NOTIFIER"] = "1",
+            ["GH_NO_EXTENSION_UPDATE_NOTIFIER"] = "1",
+            ["NO_COLOR"] = "1",
+            ["GH_PAGER"] = "cat",
+        },
+    };
+
+    public static GitResult ToResult(CommandResult result)
+    {
         if (!result.Launched)
         {
             return new GitResult(false, -1, Strings.Get("GhNotFound"));
         }
 
-        return new GitResult(result.Success, result.ExitCode, result.StdOut + result.StdErr);
+        if (result.TimedOut || result.Silent)
+        {
+            return new GitResult(false, -1, Strings.Get("GhTimedOut") + result.StdOut + result.StdErr);
+        }
+
+        return new GitResult(result.Success, result.ExitCode, result.StdOut + result.StdErr, result.StdOut, result.StdErr);
     }
 }
 

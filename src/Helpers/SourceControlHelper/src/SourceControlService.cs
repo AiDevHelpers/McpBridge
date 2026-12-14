@@ -12,7 +12,7 @@ public interface IGitRunner
 }
 
 /// <summary>Result of one git call: exit code and combined stdout and stderr.</summary>
-public sealed record GitResult(bool Ok, int ExitCode, string Output);
+public sealed record GitResult(bool Ok, int ExitCode, string Output, string? Stdout = null, string? Stderr = null);
 
 /// <summary>HEAD commit and branch name of a repo at one moment. Null when git cannot say (for example an unborn HEAD).</summary>
 public sealed record RepoState(string? Head, string? Branch);
