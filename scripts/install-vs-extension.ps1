@@ -10,7 +10,11 @@ param(
     # Comma-separated instance ids to install into; empty means every Visual Studio 18 instance.
     [string]$InstanceIds = '',
     # No VsixInstaller window (the setup wizard already asked which instances).
-    [switch]$Quiet
+    [switch]$Quiet,
+    # Install and Reinstall remove the installed copy first, then install. Repair keeps the installed copy and installs over it, so an
+    # extension that is already at the packaged version is left as it is (VsixInstaller refuses it with exit 1001).
+    [ValidateSet('Install', 'Reinstall', 'Repair')]
+    [string]$Mode = 'Install'
 )
 
 Set-StrictMode -Version Latest
@@ -42,6 +46,7 @@ if (-not $installer) { throw 'VsixInstaller.exe was not found in any Visual Stud
 # extension returns a non-zero code here, which is fine.
 $extensionId = 'AiDevHelpers.Installers.Vs2026.Installer.A2CE85F0-DEB4-4524-93AE-7854F1FC31FB'
 foreach ($instance in $instances) {
+    if ($Mode -eq 'Repair') { break }
     $remover = Join-Path $instance.installationPath 'Common7\IDE\VsixInstaller.exe'
     if (Test-Path -LiteralPath $remover) {
         Start-Process -FilePath $remover -ArgumentList @('/quiet', "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -Wait | Out-Null
@@ -56,6 +61,12 @@ if ($Quiet) {
     $startOptions.WindowStyle = 'Hidden'
 }
 $process = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru @startOptions
+# Exit 1001 means this version is already installed. For Repair that is the answer, not a failure.
+if ($Mode -eq 'Repair' -and $process.ExitCode -eq 1001) {
+    Write-Output "The AiDevHelpers IDE Bridge is already up to date in $($instances.Count) Visual Studio 18 instance(s)."
+    exit 0
+}
 if ($process.ExitCode -ne 0) { throw "VsixInstaller exited with code $($process.ExitCode)." }
-Write-Output "Installed the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s)."
+$verb = switch ($Mode) { 'Reinstall' { 'Reinstalled' } 'Repair' { 'Repaired' } default { 'Installed' } }
+Write-Output "$verb the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s)."
 

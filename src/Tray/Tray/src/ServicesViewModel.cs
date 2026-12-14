@@ -51,14 +51,14 @@ public sealed class ServicesViewModel : ObservableObject
     /// Installs the IDE extension from the package. Refused while Visual Studio runs. Runs the script as the signed-in user; the result
     /// goes to the status line.
     /// </summary>
-    public async Task InstallExtensionAsync(ExtensionTarget target)
+    public async Task InstallExtensionAsync(ExtensionTarget target, ExtensionMode mode = ExtensionMode.Install)
     {
         if (!CanInstallExtension)
         {
             return;
         }
 
-        var plan = ExtensionInstall.Plan(target, _processes!, _scriptsFolder);
+        var plan = ExtensionInstall.Plan(target, _processes!, _scriptsFolder, mode);
         StatusLine = plan.Message;
         if (!plan.Allowed || plan.Script is null)
         {
@@ -68,7 +68,7 @@ public sealed class ServicesViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _scripts!.RunAsync(plan.Script, CancellationToken.None).ConfigureAwait(true);
+            var result = await _scripts!.RunAsync(plan.Script, [.. plan.Arguments ?? []], CancellationToken.None).ConfigureAwait(true);
             StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
         }
         finally
