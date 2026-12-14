@@ -105,12 +105,46 @@ begin
   Result := Code = 0;
 end;
 
-function SmsVersionAtLeast010(Version: String): Boolean;
+// The newest SimpleModelServer release tag on GitHub (for example "v0.1.1"), or '' when GitHub cannot be reached.
+function SmsLatestVersion(): String;
+var
+  Http: Variant;
+  Body: String;
+  P, Q: Integer;
+begin
+  Result := '';
+  try
+    Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+    Http.SetTimeouts(3000, 3000, 3000, 3000);
+    Http.Open('GET', 'https://api.github.com/repos/AiDevHelpers/SimpleModelServer/releases/latest', False);
+    Http.SetRequestHeader('User-Agent', 'AiDevHelpers-Installer');
+    Http.SetRequestHeader('Accept', 'application/vnd.github+json');
+    Http.Send('');
+    if Http.Status = 200 then
+    begin
+      Body := Http.ResponseText;
+      P := Pos('"tag_name"', Body);
+      if P > 0 then
+      begin
+        Body := Copy(Body, P + 10, Length(Body));
+        P := Pos('"', Body);
+        Body := Copy(Body, P + 1, Length(Body));
+        Q := Pos('"', Body);
+        Result := Copy(Body, 1, Q - 1);
+      end;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+// Major * 1000000 + Minor * 1000 + Patch. Accepts "v0.1.1", "0.1.1", "0.1.1-pre"; the pre-release suffix is ignored
+// (matches SimpleModelServerStatus). A version that cannot be read is 0.
+function SmsVersionKey(Version: String): Integer;
 var
   Major, Minor, Patch, P: Integer;
   S: String;
 begin
-  // Accepts "v0.1.0", "0.1.0", "0.1.0-pre"; the pre-release suffix is ignored (matches SimpleModelServerStatus).
   S := Version;
   if (Length(S) > 0) and ((S[1] = 'v') or (S[1] = 'V')) then S := Copy(S, 2, Length(S));
   P := Pos('-', S);
@@ -121,7 +155,16 @@ begin
   P := Pos('.', S);
   Minor := StrToIntDef(Copy(S, 1, P - 1), 0);
   Patch := StrToIntDef(Copy(S, P + 1, Length(S)), 0);
-  Result := (Major > 0) or (Minor > 1) or ((Minor = 1) and (Patch >= 0));
+  Result := Major * 1000000 + Minor * 1000 + Patch;
+end;
+
+// True when the installed version is at least the latest release. With no latest release (GitHub unreachable) nothing is outdated.
+function SmsVersionAtLeast(Installed, Latest: String): Boolean;
+begin
+  if Latest = '' then
+    Result := True
+  else
+    Result := SmsVersionKey(Installed) >= SmsVersionKey(Latest);
 end;
 
 procedure ShowSmsNotice();
@@ -129,7 +172,7 @@ var
   Ver, Msg: String;
 begin
   Ver := SmsReportedVersion();
-  if (Ver <> '') and SmsVersionAtLeast010(Ver) then exit;
+  if (Ver <> '') and SmsVersionAtLeast(Ver, SmsLatestVersion()) then exit;
 
   if Ver = '' then
   begin
@@ -151,7 +194,7 @@ var
   SmsJustInstalled: Boolean;
 
 // True when SimpleModelServer needs no install: a current version answers on port 11435, or the service exists but is not answering.
-// An older version counts as not installed, so the pinned release upgrades it.
+// An older version counts as not installed, so the latest release upgrades it.
 function SmsIsCurrent(): Boolean;
 var
   Ver: String;
@@ -160,7 +203,7 @@ begin
   begin
     Ver := SmsReportedVersion();
     if Ver <> '' then
-      SmsCurrent := SmsVersionAtLeast010(Ver)
+      SmsCurrent := SmsVersionAtLeast(Ver, SmsLatestVersion())
     else
       SmsCurrent := SmsServiceInstalled();
     SmsChecked := True;
