@@ -88,7 +88,7 @@ public sealed class GhReadToolTests
         var confirm = typeof(GitHubTools).GetMethod("GhConfirm", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
 
         Assert.NotNull(plan!.GetCustomAttribute<SafeToolAttribute>(false));
-        Assert.NotNull(confirm!.GetCustomAttribute<DangerousToolAttribute>(false));
+        Assert.Equal(DangerLevel.Low, confirm!.GetCustomAttribute<DangerousToolAttribute>(false)!.Level);
         Assert.Null(confirm!.GetCustomAttribute<SafeToolAttribute>(false));
     }
 
