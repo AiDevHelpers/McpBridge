@@ -182,6 +182,15 @@ public sealed class RuleEnforcementTests : IDisposable
     }
 
     [Fact]
+    public async Task ADeleteOfAProtectedRemoteBranchIsRefused()
+    {
+        var runner = new Runner("main");
+
+        await Assert.ThrowsAsync<RuleRefusedException>(() => Service(runner, Rules(["main"])).PlanAsync(_root, "push", pushRef: ":main"));
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AForcePushIsDestructiveAndAPlainPushIsNot()
     {
         Assert.True(SourceControlService.IsDestructiveStep(new PendingWrite("t", "push", "d", ["push", "--force", "origin", "x"], _root)));
