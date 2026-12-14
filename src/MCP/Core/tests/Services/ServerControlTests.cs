@@ -223,14 +223,14 @@ public sealed class ServerControlTests : IDisposable
     {
         const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
 
-        Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
-        Assert.Equal("Low", ApprovalGate.CreateRequest("git_confirm", json, Now).Level);
+        Assert.Equal("High", ApprovalGate.CreateRequest("confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
+        Assert.Equal("Low", ApprovalGate.CreateRequest("confirm", json, Now).Level);
     }
 
     [Fact]
-    public void GitConfirmIsLowNotSafe()
+    public void ConfirmIsLowNotSafe()
     {
-        var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;
+        var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("Confirm")!;
 
         Assert.Equal(AiDevHelpers.MCP.Core.DangerLevel.Low, method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false)!.Level);
         Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
@@ -239,7 +239,7 @@ public sealed class ServerControlTests : IDisposable
     [Fact]
     public void ConfirmOfAnUnknownTokenIsNotHigh()
     {
-        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"nope\",\"reason\":\"r\"}"));
+        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("confirm", "{\"token\":\"nope\",\"reason\":\"r\"}"));
         Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("pr_checks", "{}"));
     }
 

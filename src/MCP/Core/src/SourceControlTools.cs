@@ -140,7 +140,6 @@ internal sealed class SourceControlTools
             : Json(new { ok = true, summarized = true, summary });
     }
 
-    [McpServerTool]
     [SafeTool]
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. " +
@@ -182,27 +181,81 @@ internal sealed class SourceControlTools
         }
     }
 
-    /// <summary>True when a confirm call would run a delete or a forced push (git_confirm) or a gh delete (gh_confirm). The gate asks at High for these.</summary>
+    /// <summary>True when a confirm call would run a delete or a forced push (git or gh). The gate asks at High for these.</summary>
     internal static bool ConfirmNeedsHigh(string? toolName, string argumentsJson)
     {
-        var token = ApprovalGate.StringArgument(argumentsJson, "token");
-        return toolName switch
+        if (toolName != "confirm")
         {
-            "git_confirm" => Service.IsDestructive(token),
-            "gh_confirm" => GitHubTools.Writes.IsDestructive(token),
-            _ => false,
-        };
+            return false;
+        }
+
+        var token = ApprovalGate.StringArgument(argumentsJson, "token");
+        return Service.IsDestructive(token) || GitHubTools.Writes.IsDestructive(token);
     }
 
-    [McpServerTool]
-    [DangerousTool(DangerLevel.Low)]
-    [Description("Run a write planned by git_plan, once. The token is single use.")]
     public static async Task<string> GitConfirm(
         [Description("Token returned by git_plan")] string token)
     {
         var result = await Service.ConfirmAsync(token);
         return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
     }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan a write in git or gh and return its exact command and a token. Nothing runs until confirm. " +
+                 "tool: git or gh. git: action or sequence (stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove). " +
+                 "gh: group and action (pr, issue, run, workflow, release, repo or label; for example pr create, pr comment, pr merge). " +
+                 "Each argument goes to the steps that need it.")]
+    public static async Task<string> Plan(
+        [Description("git or gh")] string tool,
+        [Description("Repo folder")] string repoPath,
+        [Description("git: one of the write actions (leave out when sequence is given). gh: the write, for example create, comment or merge")] string action = "",
+        [Description("gh: pr, issue, run, workflow, release, repo or label")] string group = "",
+        [Description("git: paths, for stage")] string[]? paths = null,
+        [Description("git: commit message, for commit")] string? message = null,
+        [Description("git: branch name, or the ref to merge in, for merge")] string? branch = null,
+        [Description("git: write actions to run in order under one token")] string[]? sequence = null,
+        [Description("git: push destination (a branch, source:destination, or :branch to delete it on origin)")] string? pushRef = null,
+        [Description("git: folder, for worktree_add and worktree_remove")] string? path = null,
+        [Description("git: branch that must already be merged, for delete_branch (force delete after an ancestor check)")] string? mergedInto = null,
+        [Description("gh: pull request, issue or run number")] int? number = null,
+        [Description("gh: title, for create and edit")] string? title = null,
+        [Description("gh: body text, for create, edit and comment")] string? body = null,
+        [Description("gh: base branch, for pr create")] string? baseBranch = null,
+        [Description("gh: head branch, for pr create")] string? headBranch = null,
+        [Description("gh: merge, squash or rebase, for pr merge")] string? method = null,
+        [Description("gh: workflow, release tag or label name")] string? name = null,
+        [Description("gh: branch a workflow runs on")] string? gitRef = null,
+        [Description("gh: branch or commit a release tag is cut from")] string? target = null,
+        [Description("gh: description, for repo edit and label create or edit")] string? description = null,
+        [Description("gh: comma-separated topics, for repo edit")] string? topics = null,
+        [Description("gh: six hex digits, for label create or edit")] string? color = null,
+        [Description("gh: new name, for label edit")] string? newName = null,
+        CancellationToken ct = default)
+    {
+        if (tool == "git")
+        {
+            return await GitPlan(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, ct);
+        }
+
+        if (tool == "gh")
+        {
+            return await GitHubTools.GhPlan(repoPath, group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName, ct);
+        }
+
+        return Json(new { ok = false, error = Strings.Get("PlanToolUnknown") });
+    }
+
+    /// <summary>Run a planned write, git or gh, by its token. Unknown tokens are refused by the git service.</summary>
+    internal static Task<string> ConfirmToken(string token, CancellationToken ct) =>
+        GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : GitConfirm(token);
+
+    [McpServerTool]
+    [DangerousTool(DangerLevel.Low)]
+    [Description("Run a write planned by plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
+    public static Task<string> Confirm(
+        [Description("Token returned by plan")] string token,
+        CancellationToken ct = default) => ConfirmToken(token, ct);
 
     [McpServerTool]
     [SafeTool]
@@ -341,7 +394,6 @@ internal sealed class GitHubTools
 
     internal static readonly GhWriteService Writes = new(new ProcessGhRunner(), rules: new FileRepoRulesSource());
 
-    [McpServerTool]
     [SafeTool]
     [Description("Plan a gh write and return its exact command and a token. Nothing runs until gh_confirm. " +
                  "group and action: pr create, edit, comment, review_comment, review_request_changes, ready, close, reopen, merge; " +
@@ -384,7 +436,6 @@ internal sealed class GitHubTools
         }
     }
 
-    [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
     [Description("Run a gh write planned by gh_plan, once. The token is single use and expires after ten minutes. " +
                  "The write changes GitHub, usually in a way that cannot be undone.")]
