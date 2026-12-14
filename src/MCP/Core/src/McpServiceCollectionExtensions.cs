@@ -299,10 +299,12 @@ public static class McpServiceCollectionExtensions
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
                     // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
-                    if (ToolClassification.RequiresApproval(toolName) || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
+                    // A confirm that runs a delete or a forced push asks at High even though the tool itself is Low.
+                    var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
+                    if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
-                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
                             {

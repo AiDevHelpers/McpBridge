@@ -606,6 +606,20 @@ public sealed class GitHubServiceTests
     }
 
     [Fact]
+    public async Task AGhDeleteIsDestructiveAndAGhCommentIsNot()
+    {
+        var service = new GhWriteService(RepoAndWrites());
+        var delete = await service.PlanAsync("repo", new GhWriteRequest("release", "delete", Name: "v1"));
+        var label = await service.PlanAsync("repo", new GhWriteRequest("label", "delete", Name: "bug"));
+        var comment = await service.PlanAsync("repo", new GhWriteRequest("pr", "comment", Number: 7, Body: "hi"));
+
+        Assert.True(service.IsDestructive(delete.Token));
+        Assert.True(service.IsDestructive(label.Token));
+        Assert.False(service.IsDestructive(comment.Token));
+        Assert.False(service.IsDestructive("nope"));
+    }
+
+    [Fact]
     public void EveryWriteActionHasARuleKeyOrIsOnTheExplicitNoRuleList()
     {
         foreach (var action in GhWriteCatalog.Actions)

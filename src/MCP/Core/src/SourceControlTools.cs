@@ -182,8 +182,20 @@ internal sealed class SourceControlTools
         }
     }
 
+    /// <summary>True when a confirm call would run a delete or a forced push (git_confirm) or a gh delete (gh_confirm). The gate asks at High for these.</summary>
+    internal static bool ConfirmNeedsHigh(string? toolName, string argumentsJson)
+    {
+        var token = ApprovalGate.StringArgument(argumentsJson, "token");
+        return toolName switch
+        {
+            "git_confirm" => Service.IsDestructive(token),
+            "gh_confirm" => GitHubTools.Writes.IsDestructive(token),
+            _ => false,
+        };
+    }
+
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Run a write planned by git_plan, once. The token is single use.")]
     public static async Task<string> GitConfirm(
         [Description("Token returned by git_plan")] string token)
@@ -327,7 +339,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("search", action, Query: query, Limit: limit), ct);
 
-    private static readonly GhWriteService Writes = new(new ProcessGhRunner(), rules: new FileRepoRulesSource());
+    internal static readonly GhWriteService Writes = new(new ProcessGhRunner(), rules: new FileRepoRulesSource());
 
     [McpServerTool]
     [SafeTool]
