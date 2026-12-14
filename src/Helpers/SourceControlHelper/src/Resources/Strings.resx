@@ -17,6 +17,8 @@
   <data name="PushRefWithBranch" xml:space="preserve"><value>Give either branch or pushRef for a push, not both.</value></data>
   <data name="CommitFirst" xml:space="preserve"><value>Commit or stash the uncommitted changes first: merge, pull and push start from a clean tree. To publish changes, plan the sequence add, commit, then push.</value></data>
   <data name="PushDetachedHead" xml:space="preserve"><value>HEAD is detached: name the branch to push, or check one out first.</value></data>
+  <data name="FromNeedsWorktreeAdd" xml:space="preserve"><value>from is the start ref for worktree_add only.</value></data>
+  <data name="FromRefInvalid" xml:space="preserve"><value>from is not a valid git ref name.</value></data>
   <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits ahead of its upstream.</value></data>
   <data name="WorktreeRemoveNeedsMessage" xml:space="preserve"><value>Submodule {0} has uncommitted changes. Give a message so the remove can commit and push them first.</value></data>
   <data name="WorktreeSubmoduleDetached" xml:space="preserve"><value>Submodule {0} is on a detached HEAD, so its work has no branch to push. Check out a branch in it first.</value></data>

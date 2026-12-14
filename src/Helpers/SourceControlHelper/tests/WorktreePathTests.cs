@@ -115,6 +115,33 @@ public sealed class WorktreePathTests : IDisposable
     }
 
     [Fact]
+    public async Task WorktreeAddFrom_StartsTheNewBranchAtThatRef()
+    {
+        var plan = await Service(Root, null).PlanAsync(_repo, "worktree_add", branch: "feat/x", from: "origin/main");
+
+        Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x"), "origin/main"], plan.Arguments);
+    }
+
+    [Fact]
+    public async Task WorktreeAddFrom_IsRefusedWhenItIsNotARef()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Service(Root, null).PlanAsync(_repo, "worktree_add", branch: "feat/x", from: "bad..ref"));
+    }
+
+    [Fact]
+    public async Task From_IsRefusedForAnyActionOtherThanWorktreeAdd()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Service(Root, null).PlanAsync(_repo, "create_branch", branch: "feat/x", from: "origin/main"));
+    }
+
+    [Fact]
+    public void WorktreeAddFromIsOptionalInBuildArguments()
+    {
+        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
+        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt", "v1.2.3"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt", null, "v1.2.3"));
+    }
+
+    [Fact]
     public void WorktreeRootInRepoRulesRoundTrips_AndCountsAsARule()
     {
         var rules = RepoRules.Empty with { WorktreeRoot = Root };
