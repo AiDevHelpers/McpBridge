@@ -385,8 +385,26 @@ public static class GhCatalog
     }
 }
 
-/// <summary>One gh write. Number, Title, Body, Base, Head and Method are used only by the actions that take them.</summary>
-public sealed record GhWriteRequest(string Group, string Action, int? Number = null, string? Title = null, string? Body = null, string? Base = null, string? Head = null, string? Method = null);
+/// <summary>
+/// One gh write. Each action uses only the fields it takes. Name is a workflow, release tag or label; Ref is the branch a workflow runs on;
+/// Target is the branch or commit a release tag is cut from; Topics is a comma-separated list; Color is six hex digits.
+/// </summary>
+public sealed record GhWriteRequest(
+    string Group,
+    string Action,
+    int? Number = null,
+    string? Title = null,
+    string? Body = null,
+    string? Base = null,
+    string? Head = null,
+    string? Method = null,
+    string? Name = null,
+    string? Ref = null,
+    string? Target = null,
+    string? Description = null,
+    string? Topics = null,
+    string? Color = null,
+    string? NewName = null);
 
 /// <summary>A gh write waiting for confirmation. Base and Head are the pull request's base branch and head commit at plan time; they are set for merge only.</summary>
 public sealed record GhPendingWrite(string Token, string Action, int? Number, string Repo, string RepoPath, IReadOnlyList<string> Arguments, string Description, DateTime Created, string? Base = null, string? Head = null, string? RuleKey = null, string? RuleTarget = null, bool Overridden = false);
@@ -401,12 +419,26 @@ public static class GhWriteCatalog
 
     /// <summary>Every write the catalog builds, as (group, action). Each one has a rule key or is on <see cref="NoRuleActions"/>.</summary>
     public static readonly IReadOnlyList<(string Group, string Action)> Actions =
-        [("pr", "create"), ("pr", "comment"), ("pr", "close"), ("pr", "reopen"), ("pr", "merge"), ("issue", "create"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen")];
+    [
+        ("pr", "create"), ("pr", "edit"), ("pr", "comment"), ("pr", "review_comment"), ("pr", "review_request_changes"), ("pr", "ready"), ("pr", "close"), ("pr", "reopen"), ("pr", "merge"),
+        ("issue", "create"), ("issue", "edit"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen"),
+        ("run", "rerun"), ("run", "cancel"),
+        ("workflow", "run"), ("workflow", "enable"), ("workflow", "disable"),
+        ("release", "create"), ("release", "edit"), ("release", "delete"),
+        ("repo", "edit"),
+        ("label", "create"), ("label", "edit"), ("label", "delete"),
+    ];
 
-    /// <summary>Writes the repo rules do not look at: they change no branch, release or workflow.</summary>
+    /// <summary>Writes the repo rules do not look at: they change no branch, release tag or workflow run.</summary>
     public static readonly IReadOnlySet<(string Group, string Action)> NoRuleActions = new HashSet<(string, string)>
     {
-        ("pr", "comment"), ("pr", "close"), ("pr", "reopen"), ("issue", "create"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen"),
+        ("pr", "edit"), ("pr", "comment"), ("pr", "review_comment"), ("pr", "review_request_changes"), ("pr", "ready"), ("pr", "close"), ("pr", "reopen"),
+        ("issue", "create"), ("issue", "edit"), ("issue", "comment"), ("issue", "close"), ("issue", "reopen"),
+        ("run", "rerun"), ("run", "cancel"),
+        ("workflow", "enable"), ("workflow", "disable"),
+        ("release", "edit"),
+        ("repo", "edit"),
+        ("label", "create"), ("label", "edit"), ("label", "delete"),
     };
 
     /// <summary>The rule key, which is also the waiver key, or null for a write on the no-rule list. A key must have a case in <see cref="RuleGuard.CheckGh"/>.</summary>
@@ -414,6 +446,20 @@ public static class GhWriteCatalog
     {
         ("pr", "merge") => "gh_pr_merge",
         ("pr", "create") => "gh_pr_create",
+        ("release", "create") => "gh_release_create",
+        ("workflow", "run") => "gh_workflow_run",
+        ("release", "delete") => "gh_release_delete_tag",
+        _ => null,
+    };
+
+    /// <summary>The branch or tag a rule is about: the pull request's base for a merge, else the requested branch, falling back to the repo's default branch.</summary>
+    public static string? RuleTarget(GhWriteRequest request, string? baseRef, string? defaultBranch) => (request.Group, request.Action) switch
+    {
+        ("pr", "merge") => baseRef,
+        ("pr", "create") => request.Base ?? defaultBranch,
+        ("release", "create") => request.Target ?? defaultBranch,
+        ("workflow", "run") => request.Ref ?? defaultBranch,
+        ("release", "delete") => request.Name,
         _ => null,
     };
 
@@ -429,8 +475,80 @@ public static class GhWriteCatalog
             ("issue", "comment") => ["issue", "comment", Number(request), "--body=" + Text(request.Body, "body")],
             ("issue", "close") => ["issue", "close", Number(request)],
             ("issue", "reopen") => ["issue", "reopen", Number(request)],
+            ("pr", "edit") => ["pr", "edit", Number(request), .. Changes(("--title=", request.Title), ("--body=", request.Body))],
+            ("pr", "ready") => ["pr", "ready", Number(request)],
+            ("pr", "review_comment") => ["pr", "review", Number(request), "--comment", "--body=" + Text(request.Body, "body")],
+            ("pr", "review_request_changes") => ["pr", "review", Number(request), "--request-changes", "--body=" + Text(request.Body, "body")],
+            ("issue", "edit") => ["issue", "edit", Number(request), .. Changes(("--title=", request.Title), ("--body=", request.Body))],
+            ("run", "rerun") => ["run", "rerun", Number(request)],
+            ("run", "cancel") => ["run", "cancel", Number(request)],
+            ("workflow", "run") => ["workflow", "run", Positional(request.Name), .. Optional("--ref=", Ref(request.Ref))],
+            ("workflow", "enable") => ["workflow", "enable", Positional(request.Name)],
+            ("workflow", "disable") => ["workflow", "disable", Positional(request.Name)],
+            ("release", "create") => ["release", "create", Tag(request.Name), .. Optional("--title=", request.Title), .. Optional("--notes=", request.Body), .. Optional("--target=", Ref(request.Target))],
+            ("release", "edit") => ["release", "edit", Tag(request.Name), .. Changes(("--title=", request.Title), ("--notes=", request.Body))],
+            ("release", "delete") => ["release", "delete", Tag(request.Name), "--yes"],
+            ("repo", "edit") => ["repo", "edit", .. Changes(("--description=", request.Description), ("--add-topic=", Topics(request.Topics)))],
+            ("label", "create") => ["label", "create", Positional(request.Name), "--color=" + Color(request.Color), .. Optional("--description=", request.Description)],
+            ("label", "edit") => ["label", "edit", Positional(request.Name), .. Changes(("--name=", request.NewName), ("--color=", request.Color is null ? null : Color(request.Color)), ("--description=", request.Description))],
+            ("label", "delete") => ["label", "delete", Positional(request.Name), "--yes"],
             _ => throw new ArgumentException(Strings.Format("GhWriteActionUnknown", request.Group, request.Action), nameof(request)),
         };
+
+    // The --flag=value arguments for the fields that were given. At least one is needed, so an edit that changes nothing is refused.
+    private static IReadOnlyList<string> Changes(params (string Prefix, string? Value)[] fields)
+    {
+        var given = fields.Where(f => !string.IsNullOrEmpty(f.Value)).Select(f => f.Prefix + Text(f.Value, f.Prefix.TrimStart('-').TrimEnd('='))).ToList();
+        return given.Count > 0 ? given : throw new ArgumentException(Strings.Get("GhEditNeedsField"));
+    }
+
+    // A workflow or label name used as a positional argument: it must not look like a flag or a file reference.
+    private static string Positional(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !char.IsLetterOrDigit(name[0]) || name.Any(char.IsControl))
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhNameRefused")), nameof(name));
+        }
+
+        return name;
+    }
+
+    private static string Tag(string? name)
+    {
+        if (name is null || !RefName.IsValid(name))
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", Strings.Get("GhTargetRefused")), nameof(name));
+        }
+
+        return name;
+    }
+
+    private static string Color(string? color)
+    {
+        if (color is null || !System.Text.RegularExpressions.Regex.IsMatch(color, "^[0-9a-fA-F]{6}$"))
+        {
+            throw new ArgumentException(Strings.Get("GhColorRefused"), nameof(color));
+        }
+
+        return color;
+    }
+
+    // A comma-separated topic list, or null when none was given. Topics are lowercase letters, digits and hyphens.
+    private static string? Topics(string? topics)
+    {
+        if (string.IsNullOrWhiteSpace(topics))
+        {
+            return null;
+        }
+
+        var parts = topics.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Any(p => !System.Text.RegularExpressions.Regex.IsMatch(p, "^[a-z0-9][a-z0-9-]{0,49}$")))
+        {
+            throw new ArgumentException(Strings.Get("GhTopicsRefused"), nameof(topics));
+        }
+
+        return string.Join(',', parts);
+    }
 
     private static IReadOnlyList<string> Optional(string prefix, string? value) =>
         string.IsNullOrEmpty(value) ? [] : [prefix + Text(value, prefix.TrimStart('-').TrimEnd('='))];
@@ -518,7 +636,7 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null, IRe
 
         var arguments = new List<string>(GhWriteCatalog.Build(request, head)) { "--repo=" + repo };
         var ruleKey = GhWriteCatalog.RuleKey(request.Group, request.Action);
-        var ruleTarget = merge ? baseRef : request.Base ?? (ruleKey is null ? null : rules?.For(repoPath)?.Rules.Committed.DefaultBranch);
+        var ruleTarget = ruleKey is null ? null : GhWriteCatalog.RuleTarget(request, baseRef, rules?.For(repoPath)?.Rules.Committed.DefaultBranch);
         var overridden = ruleKey is not null && ruleTarget is not null && CheckRules(repoPath, ruleKey, ruleTarget);
         var pending = new GhPendingWrite(
             Token: Guid.NewGuid().ToString("N"),

@@ -511,6 +511,100 @@ public sealed class GitHubServiceTests
         Assert.NotNull(RuleGuard.CheckGh(rules, "gh_workflow_run", "MAIN"));
     }
 
+    private static readonly (GhWriteRequest Request, string Expected)[] WriteBuilds =
+    [
+        (new("pr", "edit", Number: 7, Title: "T", Body: "B"), "pr edit 7 --title=T --body=B"),
+        (new("pr", "ready", Number: 7), "pr ready 7"),
+        (new("pr", "review_comment", Number: 7, Body: "looks odd"), "pr review 7 --comment --body=looks odd"),
+        (new("pr", "review_request_changes", Number: 7, Body: "fix"), "pr review 7 --request-changes --body=fix"),
+        (new("issue", "edit", Number: 3, Title: "T"), "issue edit 3 --title=T"),
+        (new("run", "rerun", Number: 99), "run rerun 99"),
+        (new("run", "cancel", Number: 99), "run cancel 99"),
+        (new("workflow", "run", Name: "ci.yml", Ref: "feat/x"), "workflow run ci.yml --ref=feat/x"),
+        (new("workflow", "enable", Name: "ci.yml"), "workflow enable ci.yml"),
+        (new("workflow", "disable", Name: "ci.yml"), "workflow disable ci.yml"),
+        (new("release", "create", Name: "v1.2.0", Title: "One", Body: "notes", Target: "wip"), "release create v1.2.0 --title=One --notes=notes --target=wip"),
+        (new("release", "edit", Name: "v1.2.0", Title: "One"), "release edit v1.2.0 --title=One"),
+        (new("release", "delete", Name: "v1.2.0"), "release delete v1.2.0 --yes"),
+        (new("repo", "edit", Description: "A desc", Topics: "mcp,dotnet"), "repo edit --description=A desc --add-topic=mcp,dotnet"),
+        (new("label", "create", Name: "bug", Color: "d73a4a", Description: "d"), "label create bug --color=d73a4a --description=d"),
+        (new("label", "edit", Name: "bug", NewName: "defect", Color: "ffffff"), "label edit bug --name=defect --color=ffffff"),
+        (new("label", "delete", Name: "bug"), "label delete bug --yes"),
+    ];
+
+    [Fact]
+    public void EachRemainingWriteBuildsExactArguments()
+    {
+        foreach (var (request, expected) in WriteBuilds)
+        {
+            Assert.Equal(expected, string.Join(' ', GhWriteCatalog.Build(request)));
+        }
+    }
+
+    [Fact]
+    public void NoWriteBuilderEmitsABannedFlagOrAnAtValue()
+    {
+        foreach (var (request, _) in WriteBuilds)
+        {
+            foreach (var arg in GhWriteCatalog.Build(request))
+            {
+                Assert.DoesNotContain(GhCatalog.BannedFlags, banned => arg == banned || arg.StartsWith(banned + "=", StringComparison.Ordinal));
+                Assert.False(arg.Contains("=@", StringComparison.Ordinal), arg);
+            }
+        }
+    }
+
+    [Fact]
+    public void BadWriteInputIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("pr", "review_approve", Number: 7)));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("pr", "edit", Number: 7)));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("workflow", "enable", Name: "-x")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("release", "delete", Name: "v1..2")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("label", "create", Name: "bug", Color: "red")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("repo", "edit", Topics: "Bad Topic")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("repo", "edit")));
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("issue", "edit", Number: 3, Body: "@file.txt")));
+    }
+
+    [Fact]
+    public async Task ReleaseWorkflowAndTagWritesAreCheckedAgainstTheRules()
+    {
+        var root = TempRoot();
+        try
+        {
+            var rules = new RulesSource(root) { Rules = Protected("main") };
+            var service = new GhWriteService(RepoAndWrites(), rules: rules);
+
+            await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("release", "create", Name: "v1", Title: "t", Target: "main")));
+            await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("workflow", "run", Name: "ci.yml", Ref: "main")));
+            await Assert.ThrowsAsync<RuleRefusedException>(() =>
+                service.PlanAsync("repo", new GhWriteRequest("release", "delete", Name: "v1")));
+            Assert.NotNull(await service.PlanAsync("repo", new GhWriteRequest("workflow", "run", Name: "ci.yml", Ref: "feat/x")));
+            Assert.NotNull(await service.PlanAsync("repo", new GhWriteRequest("label", "create", Name: "bug", Color: "d73a4a")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void EveryRuleKeyHasACaseInTheGuard()
+    {
+        foreach (var action in GhWriteCatalog.Actions)
+        {
+            if (GhWriteCatalog.RuleKey(action.Group, action.Action) is { } key)
+            {
+                var refusal = RuleGuard.CheckGh(Protected("zzz"), key, "wip");
+
+                Assert.DoesNotContain("no rule case", refusal?.Message ?? string.Empty);
+            }
+        }
+    }
+
     [Fact]
     public void EveryWriteActionHasARuleKeyOrIsOnTheExplicitNoRuleList()
     {

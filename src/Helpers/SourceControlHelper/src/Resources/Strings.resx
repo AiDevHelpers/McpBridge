@@ -54,6 +54,10 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="RuleGhOnProtected" xml:space="preserve"><value>Refused by this repo's rules: '{1}' is a protected branch, so {0} is not allowed on it. Use a work branch.</value></data>
   <data name="RuleGhTagDelete" xml:space="preserve"><value>Refused by this repo's rules: deleting the release tag '{0}' needs a waiver.</value></data>
   <data name="RuleGhUnmapped" xml:space="preserve"><value>Refused by this repo's rules: the gh action '{0}' has no rule case, so it is refused.</value></data>
+  <data name="GhEditNeedsField" xml:space="preserve"><value>nothing to change: give at least one field to edit</value></data>
+  <data name="GhNameRefused" xml:space="preserve"><value>name must start with a letter or digit and hold no control characters</value></data>
+  <data name="GhColorRefused" xml:space="preserve"><value>color must be six hex digits, such as d73a4a</value></data>
+  <data name="GhTopicsRefused" xml:space="preserve"><value>topics must be comma-separated lowercase letters, digits and hyphens</value></data>
   <data name="GhWriteActionUnknown" xml:space="preserve"><value>gh write command is not in the write catalog: {0} {1}</value></data>
   <data name="GhWriteTextRefused" xml:space="preserve"><value>{0} must not be empty and must not start with @</value></data>
   <data name="GhMethodRefused" xml:space="preserve"><value>merge method must be merge, squash or rebase</value></data>
