@@ -73,6 +73,85 @@ public sealed class WorktreeRemoveSequenceTests
         Assert.True(stage >= 0 && commit > stage && push > commit && pointer > push && deinit > pointer && remove > deinit, string.Join(" | ", lines));
     }
 
+    private sealed class NestedRunner : IGitRunner
+    {
+        private static readonly string RepoDir = Repo.Replace('\\', '/');
+        private static readonly string OtherDir = Other.Replace('\\', '/');
+
+        public bool CommittedB { get; private set; }
+        public bool CommittedA { get; private set; }
+        public bool PushedB { get; private set; }
+        public bool PushedA { get; private set; }
+        public List<(string Dir, string Line)> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            var dir = workingDirectory.Replace('\\', '/');
+            Calls.Add((dir, string.Join(' ', arguments)));
+            return Task.FromResult(Answer(dir, arguments));
+        }
+
+        private GitResult Answer(string dir, IReadOnlyList<string> args)
+        {
+            var inB = dir.EndsWith("external/A/B", StringComparison.Ordinal);
+            var inA = !inB && dir.EndsWith("external/A", StringComparison.Ordinal);
+            var dirtyB = !CommittedB;
+            var dirtyA = CommittedB && !CommittedA;
+            var unpushedB = !PushedB;
+            var unpushedA = CommittedA && !PushedA;
+            var plus = CommittedA ? "+" : " ";
+
+            switch (args[0])
+            {
+                case "worktree":
+                    return new GitResult(true, 0, $"worktree {RepoDir}\nworktree {OtherDir}\n");
+                case "submodule":
+                    return new GitResult(true, 0, args.Contains("--recursive")
+                        ? $"{plus}abc external/A (heads/main)\n abc external/A/B (heads/main)\n"
+                        : $"{plus}abc external/A (heads/main)\n");
+                case "rev-parse":
+                    return new GitResult(true, 0, args.Contains("--abbrev-ref") ? "feat/x\n" : "abc\n");
+                case "status":
+                    return new GitResult(true, 0, (inB && dirtyB) || (inA && dirtyA) ? " M file\n" : string.Empty);
+                case "log":
+                    return new GitResult(true, 0, (inB && unpushedB) || (inA && unpushedA) ? "def work\n" : string.Empty);
+                case "commit":
+                    CommittedB |= inB;
+                    CommittedA |= inA;
+                    return new GitResult(true, 0, string.Empty);
+                case "push":
+                    PushedB |= inB;
+                    PushedA |= inA;
+                    return new GitResult(true, 0, string.Empty);
+                default:
+                    return new GitResult(true, 0, string.Empty);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ANestedSubmoduleWithWork_CommitsEachParentPointerUpTheTree_ThenRemoves()
+    {
+        var runner = new NestedRunner();
+        var service = new SourceControlService(runner);
+
+        var sequence = await service.PlanWorktreeRemoveAsync(Repo, Other, "save nested work");
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.True(result.Ok, result.Output);
+        var calls = runner.Calls;
+        int Find(string dirEnd, string line) => calls.FindIndex(c => c.Dir.EndsWith(dirEnd, StringComparison.Ordinal) && c.Line.StartsWith(line, StringComparison.Ordinal));
+        var bCommit = Find("external/A/B", "commit -m save nested work");
+        var bPush = Find("external/A/B", "push origin feat/x");
+        var aAdd = Find("external/A", "add -- .");
+        var aCommit = Find("external/A", "commit -m save nested work");
+        var aPush = Find("external/A", "push origin feat/x");
+        var pointer = calls.FindIndex(c => c.Line.StartsWith("commit -m Update external/A pointer", StringComparison.Ordinal));
+        var remove = calls.FindIndex(c => c.Line.StartsWith("worktree remove", StringComparison.Ordinal));
+        Assert.True(bCommit >= 0 && bPush > bCommit && aAdd > bPush && aCommit > aAdd && aPush > aCommit && pointer > aPush && remove > pointer,
+            string.Join(" | ", calls.Select(c => c.Dir + " :: " + c.Line)));
+    }
+
     [Fact]
     public async Task ADirtySubmoduleWithNoMessage_IsRefusedAtPlan()
     {
