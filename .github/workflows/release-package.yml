@@ -121,6 +121,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view '${{ inputs.tag }}' > $null 2>&1
-          if ($LASTEXITCODE -ne 0) { gh release create '${{ inputs.tag }}' --verify-tag --title '${{ inputs.tag }}' --generate-notes; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          if ($LASTEXITCODE -ne 0) { gh release create '${{ inputs.tag }}' --draft --verify-tag --title '${{ inputs.tag }}' --generate-notes; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           gh release upload '${{ inputs.tag }}' "AiDevHelpers-package-${{ steps.version.outputs.version }}.zip" --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit '${{ inputs.tag }}' --draft=false
 
