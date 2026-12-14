@@ -297,8 +297,10 @@ begin
   else
     for I := 0 to GetArrayLength(VsIds) - 1 do
     begin
-      if I < GetArrayLength(VsNames) then
+      if (I < GetArrayLength(VsNames)) and (I < GetArrayLength(VsPaths)) then
         TargetsList.AddCheckBox(VsNames[I] + ' - ' + VsPaths[I], '', 1, True, True, False, True, nil)
+      else if I < GetArrayLength(VsNames) then
+        TargetsList.AddCheckBox(VsNames[I], '', 1, True, True, False, True, nil)
       else
         TargetsList.AddCheckBox(VsIds[I], '', 1, True, True, False, True, nil);
     end;
