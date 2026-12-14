@@ -404,7 +404,8 @@ public sealed record GhWriteRequest(
     string? Description = null,
     string? Topics = null,
     string? Color = null,
-    string? NewName = null);
+    string? NewName = null,
+    IReadOnlyDictionary<string, string>? Inputs = null);
 
 /// <summary>A gh write waiting for confirmation. Base and Head are the pull request's base branch and head commit at plan time; they are set for merge only.</summary>
 public sealed record GhPendingWrite(string Token, string Action, int? Number, string Repo, string RepoPath, IReadOnlyList<string> Arguments, string Description, DateTime Created, string? Base = null, string? Head = null, string? RuleKey = null, string? RuleTarget = null, bool Overridden = false);
@@ -482,7 +483,7 @@ public static class GhWriteCatalog
             ("issue", "edit") => ["issue", "edit", Number(request), .. Changes(("--title=", request.Title), ("--body=", request.Body))],
             ("run", "rerun") => ["run", "rerun", Number(request)],
             ("run", "cancel") => ["run", "cancel", Number(request)],
-            ("workflow", "run") => ["workflow", "run", Positional(request.Name), .. Optional("--ref=", Ref(request.Ref))],
+            ("workflow", "run") => ["workflow", "run", Positional(request.Name), .. Optional("--ref=", Ref(request.Ref)), .. RawFields(request.Inputs)],
             ("workflow", "enable") => ["workflow", "enable", Positional(request.Name)],
             ("workflow", "disable") => ["workflow", "disable", Positional(request.Name)],
             ("release", "create") => ["release", "create", Tag(request.Name), .. Optional("--title=", request.Title), .. Optional("--notes=", request.Body), .. Optional("--target=", Ref(request.Target))],
@@ -494,6 +495,33 @@ public static class GhWriteCatalog
             ("label", "delete") => ["label", "delete", Positional(request.Name), "--yes"],
             _ => throw new ArgumentException(Strings.Format("GhWriteActionUnknown", request.Group, request.Action), nameof(request)),
         };
+
+    // Each workflow input as --raw-field=key=value. The key is a plain name; the value is one line of text.
+    private static IReadOnlyList<string> RawFields(IReadOnlyDictionary<string, string>? inputs)
+    {
+        if (inputs is null)
+        {
+            return [];
+        }
+
+        return [.. inputs.Select(input =>
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(input.Key, @"^[A-Za-z0-9_-]+$"))
+            {
+                throw new ArgumentException(Strings.Format("GhInputKeyRefused", input.Key), nameof(inputs));
+            }
+
+            if (string.IsNullOrWhiteSpace(input.Value) || input.Value.Any(char.IsControl))
+            {
+                throw new ArgumentException(Strings.Format("GhInputValueRefused", input.Key), nameof(inputs));
+            }
+
+            return "--raw-field=" + input.Key + "=" + input.Value;
+        })];
+    }
+
+    /// <summary>A workflow run with a tag input cuts a release, so it asks the person at High before it runs.</summary>
+    public static bool GatesAtHigh(IReadOnlyList<string> args) => args.Any(a => a.StartsWith("--raw-field=tag=", StringComparison.Ordinal));
 
     // The --flag=value arguments for the fields that were given. At least one is needed, so an edit that changes nothing is refused.
     private static IReadOnlyList<string> Changes(params (string Prefix, string? Value)[] fields)
@@ -721,7 +749,8 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null, IRe
 
     /// <summary>True when a planned gh write is a delete (a release or a label). Confirm asks the person at High for these.</summary>
     public bool IsDestructive(string token) =>
-        _pending.TryGetValue(token, out var pending) && pending.Action.Split(' ') is [var group, "delete"] && group is "release" or "label";
+        _pending.TryGetValue(token, out var pending) && (pending.Action.Split(' ') is [var group, "delete"] && group is "release" or "label"
+            || pending.Action.Split(' ') is ["workflow", "run"] && GhWriteCatalog.GatesAtHigh(pending.Arguments));
 
     private async Task<string> ResolveRepoAsync(string repoPath, CancellationToken ct)
     {

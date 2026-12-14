@@ -93,6 +93,17 @@ internal sealed class SourceControlTools
 
     [McpServerTool]
     [SafeTool]
+    [Description("Read only: whether a version tag is ready to release. tagOnOrigin: the tag is on origin. commitOnOrigin: its commit is on an origin branch (after a fetch). ready is true, false, or null when origin cannot be read. Changes nothing.")]
+    public static async Task<string> GitReleaseReady(
+        [Description("Repo folder")] string repoPath,
+        [Description("Version tag, vX.Y.Z")] string tag)
+    {
+        var check = await Service.ReleaseReadyAsync(repoPath, tag);
+        return Json(new { ok = true, tag = check.Tag, tagOnOrigin = check.TagOnOrigin, commitOnOrigin = check.CommitOnOrigin, ready = check.Ready });
+    }
+
+    [McpServerTool]
+    [SafeTool]
     [Description("Diff of the working tree (or the staged changes when staged is true), optionally for one path.")]
     public static async Task<string> GitDiff(
         [Description("Repo folder")] string repoPath,
@@ -157,8 +168,22 @@ internal sealed class SourceControlTools
         [Description("Branch that must already be merged into this ref, for delete_branch. Makes the delete a force delete (-D) after an ancestor check. Also required by delete_remote_branches.")] string? mergedInto = null,
         [Description("Remote branches to delete on origin, for delete_remote_branches. Each must be merged into mergedInto. One approval covers the whole list.")] string[]? branches = null,
         [Description("Ref to merge in, for a merge step in a sequence. branch is not used for merge steps.")] string? mergeRef = null,
+        [Description("Version tag name vX.Y.Z, for tag and push_tag")] string? tagName = null,
+        [Description("Revision to tag, for tag. Default HEAD.")] string? rev = null,
         CancellationToken ct = default)
     {
+        if (action == "tag")
+        {
+            var tag = await Service.PlanTagAsync(repoPath, tagName ?? string.Empty, rev ?? "HEAD", message ?? string.Empty, ct);
+            return Json(new { ok = true, token = tag.Token, action = tag.Action, command = tag.Description });
+        }
+
+        if (action == "push_tag")
+        {
+            var pushTag = await Service.PlanPushTagAsync(repoPath, tagName ?? string.Empty, ct);
+            return Json(new { ok = true, token = pushTag.Token, action = pushTag.Action, command = pushTag.Description });
+        }
+
         var hasSequence = sequence is { Length: > 0 };
         var hasAction = !string.IsNullOrWhiteSpace(action);
         if (action != "delete_remote_branches" && hasSequence == hasAction)
@@ -241,16 +266,19 @@ internal sealed class SourceControlTools
         [Description("gh: comma-separated topics, for repo edit")] string? topics = null,
         [Description("gh: six hex digits, for label create or edit")] string? color = null,
         [Description("gh: new name, for label edit")] string? newName = null,
+        [Description("git: version tag name vX.Y.Z, for tag and push_tag")] string? tagName = null,
+        [Description("git: revision to tag, for tag. Default HEAD.")] string? rev = null,
+        [Description("gh: workflow inputs as key and value, for workflow run. A tag input makes the run High.")] Dictionary<string, string>? inputs = null,
         CancellationToken ct = default)
     {
         if (tool == "git")
         {
-            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, ct);
+            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, ct);
         }
 
         if (tool == "gh")
         {
-            return await GitHubTools.GhPlan(repoPath, group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName, ct);
+            return await GitHubTools.GhPlan(repoPath, group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName, inputs, ct);
         }
 
         return Json(new { ok = false, error = Strings.Get("PlanToolUnknown") });
@@ -428,6 +456,7 @@ internal sealed class GitHubTools
         [Description("Comma-separated topics to add, for repo edit")] string? topics = null,
         [Description("Six hex digits, for label create or edit")] string? color = null,
         [Description("New name, for label edit")] string? newName = null,
+        [Description("Workflow inputs as key and value, for workflow run")] Dictionary<string, string>? inputs = null,
         CancellationToken ct = default)
     {
         if (!Directory.Exists(repoPath))
@@ -437,7 +466,7 @@ internal sealed class GitHubTools
 
         try
         {
-            var pending = await Writes.PlanAsync(repoPath, new GhWriteRequest(group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName), ct);
+            var pending = await Writes.PlanAsync(repoPath, new GhWriteRequest(group, action, number, title, body, baseBranch, headBranch, method, name, gitRef, target, description, topics, color, newName, inputs), ct);
             return Json(new { ok = true, token = pending.Token, command = pending.Description });
         }
         catch (ArgumentException ex)

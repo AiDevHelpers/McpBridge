@@ -290,6 +290,79 @@ public sealed class PushRefTests : IDisposable
         Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
     }
 
+    // Fakes the release check: ls-remote lists origin's tags (or fails); the branches containing the tag's commit are listed by --contains.
+    private sealed class ReleaseRunner(bool lsOk, string remoteLines, string containing) : IGitRunner
+    {
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            GitResult result = arguments is ["ls-remote", "--tags", "origin"] ? (lsOk ? new GitResult(true, 0, remoteLines) : new GitResult(false, 128, string.Empty))
+                : arguments is ["branch", "-r", "--contains", _] ? new GitResult(true, 0, containing)
+                : new GitResult(true, 0, string.Empty);
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public async Task ReleaseIsNotReadyWhenTheTagIsMissingOnOrigin()
+    {
+        var service = new SourceControlService(new ReleaseRunner(true, "abc\trefs/tags/v9.9.9\n", "origin/wip\n"));
+
+        var check = await service.ReleaseReadyAsync(_root, "v1.0.20");
+
+        Assert.False(check.TagOnOrigin);
+        Assert.False(check.Ready);
+    }
+
+    [Fact]
+    public async Task ReleaseIsUnknownWhenOriginCannotBeRead()
+    {
+        var service = new SourceControlService(new ReleaseRunner(false, string.Empty, string.Empty));
+
+        var check = await service.ReleaseReadyAsync(_root, "v1.0.20");
+
+        Assert.Null(check.TagOnOrigin);
+        Assert.Null(check.Ready);
+    }
+
+    [Fact]
+    public async Task ReleaseIsReadyWhenTheTagAndItsCommitAreOnOrigin()
+    {
+        var service = new SourceControlService(new ReleaseRunner(true, "abc123\trefs/tags/v1.0.20^{}\n", "  origin/wip\n"));
+
+        var check = await service.ReleaseReadyAsync(_root, "v1.0.20");
+
+        Assert.True(check.Ready);
+    }
+
+    [Fact]
+    public void WorkflowRunPassesEachInputAsARawField()
+    {
+        var args = GhWriteCatalog.Build(new GhWriteRequest("workflow", "run", Name: "release-package.yml", Ref: "wip", Inputs: new Dictionary<string, string> { ["tag"] = "v1.0.20" }));
+
+        Assert.Contains("--raw-field=tag=v1.0.20", args);
+    }
+
+    [Fact]
+    public void WorkflowInputWithABadKeyIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["bad key;"] = "x" })));
+    }
+
+    [Fact]
+    public void WorkflowInputWithAnEmptyValueIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => GhWriteCatalog.Build(new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["tag"] = " " })));
+    }
+
+    [Fact]
+    public void ATagInputGatesAtHigh()
+    {
+        var args = GhWriteCatalog.Build(new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["tag"] = "v1.0.20" }));
+
+        Assert.True(GhWriteCatalog.GatesAtHigh(args));
+        Assert.False(GhWriteCatalog.GatesAtHigh(GhWriteCatalog.Build(new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["note"] = "x" }))));
+    }
+
     // Fakes tag reads: ls-remote lists origin's tags (or fails), the local tag may or may not exist, and rev resolves to a commit.
     private sealed class TagRunner(bool lsOk, string remoteLines, string? localTagCommit, string revCommit) : IGitRunner
     {

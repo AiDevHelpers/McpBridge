@@ -474,11 +474,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var sha = resolved.Output.Trim();
+        string[] tagArgs = ["tag", "-a", name, "-m", message, sha];
         return Register(new PendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: "tag",
-            Description: $"git tag -a {name} {sha}",
-            Arguments: ["tag", "-a", name, "-m", message, sha],
+            Description: "git " + string.Join(" ", tagArgs.Select(Quote)),
+            Arguments: tagArgs,
             RepoPath: repoPath));
     }
 
@@ -507,13 +508,48 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             throw new ArgumentException(Strings.Format("TagMoved", name), nameof(name));
         }
 
-        var refspec = $"refs/tags/{name}:refs/tags/{name}";
+        string[] pushArgs = ["push", "origin", "refs/tags/" + name + ":refs/tags/" + name];
         return Register(new PendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: "push_tag",
-            Description: $"git push origin {refspec}",
-            Arguments: ["push", "origin", refspec],
+            Description: "git " + string.Join(" ", pushArgs.Select(Quote)),
+            Arguments: pushArgs,
             RepoPath: repoPath));
+    }
+
+    /// <summary>
+    /// Whether a release tag is ready to publish. TagOnOrigin: the tag is on origin. CommitOnOrigin: its commit is on some origin branch.
+    /// Null means origin could not say. Ready is false when the tag is missing, null when either fact is unknown.
+    /// </summary>
+    public sealed record ReleaseReadiness(string Tag, bool? TagOnOrigin, bool? CommitOnOrigin)
+    {
+        public bool? Ready => TagOnOrigin == false ? false : TagOnOrigin is null || CommitOnOrigin is null ? null : CommitOnOrigin.Value;
+    }
+
+    /// <summary>Reads whether the tag is on origin and its commit is on an origin branch. Reads only; it changes nothing.</summary>
+    public async Task<ReleaseReadiness> ReleaseReadyAsync(string repoPath, string tag, CancellationToken ct = default)
+    {
+        var remote = await RemoteTagCommitsAsync(repoPath, ct);
+        if (remote is null)
+        {
+            return new ReleaseReadiness(tag, null, null);
+        }
+
+        if (!remote.TryGetValue(tag, out var commit))
+        {
+            return new ReleaseReadiness(tag, false, null);
+        }
+
+        var fetch = await git.RunAsync(repoPath, ["fetch", "origin"], ct);
+        var contains = fetch.Ok ? await git.RunAsync(repoPath, ["branch", "-r", "--contains", commit], ct) : null;
+        if (contains is null || !contains.Ok)
+        {
+            return new ReleaseReadiness(tag, true, null);
+        }
+
+        var onBranch = contains.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(line => line.StartsWith("origin/", StringComparison.Ordinal));
+        return new ReleaseReadiness(tag, true, onBranch);
     }
 
     // The submodule commit must be on origin/<branch> before the pointer commit. A fetch or git error is "could not verify", never "not pushed".
