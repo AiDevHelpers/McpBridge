@@ -83,6 +83,17 @@ public sealed class PushRefTests : IDisposable
     }
 
     [Fact]
+    public async Task APlannedTokenIsDescribedByItsCommandAndAnUnknownTokenIsNot()
+    {
+        var service = new SourceControlService(new Runner());
+
+        var planned = await service.PlanAsync(_root, "push", pushRef: "wip");
+
+        Assert.Equal("git push origin HEAD:refs/heads/wip", service.Describe(planned.Token));
+        Assert.Null(service.Describe("nope"));
+    }
+
+    [Fact]
     public async Task PlannedDeleteOfARemoteBranchIsDestructive()
     {
         var service = new SourceControlService(new Runner());

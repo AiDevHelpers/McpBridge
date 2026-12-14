@@ -116,9 +116,10 @@ public static class ApprovalGate
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null) =>
+    /// <param name="plannedCommand">For a confirm: the command its token will run, so the person sees what they approve. Replaces the action argument when given.</param>
+    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
-            Action: StringArgument(argumentsJson, "action"),
+            Action: string.IsNullOrWhiteSpace(plannedCommand) ? StringArgument(argumentsJson, "action") : plannedCommand.Trim(),
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
             Level: (level ?? ToolClassification.LevelOf(toolName)).ToString());
@@ -190,7 +191,7 @@ public static class ApprovalGate
         }
     }
 
-    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null)
+    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null)
     {
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
         if (channel is null || ReasonOf(argumentsJson) is null)
@@ -198,7 +199,7 @@ public static class ApprovalGate
             return false;
         }
 
-        var request = CreateRequest(toolName, argumentsJson, now(), level);
+        var request = CreateRequest(toolName, argumentsJson, now(), level, plannedCommand);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(wait ?? Limit);
         try

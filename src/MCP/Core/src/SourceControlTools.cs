@@ -200,6 +200,18 @@ internal sealed class SourceControlTools
         return Service.IsDestructive(token) || GitHubTools.Writes.IsDestructive(token);
     }
 
+    /// <summary>For a confirm call: the exact command its token will run (git or gh), so the approval prompt can show it. Null for any other call or an unknown token.</summary>
+    internal static string? ConfirmCommand(string? toolName, string argumentsJson)
+    {
+        if (toolName != "git_confirm")
+        {
+            return null;
+        }
+
+        var token = ApprovalGate.StringArgument(argumentsJson, "token");
+        return Service.Describe(token) ?? GitHubTools.Writes.Describe(token);
+    }
+
     public static async Task<string> ConfirmGit(
         [Description("Token returned by git_plan")] string token)
     {
