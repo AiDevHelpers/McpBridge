@@ -196,9 +196,15 @@ public static class RulesScanner
         foreach (var folder in new[] { ".githooks", ".husky" })
         {
             var dir = Path.Combine(root, folder);
-            if (Directory.Exists(dir))
+            if (!Directory.Exists(dir)) continue;
+            try
             {
                 hooks.AddRange(Directory.EnumerateFiles(dir).Select(f => folder + "/" + Path.GetFileName(f)).Order(StringComparer.Ordinal));
+            }
+            catch (IOException)
+            {
+                // A hooks folder that cannot be listed (a dangling junction, or a handle Windows will not release) is
+                // skipped so one bad entry does not stop the whole scan.
             }
         }
 

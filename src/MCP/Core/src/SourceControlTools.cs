@@ -373,7 +373,7 @@ internal sealed class GitHubTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Run a gh write planned by gh_plan, once. The token is single use and expires after ten minutes. " +
                  "The write changes GitHub, usually in a way that cannot be undone.")]
     public static async Task<string> GhConfirm(
