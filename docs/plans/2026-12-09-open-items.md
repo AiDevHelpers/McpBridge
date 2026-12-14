@@ -98,9 +98,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Publishes outward. Do not run without a yes from the user.
 - Done when: user confirms; then run and record.
 
-## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — APPROVED 2026-12-12 (yes in chat); changes installed SMS
-- Review: live upgrade and repair change the installed SMS; hold until a yes.
-- Done when: S2, S3, S4 recorded.
+## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — DONE 2026-12-14 (closed by the user)
+- S2 Install: verified live (SMS uninstalled, then reinstalled 0.1.0 from the Services page, Unit 15).
+- S2 Repair and Upgrade: not tested. Only v0.1.0 exists, and the user chose not to downgrade or build an older SMS.
+- S3: verified live 2026-12-14 on an installer built from wip: SMS row is checked and grayed on Select Components.
+- S4: full gate passed on wip (MSBuild and CI test filter, 4,256 passed, 0 failed).
 
 ## Unit 15: SMS installer download path — APPROVED 2026-12-12 (yes in chat); SMS uninstall first
 - Failing test: download path works when SMS is absent.
