@@ -1,3 +1,4 @@
+using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.SourceControlHelper;
 using Xunit;
 
@@ -117,5 +118,54 @@ public sealed class GitHubServiceTests
         Assert.Equal("external", failure.Job);
         Assert.Null(failure.RunId);
         Assert.False(string.IsNullOrWhiteSpace(failure.Error));
+    }
+
+    [Fact]
+    public void RequestIsNonInteractiveAndBounded()
+    {
+        var request = ProcessGhRunner.BuildRequest("repo", ["pr", "list"]);
+
+        Assert.Equal("gh", request.FileName);
+        Assert.Equal(["pr", "list"], request.Arguments);
+        Assert.Equal("repo", request.WorkingDirectory);
+        Assert.Equal(TimeSpan.FromMinutes(2), request.Timeout);
+        Assert.Equal(TimeSpan.FromMinutes(1), request.NoOutputTimeout);
+        Assert.Equal(2_000_000, request.MaxOutputChars);
+        Assert.Equal("1", request.Environment!["GH_PROMPT_DISABLED"]);
+        Assert.Equal("1", request.Environment["GH_NO_UPDATE_NOTIFIER"]);
+        Assert.Equal("1", request.Environment["GH_NO_EXTENSION_UPDATE_NOTIFIER"]);
+        Assert.Equal("1", request.Environment["NO_COLOR"]);
+        Assert.Equal("cat", request.Environment["GH_PAGER"]);
+    }
+
+    [Fact]
+    public void JsonStaysReadableWhenGhAlsoWritesAWarning()
+    {
+        var raw = new CommandResult { ExitCode = 0, StdOut = ChecksJson, StdErr = "A new gh version is available\n" };
+
+        var result = ProcessGhRunner.ToResult(raw);
+
+        Assert.True(result.Ok);
+        Assert.Equal(ChecksJson, result.Stdout);
+        Assert.Equal("A new gh version is available\n", result.Stderr);
+    }
+
+    [Fact]
+    public void MissingGhIsAFailedResultNotAnException()
+    {
+        var result = ProcessGhRunner.ToResult(new CommandResult { Launched = false, LaunchError = "gh did not start." });
+
+        Assert.False(result.Ok);
+        Assert.Equal(-1, result.ExitCode);
+        Assert.False(string.IsNullOrWhiteSpace(result.Output));
+    }
+
+    [Fact]
+    public void TimedOutGhIsAFailedResultWithItsPartialOutput()
+    {
+        var result = ProcessGhRunner.ToResult(new CommandResult { TimedOut = true, ExitCode = -1, StdOut = "partial" });
+
+        Assert.False(result.Ok);
+        Assert.Contains("partial", result.Output);
     }
 }
