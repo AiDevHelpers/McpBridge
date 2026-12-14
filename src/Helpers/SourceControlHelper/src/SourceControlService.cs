@@ -35,6 +35,9 @@ public sealed record PendingWrite(
 {
     /// <summary>Submodules of a worktree whose checked-out commit differs from the pointer the superproject records. Confirm commits those pointers first.</summary>
     public IReadOnlyList<string> PointerSync { get; init; } = [];
+
+    /// <summary>The repo whose rules apply to this write. Null means RepoPath. A submodule push sets it to the superproject.</summary>
+    public string? RulesPath { get; init; }
 }
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
@@ -372,6 +375,26 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return result;
     }
 
+    /// <summary>
+    /// Plans a submodule push and the superproject pointer commit under one token: push the branch in the submodule folder, then stage and
+    /// commit the pointer. Rules are read from the superproject. The submodule HEAD is recorded at plan and checked before the push runs.
+    /// </summary>
+    public async Task<PendingSequence> PlanSubmodulePushAsync(string repoPath, string submodulePath, string branch, string message, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(repoPath, submodulePath);
+        var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
+        var subState = await ReadStateAsync(folder, ct);
+        var push = BuildPending(folder, "push", null, null, branch, overridden) with { RulesPath = repoPath, PlannedState = subState };
+        var stage = BuildPending(repoPath, "stage", [submodulePath], null, null, overridden: false);
+        var commit = BuildPending(repoPath, "commit", null, message, null, overridden: false);
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: [push, stage, commit],
+            Description: string.Join(" && ", push.Description, stage.Description, commit.Description));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
     // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
     private static string RemoteRef(string branch) => "refs/remotes/origin/" + branch;
 
@@ -681,6 +704,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
         }
 
+        // Each step may carry the state it was planned on; a step whose repo moved since planning refuses the whole sequence before any runs.
+        foreach (var guarded in sequence.Steps.Where(s => s.PlannedState is not null))
+        {
+            if (await ReadStateAsync(guarded.RepoPath, ct) != guarded.PlannedState)
+            {
+                return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
+            }
+        }
+
         // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
         foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
         {
@@ -718,12 +750,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // The refusal message when the rules now refuse a planned write, or null. A write waived at plan time is not checked again.
     private async Task<string?> RefusalAsync(PendingWrite pending, CancellationToken ct)
     {
-        if (pending.Overridden || rules?.For(pending.RepoPath) is not { } source || source.Rules.IsEmpty)
+        var rulesPath = pending.RulesPath ?? pending.RepoPath;
+        if (pending.Overridden || rules?.For(rulesPath) is not { } source || source.Rules.IsEmpty)
         {
             return null;
         }
 
-        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(pending.RepoPath, ct) : null;
+        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(rulesPath, ct) : null;
         return RuleGuard.Check(source.Rules, pending.Action, pending.Branch, current)?.Message;
     }
 

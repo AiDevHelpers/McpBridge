@@ -225,6 +225,70 @@ public sealed class PushRefTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => new SourceControlService(new TrackedChangeRunner()).PlanAsync(_root, "push"));
     }
 
+    // The submodule's HEAD is read from its own folder; changing it between plan and confirm must refuse the sequence.
+    private sealed class MovingHeadRunner : IGitRunner
+    {
+        public string SubmoduleHead { get; set; } = "sub1";
+        public List<string> Calls { get; } = [];
+
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            Calls.Add(string.Join(' ', arguments));
+            GitResult result = arguments is ["rev-parse", "HEAD"] && workingDirectory.EndsWith("ProcessHelpers", StringComparison.Ordinal)
+                ? new GitResult(true, 0, SubmoduleHead + "\n")
+                : new GitResult(true, 0, "aaa\n");
+            return Task.FromResult(result);
+        }
+    }
+
+    [Fact]
+    public void RuleGuardRefusesAnActionOutsideTheWriteListWithNoRuleCase()
+    {
+        var rules = new EffectiveRules(RepoRules.Empty, null);
+
+        Assert.NotNull(RuleGuard.Check(rules, "some_new_action", "wip", null));
+    }
+
+    [Fact]
+    public async Task SubmodulePushToAProtectedBranchIsRefusedByTheSuperprojectRules()
+    {
+        var rules = new EffectiveRules(RepoRules.Empty with { ProtectedBranches = ["wip"] }, null);
+        var runner = new Runner();
+        var service = new SourceControlService(runner, new Source(_root, rules));
+
+        await Assert.ThrowsAsync<RuleRefusedException>(() => service.PlanSubmodulePushAsync(_root, "external/ProcessHelpers", "wip", "update pointer"));
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SubmodulePushSequenceRunsThePushInTheSubmoduleThenStagesAndCommitsThePointer()
+    {
+        var service = new SourceControlService(new Runner());
+
+        var sequence = await service.PlanSubmodulePushAsync(_root, "external/ProcessHelpers", "feat/x", "update pointer");
+
+        Assert.Equal(3, sequence.Steps.Count);
+        Assert.Equal(Path.Combine(_root, "external/ProcessHelpers"), sequence.Steps[0].RepoPath);
+        Assert.Equal(["push", "origin", "feat/x"], sequence.Steps[0].Arguments);
+        Assert.Equal(_root, sequence.Steps[1].RepoPath);
+        Assert.Equal(["add", "--", "external/ProcessHelpers"], sequence.Steps[1].Arguments);
+        Assert.Equal(["commit", "-m", "update pointer"], sequence.Steps[2].Arguments);
+    }
+
+    [Fact]
+    public async Task SubmoduleHeadMovedBetweenPlanAndConfirmRefusesTheWholeSequence()
+    {
+        var runner = new MovingHeadRunner();
+        var service = new SourceControlService(runner);
+        var sequence = await service.PlanSubmodulePushAsync(_root, "external/ProcessHelpers", "feat/x", "update pointer");
+
+        runner.SubmoduleHead = "sub2";
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.False(result.Ok);
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("push", StringComparison.Ordinal));
+    }
+
     // Answers merge-base --is-ancestor from a fixed set of merged remote refs; every other command succeeds.
     private sealed class RemoteRunner(params string[] merged) : IGitRunner
     {

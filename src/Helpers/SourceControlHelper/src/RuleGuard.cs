@@ -74,8 +74,9 @@ public static class RuleGuard
                 return new RuleRefusal(action, branch, Strings.Format("RuleDeleteProtected", branch));
             case "create_branch" when !string.IsNullOrWhiteSpace(branch) && !rules.NameAllowed(branch):
                 return new RuleRefusal(action, branch, Strings.Format("RuleBranchName", branch));
+            // An action with no rule case is allowed only when it is a known write. A new write cannot slip past the rules.
             default:
-                return null;
+                return SourceControlService.WriteActions.Contains(action) ? null : new RuleRefusal(action, branch ?? string.Empty, Strings.Format("RuleActionUnmapped", action));
         }
     }
 }
