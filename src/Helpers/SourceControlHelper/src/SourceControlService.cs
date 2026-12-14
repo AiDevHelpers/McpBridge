@@ -227,13 +227,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             var target = string.IsNullOrWhiteSpace(branch) ? await CurrentBranchAsync(repoPath, ct) : branch;
             if (baseBranch is not null && string.Equals(target, baseBranch, StringComparison.Ordinal))
             {
-                // The base branch reaches origin only with a High approval, and only once it has an upstream to push to.
-                var upstream = await git.RunAsync(repoPath, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], ct);
-                if (!upstream.Ok)
-                {
-                    throw new ArgumentException(Strings.Format("BasePushNoUpstream", baseBranch), nameof(branch));
-                }
-
+                // The base branch reaches origin only with a High approval, whether or not it has an upstream yet.
                 needsHigh = true;
             }
         }
