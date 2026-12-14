@@ -18,6 +18,8 @@
   <data name="CommitFirst" xml:space="preserve"><value>Commit or stash the uncommitted changes first: merge, pull and push start from a clean tree. To publish changes, plan the sequence add, commit, then push.</value></data>
   <data name="PushDetachedHead" xml:space="preserve"><value>HEAD is detached: name the branch to push, or check one out first.</value></data>
   <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits ahead of its upstream.</value></data>
+  <data name="WorktreeRemoveNeedsMessage" xml:space="preserve"><value>Submodule {0} has uncommitted changes. Give a message so the remove can commit and push them first.</value></data>
+  <data name="WorktreeSubmoduleDetached" xml:space="preserve"><value>Submodule {0} is on a detached HEAD, so its work has no branch to push. Check out a branch in it first.</value></data>
   <data name="WorktreeSubmodulesMoved" xml:space="preserve"><value>A submodule of the worktree moved since this remove was planned. Plan the remove again so the approved pointers match.</value></data>
   <data name="BaseChangedBeforeConfirm" xml:space="preserve"><value>This folder is now the base worktree of the repo, so changing its branch needs a High approval. Plan it again.</value></data>
   <data name="WorktreeBranchNotAFolder" xml:space="preserve"><value>The branch name cannot be one worktree folder name. Use letters, digits, dots inside the name, and dashes.</value></data>
@@ -54,7 +56,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="RuleMergeUnknownBranch" xml:space="preserve"><value>Merging is refused because the checked-out branch is unknown (detached HEAD or unborn). Check out a branch first.</value></data>
   <data name="WorktreePathNeeded" xml:space="preserve"><value>A worktree action needs its folder, given as the single path.</value></data>
   <data name="WorktreeAddNeedsBranch" xml:space="preserve"><value>worktree_add needs the new branch name, given as branch.</value></data>
-  <data name="WorktreeSubmoduleNotClean" xml:space="preserve"><value>worktree_remove is refused: submodule {0} has uncommitted or unpushed work. Plan a sequence of stage, commit and push with repoPath set to that submodule's folder, confirm it, then plan the remove again.</value></data>
+  <data name="WorktreeSubmoduleNotClean" xml:space="preserve"><value>worktree_remove is refused: submodule {0} has uncommitted or unpushed work. Plan the remove again with a message, which commits and pushes the submodule work first.</value></data>
   <data name="WorktreeNotListed" xml:space="preserve"><value>That folder is not a worktree of this repo (git worktree list does not show it).</value></data>
   <data name="WorktreeIsMain" xml:space="preserve"><value>The main worktree of this repo cannot be removed.</value></data>
   <data name="WorktreeIsCurrent" xml:space="preserve"><value>The worktree you are planning from cannot be removed. Plan from another folder.</value></data>

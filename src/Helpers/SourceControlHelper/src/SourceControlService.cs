@@ -450,6 +450,61 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return sequence;
     }
 
+    /// <summary>
+    /// Plans the removal of a worktree under one token. Each initialized submodule with uncommitted changes is staged and committed with
+    /// message, and each one with unpushed commits is pushed on its own branch, deepest first. The remove step then commits the moved
+    /// pointers, deinitializes the submodules and removes the worktree. A worktree with clean submodules plans only the remove.
+    /// A nested submodule whose parent changes only because of it needs a second pass: the remove refuses until the parent is clean.
+    /// </summary>
+    public async Task<PendingSequence> PlanWorktreeRemoveAsync(string repoPath, string path, string? message, CancellationToken ct = default)
+    {
+        var overriddenRemove = await CheckRulesAsync(repoPath, "worktree_remove", null, ct);
+        await CheckWorktreeRemoveAsync(repoPath, path, ct);
+        var worktree = Path.GetFullPath(Path.Combine(repoPath, path));
+        var submodules = await SubmoduleStatusAsync(worktree, ct);
+        var moved = await MovedSubmodulePointersAsync(worktree, ct);
+
+        var steps = new List<PendingWrite>();
+        var committed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sub in submodules.Where(s => s.Branch is not null && (s.Dirty || s.Unpushed > 0)).OrderByDescending(s => s.Path.Count(c => c == '/')))
+        {
+            if (sub.Branch == "HEAD")
+            {
+                throw new ArgumentException(Strings.Format("WorktreeSubmoduleDetached", sub.Path), nameof(path));
+            }
+
+            var folder = Path.Combine(worktree, sub.Path);
+            var state = await ReadStateAsync(folder, ct);
+            if (sub.Dirty)
+            {
+                if (string.IsNullOrWhiteSpace(message))
+                {
+                    throw new ArgumentException(Strings.Format("WorktreeRemoveNeedsMessage", sub.Path), nameof(message));
+                }
+
+                var commitOverridden = await CheckRulesAsync(folder, "commit", null, ct);
+                steps.Add(BuildPending(folder, "stage", ["."], null, null, overridden: false) with { PlannedState = state });
+                steps.Add(BuildPending(folder, "commit", null, message, null, commitOverridden));
+                committed.Add(sub.Path);
+            }
+
+            var pushOverridden = await CheckRulesAsync(repoPath, "push", sub.Branch, ct);
+            var push = BuildPending(folder, "push", null, null, sub.Branch, pushOverridden) with { RulesPath = repoPath };
+            steps.Add(sub.Dirty ? push : push with { PlannedState = state });
+        }
+
+        // The remove commits a pointer for every submodule that is moved now or will be after its commit above.
+        var pointers = submodules.Where(s => moved.Contains(s.Path) || committed.Contains(s.Path)).Select(s => s.Path).ToList();
+        steps.Add(BuildPending(repoPath, "worktree_remove", null, null, null, overriddenRemove, null, path, null) with { PointerSync = pointers });
+
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: steps,
+            Description: string.Join(" && ", steps.Select(s => s.Description)));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
     // Version tags only: vX.Y.Z. Anything else is a name a release does not use.
     private static readonly System.Text.RegularExpressions.Regex VersionTagName = new(@"^v\d+\.\d+\.\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 

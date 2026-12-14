@@ -168,7 +168,7 @@ internal sealed class SourceControlTools
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
         [Description("Paths, for stage")] string[]? paths = null,
-        [Description("Commit message, for commit")] string? message = null,
+        [Description("Commit message, for commit. For worktree_remove: the message that commits a submodule's uncommitted work, which is then pushed before the worktree is removed.")] string? message = null,
         [Description("Branch name, for push, create_branch, delete_branch and switch; the ref to merge in, for merge")] string? branch = null,
         [Description("Write actions to run in order under one token, e.g. stage, commit, push")] string[]? sequence = null,
         [Description("Destination for push: a branch name (pushes HEAD there) or source:destination. Not with branch.")] string? pushRef = null,
@@ -211,6 +211,13 @@ internal sealed class SourceControlTools
             {
                 var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef, mergeRef);
                 return Json(new { ok = true, token = planned.Token, sequence = sequence, command = planned.Description });
+            }
+
+            // worktree_remove with a message is planned as a sequence: submodule work is committed and pushed first, then the worktree goes.
+            if (action == "worktree_remove" && !string.IsNullOrWhiteSpace(message))
+            {
+                var removal = await Service.PlanWorktreeRemoveAsync(repoPath, path ?? string.Empty, message, ct);
+                return Json(new { ok = true, token = removal.Token, action, command = removal.Description });
             }
 
             var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto);
