@@ -12,7 +12,7 @@ Before testing a build (installing the shim, service, tray or an extension), get
 
 This repo builds the aidevtools MCP server and the VS/VS Code bridge. Use them for your own work here.
 
-- Required: `mcp__aidevhelpers__*` for build, clean, test, publish, lint, format, debugging, build/test output and git and gh writes (`plan`, then `confirm`). Raw `dotnet`, `pwsh` or shell only where no tool covers the step.
+- Required: `mcp__aidevhelpers__*` for build, clean, test, publish, lint, format, debugging, build/test output and git and gh writes (`git_plan`, then `git_confirm`). Raw `dotnet`, `pwsh` or shell only where no tool covers the step.
 - Before each commit run the lite gate (`.claude/reference/lite-gate.md`). Before a PR to `dev` or `main` run the full gate (`.claude/reference/full-gate.md`).
 - Check a change in the real IDEs through the bridge (`ide_launch_instance`, `ide_list_instances`, `terminal_session`), not only unit tests.
 - Tpm tests (elevated), Test Explorer use, and extension install (one installer run, `scripts/update-vs-extension.ps1`, check Community and Insiders): see `.claude/reference/dogfood-notes.md`.
