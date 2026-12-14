@@ -65,7 +65,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 // SimpleModelServer (decision D1, changed 2026-12-07): the installer does not pack it. It is a component: installed and current
 // is listed checked and grayed out; otherwise it is included by default, downloaded from the pinned release (SHA-256 checked) and
 // installed. The version on port 11435 and the service state tell the two apart. A notice at the end points to the release page when
-// it is missing or older than 0.1.0 and this setup did not install it.
+// it is missing or older than the latest release and this setup did not install it.
 function SmsReportedVersion(): String;
 var
   Http: Variant;
@@ -139,7 +139,7 @@ begin
       Msg := 'SimpleModelServer is not installed. Model tools need it.';
   end
   else
-    Msg := 'SimpleModelServer ' + Ver + ' is older than 0.1.0. Upgrade it from the AiDevHelpers tray (Services page).';
+    Msg := 'SimpleModelServer ' + Ver + ' is older than the latest release. Upgrade it from the AiDevHelpers tray (Services page).';
 
   Msg := Msg + #13#10#13#10 + 'Release page: https://github.com/AiDevHelpers/SimpleModelServer/releases/latest';
   MsgBox(Msg, mbInformation, MB_OK);
