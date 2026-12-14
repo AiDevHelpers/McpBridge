@@ -414,10 +414,24 @@ begin
       Result := 'Could not stop ' + Images[I] + '. Close it from Task Manager and run the setup again.';
 end;
 
+// The Visual Studio instances found, one per line, for the open-Visual-Studio question.
+function VsInstanceList(): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to GetArrayLength(VsIds) - 1 do
+  begin
+    if I < GetArrayLength(VsNames) then Result := Result + VsNames[I];
+    if (I < GetArrayLength(VsPaths)) then Result := Result + ' - ' + VsPaths[I];
+    Result := Result + #13#10;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
-  Cancelled: Boolean;
+  Choice: Integer;
 begin
   // The notice is for a SimpleModelServer this setup did not install; one it just installed may still be starting.
   if (CurStep = ssDone) and not SmsJustInstalled then
@@ -436,11 +450,13 @@ begin
     WizardForm.ProgressGauge.Position := 60;
     if SelectedVsIds() <> '' then
     begin
-      // Wait for Visual Studio to close: Retry checks again, Cancel skips the extension.
-      Cancelled := False;
-      while IsRunning('devenv.exe') and not Cancelled do
-        if MsgBox('Visual Studio is running, so its extension cannot be installed yet. Close Visual Studio, then click Retry.', mbError, MB_RETRYCANCEL) = IDCANCEL then
-          Cancelled := True;
+      // Visual Studio open: list its instances and ask. Abort skips the extension, Retry waits and checks again, Ignore closes Visual Studio.
+      while IsRunning('devenv.exe') do
+      begin
+        Choice := MsgBox('Visual Studio is open, so its extension cannot be installed yet.' + #13#10#13#10 + 'Visual Studio instances:' + #13#10 + VsInstanceList() + #13#10 + 'Abort: skip the Visual Studio extension.' + #13#10 + 'Retry: wait until you close Visual Studio, then check again.' + #13#10 + 'Ignore: close Visual Studio now (unsaved work may be lost).', mbError, MB_ABORTRETRYIGNORE);
+        if Choice = IDABORT then break;
+        if Choice = IDIGNORE then StopImage('devenv.exe');
+      end;
       if IsRunning('devenv.exe') then
       begin
         MsgBox('Visual Studio is still running, so its extension was skipped. Run this setup again after closing it.', mbError, MB_OK);
