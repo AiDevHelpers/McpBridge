@@ -168,4 +168,125 @@ public sealed class GitHubServiceTests
         Assert.False(result.Ok);
         Assert.Contains("partial", result.Output);
     }
+
+    private const string PrFields = "number,title,state,baseRefName,headRefName,headRefOid,isDraft,mergeable,reviewDecision,url,body";
+
+    // Every read request the catalog must build. The verb, banned-flag and @-file tests run over this list.
+    private static readonly GhReadRequest[] ReadRequests =
+    [
+        new("pr", "view", Number: 7),
+        new("pr", "list"),
+        new("pr", "checks", Number: 7),
+        new("pr", "diff", Number: 7),
+        new("issue", "view", Number: 3),
+        new("issue", "list"),
+        new("run", "view", Number: 123),
+        new("run", "view_log_failed", Number: 123),
+        new("run", "list"),
+        new("workflow", "list"),
+        new("workflow", "view", Target: "ci.yml"),
+        new("release", "list"),
+        new("release", "view", Target: "v1.2.3"),
+        new("repo", "view"),
+        new("label", "list"),
+        new("search", "repos", Query: "-label:bug", Limit: 5),
+        new("search", "issues", Query: "crash", Limit: 5),
+        new("search", "prs", Query: "-draft:true", Limit: 5),
+    ];
+
+    [Fact]
+    public void PrViewBuildsExactArguments()
+    {
+        var args = GhCatalog.BuildRead(new GhReadRequest("pr", "view", Number: 7));
+
+        Assert.Equal(["pr", "view", "7", "--json", PrFields], args);
+    }
+
+    [Fact]
+    public void RunLogFailedUsesTheViewVerb()
+    {
+        var args = GhCatalog.BuildRead(new GhReadRequest("run", "view_log_failed", Number: 123));
+
+        Assert.Equal(["run", "view", "123", "--log-failed"], args);
+    }
+
+    [Fact]
+    public void SearchPutsTheQueryAfterDoubleDashSoADashedQueryIsSafe()
+    {
+        var args = GhCatalog.BuildRead(new GhReadRequest("search", "prs", Query: "-label:bug", Limit: 5));
+
+        var fields = "number,title,repository,url,state";
+        Assert.Equal(["search", "prs", "--json", fields, "--limit=5", "--", "-label:bug"], args);
+    }
+
+    [Fact]
+    public void LimitIsAnIntegerFlagWithAFixedRange()
+    {
+        Assert.Contains("--limit=100", GhCatalog.BuildRead(new GhReadRequest("search", "repos", Query: "x", Limit: 100)));
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("search", "repos", Query: "x", Limit: 101)));
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("search", "repos", Query: "x", Limit: 0)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-4)]
+    public void NumberMustBeAPositiveInteger(int number)
+    {
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("pr", "view", Number: number)));
+    }
+
+    [Theory]
+    [InlineData("-x")]
+    [InlineData("--output")]
+    [InlineData("a..b")]
+    [InlineData("a b")]
+    public void TargetThatLooksLikeAFlagOrHasBadCharactersIsRefused(string target)
+    {
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("workflow", "view", Target: target)));
+    }
+
+    [Fact]
+    public void UnknownGroupOrWriteActionIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("auth", "status")));
+        Assert.Throws<ArgumentException>(() => GhCatalog.BuildRead(new GhReadRequest("pr", "merge", Number: 7)));
+    }
+
+    [Fact]
+    public void EveryReadRequestUsesAReadVerb()
+    {
+        foreach (var request in ReadRequests)
+        {
+            var args = GhCatalog.BuildRead(request);
+            var verb = args[1];
+
+            Assert.True(GhCatalog.ReadVerbs.Contains(verb), $"{request.Group} {request.Action} used verb '{verb}'.");
+        }
+    }
+
+    [Fact]
+    public void NoReadRequestCarriesABannedFlagOrAFileValue()
+    {
+        foreach (var request in ReadRequests)
+        {
+            foreach (var arg in GhCatalog.BuildRead(request))
+            {
+                Assert.DoesNotContain(arg, GhCatalog.BannedFlags, StringComparer.Ordinal);
+                Assert.False(arg.StartsWith('@'), $"{request.Group} {request.Action} carried a file value: {arg}");
+                Assert.False(GhCatalog.BannedFlags.Any(flag => arg.StartsWith(flag + "=", StringComparison.Ordinal)), arg);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("feat/x", true)]
+    [InlineData("v1.2.3", true)]
+    [InlineData("-x", false)]
+    [InlineData("a..b", false)]
+    [InlineData("a b", false)]
+    [InlineData("", false)]
+    public void RefNameAcceptsOnlySafeNames(string name, bool valid)
+    {
+        Assert.Equal(valid, RefName.IsValid(name));
+    }
 }

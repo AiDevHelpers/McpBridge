@@ -268,3 +268,118 @@ public sealed partial class GitHubService(IGhRunner gh)
     [GeneratedRegex(@"error|##\[error\]|FAILED|\[FAIL\]", RegexOptions.IgnoreCase)]
     private static partial Regex ErrorLine();
 }
+
+/// <summary>Branch, tag and workflow names: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.</summary>
+public static class RefName
+{
+    public static bool IsValid(string name) =>
+        name.Length > 0 && !name.StartsWith('-') && !name.Contains("..", StringComparison.Ordinal)
+        && name.All(c => char.IsLetterOrDigit(c) || c is '/' or '.' or '_' or '-');
+}
+
+/// <summary>One read command. Number, Target, Query and Limit are used only by the actions that take them.</summary>
+public sealed record GhReadRequest(string Group, string Action, int? Number = null, string? Target = null, string? Query = null, int? Limit = null);
+
+/// <summary>
+/// Builds the argument list for a read-only gh command. Only the groups and actions listed here can be built. Each value is
+/// checked before it is placed, and free text goes after "--" so it can never be read as a flag.
+/// </summary>
+public static class GhCatalog
+{
+    /// <summary>The gh verb of every read action: the word after the group. Search uses its subcommand.</summary>
+    public static readonly IReadOnlySet<string> ReadVerbs = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "view", "list", "checks", "diff", "repos", "issues", "prs",
+    };
+
+    /// <summary>Flags that read or write local files, open a browser or editor, block, or retarget the repo or host.</summary>
+    public static readonly IReadOnlySet<string> BannedFlags = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "--body-file", "-F", "--notes-file", "--input", "--web", "--editor", "--watch", "--interactive", "-i",
+        "--hostname", "--template", "--output", "-o", "-R", "--repo", "--admin",
+    };
+
+    private const string PrView = "number,title,state,baseRefName,headRefName,headRefOid,isDraft,mergeable,reviewDecision,url,body";
+    private const string PrList = "number,title,state,baseRefName,headRefName,isDraft,url";
+    private const string PrChecks = "name,state,bucket,link";
+    private const string IssueView = "number,title,state,body,url,labels,assignees";
+    private const string IssueList = "number,title,state,url,labels";
+    private const string RunView = "databaseId,name,status,conclusion,headBranch,event,url";
+    private const string RunList = "databaseId,name,status,conclusion,headBranch,event,createdAt";
+    private const string WorkflowFields = "id,name,state,path";
+    private const string ReleaseList = "tagName,name,isDraft,isPrerelease,publishedAt";
+    private const string ReleaseView = "tagName,name,body,isDraft,isPrerelease,publishedAt,url";
+    private const string RepoView = "name,description,defaultBranchRef,visibility,url,isArchived";
+    private const string LabelList = "name,description,color";
+    private const string RepoSearch = "fullName,description,url,isPrivate";
+    private const string ItemSearch = "number,title,repository,url,state";
+
+    public static IReadOnlyList<string> BuildRead(GhReadRequest request) =>
+        (request.Group, request.Action) switch
+        {
+            ("pr", "view") => ["pr", "view", Number(request), "--json", PrView],
+            ("pr", "list") => ["pr", "list", "--json", PrList, .. LimitFlag(request.Limit)],
+            ("pr", "checks") => ["pr", "checks", Number(request), "--json", PrChecks],
+            ("pr", "diff") => ["pr", "diff", Number(request)],
+            ("issue", "view") => ["issue", "view", Number(request), "--json", IssueView],
+            ("issue", "list") => ["issue", "list", "--json", IssueList, .. LimitFlag(request.Limit)],
+            ("run", "view") => ["run", "view", Number(request), "--json", RunView],
+            ("run", "view_log_failed") => ["run", "view", Number(request), "--log-failed"],
+            ("run", "list") => ["run", "list", "--json", RunList, .. LimitFlag(request.Limit)],
+            ("workflow", "list") => ["workflow", "list", "--json", WorkflowFields],
+            ("workflow", "view") => ["workflow", "view", Name(request), "--json", WorkflowFields],
+            ("release", "list") => ["release", "list", "--json", ReleaseList, .. LimitFlag(request.Limit)],
+            ("release", "view") => ["release", "view", Name(request), "--json", ReleaseView],
+            ("repo", "view") => ["repo", "view", "--json", RepoView],
+            ("label", "list") => ["label", "list", "--json", LabelList, .. LimitFlag(request.Limit)],
+            ("search", "repos") => ["search", "repos", "--json", RepoSearch, .. LimitFlag(request.Limit), "--", Query(request)],
+            ("search", "issues") => ["search", "issues", "--json", ItemSearch, .. LimitFlag(request.Limit), "--", Query(request)],
+            ("search", "prs") => ["search", "prs", "--json", ItemSearch, .. LimitFlag(request.Limit), "--", Query(request)],
+            _ => throw new ArgumentException(Strings.Format("GhActionUnknown", request.Group, request.Action), nameof(request)),
+        };
+
+    private static string Number(GhReadRequest request)
+    {
+        if (request.Number is not { } number || number < 1)
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", "number must be a positive integer"), nameof(request));
+        }
+
+        return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string Name(GhReadRequest request)
+    {
+        if (request.Target is not { } name || !RefName.IsValid(name))
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", "target is not a plain name"), nameof(request));
+        }
+
+        return name;
+    }
+
+    private static string Query(GhReadRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Query))
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", "query is empty"), nameof(request));
+        }
+
+        return request.Query;
+    }
+
+    private static IReadOnlyList<string> LimitFlag(int? limit)
+    {
+        if (limit is null)
+        {
+            return [];
+        }
+
+        if (limit is < 1 or > 100)
+        {
+            throw new ArgumentException(Strings.Format("GhArgumentRefused", "limit must be from 1 to 100"));
+        }
+
+        return ["--limit=" + limit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+    }
+}

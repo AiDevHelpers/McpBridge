@@ -329,9 +329,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // A conservative branch-name check: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.
-    private static bool IsValidRefName(string name) =>
-        name.Length > 0 && !name.StartsWith('-') && !name.Contains("..", StringComparison.Ordinal)
-        && name.All(c => char.IsLetterOrDigit(c) || c is '/' or '.' or '_' or '-');
+    private static bool IsValidRefName(string name) => RefName.IsValid(name);
 
     private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null)
     {
