@@ -19,7 +19,10 @@ public sealed class PushRefTests : IDisposable
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
             Calls.Add(string.Join(' ', arguments));
-            return Task.FromResult(arguments is ["rev-parse", "--abbrev-ref", "HEAD"] ? new GitResult(true, 0, "feat/x\n") : new GitResult(true, 0, "aaa\n"));
+            // status reads a clean tree, so the commit-first check passes.
+            return Task.FromResult(arguments is ["rev-parse", "--abbrev-ref", "HEAD"] ? new GitResult(true, 0, "feat/x\n")
+                : arguments[0] == "status" ? new GitResult(true, 0, string.Empty)
+                : new GitResult(true, 0, "aaa\n"));
         }
     }
 

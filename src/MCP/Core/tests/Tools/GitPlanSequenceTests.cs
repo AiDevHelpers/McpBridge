@@ -14,7 +14,7 @@ public sealed class GitPlanSequenceTests
         try
         {
             File.WriteAllText(Path.Combine(repo, "a.txt"), "one");
-            var json = await SourceControlTools.GitPlan(repo, "", paths: ["a.txt"], message: "m", sequence: ["stage", "commit"]);
+            var json = await SourceControlTools.PlanGit(repo, "", paths: ["a.txt"], message: "m", sequence: ["stage", "commit"]);
 
             using var doc = JsonDocument.Parse(json);
             Assert.True(doc.RootElement.GetProperty("ok").GetBoolean(), json);
@@ -34,13 +34,13 @@ public sealed class GitPlanSequenceTests
         try
         {
             File.WriteAllText(Path.Combine(repo, "a.txt"), "one");
-            var planned = await SourceControlTools.Plan("git", repo, action: "stage", paths: ["a.txt"]);
+            var planned = await SourceControlTools.GitPlan("git", repo, action: "stage", paths: ["a.txt"]);
 
             using var planDoc = JsonDocument.Parse(planned);
             Assert.True(planDoc.RootElement.GetProperty("ok").GetBoolean(), planned);
             var token = planDoc.RootElement.GetProperty("token").GetString()!;
 
-            var confirmed = await SourceControlTools.Confirm(token);
+            var confirmed = await SourceControlTools.GitConfirm(token);
             using var confirmDoc = JsonDocument.Parse(confirmed);
             Assert.True(confirmDoc.RootElement.GetProperty("ok").GetBoolean(), confirmed);
         }
@@ -59,7 +59,7 @@ public sealed class GitPlanSequenceTests
     [Fact]
     public async Task PlanRefusesAnUnknownTool()
     {
-        var json = await SourceControlTools.Plan("svn", Path.GetTempPath(), action: "stage");
+        var json = await SourceControlTools.GitPlan("svn", Path.GetTempPath(), action: "stage");
 
         using var doc = JsonDocument.Parse(json);
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
@@ -68,7 +68,7 @@ public sealed class GitPlanSequenceTests
     [Fact]
     public async Task ConfirmRefusesAnUnknownToken()
     {
-        var json = await SourceControlTools.Confirm("nope");
+        var json = await SourceControlTools.GitConfirm("nope");
 
         using var doc = JsonDocument.Parse(json);
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
@@ -82,17 +82,93 @@ public sealed class GitPlanSequenceTests
         try
         {
             File.WriteAllText(Path.Combine(repo, "a.txt"), "one");
-            var delete = await SourceControlTools.Plan("git", repo, action: "delete_branch", branch: "feat/x");
-            var stage = await SourceControlTools.Plan("git", repo, action: "stage", paths: ["a.txt"]);
+            var delete = await SourceControlTools.GitPlan("git", repo, action: "delete_branch", branch: "feat/x");
+            var stage = await SourceControlTools.GitPlan("git", repo, action: "stage", paths: ["a.txt"]);
             var deleteToken = JsonDocument.Parse(delete).RootElement.GetProperty("token").GetString()!;
             var stageToken = JsonDocument.Parse(stage).RootElement.GetProperty("token").GetString()!;
 
-            Assert.True(SourceControlTools.ConfirmNeedsHigh("confirm", "{\"token\":\"" + deleteToken + "\"}"));
-            Assert.False(SourceControlTools.ConfirmNeedsHigh("confirm", "{\"token\":\"" + stageToken + "\"}"));
+            Assert.True(SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"" + deleteToken + "\"}"));
+            Assert.False(SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"" + stageToken + "\"}"));
         }
         finally
         {
             Directory.Delete(repo, recursive: true);
         }
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task PushWithUncommittedChangesIsRefusedAndAskedToCommitFirst()
+    {
+        var repo = NewRepo();
+        try
+        {
+            File.WriteAllText(Path.Combine(repo, "a.txt"), "two");
+            var json = await SourceControlTools.GitPlan("git", repo, action: "push", pushRef: "wip");
+
+            using var doc = JsonDocument.Parse(json);
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean(), json);
+            Assert.Contains("commit", doc.RootElement.GetProperty("error").GetString()!, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Cleanup(repo);
+        }
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task SequenceThatCommitsBeforePushIsAllowedOnADirtyTree()
+    {
+        var repo = NewRepo();
+        try
+        {
+            File.WriteAllText(Path.Combine(repo, "a.txt"), "two");
+            var json = await SourceControlTools.GitPlan("git", repo, paths: ["a.txt"], message: "m", sequence: ["stage", "commit", "push"], pushRef: "wip");
+
+            using var doc = JsonDocument.Parse(json);
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean(), json);
+        }
+        finally
+        {
+            Cleanup(repo);
+        }
+    }
+
+    [Fact]
+    public void GitPlanAndGitConfirmAreTheEntriesAndPlanAndConfirmAreGone()
+    {
+        var type = typeof(SourceControlTools);
+
+        Assert.NotNull(type.GetMethod("GitPlan"));
+        Assert.NotNull(type.GetMethod("GitConfirm"));
+        Assert.Null(type.GetMethod("Plan"));
+        Assert.Null(type.GetMethod("Confirm"));
+    }
+
+    private static string NewRepo()
+    {
+        var repo = Path.Combine(Path.GetTempPath(), "gitplan-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(repo);
+        RunGit(repo, "init -q");
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "one");
+        RunGit(repo, "add a.txt");
+        RunGit(repo, "-c user.name=t -c user.email=t@t commit -q -m init");
+        return repo;
+    }
+
+    private static void RunGit(string repo, string args)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args) { WorkingDirectory = repo, UseShellExecute = false })!;
+        process.WaitForExit();
+    }
+
+    private static void Cleanup(string repo)
+    {
+        // git writes read-only object files; clear the flag so the temp repo can be deleted.
+        foreach (var file in Directory.EnumerateFiles(repo, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(repo, recursive: true);
     }
 }
