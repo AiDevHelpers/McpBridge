@@ -7,7 +7,7 @@ All new work branches from `wip`. Finished work goes straight to `wip`: merge th
 When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into local `wip`, without asking and without a PR. Push the unit's own branch too; do not push `wip` to the remote unless the user explicitly says to.
 
 
-Branch cleanup (on request, or a sweep of stale branches): merge each local branch with commits not in `wip` into local `wip` (no push), stopping on a conflict; then delete branches that are in `wip` and whose worktree is clean. Remote branch deletes still need the user's yes.
+Branch cleanup (on request, or a sweep of stale branches): use the git tools (`git_plan` then `git_confirm`: merge, delete_branch, worktree_remove). For each local branch with commits not in `wip`, merge it into local `wip` (no push), stopping on a conflict. Then delete branches that are in `wip` and whose worktree is clean. Raw `git` only when the tool errors, logged in dogfood.md. Remote branch deletes still need the user's yes.
 
 Before testing a build (installing the shim, service, tray or an extension), get the change into local `wip` (no remote push unless the user says so), then build and install from `wip`, not from a feature branch or a local build output.
 
