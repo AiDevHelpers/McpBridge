@@ -44,11 +44,11 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 
 ## Source control and CI
 
-- `git_status` and `git_diff` run at once; every write goes through `git_plan` then `git_confirm` with a single-use token.
+- `git_status` and `git_diff` run at once; every write goes through `plan` then `confirm` with a single-use token.
 - Repo rules block commits and pushes on protected branches and bad branch names.
 - `pr_checks` and `ci_failure` read pull request checks and failed CI logs through `gh`.
 - `gh_pr`, `gh_issue`, `gh_run`, `gh_workflow`, `gh_release`, `gh_repo`, `gh_label` and `gh_search` read GitHub through `gh` (one tool per group, an `action` parameter, fixed arguments, bounded output).
-- `gh_plan` and `gh_confirm` write to GitHub in two steps, like `git_plan` and `git_confirm`: pull requests, issues, runs, workflows, releases, repo description and topics, and labels. The repo's rules apply, and each confirm needs the person's approval.
+- `plan` (with `tool: gh`) and `confirm` write to GitHub in two steps, like git writes: pull requests, issues, runs, workflows, releases, repo description and topics, and labels. The repo's rules apply, and each confirm needs the person's approval.
 
 ## Build, test and quality
 

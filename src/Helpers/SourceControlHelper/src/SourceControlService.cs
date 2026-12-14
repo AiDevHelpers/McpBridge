@@ -398,6 +398,9 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // Actions whose result depends on which commit or branch is checked out. Only these take a plan-time state.
+    /// <summary>True when this service holds the token, planned or as a sequence. The shared confirm uses it to route a token to git or gh.</summary>
+    public bool Knows(string token) => _pending.ContainsKey(token) || _sequences.ContainsKey(token);
+
     /// <summary>True when a planned write, or any step of a planned sequence, is a delete or a forced push. Confirm asks the person at High for these.</summary>
     public bool IsDestructive(string token)
     {

@@ -716,6 +716,9 @@ public sealed class GhWriteService(IGhRunner gh, Func<DateTime>? now = null, IRe
         return await gh.RunAsync(pending.RepoPath, pending.Arguments, ct);
     }
 
+    /// <summary>True when this service holds the token of a planned gh write. The shared confirm uses it to route a token to gh.</summary>
+    public bool Knows(string token) => _pending.ContainsKey(token);
+
     /// <summary>True when a planned gh write is a delete (a release or a label). Confirm asks the person at High for these.</summary>
     public bool IsDestructive(string token) =>
         _pending.TryGetValue(token, out var pending) && pending.Action.Split(' ') is [var group, "delete"] && group is "release" or "label";

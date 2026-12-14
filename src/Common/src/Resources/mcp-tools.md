@@ -104,7 +104,8 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 
 | Tool | Purpose |
 | --- | --- |
-| `git_confirm` | Run a write planned by git_plan, once. The token is single use. |
+| `plan` | Plan a write in git or gh and get its exact command and a single-use token. Runs nothing. tool: git (action or sequence) or gh (group and action). |
+| `confirm` | Run a write planned by plan, once, for git or gh. The token is single use. A delete or a forced push asks at High. |
 | `git_diff` | Diff of the working tree (or the staged changes when staged is true), optionally for one path. |
 | `git_plan` | Plan a git write and return its exact command and a token. Nothing runs until git_confirm. action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove. sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. pushRef: a push destination (`dst` pushes HEAD there, `src:dst` pushes src). path: the worktree folder for worktree_add and worktree_remove. mergedInto: for delete_branch, force-deletes only when the branch is already merged into that ref. Commit, push, pull, merge and delete refuse at confirm when HEAD or the branch changed since planning. |
 | `git_status` | Branch, upstream, ahead and behind counts, and changed paths for a git repo folder. |
@@ -219,8 +220,7 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 | `gh_repo` | Read the repo summary through gh. action view. Read only. |
 | `gh_label` | Read the repo's labels through gh. action list. Read only. |
 | `gh_search` | Search repos, issues or pull requests through gh. action repos, issues or prs; query; limit 1 to 100. Read only. |
-| `gh_plan` | Plan a GitHub write through gh and get its exact command and a single-use token. Runs nothing. Writes: pr create, edit, comment, review_comment, review_request_changes, ready, close, reopen, merge; issue create, edit, comment, close, reopen; run rerun, cancel; workflow run, enable, disable; release create, edit, delete; repo edit (description, topics); label create, edit, delete. No approve and no gh api. A merge pins the head commit. The repo's rules may refuse the plan. |
-| `gh_confirm` | Run a write planned by gh_plan, once. The token is single use and expires after ten minutes. Dangerous: the person approves each run. |
+| `plan` (tool: gh) | Plan a GitHub write through gh and get its exact command and a single-use token. Runs nothing. Writes: pr create, edit, comment, review_comment, review_request_changes, ready, close, reopen, merge; issue create, edit, comment, close, reopen; run rerun, cancel; workflow run, enable, disable; release create, edit, delete; repo edit (description, topics); label create, edit, delete. No approve and no gh api. A merge pins the head commit. The repo's rules may refuse the plan. |
 | `repo_setup` | Repo setup, read only. action 'scan': find projects and launch scripts in the repo that need administrator rights (app.manifest requireAdministrator, elevation markers in the scripts a launch or debug configuration runs), the repo's CI branches and checks, instruction files, hooks and CODEOWNERS, and what GitHub says protects the branches (live, through gh; 'checked: false' means gh could not answer, not that nothing is protected). action 'status': the elevated list, this user's mode (listed, always, never), the recorded rules and what is still pending. repoPath is any folder inside the repo. Nothing is changed: ask the user, then have them run 'scripthelper repo-setup <repo>'. |
 
 ## Server, live tests and self-test
