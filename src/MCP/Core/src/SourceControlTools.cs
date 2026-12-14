@@ -326,6 +326,53 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("search", action, Query: query, Limit: limit), ct);
 
+    private static readonly GhWriteService Writes = new(new ProcessGhRunner());
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan a gh write and return its exact command and a token. Nothing runs until gh_confirm. " +
+                 "group and action: pr create, comment, close, reopen or merge; issue create, comment, close or reopen. " +
+                 "merge needs number and method (merge, squash or rebase). Its head commit is pinned now, and gh_confirm refuses the merge if the base or head has moved.")]
+    public static async Task<string> GhPlan(
+        [Description("Repo folder")] string repoPath,
+        [Description("pr or issue")] string group,
+        [Description("create, comment, close, reopen or merge")] string action,
+        [Description("Pull request or issue number")] int? number = null,
+        [Description("Title, for create")] string? title = null,
+        [Description("Body text, for create and comment")] string? body = null,
+        [Description("Base branch, for pr create")] string? baseBranch = null,
+        [Description("Head branch, for pr create")] string? headBranch = null,
+        [Description("merge, squash or rebase, for pr merge")] string? method = null,
+        CancellationToken ct = default)
+    {
+        if (!Directory.Exists(repoPath))
+        {
+            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", repoPath) });
+        }
+
+        try
+        {
+            var pending = await Writes.PlanAsync(repoPath, new GhWriteRequest(group, action, number, title, body, baseBranch, headBranch, method), ct);
+            return Json(new { ok = true, token = pending.Token, command = pending.Description });
+        }
+        catch (ArgumentException ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
+    }
+
+    [McpServerTool]
+    [DangerousTool]
+    [Description("Run a gh write planned by gh_plan, once. The token is single use and expires after ten minutes. " +
+                 "The write changes GitHub, usually in a way that cannot be undone.")]
+    public static async Task<string> GhConfirm(
+        [Description("Token returned by gh_plan")] string token,
+        CancellationToken ct = default)
+    {
+        var result = await Writes.ConfirmAsync(token, ct);
+        return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
+    }
+
     private static async Task<string> RunRead(string repoPath, GhReadRequest request, CancellationToken ct)
     {
         if (!Directory.Exists(repoPath))

@@ -82,6 +82,17 @@ public sealed class GhReadToolTests
     }
 
     [Fact]
+    public void GhPlanIsSafeAndGhConfirmIsDangerous()
+    {
+        var plan = typeof(GitHubTools).GetMethod("GhPlan", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        var confirm = typeof(GitHubTools).GetMethod("GhConfirm", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+
+        Assert.NotNull(plan!.GetCustomAttribute<SafeToolAttribute>(false));
+        Assert.NotNull(confirm!.GetCustomAttribute<DangerousToolAttribute>(false));
+        Assert.Null(confirm!.GetCustomAttribute<SafeToolAttribute>(false));
+    }
+
+    [Fact]
     public async Task AMissingFolderIsRefusedBeforeGhRuns()
     {
         var missing = Path.Combine(Path.GetTempPath(), "no-such-folder-" + Guid.NewGuid().ToString("N"));
