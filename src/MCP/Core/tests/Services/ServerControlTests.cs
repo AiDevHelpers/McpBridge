@@ -228,6 +228,25 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
+    public void AConfirmApprovalShowsTheCommandItWillRun()
+    {
+        const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
+
+        var request = ApprovalGate.CreateRequest("git_confirm", json, Now, plannedCommand: "git push origin wip");
+
+        Assert.Equal("git push origin wip", request.Action);
+    }
+
+    [Fact]
+    public void WithNoPlannedCommandTheActionArgumentIsStillUsed()
+    {
+        const string json = "{\"action\":\"stop\",\"reason\":\"r\"}";
+
+        Assert.Equal("stop", ApprovalGate.CreateRequest("container", json, Now).Action);
+        Assert.Equal("stop", ApprovalGate.CreateRequest("container", json, Now, plannedCommand: "").Action);
+    }
+
+    [Fact]
     public void ConfirmIsLowNotSafe()
     {
         var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;

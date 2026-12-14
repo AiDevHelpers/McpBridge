@@ -471,6 +471,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     /// <summary>True when this service holds the token, planned or as a sequence. The shared confirm uses it to route a token to git or gh.</summary>
     public bool Knows(string token) => _pending.ContainsKey(token) || _sequences.ContainsKey(token);
 
+    /// <summary>The exact command a planned token will run (a sequence reads as its steps joined), or null for an unknown token. The approval prompt shows it.</summary>
+    public string? Describe(string token) =>
+        _sequences.TryGetValue(token, out var sequence) ? sequence.Description
+        : _pending.TryGetValue(token, out var pending) ? pending.Description
+        : null;
+
     /// <summary>True when a planned write, or any step of a planned sequence, is a delete or a forced push. Confirm asks the person at High for these.</summary>
     public bool IsDestructive(string token)
     {
