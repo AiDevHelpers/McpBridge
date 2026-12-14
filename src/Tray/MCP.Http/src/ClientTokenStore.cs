@@ -187,7 +187,20 @@ public sealed class ClientTokenStore
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var temp = _path + ".tmp";
         File.WriteAllBytes(temp, protectedBytes);
-        File.Move(temp, _path, overwrite: true);
+        // Another process (a reader, an indexer or a scanner) can hold the store file for a moment; Windows refuses the
+        // replace until it lets go, so wait briefly rather than fail the grant.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, _path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 40)
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 
     private sealed class StoreFile
