@@ -69,6 +69,17 @@ public sealed class SettingsResolverTests : IDisposable
     }
 
     [Fact]
+    public void WorktreeRoot_is_a_global_text_value_and_not_reported_as_unknown()
+    {
+        var global = Write("wt-root.json", "{\"worktree.root\":\"F:\\\\wt\"}");
+
+        var resolver = new SettingsResolver(global, null);
+
+        Assert.Equal("F:\\wt", resolver.GlobalText(SettingKeys.WorktreeRoot, string.Empty));
+        Assert.Empty(resolver.Current().Problems);
+    }
+
+    [Fact]
     public void Model_types_load_from_the_global_file_and_skip_malformed_entries()
     {
         var global = Write("mt-global.json", "{\"modelServer.modelTypes\":{\"draft\":{\"target\":\"router\",\"model\":\"draft\"},\"bad\":{\"target\":3},\"main\":{\"target\":\"router\",\"model\":\"main\"}}}");

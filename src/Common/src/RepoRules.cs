@@ -13,11 +13,12 @@ public sealed record RepoRules(
     IReadOnlyList<string> ProtectedBranches,
     IReadOnlyList<string> RequiredChecks,
     string? BranchNamePattern,
-    IReadOnlyList<string> GateCommands)
+    IReadOnlyList<string> GateCommands,
+    string? WorktreeRoot = null)
 {
     public static readonly RepoRules Empty = new(null, [], [], null, []);
 
-    public bool IsEmpty => DefaultBranch is null && ProtectedBranches.Count == 0 && RequiredChecks.Count == 0 && BranchNamePattern is null && GateCommands.Count == 0;
+    public bool IsEmpty => DefaultBranch is null && ProtectedBranches.Count == 0 && RequiredChecks.Count == 0 && BranchNamePattern is null && GateCommands.Count == 0 && WorktreeRoot is null;
 }
 
 /// <summary>What GitHub reported for the repo on this machine (branch protection and rulesets), cached in the gitignored user file.</summary>
@@ -80,7 +81,8 @@ public static class RepoRulesFile
                 Texts(root, "protectedBranches"),
                 Texts(root, "requiredChecks"),
                 Text(root, "branchNamePattern"),
-                Texts(root, "gateCommands"));
+                Texts(root, "gateCommands"),
+                Text(root, "worktreeRoot"));
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
@@ -108,6 +110,7 @@ public static class RepoRulesFile
         Set(root, "requiredChecks", rules.RequiredChecks);
         Set(root, "branchNamePattern", rules.BranchNamePattern);
         Set(root, "gateCommands", rules.GateCommands);
+        Set(root, "worktreeRoot", rules.WorktreeRoot);
 
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temp = file + ".tmp";

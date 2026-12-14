@@ -8,6 +8,8 @@ When implementing an approved plan and a unit finishes (lite gate green), merge 
 
 Before testing a build (installing the shim, service, tray or an extension), get the change into local `wip` (no remote push unless the user says so), then build and install from `wip`, not from a feature branch or a local build output.
 
+The folder a chat opens on is the repo's base (its main worktree). Do not switch it to another branch; make work branches with `git_plan` `worktree_add` (no `path`), which puts them under the configured worktree root (`worktreeRoot` in `.aidevhelpers/repo-rules.json`, else `worktree.root` in the global settings). A base-folder branch change asks at High.
+
 ## Dogfood the aidevtools MCP tools
 
 This repo builds the aidevtools MCP server and the VS/VS Code bridge. Use them for your own work here.

@@ -95,6 +95,15 @@ public sealed class RuleEnforcementTests : IDisposable
     }
 
     [Fact]
+    public async Task WorktreeAdd_AppliesTheSameBranchNameRuleAsCreateBranch()
+    {
+        var service = Service(new Runner("feat/x"), Rules(["main"], "^(feat|fix)/.+"));
+
+        await Assert.ThrowsAsync<RuleRefusedException>(() => service.PlanAsync(_root, "worktree_add", branch: "random-name", path: "wt/random"));
+        Assert.NotNull(await service.PlanAsync(_root, "worktree_add", branch: "feat/new", path: "wt/new"));
+    }
+
+    [Fact]
     public async Task WhenGitCannotNameTheBranch_ACommitIsRefused()
     {
         // An unknown branch is refused, not waved through (plan item: refuse commit on an unknown branch).
