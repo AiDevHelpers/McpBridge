@@ -72,7 +72,8 @@ public static class RuleGuard
                     : null;
             case "delete_branch" when !string.IsNullOrWhiteSpace(branch) && rules.IsProtected(branch):
                 return new RuleRefusal(action, branch, Strings.Format("RuleDeleteProtected", branch));
-            case "create_branch" when !string.IsNullOrWhiteSpace(branch) && !rules.NameAllowed(branch):
+            // worktree_add creates a branch too, so it takes the same name rule as create_branch.
+            case "create_branch" or "worktree_add" when !string.IsNullOrWhiteSpace(branch) && !rules.NameAllowed(branch):
                 return new RuleRefusal(action, branch, Strings.Format("RuleBranchName", branch));
             // An action with no rule case is allowed only when it is a known write. A new write cannot slip past the rules.
             default:
