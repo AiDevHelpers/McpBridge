@@ -135,9 +135,12 @@ public sealed class ServicesViewModelTests
     {
         public List<string> Ran { get; } = [];
 
-        public Task<ElevatedResult> RunAsync(string scriptPath, CancellationToken ct)
+        public List<string[]> Arguments { get; } = [];
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, string[] arguments, CancellationToken ct)
         {
             Ran.Add(scriptPath);
+            Arguments.Add(arguments);
             return Task.FromResult(new ElevatedResult(exitCode, message));
         }
     }
@@ -163,6 +166,20 @@ public sealed class ServicesViewModelTests
         Assert.Equal([@"C:\pkg\install-vscode-extension.ps1"], scripts.Ran);
         Assert.Equal("Installed the bridge.", vm.StatusLine);
         Assert.False(vm.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(ExtensionMode.Install, "Install")]
+    [InlineData(ExtensionMode.Reinstall, "Reinstall")]
+    [InlineData(ExtensionMode.Repair, "Repair")]
+    public async Task ExtensionButtonsPassTheirModeToTheScript(ExtensionMode mode, string expected)
+    {
+        var scripts = new RecordingScripts(0, "ok");
+        var vm = BuildWithScripts(new FakeProcesses(), scripts);
+
+        await vm.InstallExtensionAsync(ExtensionTarget.VsCode, mode);
+
+        Assert.Equal(["-Mode", expected], scripts.Arguments.Single());
     }
 
     [Fact]

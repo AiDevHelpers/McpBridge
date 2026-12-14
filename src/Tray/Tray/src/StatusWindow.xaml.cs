@@ -109,15 +109,15 @@ public partial class StatusWindow : Window
     private void ExtensionVs_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
 
     // The install script removes the current extension before installing, so Reinstall and Repair run the same script for now.
-    private void ExtensionVsReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+    private void ExtensionVsReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio, ExtensionMode.Reinstall);
 
-    private void ExtensionVsRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio);
+    private void ExtensionVsRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VisualStudio, ExtensionMode.Repair);
 
     private void ExtensionCode_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
 
-    private void ExtensionCodeReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
+    private void ExtensionCodeReinstall_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode, ExtensionMode.Reinstall);
 
-    private void ExtensionCodeRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode);
+    private void ExtensionCodeRepair_Click(object sender, RoutedEventArgs e) => _ = _services.InstallExtensionAsync(ExtensionTarget.VsCode, ExtensionMode.Repair);
 
     private void CloseRow_Click(object sender, RoutedEventArgs e)
     {

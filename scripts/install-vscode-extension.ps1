@@ -11,7 +11,11 @@ param(
     [string]$Vsix = (Join-Path $PSScriptRoot 'extensions\aidevhelpers-vscode.vsix'),
     # Comma-separated editions to install into ('code', 'code-insiders'). When given, no window is shown: the setup wizard has already
     # asked, and runs this hidden. Without it the script shows its own window with checkboxes (the tray uses that).
-    [string]$Editions = ''
+    [string]$Editions = '',
+    # Install installs over the installed copy (--force). Reinstall uninstalls it first. Repair installs only when the extension is
+    # missing or its version differs from the packaged one.
+    [ValidateSet('Install', 'Reinstall', 'Repair')]
+    [string]$Mode = 'Install'
 )
 
 Set-StrictMode -Version Latest
@@ -29,11 +33,34 @@ $targets = @()
 if ($code) { $targets += [pscustomobject]@{ Id = 'code'; Label = 'Visual Studio Code'; Exe = $code.Source } }
 if ($codeInsiders) { $targets += [pscustomobject]@{ Id = 'code-insiders'; Label = 'Visual Studio Code Insiders'; Exe = $codeInsiders.Source } }
 
+# The packaged extension's id and version, read from the VSIX (a zip with extension/package.json).
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::OpenRead($Vsix)
+try {
+    $manifest = ([System.IO.StreamReader]::new($archive.GetEntry('extension/package.json').Open())).ReadToEnd() | ConvertFrom-Json
+}
+finally { $archive.Dispose() }
+$extensionId = "$($manifest.publisher).$($manifest.name)".ToLowerInvariant()
+$packagedVersion = [string]$manifest.version
+
+# Applies the mode to one edition before the install. Returns $false when Repair finds the extension already at the packaged version.
+function Initialize-Mode($target) {
+    if ($Mode -eq 'Reinstall') {
+        & $target.Exe --uninstall-extension $extensionId 2>&1 | Out-Null
+    }
+    elseif ($Mode -eq 'Repair') {
+        $installed = @(& $target.Exe --list-extensions --show-versions 2>$null) | Where-Object { "$_".ToLowerInvariant().StartsWith("$extensionId@") }
+        if ($installed -and ("$installed".Split('@')[1].Trim() -eq $packagedVersion)) { return $false }
+    }
+    return $true
+}
+
 # Headless: the setup wizard already asked which editions, so install into those with no window.
 if ($Editions) {
     $wanted = @($Editions -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $failed = @()
     foreach ($target in $targets | Where-Object { $wanted -contains $_.Id }) {
+        if (-not (Initialize-Mode $target)) { Write-Output "$($target.Label) is already up to date ($packagedVersion)."; continue }
         Write-Output "Installing into $($target.Label) ($($target.Exe))"
         $lines = & $target.Exe --install-extension $Vsix --force 2>&1
         $lines | Where-Object { $_ -and "$_" -notmatch 'DEP0169|trace-deprecation' } | ForEach-Object { Write-Output "  $_" }
@@ -169,6 +196,11 @@ try {
         $target = $targets[$i]
         if ($selected -notcontains $target) {
             $products.Items[$i] = "$($target.Label): not selected"
+            continue
+        }
+        if (-not (Initialize-Mode $target)) {
+            $products.Items[$i] = "$($target.Label): already up to date ($packagedVersion)"
+            Write-Log "$($target.Label) is already up to date ($packagedVersion)."
             continue
         }
         $status.Text = "Updating configuration for $($target.Label)"
