@@ -312,6 +312,18 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // "dst" -> "HEAD:refs/heads/dst"; "src:dst" -> "src:refs/heads/dst". Anything else is refused.
     private static string PushRefspec(string pushRef)
     {
+        // A leading colon deletes the destination branch on origin (":branch"), the same as git push origin :branch.
+        if (pushRef.StartsWith(':'))
+        {
+            var deleted = pushRef[1..];
+            if (!IsValidRefName(deleted))
+            {
+                throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
+            }
+
+            return ":refs/heads/" + deleted;
+        }
+
         var parts = pushRef.Split(':');
         if (parts.Length > 2)
         {
@@ -400,7 +412,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
     public static bool IsDestructiveStep(PendingWrite write) =>
         write.Action is "delete_branch" or "worktree_remove"
-        || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+')));
+        || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+') || a.StartsWith(':')));
 
     private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge"];
 

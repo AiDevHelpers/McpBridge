@@ -78,5 +78,16 @@ public sealed class PushRefTests : IDisposable
         Assert.Equal("wip", planned.Branch);
         Assert.Equal("git push origin HEAD:refs/heads/wip", planned.Description);
     }
+
+    [Fact]
+    public async Task PlannedDeleteOfARemoteBranchIsDestructive()
+    {
+        var service = new SourceControlService(new Runner());
+
+        var planned = await service.PlanAsync(_root, "push", pushRef: ":feat/x");
+
+        Assert.Equal("git push origin :refs/heads/feat/x", planned.Description);
+        Assert.True(service.IsDestructive(planned.Token));
+    }
 }
 
