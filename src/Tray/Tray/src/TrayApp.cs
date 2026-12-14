@@ -185,6 +185,8 @@ public sealed class TrayApp : IDisposable
             Top = -32000,
         };
         _menuOwner.Show();
+        // Keep the owner out of Alt-Tab; it only exists to take focus for the tray menu.
+        ToolWindowStyle.Hide(_menuOwner);
         _icon.TrayRightMouseUp += (_, _) =>
         {
             _menuOwner.Activate();
@@ -215,6 +217,7 @@ public sealed class TrayApp : IDisposable
         _instances.Dispose();
         _openFiles.Dispose();
         _icon.Dispose();
+        _menuOwner.Dispatcher.BeginInvoke(_menuOwner.Close);
         foreach (var icon in _icons.Values)
         {
             icon.Dispose();
