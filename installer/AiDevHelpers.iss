@@ -231,7 +231,7 @@ end;
 var
   TargetsPage: TWizardPage;
   TargetsList: TNewCheckListBox;
-  VsIds, VsNames: TArrayOfString;
+  VsIds, VsNames, VsPaths: TArrayOfString;
   VsFirst, CodeIndex, InsidersIndex: Integer;
   HaveCode, HaveInsiders: Boolean;
 
@@ -266,6 +266,7 @@ var
 begin
   ReadVsProperty('instanceId', VsIds);
   ReadVsProperty('displayName', VsNames);
+  ReadVsProperty('installationPath', VsPaths);
   HaveCode := FileSearch('code.cmd', GetEnv('PATH')) <> '';
   HaveInsiders := FileSearch('code-insiders.cmd', GetEnv('PATH')) <> '';
 
@@ -281,7 +282,7 @@ begin
     for I := 0 to GetArrayLength(VsIds) - 1 do
     begin
       if I < GetArrayLength(VsNames) then
-        TargetsList.AddCheckBox(VsNames[I], '', 1, True, True, False, True, nil)
+        TargetsList.AddCheckBox(VsNames[I] + ' - ' + VsPaths[I], '', 1, True, True, False, True, nil)
       else
         TargetsList.AddCheckBox(VsIds[I], '', 1, True, True, False, True, nil);
     end;
