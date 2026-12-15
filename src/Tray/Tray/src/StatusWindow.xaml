@@ -305,6 +305,7 @@
         <StackPanel Orientation="Horizontal">
           <ComboBox x:Name="ScopeBox" Width="160" Margin="0,0,8,0"/>
           <TextBox x:Name="RepoRootBox" Width="300"/>
+          <ComboBox x:Name="RecentReposBox" Width="260" Margin="8,0,0,0"/>
         </StackPanel>
         <StackPanel x:Name="SettingsPanel" Margin="0,8,0,0"/>
         <GroupBox x:Name="TrayServiceGroup" Margin="0,16,0,0">

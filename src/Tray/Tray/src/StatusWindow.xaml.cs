@@ -140,8 +140,9 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AboutInfo about, Func<string> diagnostics)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AboutInfo about, Func<string> diagnostics, Func<IReadOnlyList<string>> recentRepos)
     {
+        _recentRepos = recentRepos;
         InitializeComponent();
         DataContext = status;
         Title = Strings.Get("AppName");
