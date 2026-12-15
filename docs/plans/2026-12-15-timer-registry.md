@@ -1,5 +1,7 @@
 # Timer registry, timer_list and the events extension (MCP Core)
 
+Status (2026-12-15): units 0 to 5 committed on `feat/timer-registry`; unit 6 merged into local `wip` (lite gate only). Open: the cross-owner HTTP isolation test (no HTTP harness in the repo; isolation is covered at route level), and the elevated `gate-tpm` step, which needs the user's UAC approval.
+
 Branch `feat/timer-registry` from `wip`. Worktree `F:\source\McpBridge-wt\timer-registry`.
 
 ## Decisions (user answers, 2026-12-15)
