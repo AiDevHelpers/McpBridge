@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -71,7 +72,9 @@ public partial class StatusWindow
         ExtensionsVersionsText.Text = extensions;
         var mcpVersion = await ReadMcpVersionAsync().ConfigureAwait(true);
         McpVersionText.Text = mcpVersion ?? Strings.Get("VersionNotRunning");
+        var trayVersion = (typeof(AboutInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty).Split('+')[0];
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
+            Strings.Format("VersionTray", trayVersion),
             Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),
             Strings.Format("VersionMcpServer", mcpVersion ?? Strings.Get("VersionNotRunning")),
             extensions);
