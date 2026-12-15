@@ -159,6 +159,11 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.EventAutoSubscribeService>();
         services.AddSingleton(_ => new ToolPolicyStore(ToolPolicyStore.DefaultPath));
         services.AddHostedService<ToolPolicyWatcher>();
+        services.AddSingleton(_ => new AiDevHelpers.MCP.Core.Services.TimerRegistry(
+            TimeProvider.System,
+            new AiDevHelpers.MCP.Core.Services.NoDeliveryTimerSink(),
+            perOwner: 20,
+            total: 200));
 
         // Caller-aware formatting (AiDevHelpers.AgentHelpers): the model adapter and client adapter for each caller.
         services.AddAgentHelpers()
@@ -409,6 +414,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
+            .WithTools<TimerTools>()
             .WithTools<CodeIndexTools>()
             .WithTools<SemanticIndexTools>()
             .WithTools<SessionTools>()

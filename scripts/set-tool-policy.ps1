@@ -21,7 +21,7 @@ if ($pinned -ne $actual) { Stop-With 4 "set-tool-policy.ps1 hash $actual does no
 
 # Must match ToolCatalog.Categories in AiDevHelpers.MCP.Core (a test compares them). server-control is left out: it can not be changed.
 $categories = @('ide-read', 'ide-edit', 'ide-debug', 'code-index', 'semantic-index', 'token-economy', 'code-work', 'files', 'git', 'build-test', 'process-exec',
-    'containers-wsl', 'install-setup', 'config', 'models', 'diagnostics', 'localization-lint', 'other')
+    'containers-wsl', 'install-setup', 'config', 'models', 'diagnostics', 'localization-lint', 'timers', 'other')
 $modes = @('allow', 'request', 'deny')
 
 # Every pair is checked before anything is written; one bad pair refuses the whole change.

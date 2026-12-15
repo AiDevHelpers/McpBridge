@@ -81,6 +81,7 @@ TerminalControl|Windows Terminal
 
 # MCP.Core: parameter descriptions written inline in an attribute. They go into the tool list for the client, not into a reply.
 MCP.Core|Bookmark id
+MCP.Core|Timer id
 MCP.Core|Full path of the .sln or its folder
 
 # MCP.Core: log message templates passed to a logger.
