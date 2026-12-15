@@ -289,7 +289,7 @@ internal sealed class SourceControlTools
     [McpServerTool]
     [SafeTool]
     [Description("Plan a write in git or gh and return its exact command and a token. Nothing runs until git_confirm. " +
-                 "tool: git or gh. git: action or sequence (stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove). " +
+                 "tool: git or gh. git: action or sequence (stage, commit, pull, fetch, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove). " +
                  "gh: group and action (pr, issue, run, workflow, release, repo or label; for example pr create, pr comment, pr merge). " +
                  "Each argument goes to the steps that need it.")]
     public static async Task<string> GitPlan(
