@@ -478,4 +478,14 @@ Please implement this directly.</value></data>
   <data name="PolicyDenied" xml:space="preserve"><value>{0} is turned off on this server (category {1}). Turn it on in the tray's Policy tab.</value></data>
   <data name="PolicyNeedsTray" xml:space="preserve"><value>{0} needs the person's yes on the tray, and this connection has no tray. Run it over HTTP, or set its category to allow.</value></data>
   <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
+  <data name="PlanUnknownAction" xml:space="preserve"><value>Unknown action '{0}'. Use create, read or set_status.</value></data>
+  <data name="PlanNeedsTitle" xml:space="preserve"><value>A plan needs a title.</value></data>
+  <data name="PlanExists" xml:space="preserve"><value>A plan named '{0}' already exists. Pick another name or read it.</value></data>
+  <data name="PlanNotFound" xml:space="preserve"><value>No plan named '{0}' at {1}.</value></data>
+  <data name="PlanStatusInvalid" xml:space="preserve"><value>Status must be one of: {0}.</value></data>
+  <data name="PlanUnitMissing" xml:space="preserve"><value>Unit {0} is not in the plan.</value></data>
+  <data name="PlanNameInvalid" xml:space="preserve"><value>A plan name is lowercase letters, digits and hyphens, starting with a letter or digit.</value></data>
+  <data name="PlanUnitNeedsTitle" xml:space="preserve"><value>Every unit needs a title.</value></data>
+  <data name="PlanNeedsUnit" xml:space="preserve"><value>A plan needs at least one unit.</value></data>
+  <data name="PlanUnitsFormat" xml:space="preserve"><value>Units must be a JSON array of {title, body}.</value></data>
 </root>
