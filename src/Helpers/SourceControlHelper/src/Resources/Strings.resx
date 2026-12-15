@@ -20,6 +20,7 @@
   <data name="FromNeedsWorktreeAdd" xml:space="preserve"><value>from is the start ref for worktree_add only.</value></data>
   <data name="FromRefInvalid" xml:space="preserve"><value>from is not a valid git ref name.</value></data>
   <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits ahead of its upstream.</value></data>
+  <data name="CreateBranchFromHead" xml:space="preserve"><value> from HEAD ({0})</value></data>
   <data name="WorktreeRemoveNeedsMessage" xml:space="preserve"><value>Submodule {0} has uncommitted changes. Give a message so the remove can commit and push them first.</value></data>
   <data name="WorktreeSubmoduleDetached" xml:space="preserve"><value>Submodule {0} is on a detached HEAD, so its work has no branch to push. Check out a branch in it first.</value></data>
   <data name="WorktreeSubmodulesMoved" xml:space="preserve"><value>A submodule of the worktree moved since this remove was planned. Plan the remove again so the approved pointers match.</value></data>

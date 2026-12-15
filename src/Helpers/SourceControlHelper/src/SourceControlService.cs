@@ -194,6 +194,10 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         {
             await RequireAPushableBranchAsync(repoPath, action, ct);
         }
+        else if (action == "push" && pushRef is null)
+        {
+            await RequireBranchHasCommitsAsync(repoPath, branch!, ct);
+        }
 
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
         {
@@ -232,7 +236,18 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             }
         }
 
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh });
+        var built = BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh };
+        if (action == "create_branch")
+        {
+            // The new branch is cut from the checked-out branch; name it, so the approval shows the base.
+            var head = await CurrentBranchAsync(repoPath, ct);
+            if (head is not null)
+            {
+                built = built with { Description = built.Description + Strings.Format("CreateBranchFromHead", head) };
+            }
+        }
+
+        return Register(built);
     }
 
     // A new worktree is a new folder under the configured root: the repo's worktreeRoot, else the machine setting. With no root set,
@@ -728,6 +743,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
         {
             throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(action));
+        }
+    }
+
+    // A push of a named branch with nothing ahead of its upstream is refused, as a push with no branch is. With no upstream, git decides.
+    private async Task RequireBranchHasCommitsAsync(string repoPath, string branch, CancellationToken ct)
+    {
+        var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", $"{branch}@{{u}}..{branch}"], ct);
+        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
         }
     }
 
