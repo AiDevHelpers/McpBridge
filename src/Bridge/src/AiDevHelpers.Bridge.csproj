@@ -9,7 +9,6 @@
     <RootNamespace>AiDevHelpers.Bridge</RootNamespace>
     <AssemblyName>AiDevHelpers.Bridge</AssemblyName>
     <PackageId>AiDevHelpers.Bridge</PackageId>
-    <Version>0.1.0</Version>
     <Authors>AiDevHelpers</Authors>
     <Description>Named-pipe bridge between Visual Studio and AiDevHelpers.MCP: protocol, instance registry and client routing.</Description>
     <RepositoryUrl>https://github.com/AiDevHelpers/McpBridge</RepositoryUrl>
