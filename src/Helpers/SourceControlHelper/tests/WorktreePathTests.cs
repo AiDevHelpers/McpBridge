@@ -77,7 +77,7 @@ public sealed class WorktreePathTests : IDisposable
     {
         var plan = await Service(Root, "ignored-machine-root").PlanAsync(_repo, "worktree_add", branch: "feat/x");
 
-        Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x")], plan.Arguments);
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/x", Path.Combine(Root, "feat-x")], plan.Arguments);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class WorktreePathTests : IDisposable
     {
         var plan = await Service(Root, null).PlanAsync(_repo, "worktree_add", branch: "feat/x", from: "origin/main");
 
-        Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x"), "origin/main"], plan.Arguments);
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/x", Path.Combine(Root, "feat-x"), "origin/main"], plan.Arguments);
     }
 
     private sealed class BaseOnMainRunner(string repo) : IGitRunner
@@ -137,7 +137,7 @@ public sealed class WorktreePathTests : IDisposable
 
         var plan = await service.PlanAsync(_repo, "worktree_add", branch: "feat/x");
 
-        Assert.Equal(["worktree", "add", "-b", "feat/x", Path.Combine(Root, "feat-x"), "main"], plan.Arguments);
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/x", Path.Combine(Root, "feat-x"), "main"], plan.Arguments);
     }
 
     [Fact]
@@ -155,8 +155,8 @@ public sealed class WorktreePathTests : IDisposable
     [Fact]
     public void WorktreeAddFromIsOptionalInBuildArguments()
     {
-        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
-        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt", "v1.2.3"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt", null, "v1.2.3"));
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/y", "../wt", "v1.2.3"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt", null, "v1.2.3"));
     }
 
     [Fact]

@@ -209,7 +209,10 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         {
             path = ResolveWorktreeAddPath(repoPath, branch, path);
             // Without a from, a new branch starts at the base branch, so it does not depend on what the planning folder is on.
-            from ??= (await _base.ReadAsync(repoPath, ct))?.Branch;
+            if (!string.IsNullOrWhiteSpace(branch))
+            {
+                from ??= (await _base.ReadAsync(repoPath, ct))?.Branch;
+            }
         }
 
         if (action == "worktree_remove")
@@ -261,12 +264,12 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return string.IsNullOrWhiteSpace(path) ? throw new ArgumentException(Strings.Get("WorktreeNoRoot"), nameof(path)) : path;
         }
 
-        if (string.IsNullOrWhiteSpace(branch))
+        if (string.IsNullOrWhiteSpace(branch) && string.IsNullOrWhiteSpace(path))
         {
             throw new ArgumentException(Strings.Get("WorktreeAddNeedsBranch"), nameof(branch));
         }
 
-        var target = string.IsNullOrWhiteSpace(path) ? WorktreePaths.Folder(root, branch) : Path.GetFullPath(Path.Combine(repoPath, path));
+        var target = string.IsNullOrWhiteSpace(path) ? WorktreePaths.Folder(root, branch!) : Path.GetFullPath(Path.Combine(repoPath, path));
         if (!WorktreePaths.IsUnder(root, target))
         {
             throw new ArgumentException(Strings.Format("WorktreeOutsideRoot", root), nameof(path));
@@ -1203,9 +1206,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 // -D only with mergedInto, after the ancestor check in PlanAsync and ConfirmAsync.
                 return mergedInto is null ? ["branch", "-d", branch!] : ["branch", "-D", branch!];
             case "worktree_add":
-                RequireText(branch, Strings.Get("WorktreeAddNeedsBranch"));
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
-                return from is null ? ["worktree", "add", "-b", branch!, path!] : ["worktree", "add", "-b", branch!, path!, from];
+                if (string.IsNullOrWhiteSpace(branch))
+                {
+                    RequireText(from, Strings.Get("WorktreeDetachNeedsFrom"));
+                    return ["worktree", "add", "--detach", path!, from!];
+                }
+                return from is null ? ["worktree", "add", "--no-track", "-b", branch!, path!] : ["worktree", "add", "--no-track", "-b", branch!, path!, from];
             case "worktree_remove":
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
                 return ["worktree", "remove", path!];
