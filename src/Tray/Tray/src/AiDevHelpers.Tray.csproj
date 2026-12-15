@@ -10,6 +10,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AiDevHelpers.Tray</RootNamespace>
     <AssemblyName>AiDevHelpers.Tray</AssemblyName>
+    <!-- Windows names the notification-area entry from the file description (AssemblyTitle), not the file name. -->
+    <Product>AI Dev Helpers</Product>
+    <AssemblyTitle>AI Dev Helpers</AssemblyTitle>
+    <Description>AI Dev Helpers tray</Description>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <IsPackable>false</IsPackable>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
