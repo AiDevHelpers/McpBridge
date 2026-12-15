@@ -27,8 +27,8 @@ public sealed class GlobalSettingsForm
         SettingKeys.CodeWorkDifficultModelType,
     ];
 
-    /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit.</summary>
-    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes];
+    /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit, and text values edited elsewhere (worktree root).</summary>
+    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes, SettingKeys.WorktreeRoot];
 
     private readonly string _path;
 

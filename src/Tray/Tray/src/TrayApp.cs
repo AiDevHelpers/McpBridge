@@ -65,6 +65,14 @@ public sealed class TrayApp : IDisposable
             InstanceEventsClient.RunAsync(pipe, onEvent, TimeSpan.FromSeconds(45), _ => { }, ct));
         var instanceList = InstanceFeed.Watch(ValidInstances, TimeSpan.FromSeconds(5), TaskPoolScheduler.Default).Replay(1).RefCount();
         _feeds.Add(instanceList.Subscribe(list => _openFiles.Sync(list)));
+        var recentRepos = new RecentRepos(RecentRepos.DefaultPath);
+        _feeds.Add(instanceList.Subscribe(list =>
+        {
+            foreach (var root in list.Select(i => i.SolutionPath).OfType<string>().Select(GitWorktree.RootFor).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                recentRepos.Add(root);
+            }
+        }));
         var rows = instanceList
             .Select(list => (IReadOnlyList<InstanceRow>)list.Select(rowBuilder.Build).OfType<InstanceRow>().ToList())
             .CombineLatest(_openFiles.Snapshots, (instanceRows, files) => InstanceRowFiles.WithFiles(instanceRows, files));
@@ -150,7 +158,8 @@ public sealed class TrayApp : IDisposable
                 serviceState,
                 _instances.Rows.ToList(),
                 Environment.UserName,
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            () => recentRepos.All());
         _window.PolicyApplied += () => _ = RefreshPolicyAsync();
         StartPolicyPolling();
         StartIndexerPolling();
