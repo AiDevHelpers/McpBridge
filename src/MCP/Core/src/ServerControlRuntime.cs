@@ -44,6 +44,10 @@ internal static class ControlSession
         }
     }
 
+    /// <summary>The remembered server for one session, or null when the session is not known.</summary>
+    public static McpServer? Find(string sessionId) =>
+        !string.IsNullOrEmpty(sessionId) && ServersBySession.TryGetValue(sessionId, out var server) ? server : null;
+
     /// <summary>Runs <paramref name="send"/> for every remembered session. A session whose send fails is forgotten, since it is gone.</summary>
     public static async Task BroadcastAsync(Func<McpServer, Task> send)
     {
