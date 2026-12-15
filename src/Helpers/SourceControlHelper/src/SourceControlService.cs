@@ -1276,6 +1276,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 /// <summary>Runs git.exe with an argument list (no shell), capturing stdout and stderr through the shared Common runner.</summary>
 public sealed class ProcessGitRunner : IGitRunner
 {
+    // git is looked up once: PATH, the standard Git for Windows folders, then the Program Files trees.
+    private static readonly Lazy<string> GitPath = new(() =>
+        ExecutableLocator.Find(
+            "git.exe",
+            Environment.GetEnvironmentVariable("PATH"),
+            File.Exists,
+            [@"C:\Program Files\Git\cmd", @"C:\Program Files\Git\bin"],
+            [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)])
+        ?? "git");
+
     // Commands that talk to a remote or run hooks get a longer ceiling; reads and local index changes get a short one.
     private static readonly HashSet<string> LongCommands = ["push", "pull", "fetch", "clone", "commit", "merge"];
 
@@ -1287,7 +1297,7 @@ public sealed class ProcessGitRunner : IGitRunner
         var result = await CommandRunner.RunAsync(
             new CommandRequest
             {
-                FileName = "git",
+                FileName = GitPath.Value,
                 Arguments = arguments,
                 WorkingDirectory = workingDirectory,
                 // Never wait on a credential prompt, and stop a call that goes silent (no tty to answer it).
