@@ -16,6 +16,11 @@ public sealed class BasePushTests : IDisposable
     {
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
+            if (arguments.Any(a => a.Contains("..", StringComparison.Ordinal)))
+            {
+                return Task.FromResult(new GitResult(true, 0, "1\n"));
+            }
+
             if (arguments.Any(a => a.Contains("@{u}", StringComparison.Ordinal)))
             {
                 return Task.FromResult(hasUpstream ? new GitResult(true, 0, "0\n") : new GitResult(false, 128, string.Empty));

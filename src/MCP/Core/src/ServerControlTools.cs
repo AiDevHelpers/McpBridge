@@ -35,7 +35,9 @@ internal sealed class ServerControlTools
     public static string ServerControlStatus()
     {
         var state = ServerControl.Read();
-        return Json(new { ok = true, state = state.State, message = state.Message, updated_utc = state.UpdatedUtc, path = ServerControl.StatePath });
+        var version = typeof(ServerControlTools).Assembly.GetName().Version?.ToString() ?? "unknown";
+        var started = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime();
+        return Json(new { ok = true, state = state.State, message = state.Message, updated_utc = state.UpdatedUtc, path = ServerControl.StatePath, version, pid = Environment.ProcessId, started_utc = started });
     }
 
     private static string Json(object value) => JsonSerializer.Serialize(value);

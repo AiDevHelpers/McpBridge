@@ -228,6 +228,10 @@ internal sealed class SourceControlTools
         {
             return Json(new { ok = false, error = ex.Message });
         }
+        catch (InvalidOperationException ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
     }
 
     /// <summary>True when a confirm call would run a delete or a forced push (git or gh). The gate asks at High for these.</summary>
