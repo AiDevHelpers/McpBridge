@@ -57,7 +57,7 @@ public sealed class WorktreeTests : IDisposable
     [Fact]
     public void WorktreeAddCreatesANewBranchAtThePath()
     {
-        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
     }
 
     [Fact]
