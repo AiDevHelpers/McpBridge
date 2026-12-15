@@ -1,13 +1,15 @@
 # Publishes the three tray-side programs (the service Host, the HTTP MCP, the tray) into artifacts/package for the installer.
-# Usage: scripts/build-package.ps1 -Version 0.1.0-dev [-Configuration Debug]
+# Usage: scripts/build-package.ps1 [-Version <x>] [-Configuration Debug]
+# Without -Version the package uses version.txt at the repo root, the same version every project builds with.
 # Debug packages are for local testing: the Debug Host also accepts packages signed with the dev key. Release (default) is what CI ships.
 param(
-    [string]$Version = '0.1.0-dev',
+    [string]$Version,
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $repo 'version.txt') -Raw).Trim() }
 $out = Join-Path $repo 'artifacts\package'
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
