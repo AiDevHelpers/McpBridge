@@ -6,9 +6,9 @@ Reviewed by a read-only Sonnet agent on 2026-12-15; its findings are folded in b
 
 Rules for every unit: TDD (failing test first, record the red run), lint before commit, commit via `git_plan` then `git_confirm` (or a commit file with `-F`), push the unit branch, merge finished work into local `wip` with no push. Units touching `BuildPending` or the two tool signatures run one at a time.
 
-## Open question
+## Decided
 
-- Token scoping (Unit 9): should a planned token be usable only by the session that planned it, or by any session while it is live? Unit 9 waits for the answer.
+- Token scoping (Unit 9): a planned token works only for the session that planned it. Another session, or a retry after a server restart, is refused and must plan again. Decided by the user on 2026-12-15.
 
 ## Already in wip (no unit)
 
@@ -75,7 +75,8 @@ The dogfood rows for these may come from a stale server. Unit 0 settles that.
 ## Unit 9: token scoping (waits for the open question)
 
 - Tokens live in the in-memory `_pending` and `_sequences` (SourceControlService.cs:73, 764). There is no session concept.
-- Define a session id source. Decide whether tokens persist across a restart, which conflicts with the `PlannedState` re-check at confirm, or whether the restart loss is only reported.
+- Define a session id source, and bind each token to it at plan time. Confirm refuses a token from another session.
+- Tokens stay in memory: a restart loses them and the caller plans again. Report that loss as a refusal, not a bad token.
 - Test: the rule chosen, with a red test first.
 
 ## Unit 10: live check and archive
