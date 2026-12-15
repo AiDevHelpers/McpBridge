@@ -148,6 +148,7 @@
   <data name="VersionLabel"><value>Version:</value></data>
   <data name="VersionsSection"><value>Versions</value></data>
   <data name="VersionSimpleModelServer"><value>Simple Model Server: {0}</value></data>
+  <data name="VersionTray"><value>Tray: {0}</value></data>
   <data name="VersionVisualStudio"><value>Visual Studio extension: {0}</value></data>
   <data name="VersionVsCode"><value>VS Code extension: {0}</value></data>
   <data name="VersionVsCodeInsiders"><value>VS Code Insiders extension: {0}</value></data>
