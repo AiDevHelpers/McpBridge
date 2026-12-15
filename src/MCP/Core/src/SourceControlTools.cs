@@ -6,6 +6,7 @@ using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.ModelServerHelper;
 using AiDevHelpers.Helpers.SourceControlHelper;
 using AiDevHelpers.MCP.Core.Services;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -44,6 +45,26 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
 internal sealed class SourceControlTools
 {
     private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot);
+
+    /// <summary>The session that planned each git token. A token confirms only in the session that planned it; tokens are in memory, so a restart refuses them as unknown.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> TokenOwners = new(StringComparer.Ordinal);
+
+    internal static void BindToken(string token, string? sessionId) => TokenOwners[token] = sessionId ?? string.Empty;
+
+    /// <summary>The refusal when a token was planned in another session, or null when this session may confirm it.</summary>
+    internal static string? OwnerRefusal(string token, string? sessionId) =>
+        TokenOwners.TryGetValue(token, out var owner) && owner != (sessionId ?? string.Empty) ? Strings.Get("TokenOtherSession") : null;
+
+    private static string? SessionOf(RequestContext<CallToolRequestParams>? context) => context?.Server?.SessionId;
+
+    private static void BindPlannedToken(string reply, RequestContext<CallToolRequestParams>? context)
+    {
+        using var doc = JsonDocument.Parse(reply);
+        if (doc.RootElement.TryGetProperty("token", out var token) && token.ValueKind == JsonValueKind.String)
+        {
+            BindToken(token.GetString()!, SessionOf(context));
+        }
+    }
 
     // The machine default for new worktrees, from the global settings file. Read on each plan so a change applies at once.
     private static string? MachineWorktreeRoot()
@@ -302,11 +323,14 @@ internal sealed class SourceControlTools
         [Description("git: revision to tag, for tag. Default HEAD.")] string? rev = null,
         [Description("gh: workflow inputs as key and value, for workflow run. A tag input makes the run High.")] Dictionary<string, string>? inputs = null,
         [Description("git: start ref for worktree_add. The new branch starts there.")] string? from = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
     {
         if (tool == "git")
         {
-            return await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
+            var reply = await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
+            BindPlannedToken(reply, context);
+            return reply;
         }
 
         if (tool == "gh")
@@ -318,15 +342,19 @@ internal sealed class SourceControlTools
     }
 
     /// <summary>Run a planned write, git or gh, by its token. Unknown tokens are refused by the git service.</summary>
-    internal static Task<string> ConfirmToken(string token, CancellationToken ct) =>
-        GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : ConfirmGit(token);
+    internal static Task<string> ConfirmToken(string token, CancellationToken ct, RequestContext<CallToolRequestParams>? context = null) =>
+        GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : ConfirmGitInSession(token, SessionOf(context));
+
+    private static async Task<string> ConfirmGitInSession(string token, string? sessionId) =>
+        OwnerRefusal(token, sessionId) is { } refusal ? Json(new { ok = false, error = refusal }) : await ConfirmGit(token);
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
     [Description("Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
     public static Task<string> GitConfirm(
         [Description("Token returned by git_plan")] string token,
-        CancellationToken ct = default) => ConfirmToken(token, ct);
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null) => ConfirmToken(token, ct, context);
 
     [McpServerTool]
     [SafeTool]
