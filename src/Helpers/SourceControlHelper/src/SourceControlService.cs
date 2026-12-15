@@ -44,6 +44,9 @@ public sealed record PendingWrite(
 
     /// <summary>Set at plan time when the write changes the branch of the repo's base folder. Confirm asks at High for it.</summary>
     public bool RequiresHigh { get; init; }
+
+    /// <summary>The folder a worktree_add creates, full path. Null for other actions. Confirm reads it, not the argument list, since a start ref can follow it.</summary>
+    public string? WorktreePath { get; init; }
 }
 
 /// <summary>The submodule commit a pointer step records, the folder it lives in, and the branch it must be on origin for.</summary>
@@ -239,7 +242,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             }
         }
 
-        var built = BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with { PlannedState = planned, PointerSync = pointerSync, RequiresHigh = needsHigh };
+        var built = BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with
+        {
+            PlannedState = planned,
+            PointerSync = pointerSync,
+            RequiresHigh = needsHigh,
+            WorktreePath = action == "worktree_add" ? Path.GetFullPath(Path.Combine(repoPath, path!)) : null,
+        };
         if (action == "create_branch")
         {
             // The new branch is cut from the checked-out branch; name it, so the approval shows the base.
@@ -1002,7 +1011,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         if (pending.Action == "worktree_add" && result.Ok)
         {
             // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
-            var newPath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            var newPath = pending.WorktreePath!;
             var submodules = await git.RunAsync(newPath, ["submodule", "update", "--init", "--recursive"], ct);
             if (!submodules.Ok)
             {
