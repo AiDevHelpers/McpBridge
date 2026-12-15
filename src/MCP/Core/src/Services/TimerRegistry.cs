@@ -1,0 +1,248 @@
+namespace AiDevHelpers.MCP.Core.Services;
+
+/// <summary>A timer that fired: its id and message, and when it fired.</summary>
+public sealed record TimerEvent(string TimerId, string Message, DateTimeOffset FiredAt);
+
+/// <summary>A timer waiting to fire.</summary>
+public sealed record TimerInfo(string Id, bool Repeat, DateTimeOffset NextDue, string Message, int IdleTtlMinutes);
+
+/// <summary>The result of a start or cancel. Error is a code, not user text; the tools map it to a message.</summary>
+public sealed record TimerResult(bool Ok, string? Id, string? Error);
+
+/// <summary>An owner's waiting timers and the events it has not read yet.</summary>
+public sealed record TimerListing(IReadOnlyList<TimerInfo> Timers, IReadOnlyList<TimerEvent> Events);
+
+/// <summary>
+/// Tells an owner's session that timer events are waiting. Throws ObjectDisposedException when the session is gone, which drops
+/// the owner's timers. Any other exception is treated as transient: the events stay queued and the timers keep running.
+/// </summary>
+public interface ITimerSink
+{
+    Task DeliverAsync(string owner, IReadOnlyList<TimerEvent> events, CancellationToken ct);
+}
+
+/// <summary>
+/// Timers owned by MCP sessions. Each owner sees only its own timers and events. Caps, duration and idle limits are enforced here;
+/// time comes from TimeProvider so tests can advance it. Not persisted: a restart drops every timer.
+/// </summary>
+public sealed class TimerRegistry
+{
+    public const int MinSeconds = 1;
+    public const int MaxSeconds = 1800;
+    public const int DefaultIdleTtlMinutes = 30;
+    public const int MaxIdleTtlMinutes = 1440;
+    public const int MaxEventsPerOwner = 50;
+    public const int MaxIdLength = 64;
+
+    private sealed class Entry
+    {
+        public required string Owner { get; init; }
+        public required string Id { get; init; }
+        public required bool Repeat { get; init; }
+        public required TimeSpan Interval { get; init; }
+        public required DateTimeOffset NextDue { get; set; }
+        public required string Message { get; init; }
+        public required int IdleTtlMinutes { get; init; }
+    }
+
+    private readonly TimeProvider _time;
+    private readonly ITimerSink _sink;
+    private readonly int _perOwner;
+    private readonly int _total;
+    private readonly object _gate = new();
+    private readonly Dictionary<(string Owner, string Id), Entry> _entries = [];
+    private readonly Dictionary<string, Queue<TimerEvent>> _events = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _lastActivity = new(StringComparer.Ordinal);
+
+    public TimerRegistry(TimeProvider time, ITimerSink sink, int perOwner, int total)
+    {
+        _time = time;
+        _sink = sink;
+        _perOwner = perOwner;
+        _total = total;
+    }
+
+    /// <summary>Registers a timer. Refused with a code when the id is invalid or taken by this owner, a cap is full, or a bound is broken.</summary>
+    public TimerResult Start(string owner, string id, TimeSpan delay, bool repeat, string message, int? idleTtlMinutes)
+    {
+        if (string.IsNullOrWhiteSpace(id) || id.Length > MaxIdLength)
+        {
+            return new TimerResult(false, null, "bad_id");
+        }
+
+        if (delay.TotalSeconds < MinSeconds || delay.TotalSeconds > MaxSeconds)
+        {
+            return new TimerResult(false, null, "bad_duration");
+        }
+
+        var ttl = idleTtlMinutes ?? DefaultIdleTtlMinutes;
+        if (ttl < 1 || ttl > MaxIdleTtlMinutes)
+        {
+            return new TimerResult(false, null, "bad_idle_ttl");
+        }
+
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            if (_entries.ContainsKey((owner, id)))
+            {
+                return new TimerResult(false, null, "duplicate_id");
+            }
+
+            if (_entries.Values.Count(e => e.Owner == owner) >= _perOwner)
+            {
+                return new TimerResult(false, null, "owner_cap");
+            }
+
+            if (_entries.Count >= _total)
+            {
+                return new TimerResult(false, null, "total_cap");
+            }
+
+            _entries[(owner, id)] = new Entry
+            {
+                Owner = owner,
+                Id = id,
+                Repeat = repeat,
+                Interval = delay,
+                NextDue = now + delay,
+                Message = message,
+                IdleTtlMinutes = ttl,
+            };
+            _lastActivity[owner] = now;
+            return new TimerResult(true, id, null);
+        }
+    }
+
+    /// <summary>Cancels one of this owner's timers. Another owner's timer is reported as not found.</summary>
+    public TimerResult Cancel(string owner, string id)
+    {
+        lock (_gate)
+        {
+            _lastActivity[owner] = _time.GetUtcNow();
+            return _entries.Remove((owner, id)) ? new TimerResult(true, id, null) : new TimerResult(false, id, "not_found");
+        }
+    }
+
+    /// <summary>This owner's waiting timers and its unread events. Reading the events clears them. touch: false leaves the idle clock alone.</summary>
+    public TimerListing List(string owner, bool touch = true)
+    {
+        lock (_gate)
+        {
+            if (touch)
+            {
+                _lastActivity[owner] = _time.GetUtcNow();
+            }
+
+            var timers = _entries.Values
+                .Where(e => e.Owner == owner)
+                .OrderBy(e => e.Id, StringComparer.Ordinal)
+                .Select(e => new TimerInfo(e.Id, e.Repeat, e.NextDue, e.Message, e.IdleTtlMinutes))
+                .ToList();
+
+            var events = new List<TimerEvent>();
+            if (_events.TryGetValue(owner, out var queue))
+            {
+                events.AddRange(queue);
+                queue.Clear();
+            }
+
+            return new TimerListing(timers, events);
+        }
+    }
+
+    /// <summary>Fires every due timer: queues its event, then re-arms a repeating timer from now (missed ticks are not replayed). Pushes to each owner that got events.</summary>
+    public async Task TickAsync(CancellationToken ct)
+    {
+        Dictionary<string, List<TimerEvent>> fired = new(StringComparer.Ordinal);
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            foreach (var entry in _entries.Values.Where(e => e.NextDue <= now).ToList())
+            {
+                var evt = new TimerEvent(entry.Id, entry.Message, now);
+                Enqueue(entry.Owner, evt);
+                if (!fired.TryGetValue(entry.Owner, out var list))
+                {
+                    list = [];
+                    fired[entry.Owner] = list;
+                }
+
+                list.Add(evt);
+
+                if (entry.Repeat)
+                {
+                    entry.NextDue = now + entry.Interval;
+                }
+                else
+                {
+                    _entries.Remove((entry.Owner, entry.Id));
+                }
+            }
+        }
+
+        foreach (var (owner, events) in fired)
+        {
+            try
+            {
+                await _sink.DeliverAsync(owner, events, ct).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                Forget(owner);
+            }
+            catch (IOException)
+            {
+                // Transient: the events stay queued and the timers keep running.
+            }
+        }
+    }
+
+    /// <summary>Drops every owner that has been idle longer than its largest timer TTL, with its timers and unread events.</summary>
+    public void SweepIdle()
+    {
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            var owners = _entries.Values.Select(e => e.Owner).Distinct(StringComparer.Ordinal).ToList();
+            foreach (var owner in owners)
+            {
+                var ttl = _entries.Values.Where(e => e.Owner == owner).Max(e => e.IdleTtlMinutes);
+                if (_lastActivity.TryGetValue(owner, out var last) && now - last >= TimeSpan.FromMinutes(ttl))
+                {
+                    Forget(owner);
+                }
+            }
+        }
+    }
+
+    // Caller holds _gate, except where TickAsync forgets an owner after a failed send; it re-enters the lock through Forget.
+    private void Enqueue(string owner, TimerEvent evt)
+    {
+        if (!_events.TryGetValue(owner, out var queue))
+        {
+            queue = new Queue<TimerEvent>();
+            _events[owner] = queue;
+        }
+
+        queue.Enqueue(evt);
+        while (queue.Count > MaxEventsPerOwner)
+        {
+            queue.Dequeue();
+        }
+    }
+
+    private void Forget(string owner)
+    {
+        lock (_gate)
+        {
+            foreach (var key in _entries.Keys.Where(k => k.Owner == owner).ToList())
+            {
+                _entries.Remove(key);
+            }
+
+            _events.Remove(owner);
+            _lastActivity.Remove(owner);
+        }
+    }
+}
