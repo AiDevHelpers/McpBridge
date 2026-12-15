@@ -53,6 +53,7 @@ public sealed class TimerRegistry
     private readonly Dictionary<(string Owner, string Id), Entry> _entries = [];
     private readonly Dictionary<string, Queue<TimerEvent>> _events = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _lastActivity = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _ttlMinutes = new(StringComparer.Ordinal);
 
     public TimerRegistry(TimeProvider time, ITimerSink sink, int perOwner, int total)
     {
@@ -110,6 +111,7 @@ public sealed class TimerRegistry
                 IdleTtlMinutes = ttl,
             };
             _lastActivity[owner] = now;
+            RecomputeTtl(owner);
             return new TimerResult(true, id, null);
         }
     }
@@ -120,7 +122,9 @@ public sealed class TimerRegistry
         lock (_gate)
         {
             _lastActivity[owner] = _time.GetUtcNow();
-            return _entries.Remove((owner, id)) ? new TimerResult(true, id, null) : new TimerResult(false, id, "not_found");
+            var removed = _entries.Remove((owner, id));
+            RecomputeTtl(owner);
+            return removed ? new TimerResult(true, id, null) : new TimerResult(false, id, "not_found");
         }
     }
 
@@ -177,6 +181,7 @@ public sealed class TimerRegistry
                 else
                 {
                     _entries.Remove((entry.Owner, entry.Id));
+                    RecomputeTtl(entry.Owner);
                 }
             }
         }
@@ -204,16 +209,22 @@ public sealed class TimerRegistry
         lock (_gate)
         {
             var now = _time.GetUtcNow();
-            var owners = _entries.Values.Select(e => e.Owner).Distinct(StringComparer.Ordinal).ToList();
-            foreach (var owner in owners)
+            foreach (var owner in _lastActivity.Keys.ToList())
             {
-                var ttl = _entries.Values.Where(e => e.Owner == owner).Max(e => e.IdleTtlMinutes);
-                if (_lastActivity.TryGetValue(owner, out var last) && now - last >= TimeSpan.FromMinutes(ttl))
+                var ttl = _ttlMinutes.TryGetValue(owner, out var minutes) ? minutes : DefaultIdleTtlMinutes;
+                if (now - _lastActivity[owner] >= TimeSpan.FromMinutes(ttl))
                 {
                     Forget(owner);
                 }
             }
         }
+    }
+
+    // Caller holds _gate. An owner with no timers left keeps the default TTL.
+    private void RecomputeTtl(string owner)
+    {
+        var max = _entries.Values.Where(e => e.Owner == owner).Select(e => (int?)e.IdleTtlMinutes).Max();
+        _ttlMinutes[owner] = max ?? DefaultIdleTtlMinutes;
     }
 
     // Caller holds _gate, except where TickAsync forgets an owner after a failed send; it re-enters the lock through Forget.
@@ -243,6 +254,7 @@ public sealed class TimerRegistry
 
             _events.Remove(owner);
             _lastActivity.Remove(owner);
+            _ttlMinutes.Remove(owner);
         }
     }
 }
