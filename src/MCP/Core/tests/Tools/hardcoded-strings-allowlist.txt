@@ -82,6 +82,11 @@ TerminalControl|Windows Terminal
 # MCP.Core: parameter descriptions written inline in an attribute. They go into the tool list for the client, not into a reply.
 MCP.Core|Bookmark id
 MCP.Core|Timer id
+# Events route: descriptor text and protocol error messages sent to the MCP client, not shown to a person.
+MCP.Core|A timer you started with timer_start fired.
+MCP.Core|Unknown event.
+MCP.Core|The cursor must be a number from an earlier poll, or null.
+MCP.Core|The cursor is ahead of the event log.
 # Exception messages the timer sink throws to the registry (dropping an owner), never shown to a person.
 MCP.Core|The timer's session is gone.
 MCP.Core|The timer's session has closed.

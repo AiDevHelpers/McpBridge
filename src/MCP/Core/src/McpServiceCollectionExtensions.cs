@@ -165,6 +165,7 @@ public static class McpServiceCollectionExtensions
             perOwner: 20,
             total: 200));
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.TimerTickService>();
+        services.AddSingleton(sp => AiDevHelpers.MCP.Core.Services.TimerEventsRoute.Configure(sp));
 
         // Caller-aware formatting (AiDevHelpers.AgentHelpers): the model adapter and client adapter for each caller.
         services.AddAgentHelpers()

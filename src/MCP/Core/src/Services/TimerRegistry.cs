@@ -1,7 +1,10 @@
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>A timer that fired: its id and message, and when it fired.</summary>
-public sealed record TimerEvent(string TimerId, string Message, DateTimeOffset FiredAt);
+public sealed record TimerEvent(string TimerId, string Message, DateTimeOffset FiredAt, long Seq = 0);
+
+/// <summary>One poll: the events after a cursor, the cursor to continue from, whether events were lost, and whether more remain.</summary>
+public sealed record PollResult(IReadOnlyList<TimerEvent> Events, long Cursor, bool Truncated, bool HasMore);
 
 /// <summary>A timer waiting to fire.</summary>
 public sealed record TimerInfo(string Id, bool Repeat, DateTimeOffset NextDue, string Message, int IdleTtlMinutes);
@@ -51,7 +54,9 @@ public sealed class TimerRegistry
     private readonly int _total;
     private readonly object _gate = new();
     private readonly Dictionary<(string Owner, string Id), Entry> _entries = [];
-    private readonly Dictionary<string, Queue<TimerEvent>> _events = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<TimerEvent>> _log = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _ownerSeq = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _readSeq = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _lastActivity = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _ttlMinutes = new(StringComparer.Ordinal);
 
@@ -145,12 +150,13 @@ public sealed class TimerRegistry
                 .ToList();
 
             var events = new List<TimerEvent>();
-            if (_events.TryGetValue(owner, out var queue))
+            var read = _readSeq.TryGetValue(owner, out var r) ? r : 0;
+            if (_log.TryGetValue(owner, out var log))
             {
-                events.AddRange(queue);
-                queue.Clear();
+                events.AddRange(log.Where(e => e.Seq > read));
             }
 
+            _readSeq[owner] = _ownerSeq.TryGetValue(owner, out var head) ? head : 0;
             return new TimerListing(timers, events);
         }
     }
@@ -165,7 +171,7 @@ public sealed class TimerRegistry
             foreach (var entry in _entries.Values.Where(e => e.NextDue <= now).ToList())
             {
                 var evt = new TimerEvent(entry.Id, entry.Message, now);
-                Enqueue(entry.Owner, evt);
+                evt = Enqueue(entry.Owner, evt);
                 if (!fired.TryGetValue(entry.Owner, out var list))
                 {
                     list = [];
@@ -228,18 +234,58 @@ public sealed class TimerRegistry
     }
 
     // Caller holds _gate, except where TickAsync forgets an owner after a failed send; it re-enters the lock through Forget.
-    private void Enqueue(string owner, TimerEvent evt)
+    private TimerEvent Enqueue(string owner, TimerEvent evt)
     {
-        if (!_events.TryGetValue(owner, out var queue))
+        var seq = (_ownerSeq.TryGetValue(owner, out var last) ? last : 0) + 1;
+        _ownerSeq[owner] = seq;
+        var stamped = evt with { Seq = seq };
+        if (!_log.TryGetValue(owner, out var log))
         {
-            queue = new Queue<TimerEvent>();
-            _events[owner] = queue;
+            log = [];
+            _log[owner] = log;
         }
 
-        queue.Enqueue(evt);
-        while (queue.Count > MaxEventsPerOwner)
+        log.Add(stamped);
+        while (log.Count > MaxEventsPerOwner)
         {
-            queue.Dequeue();
+            log.RemoveAt(0);
+        }
+
+        return stamped;
+    }
+
+    /// <summary>The owner's last sequence number (0 when it has none). A cursor past this is invalid.</summary>
+    public long Head(string owner)
+    {
+        lock (_gate)
+        {
+            return _ownerSeq.TryGetValue(owner, out var head) ? head : 0;
+        }
+    }
+
+    /// <summary>
+    /// Events after <paramref name="after"/>, up to <paramref name="max"/>. A null cursor starts from now (no backlog). An
+    /// older cursor replays what is still retained; events lost to the cap set Truncated and the poll resumes at the oldest kept.
+    /// Reading does not remove anything, so the same cursor replays the same events.
+    /// </summary>
+    public PollResult Poll(string owner, long? after, int max)
+    {
+        lock (_gate)
+        {
+            _lastActivity[owner] = _time.GetUtcNow();
+            var head = _ownerSeq.TryGetValue(owner, out var h) ? h : 0;
+            if (after is null)
+            {
+                return new PollResult([], head, Truncated: false, HasMore: false);
+            }
+
+            var log = _log.TryGetValue(owner, out var l) ? l : [];
+            var oldest = log.Count == 0 ? head + 1 : log[0].Seq;
+            var truncated = after.Value < oldest - 1;
+            var from = truncated ? oldest - 1 : after.Value;
+            var picked = log.Where(e => e.Seq > from).Take(Math.Max(1, max)).ToList();
+            var cursor = picked.Count > 0 ? picked[^1].Seq : from;
+            return new PollResult(picked, cursor, truncated, log.Any(e => e.Seq > cursor));
         }
     }
 
@@ -252,7 +298,9 @@ public sealed class TimerRegistry
                 _entries.Remove(key);
             }
 
-            _events.Remove(owner);
+            _log.Remove(owner);
+            _ownerSeq.Remove(owner);
+            _readSeq.Remove(owner);
             _lastActivity.Remove(owner);
             _ttlMinutes.Remove(owner);
         }
