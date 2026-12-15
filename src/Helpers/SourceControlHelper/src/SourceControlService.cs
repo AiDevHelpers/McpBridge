@@ -74,7 +74,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     private readonly BasePolicy _base = new(git);
 
     public static readonly IReadOnlyList<string> WriteActions =
-        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove", "reset"];
+        ["stage", "commit", "pull", "fetch", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove", "reset"];
 
     public async Task<GitStatusResult> StatusAsync(string repoPath, CancellationToken ct = default)
     {
@@ -1192,6 +1192,9 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 }
 
                 return string.IsNullOrWhiteSpace(branch) ? ["push"] : ["push", "origin", branch!];
+            case "fetch":
+                RequireText(branch, Strings.Get("FetchNeedsBranch"));
+                return ["fetch", "origin", branch!];
             case "create_branch":
                 RequireText(branch, Strings.Get("CreateBranchNeedsName"));
                 return ["switch", "-c", branch!];
