@@ -120,6 +120,66 @@ public sealed class PlanConfirmTests : IDisposable
     }
 
     [Fact]
+    public async Task An_insert_plan_and_confirm_applies_the_insert()
+    {
+        var plan = await _planner.PlanAsync(new InsertOperation("a.txt", "two", " three"), _root);
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("one two three", Text);
+    }
+
+    [Fact]
+    public async Task A_delete_plan_and_confirm_applies_the_delete()
+    {
+        var plan = await _planner.PlanAsync(new DeleteOperation("a.txt", " two"), _root);
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("one", Text);
+    }
+
+    [Fact]
+    public async Task A_rename_plan_and_confirm_applies_the_rename()
+    {
+        var plan = await _planner.PlanAsync(new RenameOperation("a.txt", "one", "1"), _root);
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("1 two", Text);
+    }
+
+    [Fact]
+    public async Task A_rename_is_refused_when_the_file_changed_after_the_plan()
+    {
+        var plan = await _planner.PlanAsync(new RenameOperation("a.txt", "one", "1"), _root);
+        File.WriteAllText(File_, "one two changed");
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(r.Ok);
+        Assert.Equal("one two changed", Text);
+    }
+
+    [Fact]
+    public async Task A_rollback_plan_restores_the_backup_written_by_an_earlier_confirm()
+    {
+        var first = await _planner.PlanAsync(Replace(), _root);
+        var applied = await _planner.ConfirmAsync(first!.Token, _root);
+        Assert.True(applied.Ok);
+        Assert.Equal("1 two", Text);
+
+        var rollback = await _planner.PlanRollbackAsync(applied.BackupPath!, "a.txt", _root);
+        var r = await _planner.ConfirmAsync(rollback!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("one two", Text);
+    }
+
+    [Fact]
     public async Task A_confirm_writes_a_byte_exact_backup_before_the_edit()
     {
         var plan = await _planner.PlanAsync(Replace(), _root);
