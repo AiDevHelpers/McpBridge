@@ -142,6 +142,8 @@ public static class McpServiceCollectionExtensions
                 AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
         services.AddOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>();
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
+        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter, AiDevHelpers.MCP.Core.Services.IdeEditRouter>();
+        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier, AiDevHelpers.MCP.Core.Services.IdeEditApplier>();
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
         services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();

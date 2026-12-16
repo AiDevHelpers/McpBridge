@@ -36,15 +36,19 @@ public sealed partial class PatchEngine
     private readonly IFileReindexer _index;
     private readonly ILogger<PatchEngine> _logger;
 
+    /// <param name="router">IDE route for .NET files. DI registers it, so a .NET write goes to the open IDE; null keeps the planner on disk (tests only).</param>
+    /// <param name="applier">Applies a .NET write through the IDE. Paired with <paramref name="router"/>.</param>
     public PatchEngine(
         IOptions<CodeWorkOptions> config,
         IFileReindexer index,
-        ILogger<PatchEngine> logger)
+        ILogger<PatchEngine> logger,
+        FE.IIdeEditRouter? router = null,
+        FE.IIdeEditApplier? applier = null)
     {
         _config = config.Value;
         _index = index;
         _logger = logger;
-        _planner = new FE.FileEditPlanner(new FE.FileEditEngine(_config.RequireAnchorMatch));
+        _planner = new FE.FileEditPlanner(new FE.FileEditEngine(_config.RequireAnchorMatch), router: router, applier: applier);
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
