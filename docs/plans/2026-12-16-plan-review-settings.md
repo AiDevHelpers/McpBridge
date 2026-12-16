@@ -37,7 +37,8 @@ Red: 12 implement and commit tests failed to compile (no worktree, branch or com
 implement writes docs/plans/implement-<name>.md, with each unit expanded into steps (failing test, implement, verify, commit). The plan file keeps the statuses. The tool does not call git: the calling AI creates the worktree with git_plan worktree_add (git-worktree-workflow) and passes the path and branch to implement, which records them in the header. A 'Commit: <sha>' line is added after a unit's Status line when the unit is done. Tests first in PlanToolsTests: file created; steps listed per unit; header and Commit lines recorded; plan file otherwise unchanged.
 
 ### Unit 6: Auto-advance after questions
-Status: pending
+Status: done
+Red: 4 tests failed to compile (no questions parameter). Green: all MCP Core tests pass. Read returns a questions flag per unit; next skips held units.
 
 set_status takes a questions parameter, which the calling AI sets when a clarifying question was asked during the unit. The tool stores it as a 'Questions: yes' line. When a unit with that line finishes, the calling AI runs review on the remaining units (revise if needed), then calls next without waiting. A held unit, waiting on an answer only the user can give, is skipped, not reviewed. Tests first in PlanToolsTests: the flag is stored and cleared; next skips held units; the flag is read back.
 
