@@ -32,6 +32,16 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
     /// <summary>The calling client's name, from the initialize request it sent (clientInfo.name).</summary>
     public string? CallerName { get; private set; }
 
+    /// <summary>The timer owner key: a hash of the working folder and the client name. Null until the client names itself.</summary>
+    public string? OwnerKey { get; private set; }
+
+    /// <summary>A stable key for one folder and client name, so a reopened upstream session keeps the same owner. Hashed: a path with non-ASCII characters stays out of the header and the log.</summary>
+    public static string OwnerKeyFor(string folder, string clientName)
+    {
+        var bytes = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{folder.ToLowerInvariant()}|{clientName}"));
+        return Convert.ToHexString(bytes, 0, 16).ToLowerInvariant();
+    }
+
     private string? _initializeLine;
     private string? _initializedLine;
 
@@ -59,6 +69,7 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
         if (named is not null && CallerName is null)
         {
             CallerName = named;
+            OwnerKey = OwnerKeyFor(Environment.CurrentDirectory, named);
             tokens.UseCaller(named);
         }
 
@@ -175,6 +186,11 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
         if (SessionId is not null)
         {
             request.Headers.Add("Mcp-Session-Id", SessionId);
+        }
+
+        if (OwnerKey is not null)
+        {
+            request.Headers.Add("X-Timer-Owner", OwnerKey);
         }
 
         // Headers first: the event stream is read as it arrives, not after the whole call has finished.
