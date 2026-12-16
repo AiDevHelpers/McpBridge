@@ -13,6 +13,7 @@ public partial class StatusWindow
     private ComboBox? _configStrategy;
     private TextBox? _configDraftModel;
     private TextBox? _configDifficultModel;
+    private TextBox? _configReviewPrompt;
     private TextBlock? _configFormStatus;
     private GlobalSettingsForm? _globalForm;
 
@@ -41,6 +42,7 @@ public partial class StatusWindow
             (ModelStrategies.Explicit, Strings.Get("ModelsStrategyExplicit")));
         _configDraftModel = TextField(Strings.Get("ConfigFormDraftModelType"));
         _configDifficultModel = TextField(Strings.Get("ConfigFormDifficultModelType"));
+        _configReviewPrompt = TextField(Strings.Get("ConfigFormReviewPrompt"));
 
         var save = new Button { Content = Strings.Get("ConfigFormSave"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(12, 2, 12, 2) };
         save.Click += (_, _) => SaveConfigForm();
@@ -69,6 +71,7 @@ public partial class StatusWindow
         SelectChoice(_configStrategy!, draft.Strategy);
         _configDraftModel!.Text = draft.DraftModelType;
         _configDifficultModel!.Text = draft.DifficultModelType;
+        _configReviewPrompt!.Text = draft.ReviewPrompt;
     }
 
     private void SaveConfigForm()
@@ -84,7 +87,8 @@ public partial class StatusWindow
             ChoiceValue(_configBackend!),
             ChoiceValue(_configStrategy!),
             _configDraftModel!.Text,
-            _configDifficultModel!.Text);
+            _configDifficultModel!.Text,
+            _configReviewPrompt!.Text);
 
         try
         {

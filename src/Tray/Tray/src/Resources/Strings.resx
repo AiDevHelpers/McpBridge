@@ -269,7 +269,8 @@
   <data name="ConfigFormSaved"><value>Saved.</value></data>
   <data name="ConfigFormFailed"><value>Could not save: {0}</value></data>
   <data name="ConfigFormDraftModelType"><value>Draft model type (code_work)</value></data>
-  <data name="ConfigFormDifficultModelType"><value>Difficult model type (code_work)</value></data>
+  <data name="ConfigFormDifficultModelType"><value>Difficult model type (code work and plan review)</value></data>
+  <data name="ConfigFormReviewPrompt"><value>Review prompt (blank uses the default)</value></data>
   <data name="SettingLabelCodeWorkEnabled"><value>code_work enabled (global only)</value></data>
   <data name="TabLogs"><value>Logs</value></data>
   <data name="LogsChannelLabel"><value>Log</value></data>
