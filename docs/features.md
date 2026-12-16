@@ -66,7 +66,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 
 - `config_resolve` and `config_read`: real paths for launch, app and solution settings, with secrets redacted.
 - Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step); workspace setup for C# Dev Kit.
-- Layered settings: global, repo `.aidevhelpers/settings.json`, per-user `user.json`.
+- Layered settings: global, repo `.aidevhelpers/config.json`, per-user `user.json`.
 - Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for what we should do better, issues, etc." The plan review runs on `codeWork.difficultModelType` (default `calling-ai`).
 
 ## Server operations
