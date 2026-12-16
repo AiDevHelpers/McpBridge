@@ -26,7 +26,7 @@ internal sealed class FixCodeTools
         Regex.Escape(BlockBegin) + ".*?" + Regex.Escape(BlockEnd) + "\\r?\\n?",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
-    private static readonly FileEditService Edits = new(new FileEditEngine());
+    private static readonly FileEditService Edits = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -82,7 +82,7 @@ internal sealed class FixCodeTools
         if (!confirm)
             return Json(new { ok = true, written = false, path = config, block = Block });
 
-        var result = await Edits.ExecuteAsync(
+        var result = await Edits.PlanAndConfirmAsync(
             new FileEditRequest("apply", FilePath: ".editorconfig", OldText: current, NewText: updated), root, ct);
         return Json(new { ok = result.Ok, written = result.Ok, path = config, error = result.Error, backupPath = result.BackupPath });
     }

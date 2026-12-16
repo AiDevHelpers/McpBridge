@@ -1,3 +1,4 @@
+using FE = AiDevHelpers.Helpers.FileEditHelper;
 using WorkspacePathGuard = AiDevHelpers.Common.WorkspacePathGuard;
 using PathCheck = AiDevHelpers.Common.PathCheck;
 
@@ -43,6 +44,7 @@ public sealed partial class PatchEngine
         _config = config.Value;
         _index = index;
         _logger = logger;
+        _planner = new FE.FileEditPlanner(new FE.FileEditEngine(_config.RequireAnchorMatch));
     }
 
     // ── Public API ────────────────────────────────────────────────────────────

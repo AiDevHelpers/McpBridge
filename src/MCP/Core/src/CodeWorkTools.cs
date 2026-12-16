@@ -21,7 +21,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true };
 
-    private static readonly FileEditService Edits = new(new FileEditEngine());
+    private static readonly FileEditService Edits = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
 
     private static readonly Lazy<ModelServerGenerator> SharedGenerator = new(() => ModelServerGenerator.CreateDefault());
 
@@ -194,7 +194,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             if (current.Length == 0)
                 return Refuse(Strings.Format("CodeWorkFileEmpty", step.File));
 
-            var result = await Edits.ExecuteAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
+            var result = await Edits.PlanAndConfirmAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
             if (!result.Ok)
                 return Refuse(result.Error ?? Strings.Get("CodeWorkWriteFailed"));
 

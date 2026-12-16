@@ -262,36 +262,6 @@ public static class McpServiceCollectionExtensions
                     };
                 }
 
-                // file_edit on an IDE path runs as the bridge's replaceInFile action, in the locked repo.
-                if (context.Params?.Name == "file_edit" && toolsetPath != AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone)
-                {
-                    var editArguments = context.Params?.Arguments ?? new Dictionary<string, System.Text.Json.JsonElement>();
-                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments, toolsetPath);
-                    if (mapping.Refusal is not null)
-                    {
-                        return new ModelContextProtocol.Protocol.CallToolResult
-                        {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = mapping.Refusal }],
-                        };
-                    }
-
-                    if (toolsetLock is not null)
-                    {
-                        mapping.Args["root"] = toolsetLock.RepoRoot;
-                    }
-
-                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        Content =
-                        [
-                            .. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }),
-                            new ModelContextProtocol.Protocol.TextContentBlock { Text = reply },
-                        ],
-                    };
-                }
-
                 // A dangerous tool needs the person's yes on the tray for this exact call. Only a host that registers a channel (HTTP) asks;
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
@@ -301,9 +271,9 @@ public static class McpServiceCollectionExtensions
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
                     // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
-                    var ourRoots = (context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
+                    var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
                         .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
-                        .ToList();
+                        .ToList());
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
@@ -431,6 +401,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<CompletionTools>()
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
+            .WithTools<FileEditConfirmTools>()
             .WithTools<ContainerTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()

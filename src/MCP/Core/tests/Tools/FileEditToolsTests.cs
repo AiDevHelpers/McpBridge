@@ -25,22 +25,26 @@ public sealed class FileEditToolsTests : IDisposable
             "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", dryRun: true, root: _root));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.True(doc.RootElement.GetProperty("dryRun").GetBoolean());
+        Assert.True(doc.RootElement.GetProperty("planned").GetBoolean());
         Assert.Equal("alpha beta alpha", Text);
     }
 
     [Fact(Timeout = 60000)]
     public async Task Apply_then_rollback_round_trips()
     {
-        using var edit = JsonDocument.Parse(await FileEditTools.FileEdit(
-            "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", root: _root));
+        using var plan = JsonDocument.Parse(await FileEditTools.FileEdit(
+            "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", reason: "test", root: _root));
+        using var edit = JsonDocument.Parse(await FileEditConfirmTools.FileEditConfirm(
+            plan.RootElement.GetProperty("token").GetString()!, reason: "test", root: _root));
         Assert.True(edit.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal("alpha gamma alpha", Text);
         var backup = edit.RootElement.GetProperty("backupPath").GetString();
         Assert.True(File.Exists(backup));
 
-        using var back = JsonDocument.Parse(await FileEditTools.FileEdit(
-            "rollback", backupPath: backup, targetFilePath: "sample.txt", root: _root));
+        using var rollbackPlan = JsonDocument.Parse(await FileEditTools.FileEdit(
+            "rollback", backupPath: backup, targetFilePath: "sample.txt", reason: "test", root: _root));
+        using var back = JsonDocument.Parse(await FileEditConfirmTools.FileEditConfirm(
+            rollbackPlan.RootElement.GetProperty("token").GetString()!, reason: "test", root: _root));
         Assert.True(back.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal("alpha beta alpha", Text);
     }
@@ -52,7 +56,7 @@ public sealed class FileEditToolsTests : IDisposable
             "apply", filePath: "../outside.txt", oldText: "a", newText: "b", root: _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("outside the workspace root", doc.RootElement.GetProperty("error").GetString());
+        Assert.Contains("not planned", doc.RootElement.GetProperty("error").GetString());
     }
 
     [Fact(Timeout = 60000)]
@@ -61,7 +65,7 @@ public sealed class FileEditToolsTests : IDisposable
         using var doc = JsonDocument.Parse(await FileEditTools.FileEdit("apply", filePath: "sample.txt", root: _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal("oldText is required for action 'apply'.", doc.RootElement.GetProperty("error").GetString());
+        Assert.Contains("not planned", doc.RootElement.GetProperty("error").GetString());
     }
 
     [Fact(Timeout = 60000)]
@@ -72,6 +76,6 @@ public sealed class FileEditToolsTests : IDisposable
             "apply", filePath: "definitely-not-here-" + Guid.NewGuid().ToString("N") + ".txt", oldText: "a", newText: "b"));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("File not found", doc.RootElement.GetProperty("error").GetString());
+        Assert.Contains("not planned", doc.RootElement.GetProperty("error").GetString());
     }
 }

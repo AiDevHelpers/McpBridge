@@ -52,6 +52,27 @@ public static class ApprovalScope
             && paths.Any(path => !ourRoots.Any(root => Inside(path, root)));
     }
 
+    /// <summary>
+    /// The repo folders plus their worktree folders. A worktree sits next to its repo as "&lt;repo&gt;-wt" (the layout the git worktree
+    /// workflow uses), so it is treated as a root of its own without a prompt.
+    /// </summary>
+    public static IReadOnlyList<string> WithWorktreeRoots(IEnumerable<string> repoRoots)
+    {
+        var all = new List<string>();
+        foreach (var repo in repoRoots.Where(r => !string.IsNullOrWhiteSpace(r)).Select(Resolve))
+        {
+            all.Add(repo);
+            var trimmed = repo.TrimEnd('\\', '/');
+            var parent = Path.GetDirectoryName(trimmed);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                all.Add(Path.Combine(parent, Path.GetFileName(trimmed) + "-wt"));
+            }
+        }
+
+        return all;
+    }
+
     /// <summary>The path-valued arguments of a call, resolved to full paths. A value that cannot be resolved is returned as-is, so it stays outside.</summary>
     public static IReadOnlyList<string> PathsIn(string? argumentsJson)
     {
