@@ -68,6 +68,13 @@ public sealed class CodeWorkToolsTests : IDisposable
     private static readonly string DifficultPlan =
         "[{\"id\":\"s1\",\"project\":\"App\",\"file\":\"src/Thing.cs\",\"template\":\"Class.cs\",\"difficult\":true}]";
 
+    // Text fixtures: a .NET file on code_work confirm goes to the IDE (needs an open solution), so the write-path tests use a text file.
+    private static readonly string TextPlan =
+        "[{\"id\":\"s1\",\"project\":\"App\",\"file\":\"src/Thing.txt\",\"template\":\"Class.cs\"}]";
+
+    private static readonly string TextDifficultPlan =
+        "[{\"id\":\"s1\",\"project\":\"App\",\"file\":\"src/Thing.txt\",\"template\":\"Class.cs\",\"difficult\":true}]";
+
     private static CodeWorkTools Tools(bool enabled = true, string draftType = "code", string difficultType = "hard")
     {
         var cw = new CodeWorkOptions { Enabled = enabled, DraftModelType = draftType, DifficultModelType = difficultType };
@@ -199,9 +206,9 @@ public sealed class CodeWorkToolsTests : IDisposable
     public async Task A_difficult_step_on_a_chat_type_hands_off_and_confirm_takes_the_content()
     {
         var h = Router();
-        await Tools().CodeWorkStart(_root, DifficultPlan, "build it", sessionId: "s-handoff");
+        await Tools().CodeWorkStart(_root, TextDifficultPlan, "build it", sessionId: "s-handoff");
         Directory.CreateDirectory(Path.Combine(_root, "src"));
-        File.WriteAllText(Path.Combine(_root, "src", "Thing.cs"), "old\n");
+        File.WriteAllText(Path.Combine(_root, "src", "Thing.txt"), "old\n");
 
         using var drafted = Parse(await Tools().CodeWorkContinue(_root, "s-handoff", "s1"));
 
@@ -213,7 +220,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         using var doc = Parse(await Tools().CodeWorkConfirm(_root, "s-handoff", "s1", token, content: "class Thing {}"));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal("class Thing {}", File.ReadAllText(Path.Combine(_root, "src", "Thing.cs")));
+        Assert.Equal("class Thing {}", File.ReadAllText(Path.Combine(_root, "src", "Thing.txt")));
     }
 
     [Fact(Timeout = 60000)]
@@ -261,15 +268,15 @@ public sealed class CodeWorkToolsTests : IDisposable
     public async Task Confirm_writes_the_checked_draft_through_file_edit()
     {
         Router();
-        await Tools().CodeWorkStart(_root, OnePlan, "build it", sessionId: "s-write");
+        await Tools().CodeWorkStart(_root, TextPlan, "build it", sessionId: "s-write");
         Directory.CreateDirectory(Path.Combine(_root, "src"));
-        File.WriteAllText(Path.Combine(_root, "src", "Thing.cs"), "old\n");
+        File.WriteAllText(Path.Combine(_root, "src", "Thing.txt"), "old\n");
         using var drafted = Parse(await Tools().CodeWorkContinue(_root, "s-write", "s1"));
         var token = drafted.RootElement.GetProperty("token").GetString()!;
 
         using var doc = Parse(await Tools().CodeWorkConfirm(_root, "s-write", "s1", token));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal("class Thing {}", File.ReadAllText(Path.Combine(_root, "src", "Thing.cs")));
+        Assert.Equal("class Thing {}", File.ReadAllText(Path.Combine(_root, "src", "Thing.txt")));
     }
 }
