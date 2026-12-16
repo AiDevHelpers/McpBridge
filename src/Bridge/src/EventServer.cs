@@ -3,7 +3,8 @@ using System.IO;
 using System.Collections.Generic;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Security.AccessControl;
@@ -126,7 +127,7 @@ public sealed class EventServer : IDisposable
                 var subscriber = _hub.Subscribe(names);
                 try
                 {
-                    await WriteLineAsync(stream, JsonSerializer.Serialize(new { ok = true, pid = _pid, subscriptionId = subscriber.Id })).ConfigureAwait(false);
+                    await WriteLineAsync(stream, JsonConvert.SerializeObject(new { ok = true, pid = _pid, subscriptionId = subscriber.Id })).ConfigureAwait(false);
                     await WriterLoopAsync(stream, subscriber, ct).ConfigureAwait(false);
                 }
                 finally
@@ -151,7 +152,7 @@ public sealed class EventServer : IDisposable
             {
                 if (subscriber.IsClosed)
                 {
-                    await WriteWithLimitAsync(stream, JsonSerializer.Serialize(new { @event = "closed", reason = subscriber.CloseReason }), subscriber, ct).ConfigureAwait(false);
+                    await WriteWithLimitAsync(stream, JsonConvert.SerializeObject(new { @event = "closed", reason = subscriber.CloseReason }), subscriber, ct).ConfigureAwait(false);
                     return;
                 }
 
@@ -215,22 +216,21 @@ public sealed class EventServer : IDisposable
     // The subscribe line: {"action":"subscribe","args":{"events":["buildDone",...]}}. No events means all events.
     private static System.Collections.Generic.IReadOnlyCollection<string>? ParseSubscribe(string line)
     {
-        using var doc = JsonDocument.Parse(line);
-        var root = doc.RootElement;
-        if (!root.TryGetProperty("action", out var action) || action.GetString() != "subscribe")
+        var root = JObject.Parse(line);
+        if ((string?)root["action"] != "subscribe")
         {
             throw new InvalidDataException("Expected a subscribe request.");
         }
 
-        if (!root.TryGetProperty("args", out var args) || !args.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array)
+        if (root["args"]?["events"] is not JArray events)
         {
             return null;
         }
 
         var names = new System.Collections.Generic.List<string>();
-        foreach (var name in events.EnumerateArray())
+        foreach (var name in events)
         {
-            var text = name.GetString();
+            var text = (string?)name;
             if (text is { Length: > 0 })
             {
                 names.Add(text);

@@ -33,21 +33,28 @@ public static class ServerControlGate
 /// </summary>
 internal static class ControlSession
 {
-    private static readonly ConcurrentDictionary<string, McpServer> ServersBySession = new(StringComparer.Ordinal);
+    private static readonly OwnerIndex<McpServer> Servers = new();
 
     /// <summary>Remembers a session's server. Called from every tool call.</summary>
     public static void Remember(McpServer server)
     {
         if (!string.IsNullOrEmpty(server.SessionId))
         {
-            ServersBySession[server.SessionId] = server;
+            Servers.Remember(server.SessionId, server);
         }
     }
+
+    /// <summary>The remembered server for one session, or null when the session is not known.</summary>
+    public static McpServer? Find(string sessionId) =>
+        string.IsNullOrEmpty(sessionId) ? null : Servers.Find(sessionId);
+
+    /// <summary>The newest remembered server whose session maps to the owner, or null when none is connected.</summary>
+    public static McpServer? FindForOwner(string owner, Func<string, string> ownerOf) => Servers.FindForOwner(owner, ownerOf);
 
     /// <summary>Runs <paramref name="send"/> for every remembered session. A session whose send fails is forgotten, since it is gone.</summary>
     public static async Task BroadcastAsync(Func<McpServer, Task> send)
     {
-        foreach (var (id, server) in ServersBySession)
+        foreach (var (id, server) in Servers.All())
         {
             try
             {
@@ -55,7 +62,7 @@ internal static class ControlSession
             }
             catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or IOException or OperationCanceledException)
             {
-                ServersBySession.TryRemove(id, out _);
+                Servers.Forget(id);
             }
         }
     }
@@ -116,12 +123,13 @@ public static class ApprovalGate
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc) =>
+    /// <param name="plannedCommand">For a confirm: the command its token will run, so the person sees what they approve. Replaces the action argument when given.</param>
+    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
-            Action: StringArgument(argumentsJson, "action"),
+            Action: string.IsNullOrWhiteSpace(plannedCommand) ? StringArgument(argumentsJson, "action") : plannedCommand.Trim(),
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
-            Level: ToolClassification.LevelOf(toolName).ToString());
+            Level: (level ?? ToolClassification.LevelOf(toolName)).ToString());
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
@@ -190,7 +198,7 @@ public static class ApprovalGate
         }
     }
 
-    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null)
+    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null)
     {
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
         if (channel is null || ReasonOf(argumentsJson) is null)
@@ -198,7 +206,7 @@ public static class ApprovalGate
             return false;
         }
 
-        var request = CreateRequest(toolName, argumentsJson, now());
+        var request = CreateRequest(toolName, argumentsJson, now(), level, plannedCommand);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(wait ?? Limit);
         try

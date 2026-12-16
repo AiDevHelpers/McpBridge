@@ -52,7 +52,7 @@ public sealed class TddEngineTests
         var test = Assert.Single(plan.Tests);
         Assert.Equal("CalcTests.AddWorks", test.Name);
         Assert.Equal(TestFile, test.File);
-        var reply = System.Text.Json.JsonSerializer.Serialize(plan.ToReply());
+        var reply = Newtonsoft.Json.JsonConvert.SerializeObject(plan.ToReply());
         Assert.Contains("\"start_line\":3", reply);
         Assert.Contains("\"end_line\":3", reply);
     }
@@ -122,7 +122,7 @@ public sealed class TddEngineTests
         Assert.DoesNotContain("c.Add(1, 2)", text);
         Assert.Contains("[Fact]", text);
         Assert.Equal("CalcTests.AddWorks", Assert.Single(plan.Tests).Name);
-        Assert.Contains("\"start_line\":3", System.Text.Json.JsonSerializer.Serialize(plan.ToReply()));
+        Assert.Contains("\"start_line\":3", Newtonsoft.Json.JsonConvert.SerializeObject(plan.ToReply()));
     }
 
     [Fact]

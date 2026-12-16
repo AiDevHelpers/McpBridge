@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using AiDevHelpers.IdeHelpers.Engines;
 using Xunit;
 
@@ -7,7 +8,7 @@ namespace AiDevHelpers.Helpers.RoslynHelper.Tests;
 // The parser cases use realistic argument objects, not the empty addMember and changeSignature cases in conformance/fixtures.json.
 public class ArgumentParsersTests
 {
-    private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Parse(string json) => JToken.Parse(json);
 
     [Fact]
     public void callerEdits_are_read_with_file_line_column_and_text()

@@ -28,7 +28,7 @@ public sealed class AiProviderConfigServiceTests : IDisposable
 
     private static AiProviderConfigService Service(ProviderPaths paths) => new(paths);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Update_adds_the_entry_and_keeps_other_servers()
     {
         InstallVsCode();
@@ -47,7 +47,7 @@ public sealed class AiProviderConfigServiceTests : IDisposable
         Assert.Equal("http", servers["aidevhelpers"]!["type"]!.GetValue<string>());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Update_skips_clients_that_are_not_installed()
     {
         InstallVsCode();
@@ -58,7 +58,7 @@ public sealed class AiProviderConfigServiceTests : IDisposable
         Assert.False(File.Exists(_paths.ConfigPath(ProviderType.Cursor)));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Second_update_reports_already_configured()
     {
         InstallVsCode();
@@ -70,7 +70,7 @@ public sealed class AiProviderConfigServiceTests : IDisposable
         Assert.True(results.Single(r => r.Provider == ProviderType.VsCodeCopilot).WasAlreadyConfigured);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task File_with_comments_is_refused_and_left_unchanged()
     {
         InstallVsCode();

@@ -53,4 +53,10 @@ public sealed class ClaudeUserSettingsTests : IDisposable
         Assert.DoesNotContain("mcp__AiDevHelpers__git_plan", ClaudeUserSettings.BuiltInAllow);
         Assert.DoesNotContain("mcp__AiDevHelpers__run_elevated_script", ClaudeUserSettings.BuiltInAllow);
     }
+
+    [Fact]
+    public void Allow_list_includes_file_edit_so_edits_run_without_a_prompt()
+    {
+        Assert.Contains("mcp__AiDevHelpers__file_edit", ClaudeUserSettings.BuiltInAllow);
+    }
 }

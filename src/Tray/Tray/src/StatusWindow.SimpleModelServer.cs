@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,7 +28,6 @@ public partial class StatusWindow
     {
         var title = Strings.Get("SmsSectionTitle");
         SmsServicePage.Title = title;
-        SmsInstallPage.Title = title;
         SmsStartButton.Content = Strings.Get("ServiceStart");
         SmsStopButton.Content = Strings.Get("ServiceStop");
         SmsRestartButton.Content = Strings.Get("ServiceRestart");
@@ -37,6 +37,8 @@ public partial class StatusWindow
         SmsStartModeBox.Items.Add(new ComboBoxItem { Content = Strings.Get("ServiceStartDisabled"), Tag = ServiceStartType.Disabled });
         _smsStartModeLoading = false;
         SmsInstallButton.Content = Strings.Get("SmsInstall");
+        SmsReinstallButton.Content = Strings.Get("SmsReinstall");
+        SmsUninstallButton.Content = Strings.Get("SmsUninstall");
         SmsVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         McpVersionLabel.Text = Strings.Get("VersionLabel") + " ";
         UpdatesTab.Header = Strings.Get("TabUpdates");
@@ -53,7 +55,9 @@ public partial class StatusWindow
     private async Task RefreshVersionsAsync()
     {
         var smsVersion = await SimpleModelServerDownloader.ReportedVersionAsync(_versionHttp, CancellationToken.None).ConfigureAwait(true);
-        _smsVersionState = SimpleModelServerStatus.Evaluate(smsVersion, SimpleModelServerStatus.MinimumVersion);
+        // The latest GitHub release is the bar. If GitHub cannot be reached, nothing is treated as outdated (Current).
+        var latest = await LatestSimpleModelServerVersionAsync().ConfigureAwait(true);
+        _smsVersionState = SimpleModelServerStatus.Evaluate(smsVersion, latest ?? "0.0.0");
         RefreshSimpleModelServer();
         var records = ComponentVersionStore.ReadAll(ComponentVersionStore.DefaultFolder);
         string Record(string component) =>
@@ -68,13 +72,30 @@ public partial class StatusWindow
         ExtensionsVersionsText.Text = extensions;
         var mcpVersion = await ReadMcpVersionAsync().ConfigureAwait(true);
         McpVersionText.Text = mcpVersion ?? Strings.Get("VersionNotRunning");
+        var trayVersion = (typeof(AboutInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty).Split('+')[0];
         UpdatesVersionsText.Text = string.Join(Environment.NewLine,
+            Strings.Format("VersionTray", trayVersion),
             Strings.Format("VersionSimpleModelServer", SmsVersionText.Text),
             Strings.Format("VersionMcpServer", mcpVersion ?? Strings.Get("VersionNotRunning")),
             extensions);
     }
 
     private static readonly HttpClient _versionHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private static readonly HttpClient _latestHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    /// <summary>The newest SimpleModelServer release on GitHub, or null when it cannot be read.</summary>
+    private static async Task<string?> LatestSimpleModelServerVersionAsync()
+    {
+        try
+        {
+            var release = await new SimpleModelServerDownloader(_latestHttp).GetLatestAsync(CancellationToken.None).ConfigureAwait(false);
+            return release?.Version;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The version the running MCP server reports from /healthz, or null when it is not running or does not answer.</summary>
     private static async Task<string?> ReadMcpVersionAsync()
@@ -124,6 +145,9 @@ public partial class StatusWindow
             _ => "SmsInstall",
         });
         SmsInstallButton.IsEnabled = !_smsBusy && _smsAction is SimpleModelServerAction.Install or SimpleModelServerAction.Upgrade or SimpleModelServerAction.Repair;
+        // Reinstall runs the latest release's installer over an existing install, so it needs the service installed and not changing.
+        SmsReinstallButton.IsEnabled = !_smsBusy && installed && state != ServiceState.Transitioning;
+        SmsUninstallButton.IsEnabled = !_smsBusy && installed && state != ServiceState.Transitioning;
         SyncSmsStartMode();
     }
 
@@ -213,6 +237,24 @@ public partial class StatusWindow
         }
 
         await InstallSimpleModelServerAsync().ConfigureAwait(true);
+    }
+
+    private async void SmsReinstall_Click(object sender, RoutedEventArgs e) => await InstallSimpleModelServerAsync().ConfigureAwait(true);
+
+    private async void SmsUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        _smsBusy = true;
+        RefreshSimpleModelServer();
+        try
+        {
+            await _services.RunSmsUninstallAsync().ConfigureAwait(true);
+        }
+        finally
+        {
+            _smsBusy = false;
+            RefreshSimpleModelServer();
+            _ = RefreshVersionsAsync();
+        }
     }
 
     private async Task InstallSimpleModelServerAsync()

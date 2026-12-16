@@ -1,5 +1,5 @@
-using System.Text.Json;
 using AiDevHelpers.Bridge;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Bridge.Tests;
@@ -18,8 +18,8 @@ public sealed class RoslynConformanceTests
         }
 
         Assert.NotNull(dir);
-        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir!, "conformance", "roslyn-actions.json")));
-        var shared = json.RootElement.GetProperty("editActions").EnumerateArray().Select(e => e.GetString()!).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var json = JObject.Parse(File.ReadAllText(Path.Combine(dir!, "conformance", "roslyn-actions.json")));
+        var shared = json["editActions"]!.Select(e => (string)e!).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
         Assert.Equal(shared, RoslynRouting.Actions.OrderBy(x => x, StringComparer.Ordinal).ToList());
     }

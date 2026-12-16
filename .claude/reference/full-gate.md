@@ -10,6 +10,7 @@ The `gate-tpm.ps1` step runs the `Category=Tpm` tests elevated and shows a UAC p
 ```gate
 ! dotnet list AiDevHelpers.slnx package --outdated
 pwsh -NoProfile -File scripts/gate-build.ps1
+pwsh -NoProfile -File scripts/normalize-eol.ps1
 dotnet format AiDevHelpers.slnx --verify-no-changes --no-restore
 dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm"
 pwsh -NoProfile -File scripts/gate-tpm.ps1

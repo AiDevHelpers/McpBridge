@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 /// <summary>Refusal paths only: nothing here starts docker or podman.</summary>
 public sealed class ContainerToolsTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Unknown_action_is_refused()
     {
         using var doc = JsonDocument.Parse(await ContainerTools.Container("explode", "web"));
@@ -16,7 +16,7 @@ public sealed class ContainerToolsTests
         Assert.Contains("Unknown action", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Invalid_name_is_refused_before_any_runtime_call()
     {
         using var doc = JsonDocument.Parse(await ContainerTools.Container("status", "-rm; evil"));
@@ -25,7 +25,7 @@ public sealed class ContainerToolsTests
         Assert.Contains("Invalid container name", doc.RootElement.GetProperty("error").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Action_is_trimmed_and_case_insensitive()
     {
         using var doc = JsonDocument.Parse(await ContainerTools.Container("  EXEC ", "-bad", command: "ls"));

@@ -5,18 +5,13 @@ namespace AiDevHelpers.ScriptHelper.Core.Tests;
 
 public sealed class RulesScannerTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "sh-rules-" + Guid.NewGuid().ToString("N"));
+    private readonly TempTree _tree = new();
 
-    public RulesScannerTests() => Directory.CreateDirectory(_root);
+    private string _root => _tree.Root;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _tree.Dispose();
 
-    private void Write(string rel, string text)
-    {
-        var path = Path.Combine(_root, rel.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
-    }
+    private void Write(string rel, string text) => _tree.Write(rel, text);
 
     private const string Workflow = """
         name: CI
@@ -87,6 +82,19 @@ public sealed class RulesScannerTests : IDisposable
         Assert.Equal([".githooks/pre-commit", ".husky/pre-push", "core.hooksPath = .githooks"], report.Hooks.ToList());
         Assert.Equal(".github/CODEOWNERS", report.CodeOwners);
         Assert.Equal("main", report.DefaultBranch);
+    }
+
+    [Fact]
+    public void A_hooks_folder_that_cannot_be_listed_does_not_stop_the_scan()
+    {
+        // A junction whose target is gone: Directory.Exists is true, but listing it throws.
+        _tree.Junction(".githooks", "gone");
+        _tree.RemoveTarget("gone");
+        Write(".husky/pre-push", "x");
+
+        var report = RulesScanner.Scan(_root);
+
+        Assert.Equal([".husky/pre-push"], report.Hooks.ToList());
     }
 
     [Fact]

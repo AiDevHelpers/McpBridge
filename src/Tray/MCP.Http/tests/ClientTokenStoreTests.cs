@@ -90,6 +90,27 @@ public sealed class ClientTokenStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_store_file_briefly_held_by_a_reader_is_still_saved()
+    {
+        var store = Open();
+        var first = store.Issue(Client, Resource);
+
+        // Windows will not replace a file another handle has open without delete sharing, so the save must wait for it.
+        var reader = new FileStream(StorePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(300);
+            reader.Dispose();
+        });
+
+        var second = store.Refresh(first.RefreshToken);
+        await release;
+
+        Assert.NotNull(second);
+        Assert.True(Open().TryVerifyAccess(second!.AccessToken, out _));
+    }
+
+    [Fact]
     public void RevokeRemovesTokens()
     {
         var store = Open();

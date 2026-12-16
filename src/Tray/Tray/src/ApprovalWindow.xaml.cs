@@ -17,7 +17,7 @@ public partial class ApprovalWindow : Window
     {
         InitializeComponent();
         Title = Strings.Get("ApprovalTitle");
-        PromptText.Text = Strings.Get("ApprovalPrompt");
+        PromptText.Text = ApprovalText.Prompt(request.Level);
         DetailText.Text = Strings.Get("ApprovalDetail");
         DenyButton.Content = Strings.Get("Deny");
         AlwaysButton.Content = Strings.Get("AlwaysAllow");

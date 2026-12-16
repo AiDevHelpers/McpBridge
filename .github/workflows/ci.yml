@@ -87,7 +87,15 @@ jobs:
           Write-Output "procdump at $exe"
 
       - name: Test
-        run: dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual" --blame-crash --blame-crash-dump-type full
+        shell: pwsh
+        run: |
+          # One test project at a time, stopping at the first failing project, so a broken suite ends the job early
+          # instead of after every other suite has run.
+          $projects = Get-ChildItem -Recurse -File -Filter '*.Tests.csproj' -Path src, external | Sort-Object FullName
+          foreach ($project in $projects) {
+            dotnet test $project.FullName -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual" --blame-crash --blame-crash-dump-type full
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Upload crash evidence
         if: failure()
@@ -152,7 +160,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "22"
+          node-version: "26"
 
       - name: Core lint and tests
         working-directory: src/Installers/VsCode/Core/AiDevTools.VsCode.Core

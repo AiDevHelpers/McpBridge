@@ -1,7 +1,9 @@
+using System.Reflection;
 using AiDevHelpers.MCP.Core.Services;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
+
 public sealed class ToolDangerLevelTests
 {
     [Fact]
@@ -216,6 +218,50 @@ public sealed class ServerControlTests : IDisposable
         Assert.Contains("ScriptRunTools.ScriptRun", dangerous);
     }
 
+    [Fact]
+    public void AnApprovalCanBeRaisedToHighForOneCall()
+    {
+        const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
+
+        Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
+        Assert.Equal("Low", ApprovalGate.CreateRequest("git_confirm", json, Now).Level);
+    }
+
+    [Fact]
+    public void AConfirmApprovalShowsTheCommandItWillRun()
+    {
+        const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
+
+        var request = ApprovalGate.CreateRequest("git_confirm", json, Now, plannedCommand: "git push origin wip");
+
+        Assert.Equal("git push origin wip", request.Action);
+    }
+
+    [Fact]
+    public void WithNoPlannedCommandTheActionArgumentIsStillUsed()
+    {
+        const string json = "{\"action\":\"stop\",\"reason\":\"r\"}";
+
+        Assert.Equal("stop", ApprovalGate.CreateRequest("container", json, Now).Action);
+        Assert.Equal("stop", ApprovalGate.CreateRequest("container", json, Now, plannedCommand: "").Action);
+    }
+
+    [Fact]
+    public void ConfirmIsLowNotSafe()
+    {
+        var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;
+
+        Assert.Equal(AiDevHelpers.MCP.Core.DangerLevel.Low, method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false)!.Level);
+        Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
+    }
+
+    [Fact]
+    public void ConfirmOfAnUnknownTokenIsNotHigh()
+    {
+        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"nope\",\"reason\":\"r\"}"));
+        Assert.False(AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh("pr_checks", "{}"));
+    }
+
     private sealed class FakeTray(ApprovalReply? reply, Exception? failure = null) : IApprovalChannel
     {
         public ApprovalRequest? Seen { get; private set; }
@@ -234,16 +280,16 @@ public sealed class ServerControlTests : IDisposable
 
     private static readonly DateTime Now = new(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AYesForThisCallIsAccepted()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
 
-        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\",\"reason\":\"check the build\"}", () => Now, CancellationToken.None));
+        Assert.True(await ApprovalGate.ApproveAsync(tray, "terminal_session", "{\"action\":\"open\",\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None));
         Assert.Equal("terminal_session", tray.Seen!.ToolName);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ACallWithoutAReasonIsRefusedBeforeAnyPrompt()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: true));
@@ -252,7 +298,7 @@ public sealed class ServerControlTests : IDisposable
         Assert.Null(tray.Seen);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ANoIsRefused()
     {
         var tray = new FakeTray(new ApprovalReply("", "", Approved: false));
@@ -269,7 +315,7 @@ public sealed class ServerControlTests : IDisposable
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ATrayThatNeverAnswersIsRefusedAtTheLimit()
     {
         var started = DateTime.UtcNow;
@@ -280,7 +326,7 @@ public sealed class ServerControlTests : IDisposable
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ApprovalOverThePipeIsGrantedOnlyByAYesFromTheTray()
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
@@ -288,13 +334,13 @@ public sealed class ServerControlTests : IDisposable
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(true), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.True(approved);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ADenialOverThePipeIsRefused()
     {
         var pipeName = ApprovalWire.PipeNamePrefix + Guid.NewGuid().ToString("N");
@@ -302,19 +348,19 @@ public sealed class ServerControlTests : IDisposable
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var serving = ApprovalPipeServer.ServeOnceAsync(pipe, _ => Task.FromResult(false), stop.Token);
 
-        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"check the build\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
+        var approved = await ApprovalGate.ApproveAsync(new ApprovalPipeChannel(pipeName), "terminal_session", "{\"reason\":\"open the terminal\"}", () => Now, CancellationToken.None, TimeSpan.FromSeconds(30));
         await serving;
 
         Assert.False(approved);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoTrayMeansNoApproval()
     {
         Assert.False(await ApprovalGate.ApproveAsync(null, "script_run", "{}", () => Now, CancellationToken.None));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task AChannelFailureIsRefused()
     {
         var tray = new FakeTray(null, new InvalidOperationException("tray gone"));

@@ -26,7 +26,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
     private DotnetDiagService Service(params string[] installed) =>
         new(Runner, name => installed.Contains(name) ? @"C:\tools\" + name + ".exe" : null, _dir);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Stack_runs_report_with_the_pid_from_the_located_tool()
     {
         DiagOutcome outcome = await Service("dotnet-stack").RunAsync("stack", 4242, 0, null, default);
@@ -37,7 +37,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Equal(["report", "-p", "4242"], request.Arguments);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Missing_tool_runs_nothing_and_gives_the_install_command()
     {
         DiagOutcome outcome = await Service().RunAsync("gcdump", 7, 0, null, default);
@@ -47,7 +47,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Empty(_ran);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData("stack", 0)]
     [InlineData("dump", -1)]
     public async Task Pid_must_be_positive_for_process_actions(string action, int pid)
@@ -59,7 +59,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Empty(_ran);
     }
 
-    [Theory]
+    [Theory(Timeout = 60000)]
     [InlineData(0)]
     [InlineData(301)]
     public async Task Counters_seconds_are_bounded(int seconds)
@@ -71,7 +71,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Empty(_ran);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Trace_uses_duration_and_an_output_file_under_the_output_dir()
     {
         await Service("dotnet-trace").RunAsync("trace", 99, 10, null, default);
@@ -81,7 +81,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.StartsWith("trace-99-", Path.GetFileName(request.Arguments[^1]));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Relative_output_path_is_placed_under_the_output_dir()
     {
         await Service("dotnet-dump").RunAsync("dump", 5, 0, "mine.dmp", default);
@@ -90,7 +90,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Equal(Path.Combine(_dir, "mine.dmp"), request.Arguments[^1]);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Unknown_action_is_refused()
     {
         DiagOutcome outcome = await Service("dotnet-dump").RunAsync("kill", 5, 0, null, default);
@@ -100,7 +100,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.Empty(_ran);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Status_does_not_probe_dotnet_symbol_for_a_version()
     {
         var rows = await Service("dotnet-symbol").StatusAsync(default);
@@ -109,7 +109,7 @@ public sealed class DotnetDiagServiceTests : IDisposable
         Assert.DoesNotContain(_ran, r => r.FileName.EndsWith("dotnet-symbol.exe", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Status_lists_every_tool_and_marks_the_missing_ones()
     {
         var rows = await Service("dotnet-dump").StatusAsync(default);

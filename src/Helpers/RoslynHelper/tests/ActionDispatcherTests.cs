@@ -1,21 +1,22 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Helpers.RoslynHelper.Tests;
 
 public class ActionDispatcherTests
 {
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
     [Fact]
     public async Task registered_action_receives_its_args_and_returns_its_result()
     {
         var dispatcher = new ActionDispatcher();
-        dispatcher.Register("echo", args => Task.FromResult<object>(new { value = args.GetProperty("value").GetString() }));
+        dispatcher.Register("echo", args => Task.FromResult<object>(new { value = (string?)args["value"]! }));
 
         var result = await dispatcher.InvokeAsync("echo", Args("""{"value":"hi"}"""));
 
-        Assert.Equal("hi", JsonSerializer.SerializeToElement(result).GetProperty("value").GetString());
+        Assert.Equal("hi", (string?)JToken.FromObject(result)["value"]!);
     }
 
     [Fact]
@@ -23,7 +24,7 @@ public class ActionDispatcherTests
     {
         var dispatcher = new ActionDispatcher();
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.InvokeAsync("nope", default));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.InvokeAsync("nope", Args("{}")));
 
         Assert.Contains("nope", error.Message);
     }

@@ -1,3 +1,4 @@
+using AiDevHelpers.Helpers.GateHelper;
 using AiDevHelpers.MCP.Core.Tools;
 using Xunit;
 
@@ -25,7 +26,7 @@ public sealed class ScriptHelperToolsTests
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Run_passes_the_project_script_and_arguments_to_elev()
     {
         var runner = new FakeElevRunner();
@@ -41,7 +42,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Contains("hello", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_nonzero_exit_code_and_output_are_returned()
     {
         var runner = new FakeElevRunner { Result = new ElevRunResult(7, "partial") };
@@ -53,7 +54,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Contains("partial", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_missing_script_is_rejected_before_elev_runs()
     {
         var runner = new FakeElevRunner();
@@ -65,7 +66,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Equal(0, runner.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_failure_to_start_elev_is_returned_as_error_text()
     {
         var runner = new FakeElevRunner { Throw = new InvalidOperationException("scripthelper.exe not found") };
@@ -74,5 +75,45 @@ public sealed class ScriptHelperToolsTests
         var text = await tools.RunElevatedScript(@"C:\repo", "scripts/debug/a.ps1");
 
         Assert.Contains("scripthelper.exe not found", text);
+    }
+
+    private sealed class FakeGateRunner : IGateRunner
+    {
+        public int Calls { get; private set; }
+
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            Calls++;
+            return Task.FromResult((0, "raw"));
+        }
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Gate_tpm_step_runs_through_the_broker_not_a_raw_process()
+    {
+        var steps = GatePlanner.FromReference("```gate\npwsh -NoProfile -File scripts/gate-tpm.ps1\n```\n");
+        var inner = new FakeGateRunner();
+        var elev = new FakeElevRunner();
+
+        var results = await GateRunner.RunAsync(steps, @"F:\scratch\gate-fixture", new GateStepRouter(inner, elev));
+
+        Assert.Equal(0, inner.Calls);
+        Assert.Equal(1, elev.Calls);
+        Assert.Equal("scripts/gate-tpm.ps1", elev.Script);
+        Assert.True(results[0].Passed);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Ordinary_gate_step_still_runs_as_a_plain_process()
+    {
+        var steps = GatePlanner.FromReference("```gate\ndotnet build\n```\n");
+        var inner = new FakeGateRunner();
+        var elev = new FakeElevRunner();
+
+        var results = await GateRunner.RunAsync(steps, @"F:\scratch\gate-fixture", new GateStepRouter(inner, elev));
+
+        Assert.Equal(1, inner.Calls);
+        Assert.Equal(0, elev.Calls);
+        Assert.True(results[0].Passed);
     }
 }

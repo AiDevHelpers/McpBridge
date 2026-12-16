@@ -38,7 +38,7 @@ public sealed class IdeLogSourceTests : IDisposable
     private static VsInstance VsCode(params string[] roots) =>
         new(1, "pipe", null, DateTime.UtcNow, "VsCode", roots);
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Vscode_ListChannels_FromManifestRoots()
     {
         string channelFile = Path.Combine(_root, "output_logging_20261115T1", "1-Prettier.log");
@@ -52,7 +52,7 @@ public sealed class IdeLogSourceTests : IDisposable
         Assert.StartsWith("vscode:", only.Id.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Vscode_PathOutsideReportedRoots_Rejected()
     {
         string outside = Path.Combine(Path.GetTempPath(), "tsl-outside-" + Guid.NewGuid().ToString("N") + ".log");
@@ -70,7 +70,7 @@ public sealed class IdeLogSourceTests : IDisposable
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Debug_Read_PagesBySeq_UntilEmpty()
     {
         var bridge = new FakeIdeLogBridge
@@ -89,7 +89,7 @@ public sealed class IdeLogSourceTests : IDisposable
         Assert.Contains("\"fromSeq\":3", bridge.LastArgsJson, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Debug_GarbageCursor_StartsFromBeginning()
     {
         var bridge = new FakeIdeLogBridge
@@ -104,7 +104,7 @@ public sealed class IdeLogSourceTests : IDisposable
         Assert.Contains("\"fromSeq\":1", bridge.LastArgsJson, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Debug_Dropped_SurfacedInResult()
     {
         var bridge = new FakeIdeLogBridge
@@ -118,7 +118,7 @@ public sealed class IdeLogSourceTests : IDisposable
         Assert.Equal(4, batch.Dropped);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoInstance_ReturnsErrorNotThrow()
     {
         var bridge = new FakeIdeLogBridge

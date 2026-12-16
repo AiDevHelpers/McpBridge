@@ -56,7 +56,7 @@ public sealed class ProgressReporterTests
         Assert.Equal("build, 90 s elapsed; no activity for 75 s (stalled)", ProgressReporter.Describe(note));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task WithoutATokenTheWorkRunsUnchanged()
     {
         var result = await ProgressReporter.RunAsync<string>(null, "build", null, null, () => Task.FromResult("done"));

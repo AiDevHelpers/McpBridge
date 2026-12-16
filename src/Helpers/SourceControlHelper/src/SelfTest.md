@@ -1,13 +1,14 @@
 # SourceControlHelper self test
 
-Tools: `GitStatus`, `GitDiff`, `DiffSummarize`, `GitPlan`, `GitConfirm`, `PrChecks`, `CiFailure`.
+Tools: `GitStatus`, `GitDiff`, `GitReleaseReady`, `DiffSummarize`, `GitPlan`, `GitConfirm`, `PrChecks`, `CiFailure`.
 
 ## Full self test
 
 Fixture: a scratch git repo with one commit on `main` and one modified tracked file.
 
 - `GitStatus` (repoPath = fixture): PASS when `ok` is true, `branch` is `main`, and `changes` lists the modified file with `worktree` `M`.
-- `GitDiff` (repoPath = fixture, staged = false): PASS when `ok` is true and `output` contains the added line.- `DiffSummarize` (repoPath = fixture, staged = false): PASS when `ok` is true, `files` lists the changed file, `added` is at least 1 and `summary` is null with a `note` (no model given).
+- `GitDiff` (repoPath = fixture, staged = false): PASS when `ok` is true and `output` contains the added line.
+- `DiffSummarize` (repoPath = fixture, staged = false): PASS when `ok` is true, `files` lists the changed file, `added` is at least 1 and `summary` is null with a `note` (no model given).
 
 - `GitPlan` (repoPath = fixture, action = stage, paths = the modified file): PASS when `ok` is true and `token` is returned. The file must still show unstaged in `GitStatus`.
 - `GitConfirm` (token from the previous call): PASS when `ok` is true, and `GitStatus` now shows the file staged.
@@ -17,8 +18,26 @@ Fixture: a scratch git repo with one commit on `main` and one modified tracked f
 - `GitPlan` (action = push, pushRef = a branch name): PASS when `ok` is true and `command` is `git push origin HEAD:refs/heads/<name>`.
 - `GitPlan` (action = merge_abort, no merge in progress): PASS when `ok` is false and `error` says no merge is in progress.
 - `GitPlan` (action = worktree_remove, path = the main worktree): PASS when `ok` is false and `error` says the main worktree cannot be removed.
+- `GitPlan` (action = switch, branch = another branch, repoPath = the main worktree): PASS when `ok` is true; `git_confirm` for that token then asks at High. The same plan from a linked worktree stays Low.
 - `GitPlan` (action = delete_branch, branch = a branch not merged into `main`, mergedInto = main): PASS when `ok` is false and `error` names the branch as not merged.
 - `GitPlan` (action = merge, branch = a ref, on a repo where the rules protect the current branch): PASS when `ok` is false and `error` says merging into a protected branch is refused.
+
+## Worktree, fetch and base-branch cases
+
+Run these in the scratch repo after the full self test. Each plan goes through `GitPlan`, then `GitConfirm` where a step says so. Use a fixture with a `main` branch and an `origin` remote that has `main`.
+
+- `GitPlan` (action = worktree_add, path = a new folder, from = a ref, no branch): PASS when `ok` is true and `command` contains `worktree add --detach`. After `GitConfirm`, the folder exists, its `HEAD` is the ref, and `git -C <folder> submodule status` lists no line starting with `-`.
+- `GitPlan` (action = worktree_add, branch = a new name, path = a new folder, from = a ref): PASS when `ok` is true and `command` contains `worktree add --no-track -b <branch>` and ends with the ref. After `GitConfirm`, `git -C <folder> rev-parse --abbrev-ref @{u}` fails (no upstream), and `git -C <folder> submodule status` shows no line starting with `-`.
+- `GitPlan` (action = worktree_add, branch = a new name, path = a new folder, no from): PASS when `ok` is true and `command` ends with the planning folder's branch (not `HEAD`).
+- `GitPlan` (action = worktree_add, no path): PASS when `ok` is false and `error` names the missing folder.
+- `GitPlan` (action = worktree_add, no branch, no from): PASS when `ok` is false and `error` names `from`.
+- `GitPlan` (action = worktree_add, path outside the worktree root): PASS when `ok` is false and `error` says the folder is outside the root.
+- `GitPlan` (action = worktree_remove, path = a worktree from the case above): PASS when `ok` is true; after `GitConfirm` the folder is gone and `git worktree list` no longer lists it.
+- `GitPlan` (action = create_branch, branch = a new name): PASS when `command` says `from HEAD (<current branch>)`.
+- `GitPlan` (action = fetch, no branch): PASS when `ok` is false and `error` says fetch needs a branch name.
+- `GitPlan` (action = fetch, branch = main): PASS when `ok` is true and `command` is `git fetch origin main`.
+- `GitPlan` (action = push, branch = main, no pushRef): PASS when `ok` is true and `git_confirm` for that token asks at High.
+- `GitPlan` (action = push, branch = a branch with no new commits): PASS when `ok` is false and `error` says there is nothing new to push.
 
 Record each as PASS or FAIL with the exact arguments and reply. Use a scratch repo only.
 

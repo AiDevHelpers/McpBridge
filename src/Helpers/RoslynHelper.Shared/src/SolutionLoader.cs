@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Build.Locator;
@@ -10,9 +10,9 @@ namespace AiDevHelpers.Helpers.RoslynHelper;
 
 /// <summary>One project's load result: <c>project</c> is its path relative to the solution folder.</summary>
 public sealed record ProjectLoadResult(
-    [property: JsonPropertyName("project")] string Project,
-    [property: JsonPropertyName("ok")] bool Ok,
-    [property: JsonPropertyName("error")] string? Error);
+    [property: JsonProperty("project")] string Project,
+    [property: JsonProperty("ok")] bool Ok,
+    [property: JsonProperty("error")] string? Error);
 
 /// <summary>A loaded solution and one load result per project in the solution file.</summary>
 public sealed class LoadedSolution

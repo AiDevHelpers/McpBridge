@@ -5,6 +5,7 @@ public enum ServiceAction
 {
     Install,
     Uninstall,
+    Reinstall,
     Start,
     Stop,
     Restart,
@@ -22,8 +23,8 @@ public static class ServiceActionRules
     public static IReadOnlySet<ServiceAction> Allowed(ServiceState state) => state switch
     {
         ServiceState.NotInstalled => new HashSet<ServiceAction> { ServiceAction.Install },
-        ServiceState.Running => new HashSet<ServiceAction> { ServiceAction.Stop, ServiceAction.Restart, ServiceAction.Uninstall, ServiceAction.StartupAutomatic, ServiceAction.StartupManual, ServiceAction.StartupDisabled },
-        ServiceState.Stopped => new HashSet<ServiceAction> { ServiceAction.Start, ServiceAction.Uninstall, ServiceAction.StartupAutomatic, ServiceAction.StartupManual, ServiceAction.StartupDisabled },
+        ServiceState.Running => new HashSet<ServiceAction> { ServiceAction.Stop, ServiceAction.Restart, ServiceAction.Reinstall, ServiceAction.Uninstall, ServiceAction.StartupAutomatic, ServiceAction.StartupManual, ServiceAction.StartupDisabled },
+        ServiceState.Stopped => new HashSet<ServiceAction> { ServiceAction.Start, ServiceAction.Reinstall, ServiceAction.Uninstall, ServiceAction.StartupAutomatic, ServiceAction.StartupManual, ServiceAction.StartupDisabled },
         _ => new HashSet<ServiceAction>(),
     };
 }

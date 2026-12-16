@@ -11,6 +11,7 @@ public partial class StatusWindow
     private SettingsTabModel? _settingsModel;
     private bool _restartPending;
     private bool _loadingSettings;
+    private Func<IReadOnlyList<string>> _recentRepos = () => [];
 
     private void InitializeSettingsTab()
     {
@@ -21,7 +22,21 @@ public partial class StatusWindow
         ScopeBox.SelectionChanged += (_, _) => ReloadSettings();
         RepoRootBox.TextChanged += (_, _) => ReloadSettings();
         RepoRootBox.ToolTip = Strings.Get("SettingsRepoRootLabel");
+        RecentReposBox.DropDownOpened += (_, _) => FillRecentRepos();
+        RecentReposBox.SelectionChanged += (_, _) =>
+        {
+            if (RecentReposBox.SelectedItem is string repo)
+            {
+                RepoRootBox.Text = repo;
+            }
+        };
+        FillRecentRepos();
         ReloadSettings();
+    }
+
+    private void FillRecentRepos()
+    {
+        RecentReposBox.ItemsSource = _recentRepos();
     }
 
     private void ReloadSettings()

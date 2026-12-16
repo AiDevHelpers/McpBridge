@@ -48,6 +48,14 @@ public sealed class ServiceActionRulesTests
     }
 
     [Fact]
+    public void ReinstallWhenInstalledOnly()
+    {
+        Assert.Contains(ServiceAction.Reinstall, ServiceActionRules.Allowed(ServiceState.Running));
+        Assert.Contains(ServiceAction.Reinstall, ServiceActionRules.Allowed(ServiceState.Stopped));
+        Assert.DoesNotContain(ServiceAction.Reinstall, ServiceActionRules.Allowed(ServiceState.NotInstalled));
+    }
+
+    [Fact]
     public void UninstallWhenInstalledAndStopped()
     {
         Assert.Contains(ServiceAction.Uninstall, ServiceActionRules.Allowed(ServiceState.Running));

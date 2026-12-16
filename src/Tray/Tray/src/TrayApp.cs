@@ -65,6 +65,14 @@ public sealed class TrayApp : IDisposable
             InstanceEventsClient.RunAsync(pipe, onEvent, TimeSpan.FromSeconds(45), _ => { }, ct));
         var instanceList = InstanceFeed.Watch(ValidInstances, TimeSpan.FromSeconds(5), TaskPoolScheduler.Default).Replay(1).RefCount();
         _feeds.Add(instanceList.Subscribe(list => _openFiles.Sync(list)));
+        var recentRepos = new RecentRepos(RecentRepos.DefaultPath);
+        _feeds.Add(instanceList.Subscribe(list =>
+        {
+            foreach (var root in list.Select(i => i.SolutionPath).OfType<string>().Select(GitWorktree.RootFor).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                recentRepos.Add(root);
+            }
+        }));
         var rows = instanceList
             .Select(list => (IReadOnlyList<InstanceRow>)list.Select(rowBuilder.Build).OfType<InstanceRow>().ToList())
             .CombineLatest(_openFiles.Snapshots, (instanceRows, files) => InstanceRowFiles.WithFiles(instanceRows, files));
@@ -101,15 +109,17 @@ public sealed class TrayApp : IDisposable
             () => serviceState,
             new ServiceActions(
                 new WindowsServiceControl(ServiceName),
-                new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
+                new UacScriptRunner(packageFolder),
                 PackageScripts.ServiceInstall,
-                PackageScripts.ServiceUninstall),
+                PackageScripts.ServiceUninstall,
+                PackageScripts.ServiceReinstall),
             new RunAtLogin(new RegistryRunKey(), trayExe),
             packageFolder,
             new SystemProcessList(),
             new PwshScriptRunner(),
             packageFolder,
-            startType: () => ServiceStatus.StartType(ServiceName));
+            startType: () => ServiceStatus.StartType(ServiceName),
+            elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder));
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {
@@ -148,7 +158,8 @@ public sealed class TrayApp : IDisposable
                 serviceState,
                 _instances.Rows.ToList(),
                 Environment.UserName,
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            () => recentRepos.All());
         _window.PolicyApplied += () => _ = RefreshPolicyAsync();
         StartPolicyPolling();
         StartIndexerPolling();
@@ -183,6 +194,8 @@ public sealed class TrayApp : IDisposable
             Top = -32000,
         };
         _menuOwner.Show();
+        // Keep the owner out of Alt-Tab; it only exists to take focus for the tray menu.
+        ToolWindowStyle.Hide(_menuOwner);
         _icon.TrayRightMouseUp += (_, _) =>
         {
             _menuOwner.Activate();
@@ -213,6 +226,7 @@ public sealed class TrayApp : IDisposable
         _instances.Dispose();
         _openFiles.Dispose();
         _icon.Dispose();
+        _menuOwner.Dispatcher.BeginInvoke(_menuOwner.Close);
         foreach (var icon in _icons.Values)
         {
             icon.Dispose();

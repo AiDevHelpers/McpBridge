@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using Newtonsoft.Json;
 using System.Threading;
 
 namespace AiDevHelpers.Bridge;
@@ -189,5 +189,5 @@ public sealed class EventSubscriber
     }
 
     private static string Encode(string name, long seq, object? data) =>
-        JsonSerializer.Serialize(new { @event = name, seq, data });
+        JsonConvert.SerializeObject(new { @event = name, seq, data });
 }

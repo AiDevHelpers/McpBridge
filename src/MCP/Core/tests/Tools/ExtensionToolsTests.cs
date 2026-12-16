@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 /// <summary>Only argument handling and refusal paths: no command runs and no network call is made.</summary>
 public sealed class ExtensionToolsTests
 {
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ExtensionList_UnknownIde_ReportsError()
     {
         using var doc = JsonDocument.Parse(await ExtensionTools.ExtensionList("Emacs"));
@@ -15,7 +15,7 @@ public sealed class ExtensionToolsTests
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ExtensionAddConfirm_UnknownToken_ReportsError()
     {
         using var doc = JsonDocument.Parse(await ExtensionTools.ExtensionAddConfirm("no-such-token"));
@@ -23,7 +23,7 @@ public sealed class ExtensionToolsTests
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task ExtensionInfo_UnknownIde_ReportsError()
     {
         using var doc = JsonDocument.Parse(await ExtensionTools.ExtensionInfo("Emacs", "pub.tool"));

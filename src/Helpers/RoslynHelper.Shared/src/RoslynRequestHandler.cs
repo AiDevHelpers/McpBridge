@@ -1,5 +1,6 @@
 using System.Diagnostics;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.Helpers.RoslynHelper;
 
@@ -34,7 +35,7 @@ public sealed class RoslynRequestHandler
     }
 
     /// <summary>Runs one action. Unknown actions throw, and the pipe server turns the message into an error reply.</summary>
-    public Task<object> InvokeAsync(string action, JsonElement args) => _dispatcher.InvokeAsync(action, args);
+    public Task<object> InvokeAsync(string action, JToken args) => _dispatcher.InvokeAsync(action, args);
 
     /// <summary>True when the helper answers this action. The parity test uses it to compare with the VS bridge's actions.</summary>
     public bool HandlesAction(string action) => _dispatcher.Has(action);
@@ -42,9 +43,9 @@ public sealed class RoslynRequestHandler
     /// <summary>Every action the helper answers, health and loadSolution included.</summary>
     public IReadOnlyList<string> HandledActions => _dispatcher.Names;
 
-    private async Task<object> LoadSolutionAsync(JsonElement args)
+    private async Task<object> LoadSolutionAsync(JToken args)
     {
-        var solutionPath = args.GetProperty("solutionPath").GetString()
+        var solutionPath = (string?)args["solutionPath"]
             ?? throw new InvalidOperationException(Strings.Get("LoadSolutionNeedsPath"));
         var loaded = await _loader.LoadAsync(solutionPath).ConfigureAwait(false);
         _solution = loaded.Solution;
@@ -60,16 +61,16 @@ public sealed class RoslynRequestHandler
     {
         try
         {
-            using var doc = JsonDocument.Parse(line);
-            var root = doc.RootElement;
-            var action = root.GetProperty("action").GetString() ?? string.Empty;
-            var args = root.TryGetProperty("args", out var a) ? a.Clone() : default;
+            var root = JObject.Parse(line);
+            var action = (string?)root["action"] ?? string.Empty;
+            // A missing args reads as an empty object, which the actions treat the same as no arguments.
+            var args = root["args"]?.DeepClone() ?? new JObject();
             var result = await InvokeAsync(action, args).ConfigureAwait(false);
-            return JsonSerializer.Serialize(result);
+            return JsonConvert.SerializeObject(result);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or InvalidCastException)
         {
-            return JsonSerializer.Serialize(new { ok = false, error = ex.Message });
+            return JsonConvert.SerializeObject(new { ok = false, error = ex.Message });
         }
     }
 }

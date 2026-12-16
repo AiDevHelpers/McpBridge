@@ -9,7 +9,6 @@
     <RootNamespace>AiDevHelpers.Bridge</RootNamespace>
     <AssemblyName>AiDevHelpers.Bridge</AssemblyName>
     <PackageId>AiDevHelpers.Bridge</PackageId>
-    <Version>0.1.0</Version>
     <Authors>AiDevHelpers</Authors>
     <Description>Named-pipe bridge between Visual Studio and AiDevHelpers.MCP: protocol, instance registry and client routing.</Description>
     <RepositoryUrl>https://github.com/AiDevHelpers/McpBridge</RepositoryUrl>
@@ -21,11 +20,9 @@
     <ProjectReference Include="..\..\..\external\IdeHelpers\src\AiDevHelpers.IdeHelpers.Core\AiDevHelpers.IdeHelpers.Core.csproj" />
   </ItemGroup>
 
-  <!-- .NET Framework 4.8 lacks System.Text.Json and the records/required-member support the code uses. -->
+  <!-- .NET Framework 4.8 lacks the records/required-member support the code uses. JSON is Newtonsoft.Json 13 (from IdeHelpers.Core),
+       whose assembly Visual Studio 18 already loads, so the VS bridge package does not clash with the IDE's copy. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-    <!-- Pinned to the System.Text.Json that Visual Studio 18.12 ships (assembly 10.0.0.10). A newer package has a higher assembly
-         version than the IDE loads, and the VS bridge package then fails to load (SetSite 0x80070002). Raise it with the IDE. -->
-    <PackageReference Include="System.Text.Json" />
     <PackageReference Include="PolySharp" PrivateAssets="all" />
   </ItemGroup>
 

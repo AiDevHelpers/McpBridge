@@ -1,4 +1,5 @@
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -41,11 +42,11 @@ public class GroupDActionTests
         return (dispatcher, file);
     }
 
-    private static JsonElement Args(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private static JToken Args(string json) => JToken.Parse(json);
 
-    private static JsonElement Json(object reply) => JsonSerializer.SerializeToElement(reply);
+    private static JToken Json(object reply) => JToken.FromObject(reply);
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonConvert.SerializeObject(value);
 
     [Fact]
     public async Task edit_enum_member_value_is_blocked_on_a_public_enum_without_allow_value_change()
@@ -56,8 +57,8 @@ public class GroupDActionTests
         var reply = Json(await dispatcher.InvokeAsync("editEnumMember", Args(
             $$"""{"file":{{Quote(file)}},"line":5,"value":"7","confirm":true,"planHash":"any"}""")));
 
-        Assert.False(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.False((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -70,8 +71,8 @@ public class GroupDActionTests
         var reply = Json(await dispatcher.InvokeAsync("editEnumMember", Args(
             $$"""{"file":{{Quote(file)}},"line":5,"value":"7","allowValueChange":true}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -84,8 +85,8 @@ public class GroupDActionTests
         var reply = Json(await dispatcher.InvokeAsync("addEnumMember", Args(
             $$"""{"file":{{Quote(file)}},"line":9,"name":"Light","value":"3"}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 
@@ -98,8 +99,8 @@ public class GroupDActionTests
         var reply = Json(await dispatcher.InvokeAsync("threadParameter", Args(
             $$"""{"file":{{Quote(file)}},"line":16,"column":5,"declaration":"int y","valueAtTop":"0","depth":1}""")));
 
-        Assert.True(reply.GetProperty("planned").GetBoolean(), reply.GetRawText());
-        Assert.False(reply.GetProperty("applied").GetBoolean());
+        Assert.True((bool)reply["planned"]!, reply.ToString());
+        Assert.False((bool)reply["applied"]!);
         Assert.Equal(Source, File.ReadAllText(file));
     }
 }

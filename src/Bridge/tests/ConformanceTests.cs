@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
 using AiDevHelpers.Bridge;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Bridge.Tests;
@@ -29,11 +29,11 @@ public sealed class ConformanceTests
 
     public static IEnumerable<object[]> Fixtures()
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures.json")));
-        foreach (var fixture in doc.RootElement.EnumerateObject())
+        var doc = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures.json")));
+        foreach (var fixture in doc.Properties())
         {
             // A fixture may name the bridges it applies to ("visualstudio", "vscode"). Without the field it applies to all.
-            if (fixture.Value.TryGetProperty("bridges", out var bridges) && !IsForBridge(bridges, "visualstudio"))
+            if (fixture.Value is JObject body && body["bridges"] is JArray bridges && !IsForBridge(bridges, "visualstudio"))
             {
                 continue;
             }
@@ -42,11 +42,11 @@ public sealed class ConformanceTests
         }
     }
 
-    private static bool IsForBridge(JsonElement bridges, string bridge)
+    private static bool IsForBridge(JArray bridges, string bridge)
     {
-        foreach (var name in bridges.EnumerateArray())
+        foreach (var name in bridges)
         {
-            if (name.GetString() == bridge)
+            if ((string?)name == bridge)
             {
                 return true;
             }
@@ -59,8 +59,8 @@ public sealed class ConformanceTests
     [MemberData(nameof(Fixtures))]
     public async Task Reply_MatchesFixture(string name)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures.json")));
-        var fixture = doc.RootElement.GetProperty(name);
+        var doc = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures.json")));
+        var fixture = (JObject)doc[name]!;
 
         var pipe = $"AiDevHelpers.VS.Conformance.{Guid.NewGuid():N}";
         using var server = new BridgeServer(
@@ -70,18 +70,17 @@ public sealed class ConformanceTests
             new SilentLogger());
         server.Start();
 
-        var raw = fixture.TryGetProperty("raw", out var rawProp)
-            ? rawProp.GetString()!
-            : fixture.GetProperty("request").GetRawText();
+        var raw = fixture["raw"] is JValue rawProp
+            ? (string)rawProp!
+            : fixture["request"]!.ToString(Newtonsoft.Json.Formatting.None);
         var reply = await SendLineAsync(pipe, raw);
 
-        using var replyDoc = JsonDocument.Parse(reply);
-        var root = replyDoc.RootElement;
+        var root = JObject.Parse(reply);
 
-        Assert.Equal(fixture.GetProperty("ok").GetBoolean(), root.GetProperty("ok").GetBoolean());
-        foreach (var key in fixture.GetProperty("reply_keys").EnumerateArray())
+        Assert.Equal((bool)fixture["ok"]!, (bool)root["ok"]!);
+        foreach (var key in (JArray)fixture["reply_keys"]!)
         {
-            Assert.True(root.TryGetProperty(key.GetString()!, out _), $"reply is missing '{key.GetString()}'");
+            Assert.True(root.ContainsKey((string)key!), $"reply is missing '{(string)key!}'");
         }
     }
 

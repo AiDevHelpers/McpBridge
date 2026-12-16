@@ -1,8 +1,8 @@
-using System.Text.Json;
 using AiDevHelpers.IdeHelpers.Engines;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.FindSymbols;
 using Microsoft.CodeAnalysis.Rename;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.Helpers.RoslynHelper;
 
@@ -15,7 +15,7 @@ public static class RenameSymbolActions
     public static void Register(ActionDispatcher dispatcher, Func<Solution?> current, Action<Solution> setCurrent) =>
         dispatcher.Register("renameSymbol", args => RenameAsync(args, current, setCurrent));
 
-    private static async Task<object> RenameAsync(JsonElement args, Func<Solution?> current, Action<Solution> setCurrent)
+    private static async Task<object> RenameAsync(JToken args, Func<Solution?> current, Action<Solution> setCurrent)
     {
         var solution = current() ?? throw new InvalidOperationException(Strings.Get("NoSolutionLoaded"));
         var file = ArgumentParsers.RequireString(args, "file");

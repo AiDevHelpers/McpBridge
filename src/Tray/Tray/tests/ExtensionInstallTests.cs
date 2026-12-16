@@ -41,4 +41,24 @@ public sealed class ExtensionInstallTests
         Assert.True(code.Allowed);
         Assert.Equal(@"C:\pkg\scripts\install-vscode-extension.ps1", code.Script);
     }
+
+    [Theory]
+    [InlineData(ExtensionMode.Reinstall)]
+    [InlineData(ExtensionMode.Repair)]
+    public void ReinstallAndRepairOfVisualStudioAreRefusedWhileItRuns(ExtensionMode mode)
+    {
+        var plan = ExtensionInstall.Plan(ExtensionTarget.VisualStudio, new FakeProcesses("devenv"), Scripts, mode);
+
+        Assert.False(plan.Allowed);
+        Assert.Null(plan.Script);
+    }
+
+    [Fact]
+    public void ThePlanCarriesTheModeAsAScriptArgument()
+    {
+        var plan = ExtensionInstall.Plan(ExtensionTarget.VsCode, new FakeProcesses(), Scripts, ExtensionMode.Repair);
+
+        Assert.Equal(["-Mode", "Repair"], plan.Arguments);
+        Assert.Equal(["-Mode", "Install"], ExtensionInstall.Plan(ExtensionTarget.VsCode, new FakeProcesses(), Scripts).Arguments);
+    }
 }

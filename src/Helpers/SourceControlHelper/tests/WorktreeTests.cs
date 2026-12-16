@@ -15,19 +15,26 @@ public sealed class WorktreeTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private sealed class Runner(bool ancestor = true, string worktrees = "") : IGitRunner
+    private sealed class Runner(bool ancestor = true, string worktrees = "", string submodules = "", string dirty = "") : IGitRunner
     {
         public bool Ancestor { get; set; } = ancestor;
+        public string Submodules { get; set; } = submodules;
+        public bool FailCommit { get; set; }
         public List<string> Calls { get; } = [];
+        public List<(string Dir, string Line)> Invocations { get; } = [];
 
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
             var line = string.Join(' ', arguments);
             Calls.Add(line);
+            Invocations.Add((workingDirectory, line));
             GitResult result = arguments[0] switch
             {
                 "worktree" when arguments[1] == "list" => new GitResult(true, 0, worktrees),
                 "merge-base" => new GitResult(Ancestor, Ancestor ? 0 : 1, string.Empty),
+                "submodule" when arguments[1] == "status" => new GitResult(true, 0, Submodules),
+                "commit" when FailCommit => new GitResult(false, 1, "commit failed"),
+                "status" => new GitResult(true, 0, dirty),
                 _ => new GitResult(true, 0, string.Empty),
             };
             return Task.FromResult(result);
@@ -50,7 +57,7 @@ public sealed class WorktreeTests : IDisposable
     [Fact]
     public void WorktreeAddCreatesANewBranchAtThePath()
     {
-        Assert.Equal(["worktree", "add", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
+        Assert.Equal(["worktree", "add", "--no-track", "-b", "feat/y", "../wt"], SourceControlService.BuildArguments("worktree_add", null, null, "feat/y", null, "../wt"));
     }
 
     [Fact]
@@ -91,6 +98,111 @@ public sealed class WorktreeTests : IDisposable
         var service = new SourceControlService(new Runner(worktrees: Listing(Repo)));
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(Repo, "worktree_remove", path: Other));
+    }
+
+    [Fact]
+    public async Task WorktreeAddInitsSubmodulesInTheNewWorktree()
+    {
+        var runner = new Runner();
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_add", branch: "feat/y", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        Assert.Contains((Other, "submodule update --init --recursive"), runner.Invocations);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveDeinitsSubmodulesBeforeRemoving()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        var deinit = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line == "submodule deinit -f --all");
+        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove --force " + Other);
+        Assert.True(deinit >= 0);
+        Assert.True(deinit < remove);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveSkipsUninitializedSubmodules()
+    {
+        // An uninitialized submodule (status "-") has no checkout; git in its folder would read the parent repo.
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: "-1234abc external/AgentHelpers\n", dirty: " M file.cs\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        Assert.Contains(runner.Calls, c => c == "worktree remove --force " + Other);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveRefusesWhenASubmoduleHasChanges()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n", dirty: " M file.cs\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.False(confirm.Ok);
+        Assert.DoesNotContain(runner.Calls, c => c == "worktree remove " + Other);
+    }
+
+    [Fact]
+    public async Task WorktreeRemoveCommitsMovedSubmodulePointersFirst()
+    {
+        // "+" means the submodule is checked out at a commit other than the one the worktree's superproject records.
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: "+1234abc external/AgentHelpers (heads/main)\n");
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        Assert.Equal(["external/AgentHelpers"], planned.PointerSync);
+
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.True(confirm.Ok);
+        var add = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line == "add -- external/AgentHelpers");
+        var commit = runner.Invocations.FindIndex(i => i.Dir == Other && i.Line.StartsWith("commit -m Update external/AgentHelpers pointer", StringComparison.Ordinal));
+        var remove = runner.Invocations.FindIndex(i => i.Line == "worktree remove --force " + Other);
+        Assert.True(add >= 0 && commit > add && remove > commit);
+    }
+
+    [Fact]
+    public async Task AFailedPointerCommit_LeavesTheSubmodulesInitialized()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: "+1234abc external/AgentHelpers (heads/main)\n") { FailCommit = true };
+        var service = new SourceControlService(runner);
+
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.False(confirm.Ok);
+        Assert.DoesNotContain(runner.Invocations, i => i.Line == "submodule deinit -f --all");
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("worktree remove", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SubmodulesThatMovedBetweenPlanAndConfirm_RefuseTheRemove()
+    {
+        var runner = new Runner(worktrees: Listing(Repo, Other), submodules: " 1234abc external/AgentHelpers (heads/main)\n");
+        var service = new SourceControlService(runner);
+        var planned = await service.PlanAsync(Repo, "worktree_remove", path: Other);
+
+        // A commit was made in the submodule after planning: the pointer to record is not the one that was approved.
+        runner.Submodules = "+9999abc external/AgentHelpers (heads/main)\n";
+        var confirm = await service.ConfirmAsync(planned.Token);
+
+        Assert.False(confirm.Ok);
+        Assert.DoesNotContain(runner.Calls, c => c.StartsWith("worktree remove", StringComparison.Ordinal));
+        Assert.DoesNotContain(runner.Invocations, i => i.Line == "submodule deinit -f --all");
     }
 
     [Fact]

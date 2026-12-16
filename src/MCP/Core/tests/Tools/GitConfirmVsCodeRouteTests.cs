@@ -8,7 +8,7 @@ public sealed class GitConfirmVsCodeRouteTests
 {
     private const string Repo = "F:/work/app";
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PlannedStage_RoutesToVsCodeGitStage_AndSkipsGit()
     {
         var git = new FakeGit();
@@ -26,7 +26,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PlannedPush_StaysLocal_AndNeverReachesVsCode()
     {
         var git = new FakeGit();
@@ -38,11 +38,12 @@ public sealed class GitConfirmVsCodeRouteTests
 
         Assert.True(result.Ok);
         Assert.Empty(router.Calls);
-        Assert.Single(git.Calls);
-        Assert.Equal(new[] { "push" }, git.Calls[0].Arguments);
+        // planning also reads the status for the commit-first check; the write itself is the one push.
+        Assert.Single(git.Calls, c => c.Arguments.First() == "push");
+        Assert.Equal(new[] { "push" }, git.Calls.First(c => c.Arguments.First() == "push").Arguments);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task VsCodeFailure_ConsumesToken_DoesNotFallBackToGit_AndSecondConfirmIsUnknown()
     {
         var git = new FakeGit();
@@ -63,7 +64,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task NoVsCodeWindowOpen_RunsGitExactlyAsBefore()
     {
         var git = new FakeGit();
@@ -79,7 +80,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Equal(new[] { "add", "--", "a.txt" }, git.Calls[0].Arguments);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Sequence_RoutesEachStep_AndStopsAtFirstVsCodeFailure()
     {
         var git = new FakeGit();
@@ -95,7 +96,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Empty(git.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Sequence_StageAndCommitRouted_PushStaysLocal()
     {
         var git = new FakeGit();
@@ -108,8 +109,9 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.True(result.Ok);
         Assert.Equal(new[] { "gitStage", "gitCommit" }, router.Calls.Select(c => c.Action));
         Assert.Equal("fix", router.Calls[1].Arguments["message"]);
-        Assert.Single(git.Calls);
-        Assert.Equal(new[] { "push" }, git.Calls[0].Arguments);
+        // planning also reads the status for the commit-first check; the write itself is the one push.
+        Assert.Single(git.Calls, c => c.Arguments.First() == "push");
+        Assert.Equal(new[] { "push" }, git.Calls.First(c => c.Arguments.First() == "push").Arguments);
     }
 
     private sealed class FakeGit : IGitRunner
@@ -119,9 +121,14 @@ public sealed class GitConfirmVsCodeRouteTests
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
             // rev-parse is the plan-time HEAD guard's read, not a write; the route tests count writes only.
+            if (arguments is ["rev-parse", "--abbrev-ref", "HEAD"])
+            {
+                return Task.FromResult(new GitResult(true, 0, "main\n"));
+            }
+
             if (arguments is ["rev-parse", ..])
             {
-                return Task.FromResult(new GitResult(true, 0, "abc123\nmain\n"));
+                return Task.FromResult(new GitResult(true, 0, "abc123\n"));
             }
 
             Calls.Add((workingDirectory, arguments));

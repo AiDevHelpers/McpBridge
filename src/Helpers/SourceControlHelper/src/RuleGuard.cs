@@ -32,6 +32,25 @@ public static class RuleGuard
     public static bool NeedsCurrentBranch(string action, string? branch) =>
         action == "commit" || action == "merge" || (action == "push" && string.IsNullOrWhiteSpace(branch));
 
+    /// <summary>
+    /// Checks a planned gh write. ghAction is the rule key from <see cref="GhWriteCatalog.RuleKey"/>, which is also the waiver key, so a
+    /// waiver for a git action never waives a gh action. A key with no case here is refused: a new write cannot slip past the rules.
+    /// </summary>
+    public static RuleRefusal? CheckGh(EffectiveRules rules, string ghAction, string? target)
+    {
+        switch (ghAction)
+        {
+            case "gh_pr_merge" or "gh_pr_create" or "gh_release_create" or "gh_workflow_run":
+                return !string.IsNullOrWhiteSpace(target) && rules.IsProtected(target)
+                    ? new RuleRefusal(ghAction, target, Strings.Format("RuleGhOnProtected", ghAction, target))
+                    : null;
+            case "gh_release_delete_tag":
+                return new RuleRefusal(ghAction, target ?? string.Empty, Strings.Format("RuleGhTagDelete", target ?? string.Empty));
+            default:
+                return new RuleRefusal(ghAction, target ?? string.Empty, Strings.Format("RuleGhUnmapped", ghAction));
+        }
+    }
+
     public static RuleRefusal? Check(EffectiveRules rules, string action, string? branch, string? currentBranch)
     {
         switch (action)
@@ -53,10 +72,12 @@ public static class RuleGuard
                     : null;
             case "delete_branch" when !string.IsNullOrWhiteSpace(branch) && rules.IsProtected(branch):
                 return new RuleRefusal(action, branch, Strings.Format("RuleDeleteProtected", branch));
-            case "create_branch" when !string.IsNullOrWhiteSpace(branch) && !rules.NameAllowed(branch):
+            // worktree_add creates a branch too, so it takes the same name rule as create_branch.
+            case "create_branch" or "worktree_add" when !string.IsNullOrWhiteSpace(branch) && !rules.NameAllowed(branch):
                 return new RuleRefusal(action, branch, Strings.Format("RuleBranchName", branch));
+            // An action with no rule case is allowed only when it is a known write. A new write cannot slip past the rules.
             default:
-                return null;
+                return SourceControlService.WriteActions.Contains(action) ? null : new RuleRefusal(action, branch ?? string.Empty, Strings.Format("RuleActionUnmapped", action));
         }
     }
 }

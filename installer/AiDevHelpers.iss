@@ -65,7 +65,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 // SimpleModelServer (decision D1, changed 2026-12-07): the installer does not pack it. It is a component: installed and current
 // is listed checked and grayed out; otherwise it is included by default, downloaded from the pinned release (SHA-256 checked) and
 // installed. The version on port 11435 and the service state tell the two apart. A notice at the end points to the release page when
-// it is missing or older than 0.1.0 and this setup did not install it.
+// it is missing or older than the latest release and this setup did not install it.
 function SmsReportedVersion(): String;
 var
   Http: Variant;
@@ -105,12 +105,46 @@ begin
   Result := Code = 0;
 end;
 
-function SmsVersionAtLeast010(Version: String): Boolean;
+// The newest SimpleModelServer release tag on GitHub (for example "v0.1.1"), or '' when GitHub cannot be reached.
+function SmsLatestVersion(): String;
+var
+  Http: Variant;
+  Body: String;
+  P, Q: Integer;
+begin
+  Result := '';
+  try
+    Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+    Http.SetTimeouts(3000, 3000, 3000, 3000);
+    Http.Open('GET', 'https://api.github.com/repos/AiDevHelpers/SimpleModelServer/releases/latest', False);
+    Http.SetRequestHeader('User-Agent', 'AiDevHelpers-Installer');
+    Http.SetRequestHeader('Accept', 'application/vnd.github+json');
+    Http.Send('');
+    if Http.Status = 200 then
+    begin
+      Body := Http.ResponseText;
+      P := Pos('"tag_name"', Body);
+      if P > 0 then
+      begin
+        Body := Copy(Body, P + 10, Length(Body));
+        P := Pos('"', Body);
+        Body := Copy(Body, P + 1, Length(Body));
+        Q := Pos('"', Body);
+        Result := Copy(Body, 1, Q - 1);
+      end;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+// Major * 1000000 + Minor * 1000 + Patch. Accepts "v0.1.1", "0.1.1", "0.1.1-pre"; the pre-release suffix is ignored
+// (matches SimpleModelServerStatus). A version that cannot be read is 0.
+function SmsVersionKey(Version: String): Integer;
 var
   Major, Minor, Patch, P: Integer;
   S: String;
 begin
-  // Accepts "v0.1.0", "0.1.0", "0.1.0-pre"; the pre-release suffix is ignored (matches SimpleModelServerStatus).
   S := Version;
   if (Length(S) > 0) and ((S[1] = 'v') or (S[1] = 'V')) then S := Copy(S, 2, Length(S));
   P := Pos('-', S);
@@ -121,7 +155,16 @@ begin
   P := Pos('.', S);
   Minor := StrToIntDef(Copy(S, 1, P - 1), 0);
   Patch := StrToIntDef(Copy(S, P + 1, Length(S)), 0);
-  Result := (Major > 0) or (Minor > 1) or ((Minor = 1) and (Patch >= 0));
+  Result := Major * 1000000 + Minor * 1000 + Patch;
+end;
+
+// True when the installed version is at least the latest release. With no latest release (GitHub unreachable) nothing is outdated.
+function SmsVersionAtLeast(Installed, Latest: String): Boolean;
+begin
+  if Latest = '' then
+    Result := True
+  else
+    Result := SmsVersionKey(Installed) >= SmsVersionKey(Latest);
 end;
 
 procedure ShowSmsNotice();
@@ -129,7 +172,7 @@ var
   Ver, Msg: String;
 begin
   Ver := SmsReportedVersion();
-  if (Ver <> '') and SmsVersionAtLeast010(Ver) then exit;
+  if (Ver <> '') and SmsVersionAtLeast(Ver, SmsLatestVersion()) then exit;
 
   if Ver = '' then
   begin
@@ -139,7 +182,7 @@ begin
       Msg := 'SimpleModelServer is not installed. Model tools need it.';
   end
   else
-    Msg := 'SimpleModelServer ' + Ver + ' is older than 0.1.0. Upgrade it from the AiDevHelpers tray (Services page).';
+    Msg := 'SimpleModelServer ' + Ver + ' is older than the latest release. Upgrade it from the AiDevHelpers tray (Services page).';
 
   Msg := Msg + #13#10#13#10 + 'Release page: https://github.com/AiDevHelpers/SimpleModelServer/releases/latest';
   MsgBox(Msg, mbInformation, MB_OK);
@@ -151,7 +194,7 @@ var
   SmsJustInstalled: Boolean;
 
 // True when SimpleModelServer needs no install: a current version answers on port 11435, or the service exists but is not answering.
-// An older version counts as not installed, so the pinned release upgrades it.
+// An older version counts as not installed, so the latest release upgrades it.
 function SmsIsCurrent(): Boolean;
 var
   Ver: String;
@@ -160,7 +203,7 @@ begin
   begin
     Ver := SmsReportedVersion();
     if Ver <> '' then
-      SmsCurrent := SmsVersionAtLeast010(Ver)
+      SmsCurrent := SmsVersionAtLeast(Ver, SmsLatestVersion())
     else
       SmsCurrent := SmsServiceInstalled();
     SmsChecked := True;
@@ -212,26 +255,42 @@ begin
     MsgBox('SimpleModelServer could not be installed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
 end;
 
+// The full path of pwsh.exe: the Store copy is an alias in the user's WindowsApps folder that the installer's PATH does not include.
+function FindPwsh(): String;
+begin
+  Result := ExpandConstant('{localappdata}\Microsoft\WindowsApps\pwsh.exe');
+  if FileExists(Result) then exit;
+  Result := ExpandConstant('{commonpf64}\PowerShell\7\pwsh.exe');
+  if FileExists(Result) then exit;
+  Result := 'pwsh.exe';
+end;
+
 // Runs one optional extension install as the signed-in user. Quiet runs it with no window (the wizard already asked) and reports a
 // failure in a message box; otherwise the script's own window shows (the Visual Studio VSIX installer).
 procedure RunExtensionStep(Script, Args, Status: String; Quiet: Boolean; ToPercent: Integer);
 var
   ResultCode, Show: Integer;
+  Started: Boolean;
+  LogFile: String;
 begin
   WizardForm.StatusLabel.Caption := Status;
   // Started normally so a script window shows (a hidden start hides it); -WindowStyle Hidden hides only the console.
   if Quiet then Show := SW_HIDE else Show := SW_SHOWNORMAL;
-  if not ExecAsOriginalUser('pwsh.exe', '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args, '', Show, ewWaitUntilTerminated, ResultCode) then
-    ResultCode := -1;
-  if Quiet and (ResultCode <> 0) then
-    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + ').', mbError, MB_OK);
+  // Through cmd: a Store-installed pwsh is an app-execution alias that cannot be started directly as the original user (exit code -1).
+  ForceDirectories(ExpandConstant('{localappdata}\AiDevHelpers'));
+  LogFile := ExpandConstant('{localappdata}\AiDevHelpers\setup-') + Script + '.log';
+  Started := ExecAsOriginalUser(ExpandConstant('{cmd}'), '/c ""' + FindPwsh() + '" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args + ' > "' + LogFile + '" 2>&1"', '', Show, ewWaitUntilTerminated, ResultCode);
+  if Quiet and not Started then
+    MsgBox(Status + ' could not start: ' + SysErrorMessage(ResultCode) + ' (error ' + IntToStr(ResultCode) + ').', mbError, MB_OK)
+  else if Quiet and (ResultCode <> 0) then
+    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + '). Output: ' + LogFile, mbError, MB_OK);
   WizardForm.ProgressGauge.Position := ToPercent;
 end;
 
 var
   TargetsPage: TWizardPage;
   TargetsList: TNewCheckListBox;
-  VsIds, VsNames: TArrayOfString;
+  VsIds, VsNames, VsPaths: TArrayOfString;
   VsFirst, CodeIndex, InsidersIndex: Integer;
   HaveCode, HaveInsiders: Boolean;
 
@@ -266,6 +325,7 @@ var
 begin
   ReadVsProperty('instanceId', VsIds);
   ReadVsProperty('displayName', VsNames);
+  ReadVsProperty('installationPath', VsPaths);
   HaveCode := FileSearch('code.cmd', GetEnv('PATH')) <> '';
   HaveInsiders := FileSearch('code-insiders.cmd', GetEnv('PATH')) <> '';
 
@@ -280,7 +340,9 @@ begin
   else
     for I := 0 to GetArrayLength(VsIds) - 1 do
     begin
-      if I < GetArrayLength(VsNames) then
+      if (I < GetArrayLength(VsNames)) and (I < GetArrayLength(VsPaths)) then
+        TargetsList.AddCheckBox(VsNames[I] + ' - ' + VsPaths[I], '', 1, True, True, False, True, nil)
+      else if I < GetArrayLength(VsNames) then
         TargetsList.AddCheckBox(VsNames[I], '', 1, True, True, False, True, nil)
       else
         TargetsList.AddCheckBox(VsIds[I], '', 1, True, True, False, True, nil);
@@ -413,9 +475,24 @@ begin
       Result := 'Could not stop ' + Images[I] + '. Close it from Task Manager and run the setup again.';
 end;
 
+// The Visual Studio instances found, one per line, for the open-Visual-Studio question.
+function VsInstanceList(): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to GetArrayLength(VsIds) - 1 do
+  begin
+    if I < GetArrayLength(VsNames) then Result := Result + VsNames[I];
+    if (I < GetArrayLength(VsPaths)) then Result := Result + ' - ' + VsPaths[I];
+    Result := Result + #13#10;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
+  Choice: Integer;
 begin
   // The notice is for a SimpleModelServer this setup did not install; one it just installed may still be starting.
   if (CurStep = ssDone) and not SmsJustInstalled then
@@ -434,9 +511,16 @@ begin
     WizardForm.ProgressGauge.Position := 60;
     if SelectedVsIds() <> '' then
     begin
+      // Visual Studio open: list its instances and ask. Abort skips the extension, Retry waits and checks again, Ignore closes Visual Studio.
+      while IsRunning('devenv.exe') do
+      begin
+        Choice := MsgBox('Visual Studio is open, so its extension cannot be installed yet.' + #13#10#13#10 + 'Visual Studio instances:' + #13#10 + VsInstanceList() + #13#10 + 'Abort: skip the Visual Studio extension.' + #13#10 + 'Retry: wait until you close Visual Studio, then check again.' + #13#10 + 'Ignore: close Visual Studio now (unsaved work may be lost).', mbError, MB_ABORTRETRYIGNORE);
+        if Choice = IDABORT then break;
+        if Choice = IDIGNORE then StopImage('devenv.exe');
+      end;
       if IsRunning('devenv.exe') then
       begin
-        MsgBox('Visual Studio is running, so its extension was not installed. Close Visual Studio and run this setup again.', mbError, MB_OK);
+        MsgBox('Visual Studio is still running, so its extension was skipped. Run this setup again after closing it.', mbError, MB_OK);
         WizardForm.ProgressGauge.Position := 80;
       end
       else

@@ -3,4 +3,8 @@
     <!-- dotnet test and Visual Studio read the Category!=Tpm filter from here. A filter given on the command line is combined with it, so pass an empty RunSettingsFilePath to run the Tpm tests. -->
     <RunSettingsFilePath>$(MSBuildThisFileDirectory).runsettings</RunSettingsFilePath>
   </PropertyGroup>
+  <!-- The one product version: version.txt at the repo root. Set for the McpBridge projects under src only; the submodules under external keep their own versioning. -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)version.txt') And $(MSBuildProjectFullPath.StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.txt').Trim())</Version>
+  </PropertyGroup>
 </Project>

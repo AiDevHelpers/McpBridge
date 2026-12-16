@@ -542,8 +542,9 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     public Task<string> IdeLaunchInstance(
         [Description("Full path of the .sln file to open")] string solutionPath,
         [Description("Only after the user agreed: when the solution needs administrator rights and its open instance is not elevated, save and close that instance and start it elevated (one UAC prompt)")] bool relaunchElevated = false,
+        [Description("Optional Visual Studio edition to start: Insiders (prerelease) or Community. Omit for the newest stable install.")] string? edition = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated);
+        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated, edition);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -830,6 +831,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
         IdeInstanceRouter.CallAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("List every project in the open solution, with solution folders expanded: name, file path and project kind. Read-only.")]
+    public Task<string> IdeListProjects(
+        [Description("Optional: full path of the solution to target")] string? solutionPath = null,
+        [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
+        [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        CancellationToken ct = default) =>
+        IdeInstanceRouter.CallAsync("listProjects", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]

@@ -29,6 +29,13 @@ public sealed class SimpleModelServerStatusTests
         Assert.Equal(SimpleModelServerState.Current, SimpleModelServerStatus.Evaluate(reported, "0.1.0"));
     }
 
+    [Fact]
+    public void AnInstalledVersionBehindTheLatestReleaseIsOutdated()
+    {
+        Assert.Equal(SimpleModelServerState.Outdated, SimpleModelServerStatus.Evaluate("0.1.0", "0.1.1"));
+        Assert.Equal(SimpleModelServerState.Current, SimpleModelServerStatus.Evaluate("0.1.1", "0.1.1"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

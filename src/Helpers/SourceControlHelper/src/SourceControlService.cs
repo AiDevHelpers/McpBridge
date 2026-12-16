@@ -12,10 +12,13 @@ public interface IGitRunner
 }
 
 /// <summary>Result of one git call: exit code and combined stdout and stderr.</summary>
-public sealed record GitResult(bool Ok, int ExitCode, string Output);
+public sealed record GitResult(bool Ok, int ExitCode, string Output, string? Stdout = null, string? Stderr = null);
 
 /// <summary>HEAD commit and branch name of a repo at one moment. Null when git cannot say (for example an unborn HEAD).</summary>
 public sealed record RepoState(string? Head, string? Branch);
+
+/// <summary>One submodule. Branch is null when it is not initialized; Unpushed counts commits no remote has.</summary>
+public sealed record SubmoduleInfo(string Path, string Commit, string? Branch, bool Dirty, int Unpushed);
 
 /// <summary>A write waiting for approval. Nothing runs until <see cref="SourceControlService.ConfirmAsync"/> is called with its token.</summary>
 /// <param name="PlannedState">The repo state at plan time, for HEAD-sensitive actions. Null when the write is not guarded.</param>
@@ -28,7 +31,26 @@ public sealed record PendingWrite(
     string? Branch = null,
     bool Overridden = false,
     RepoState? PlannedState = null,
-    string? MergedInto = null);
+    string? MergedInto = null)
+{
+    /// <summary>Submodules of a worktree whose checked-out commit differs from the pointer the superproject records. Confirm commits those pointers first.</summary>
+    public IReadOnlyList<string> PointerSync { get; init; } = [];
+
+    /// <summary>The repo whose rules apply to this write. Null means RepoPath. A submodule push sets it to the superproject.</summary>
+    public string? RulesPath { get; init; }
+
+    /// <summary>A commit that must be on origin/Branch before this step runs (the superproject pointer step of a submodule push).</summary>
+    public PointerOnOrigin? OnOrigin { get; init; }
+
+    /// <summary>Set at plan time when the write changes the branch of the repo's base folder. Confirm asks at High for it.</summary>
+    public bool RequiresHigh { get; init; }
+
+    /// <summary>The folder a worktree_add creates, full path. Null for other actions. Confirm reads it, not the argument list, since a start ref can follow it.</summary>
+    public string? WorktreePath { get; init; }
+}
+
+/// <summary>The submodule commit a pointer step records, the folder it lives in, and the branch it must be on origin for.</summary>
+public sealed record PointerOnOrigin(string Folder, string Commit, string Branch);
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
@@ -48,13 +70,14 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null)
+public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
 {
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
+    private readonly BasePolicy _base = new(git);
 
     public static readonly IReadOnlyList<string> WriteActions =
-        ["stage", "commit", "pull", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove"];
+        ["stage", "commit", "pull", "fetch", "push", "create_branch", "delete_branch", "switch", "stash_push", "stash_pop", "stash_apply", "merge", "merge_abort", "worktree_add", "worktree_remove", "reset"];
 
     public async Task<GitStatusResult> StatusAsync(string repoPath, CancellationToken ct = default)
     {
@@ -147,11 +170,36 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         CancellationToken ct = default,
         string? pushRef = null,
         string? path = null,
-        string? mergedInto = null)
+        string? mergedInto = null,
+        string? from = null)
     {
+        if (from is not null && action != "worktree_add")
+        {
+            throw new ArgumentException(Strings.Get("FromNeedsWorktreeAdd"), nameof(from));
+        }
+
+        if (from is not null && !IsValidRefName(from))
+        {
+            throw new ArgumentException(Strings.Get("FromRefInvalid"), nameof(from));
+        }
+
         if (pushRef is not null && action != "push")
         {
             throw new ArgumentException(Strings.Get("PushRefNeedsPush"), nameof(pushRef));
+        }
+
+        if (CommitFirstActions.Contains(action))
+        {
+            await RequireCleanTreeAsync(repoPath, ct, includeUntracked: action == "push");
+        }
+
+        if (action == "push" && pushRef is null && string.IsNullOrWhiteSpace(branch))
+        {
+            await RequireAPushableBranchAsync(repoPath, action, ct);
+        }
+        else if (action == "push" && pushRef is null)
+        {
+            await RequireBranchHasCommitsAsync(repoPath, branch!, ct);
         }
 
         if (action == "merge_abort" && !(await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", "MERGE_HEAD"], ct)).Ok)
@@ -160,6 +208,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var overridden = await CheckRulesAsync(repoPath, action, pushRef is null ? branch : DestinationOf(pushRef), ct);
+        if (action == "worktree_add")
+        {
+            path = ResolveWorktreeAddPath(repoPath, branch, path);
+            // Without a from, a new branch starts at the base branch, so it does not depend on what the planning folder is on.
+            if (!string.IsNullOrWhiteSpace(branch))
+            {
+                from ??= (await _base.ReadAsync(repoPath, ct))?.Branch;
+            }
+        }
+
         if (action == "worktree_remove")
         {
             await CheckWorktreeRemoveAsync(repoPath, path, ct);
@@ -171,8 +229,96 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         var planned = HeadSensitive.Contains(action) ? await ReadStateAsync(repoPath, ct) : null;
-        return Register(BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto) with { PlannedState = planned });
+        var pointerSync = action == "worktree_remove" ? await MovedSubmodulePointersAsync(Path.GetFullPath(Path.Combine(repoPath, path!)), ct) : [];
+        var needsHigh = await _base.NeedsHighAsync(repoPath, action, branch, ct);
+        if (action == "push" && pushRef is null)
+        {
+            var baseBranch = (await _base.ReadAsync(repoPath, ct))?.Branch;
+            var target = string.IsNullOrWhiteSpace(branch) ? await CurrentBranchAsync(repoPath, ct) : branch;
+            if (baseBranch is not null && string.Equals(target, baseBranch, StringComparison.Ordinal))
+            {
+                // The base branch reaches origin only with a High approval, whether or not it has an upstream yet.
+                needsHigh = true;
+            }
+        }
+
+        var built = BuildPending(repoPath, action, paths, message, branch, overridden, pushRef, path, mergedInto, from) with
+        {
+            PlannedState = planned,
+            PointerSync = pointerSync,
+            RequiresHigh = needsHigh,
+            WorktreePath = action == "worktree_add" ? Path.GetFullPath(Path.Combine(repoPath, path!)) : null,
+        };
+        if (action == "create_branch")
+        {
+            // The new branch is cut from the checked-out branch; name it, so the approval shows the base.
+            var head = await CurrentBranchAsync(repoPath, ct);
+            if (head is not null)
+            {
+                built = built with { Description = built.Description + Strings.Format("CreateBranchFromHead", head) };
+            }
+        }
+
+        return Register(built);
     }
+
+    // A new worktree is a new folder under the configured root: the repo's worktreeRoot, else the machine setting. With no root set,
+    // a path must be given and is used as it is; with a root set, no path means the branch's own folder under it.
+    private string? ResolveWorktreeAddPath(string repoPath, string? branch, string? path)
+    {
+        var repoRules = rules?.For(repoPath);
+        var root = WorktreePaths.Root(repoRules?.Rules.Committed.WorktreeRoot, machineWorktreeRoot?.Invoke());
+        if (root is null)
+        {
+            return string.IsNullOrWhiteSpace(path) ? throw new ArgumentException(Strings.Get("WorktreeNoRoot"), nameof(path)) : path;
+        }
+
+        if (string.IsNullOrWhiteSpace(branch) && string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException(Strings.Get("WorktreeAddNeedsBranch"), nameof(branch));
+        }
+
+        var target = string.IsNullOrWhiteSpace(path) ? WorktreePaths.Folder(root, branch!) : Path.GetFullPath(Path.Combine(repoPath, path));
+        if (!WorktreePaths.IsUnder(root, target))
+        {
+            throw new ArgumentException(Strings.Format("WorktreeOutsideRoot", root), nameof(path));
+        }
+
+        if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+        {
+            throw new ArgumentException(Strings.Format("WorktreeFolderExists", target), nameof(path));
+        }
+
+        return target;
+    }
+
+    // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
+    private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct) =>
+        MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status"], ct));
+
+    // Every moved submodule, nested ones included. Nested pointers are recorded by their parent submodule, not the worktree.
+    private async Task<IReadOnlyList<string>> MovedAnywhereAsync(string worktreePath, CancellationToken ct) =>
+        MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct));
+
+    private static IReadOnlyList<string> MovedPaths(GitResult listed)
+    {
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        return listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && parts[0].StartsWith('+'))
+            .Select(parts => parts[1])
+            .ToList();
+    }
+
+    // The submodules directly inside a parent: none of them sits between the parent and the child.
+    private static IReadOnlyList<SubmoduleInfo> DirectChildren(SubmoduleInfo parent, IReadOnlyList<SubmoduleInfo> all) =>
+        all.Where(c => c.Path.StartsWith(parent.Path + "/", StringComparison.Ordinal)
+            && !all.Any(m => m.Path.StartsWith(parent.Path + "/", StringComparison.Ordinal) && c.Path.StartsWith(m.Path + "/", StringComparison.Ordinal)))
+            .ToList();
 
     // The path must be a linked worktree of this repo: listed by git, not the main worktree, and not the folder planned from.
     private async Task CheckWorktreeRemoveAsync(string repoPath, string? path, CancellationToken ct)
@@ -221,8 +367,15 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         string? message = null,
         string? branch = null,
         CancellationToken ct = default,
-        string? pushRef = null)
+        string? pushRef = null,
+        string? mergeRef = null)
     {
+        // A sequence that commits first may run on a dirty tree; one without a commit may not merge, pull or push a dirty tree.
+        if (!actions.Contains("commit") && actions.Any(CommitFirstActions.Contains))
+        {
+            await RequireCleanTreeAsync(repoPath, ct);
+        }
+
         if (actions.Contains("merge_abort"))
         {
             // Abort is a recovery step for a merge that stopped; it cannot wait behind earlier steps in a sequence.
@@ -238,9 +391,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         foreach (var action in actions)
         {
             // pushRef goes only to push steps; other steps keep the plain branch.
+            // A merge step merges mergeRef; branch is the target of the other steps and is not its ref.
+            var stepBranch = action == "merge" ? mergeRef ?? throw new ArgumentException(Strings.Get("SequenceMergeNeedsMergeRef"), nameof(mergeRef)) : branch;
             var stepPushRef = action == "push" ? pushRef : null;
-            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? branch : DestinationOf(stepPushRef), ct);
-            steps.Add(BuildPending(repoPath, action, paths, message, branch, overridden, stepPushRef));
+            var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? stepBranch : DestinationOf(stepPushRef), ct);
+            steps.Add(BuildPending(repoPath, action, paths, message, stepBranch, overridden, stepPushRef) with { RequiresHigh = await _base.NeedsHighAsync(repoPath, action, stepBranch, ct) });
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
@@ -253,6 +408,368 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         _sequences[sequence.Token] = sequence;
         return sequence;
     }
+
+    /// <summary>
+    /// Plans a batch delete of remote branches under one token. Each branch must already be merged into mergedInto, checked here and
+    /// again at confirm before any delete runs. One push-delete step per branch; the whole batch is one destructive token, so one High approval.
+    /// </summary>
+    public async Task<PendingSequence> PlanRemoteDeletesAsync(string repoPath, IReadOnlyList<string> branches, string? mergedInto, CancellationToken ct = default)
+    {
+        if (branches.Count == 0)
+        {
+            throw new ArgumentException(Strings.Get("RemoteDeleteNeedsBranches"), nameof(branches));
+        }
+
+        if (string.IsNullOrWhiteSpace(mergedInto))
+        {
+            throw new ArgumentException(Strings.Get("RemoteDeleteNeedsMergedInto"), nameof(mergedInto));
+        }
+
+        var steps = new List<PendingWrite>();
+        foreach (var branch in branches)
+        {
+            if (!IsValidRefName(branch))
+            {
+                throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(branches));
+            }
+
+            if (!await IsAncestorAsync(repoPath, RemoteRef(branch), mergedInto, ct))
+            {
+                throw new ArgumentException(Strings.Format("BranchNotMerged", branch, mergedInto), nameof(branches));
+            }
+
+            var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
+            steps.Add(BuildPending(repoPath, "push", null, null, null, overridden, ":" + branch, null, mergedInto));
+        }
+
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: steps,
+            Description: string.Join(" && ", steps.Select(s => s.Description)));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
+    /// <summary>Each submodule of the repo with its commit, branch, uncommitted changes and unpushed commits. Uninitialized ones are listed without checks.</summary>
+    public async Task<IReadOnlyList<SubmoduleInfo>> SubmoduleStatusAsync(string repoPath, CancellationToken ct = default)
+    {
+        var listed = await git.RunAsync(repoPath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return [];
+        }
+
+        var result = new List<SubmoduleInfo>();
+        foreach (var line in listed.Output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 1))
+        {
+            // Status character, then the commit, a space, the path, and an optional " (describe)" at the end.
+            var state = line[0];
+            var body = line[1..];
+            var space = body.IndexOf(' ');
+            if (space <= 0)
+            {
+                continue;
+            }
+
+            var commit = body[..space];
+            var rest = body[(space + 1)..];
+            var describe = rest.LastIndexOf(" (", StringComparison.Ordinal);
+            var path = describe > 0 && rest.EndsWith(')') ? rest[..describe] : rest;
+            if (state == '-')
+            {
+                result.Add(new SubmoduleInfo(path, commit, null, false, 0));
+                continue;
+            }
+
+            var folder = Path.Combine(repoPath, path);
+            var branch = (await git.RunAsync(folder, ["rev-parse", "--abbrev-ref", "HEAD"], ct)).Output.Trim();
+            var dirty = (await git.RunAsync(folder, ["status", "--porcelain"], ct)).Output.Trim().Length > 0;
+            var unpushed = (await git.RunAsync(folder, ["log", "--branches", "--not", "--remotes", "--oneline"], ct)).Output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+            result.Add(new SubmoduleInfo(path, commit, branch, dirty, unpushed));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Plans a submodule push and the superproject pointer commit under one token: push the branch in the submodule folder, then stage and
+    /// commit the pointer. Rules are read from the superproject. The submodule HEAD is recorded at plan and checked before the push runs.
+    /// </summary>
+    public async Task<PendingSequence> PlanSubmodulePushAsync(string repoPath, string submodulePath, string branch, string message, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(repoPath, submodulePath);
+        var overridden = await CheckRulesAsync(repoPath, "push", branch, ct);
+        var subState = await ReadStateAsync(folder, ct);
+        var commit = subState.Head ?? throw new ArgumentException(Strings.Get("SubmoduleNoHead"), nameof(submodulePath));
+        var push = BuildPending(folder, "push", null, null, branch, overridden) with { RulesPath = repoPath, PlannedState = subState };
+        var stage = BuildPending(repoPath, "stage", [submodulePath], null, null, overridden: false) with { OnOrigin = new PointerOnOrigin(folder, commit, branch) };
+        var pointerCommit = BuildPending(repoPath, "commit", null, message, null, overridden: false);
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: [push, stage, pointerCommit],
+            Description: string.Join(" && ", push.Description, stage.Description, pointerCommit.Description));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
+    /// <summary>
+    /// Plans the removal of a worktree under one token. Each initialized submodule with uncommitted changes is staged and committed with
+    /// message, and each one with unpushed commits is pushed on its own branch, deepest first. The remove step then commits the moved
+    /// pointers, deinitializes the submodules and removes the worktree. A worktree with clean submodules plans only the remove.
+    /// A nested submodule whose parent changes only because of it needs a second pass: the remove refuses until the parent is clean.
+    /// </summary>
+    public async Task<PendingSequence> PlanWorktreeRemoveAsync(string repoPath, string path, string? message, CancellationToken ct = default)
+    {
+        var overriddenRemove = await CheckRulesAsync(repoPath, "worktree_remove", null, ct);
+        await CheckWorktreeRemoveAsync(repoPath, path, ct);
+        var worktree = Path.GetFullPath(Path.Combine(repoPath, path));
+        var submodules = await SubmoduleStatusAsync(worktree, ct);
+        var moved = (await MovedAnywhereAsync(worktree, ct)).ToHashSet(StringComparer.Ordinal);
+
+        // Deepest first, so a submodule's children are decided before it. A submodule commits when it has changes, or when a direct
+        // child commits or has a moved pointer: the commit records the child's new commit in the submodule's own tree.
+        var ordered = submodules.Where(s => s.Branch is not null).OrderByDescending(s => s.Path.Count(c => c == '/')).ToList();
+        var willCommit = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var sub in ordered)
+        {
+            var childMoves = DirectChildren(sub, submodules).Any(c => willCommit.GetValueOrDefault(c.Path) || moved.Contains(c.Path));
+            willCommit[sub.Path] = sub.Dirty || childMoves;
+        }
+
+        var steps = new List<PendingWrite>();
+        var committed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sub in ordered.Where(s => willCommit[s.Path] || s.Unpushed > 0))
+        {
+            if (sub.Branch == "HEAD")
+            {
+                throw new ArgumentException(Strings.Format("WorktreeSubmoduleDetached", sub.Path), nameof(path));
+            }
+
+            var folder = Path.Combine(worktree, sub.Path);
+            var state = await ReadStateAsync(folder, ct);
+            if (willCommit[sub.Path])
+            {
+                if (string.IsNullOrWhiteSpace(message))
+                {
+                    throw new ArgumentException(Strings.Format("WorktreeRemoveNeedsMessage", sub.Path), nameof(message));
+                }
+
+                var commitOverridden = await CheckRulesAsync(folder, "commit", null, ct);
+                steps.Add(BuildPending(folder, "stage", ["."], null, null, overridden: false) with { PlannedState = state });
+                steps.Add(BuildPending(folder, "commit", null, message, null, commitOverridden));
+                committed.Add(sub.Path);
+            }
+
+            var pushOverridden = await CheckRulesAsync(repoPath, "push", sub.Branch, ct);
+            var push = BuildPending(folder, "push", null, null, sub.Branch, pushOverridden) with { RulesPath = repoPath };
+            steps.Add(willCommit[sub.Path] ? push : push with { PlannedState = state });
+        }
+
+        // The worktree's own index holds only top-level submodule pointers. Nested ones are recorded by their parents above.
+        var topLevel = submodules.Where(s => !submodules.Any(m => s.Path.StartsWith(m.Path + "/", StringComparison.Ordinal))).ToList();
+        var pointers = topLevel.Where(s => moved.Contains(s.Path) || committed.Contains(s.Path)).Select(s => s.Path).ToList();
+        steps.Add(BuildPending(repoPath, "worktree_remove", null, null, null, overriddenRemove, null, path, null) with { PointerSync = pointers });
+
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: steps,
+            Description: string.Join(" && ", steps.Select(s => s.Description)));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+
+    // Version tags only: vX.Y.Z. Anything else is a name a release does not use.
+    private static readonly System.Text.RegularExpressions.Regex VersionTagName = new(@"^v\d+\.\d+\.\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The commit each tag on origin points to (peeled for annotated tags), or null when origin cannot be read.</summary>
+    private async Task<IReadOnlyDictionary<string, string>?> RemoteTagCommitsAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await git.RunAsync(repoPath, ["ls-remote", "--tags", "origin"], ct);
+        if (!result.Ok)
+        {
+            return null;
+        }
+
+        var commits = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\t');
+            if (parts.Length != 2 || !parts[1].StartsWith("refs/tags/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // A peeled line (^{}) is the commit an annotated tag points to, so it wins over the tag object's own line.
+            var peeled = parts[1].EndsWith("^{}", StringComparison.Ordinal);
+            var name = parts[1]["refs/tags/".Length..].Replace("^{}", string.Empty, StringComparison.Ordinal);
+            if (peeled || !commits.ContainsKey(name))
+            {
+                commits[name] = parts[0];
+            }
+        }
+
+        return commits;
+    }
+
+    /// <summary>Plans an annotated version tag at rev. Refused when the tag exists locally or on origin, or origin cannot be read.</summary>
+    public async Task<PendingWrite> PlanTagAsync(string repoPath, string name, string rev, string message, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException(Strings.Get("TagNeedsMessage"), nameof(message));
+        }
+
+        if ((await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct)).Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagExistsLocally", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.ContainsKey(name))
+        {
+            throw new ArgumentException(Strings.Format("TagExistsOnOrigin", name), nameof(name));
+        }
+
+        var resolved = await git.RunAsync(repoPath, ["rev-parse", "--verify", rev + "^{commit}"], ct);
+        if (!resolved.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagRevUnknown", rev), nameof(rev));
+        }
+
+        var sha = resolved.Output.Trim();
+        string[] tagArgs = ["tag", "-a", name, "-m", message, sha];
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "tag",
+            Description: "git " + string.Join(" ", tagArgs.Select(Quote)),
+            Arguments: tagArgs,
+            RepoPath: repoPath));
+    }
+
+    /// <summary>Plans a push of a local version tag to origin. Refused when the tag is not local, is already on origin, or has moved.</summary>
+    public async Task<PendingWrite> PlanPushTagAsync(string repoPath, string name, CancellationToken ct = default)
+    {
+        if (!VersionTagName.IsMatch(name))
+        {
+            throw new ArgumentException(Strings.Format("TagNameRefused", name), nameof(name));
+        }
+
+        var local = await git.RunAsync(repoPath, ["rev-parse", "-q", "--verify", "refs/tags/" + name + "^{commit}"], ct);
+        if (!local.Ok)
+        {
+            throw new ArgumentException(Strings.Format("TagNotLocal", name), nameof(name));
+        }
+
+        var remote = await RemoteTagCommitsAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Format("TagRemoteUnknown", name), nameof(name));
+        if (remote.TryGetValue(name, out var onOrigin))
+        {
+            if (onOrigin == local.Output.Trim())
+            {
+                throw new ArgumentException(Strings.Format("TagAlreadyOnOrigin", name), nameof(name));
+            }
+
+            throw new ArgumentException(Strings.Format("TagMoved", name), nameof(name));
+        }
+
+        string[] pushArgs = ["push", "origin", "refs/tags/" + name + ":refs/tags/" + name];
+        return Register(new PendingWrite(
+            Token: Guid.NewGuid().ToString("N"),
+            Action: "push_tag",
+            Description: "git " + string.Join(" ", pushArgs.Select(Quote)),
+            Arguments: pushArgs,
+            RepoPath: repoPath));
+    }
+
+    /// <summary>
+    /// Whether a release tag is ready to publish. TagOnOrigin: the tag is on origin. CommitOnOrigin: its commit is on some origin branch.
+    /// Null means origin could not say. Ready is false when the tag is missing, null when either fact is unknown.
+    /// </summary>
+    public sealed record ReleaseReadiness(string Tag, bool? TagOnOrigin, bool? CommitOnOrigin)
+    {
+        public bool? Ready => TagOnOrigin == false ? false : TagOnOrigin is null || CommitOnOrigin is null ? null : CommitOnOrigin.Value;
+    }
+
+    /// <summary>Reads whether the tag is on origin and its commit is on an origin branch. Reads only; it changes nothing.</summary>
+    public async Task<ReleaseReadiness> ReleaseReadyAsync(string repoPath, string tag, CancellationToken ct = default)
+    {
+        var remote = await RemoteTagCommitsAsync(repoPath, ct);
+        if (remote is null)
+        {
+            return new ReleaseReadiness(tag, null, null);
+        }
+
+        if (!remote.TryGetValue(tag, out var commit))
+        {
+            return new ReleaseReadiness(tag, false, null);
+        }
+
+        var fetch = await git.RunAsync(repoPath, ["fetch", "origin"], ct);
+        var contains = fetch.Ok ? await git.RunAsync(repoPath, ["branch", "-r", "--contains", commit], ct) : null;
+        if (contains is null || !contains.Ok)
+        {
+            return new ReleaseReadiness(tag, true, null);
+        }
+
+        var onBranch = contains.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(line => line.StartsWith("origin/", StringComparison.Ordinal));
+        return new ReleaseReadiness(tag, true, onBranch);
+    }
+
+    // The submodule commit must be on origin/<branch> before the pointer commit. A fetch or git error is "could not verify", never "not pushed".
+    private async Task<string?> PointerNotOnOriginAsync(PointerOnOrigin pointer, CancellationToken ct)
+    {
+        var fetch = await git.RunAsync(pointer.Folder, ["fetch", "origin"], ct);
+        if (!fetch.Ok)
+        {
+            return Strings.Get("SubmoduleCouldNotVerify");
+        }
+
+        var ancestor = await git.RunAsync(pointer.Folder, ["merge-base", "--is-ancestor", pointer.Commit, RemoteRef(pointer.Branch)], ct);
+        if (ancestor.Ok)
+        {
+            return null;
+        }
+
+        return ancestor.ExitCode == 1
+            ? Strings.Format("SubmoduleNotOnOrigin", pointer.Commit, pointer.Branch)
+            : Strings.Get("SubmoduleCouldNotVerify");
+    }
+
+    // A push with no branch pushes the checked-out branch: refuse a detached HEAD, and a branch with no commits ahead of its upstream.
+    // When git cannot count (no upstream), the push is planned and git decides.
+    private async Task RequireAPushableBranchAsync(string repoPath, string action, CancellationToken ct)
+    {
+        var head = await CurrentBranchAsync(repoPath, ct);
+        if (head is null || head == "HEAD")
+        {
+            throw new ArgumentException(Strings.Get("PushDetachedHead"), nameof(action));
+        }
+
+        var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", "@{u}..HEAD"], ct);
+        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(action));
+        }
+    }
+
+    // A push of a named branch with nothing ahead of its upstream is refused, as a push with no branch is. With no upstream, git decides.
+    private async Task RequireBranchHasCommitsAsync(string repoPath, string branch, CancellationToken ct)
+    {
+        var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", $"{branch}@{{u}}..{branch}"], ct);
+        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+        }
+    }
+
+    // The remote-tracking ref that a remote branch delete removes; the merge check reads this ref.
+    private static string RemoteRef(string branch) => "refs/remotes/origin/" + branch;
 
     /// <summary>Plans a write without checking the rules. Returns the exact command and a token; runs nothing. The tools use <see cref="PlanAsync"/>.</summary>
     public PendingWrite Plan(string repoPath, string action, IReadOnlyList<string>? paths = null, string? message = null, string? branch = null) =>
@@ -289,8 +806,35 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     internal static string DestinationOf(string pushRef) => pushRef.Split(':')[^1];
 
     // "dst" -> "HEAD:refs/heads/dst"; "src:dst" -> "src:refs/heads/dst". Anything else is refused.
+    // Actions that publish or merge work; they start from a clean tree so the commit is not left behind.
+    private static readonly HashSet<string> CommitFirstActions = ["merge", "pull", "push"];
+
+    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, bool includeUntracked = false)
+    {
+        var args = includeUntracked
+            ? new[] { "status", "--porcelain", "--ignore-submodules=untracked" }
+            : new[] { "status", "--porcelain", "--untracked-files=no" };
+        var status = await git.RunAsync(repoPath, args, ct);
+        if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
+        {
+            throw new ArgumentException(Strings.Get("CommitFirst"));
+        }
+    }
+
     private static string PushRefspec(string pushRef)
     {
+        // A leading colon deletes the destination branch on origin (":branch"), the same as git push origin :branch.
+        if (pushRef.StartsWith(':'))
+        {
+            var deleted = pushRef[1..];
+            if (!IsValidRefName(deleted))
+            {
+                throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
+            }
+
+            return ":refs/heads/" + deleted;
+        }
+
         var parts = pushRef.Split(':');
         if (parts.Length > 2)
         {
@@ -308,18 +852,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // A conservative branch-name check: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.
-    private static bool IsValidRefName(string name) =>
-        name.Length > 0 && !name.StartsWith('-') && !name.Contains("..", StringComparison.Ordinal)
-        && name.All(c => char.IsLetterOrDigit(c) || c is '/' or '.' or '_' or '-');
+    private static bool IsValidRefName(string name) => RefName.IsValid(name);
 
-    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null)
+    private static PendingWrite BuildPending(string repoPath, string action, IReadOnlyList<string>? paths, string? message, string? branch, bool overridden, string? pushRef = null, string? path = null, string? mergedInto = null, string? from = null)
     {
         if (!WriteActions.Contains(action))
         {
             throw new ArgumentException(Strings.Format("UnknownWriteAction", action, string.Join(", ", WriteActions)), nameof(action));
         }
 
-        var args = BuildArguments(action, paths, message, branch, pushRef, path, mergedInto);
+        var args = BuildArguments(action, paths, message, branch, pushRef, path, mergedInto, from);
         return new PendingWrite(
             Token: Guid.NewGuid().ToString("N"),
             Action: action,
@@ -357,6 +899,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
         }
 
+        if (await BaseChangedAsync(pending, ct))
+        {
+            return new GitResult(false, -1, Strings.Get("BaseChangedBeforeConfirm"));
+        }
+
         // A force delete is only safe while the branch is still merged; the branch may have moved since planning.
         if (pending.MergedInto is { } into && pending.Branch is { } deleted && !await IsAncestorAsync(pending.RepoPath, deleted, into, ct))
         {
@@ -367,7 +914,33 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     }
 
     // Actions whose result depends on which commit or branch is checked out. Only these take a plan-time state.
-    private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge"];
+    /// <summary>True when this service holds the token, planned or as a sequence. The shared confirm uses it to route a token to git or gh.</summary>
+    public bool Knows(string token) => _pending.ContainsKey(token) || _sequences.ContainsKey(token);
+
+    /// <summary>The exact command a planned token will run (a sequence reads as its steps joined), or null for an unknown token. The approval prompt shows it.</summary>
+    public string? Describe(string token) =>
+        _sequences.TryGetValue(token, out var sequence) ? sequence.Description
+        : _pending.TryGetValue(token, out var pending) ? pending.Description
+        : null;
+
+    /// <summary>True when a planned write, or any step of a planned sequence, is a delete or a forced push. Confirm asks the person at High for these.</summary>
+    public bool IsDestructive(string token)
+    {
+        if (_sequences.TryGetValue(token, out var sequence))
+        {
+            return sequence.Steps.Any(IsDestructiveStep);
+        }
+
+        return _pending.TryGetValue(token, out var pending) && IsDestructiveStep(pending);
+    }
+
+    /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
+    public static bool IsDestructiveStep(PendingWrite write) =>
+        write.RequiresHigh
+        || write.Action is "delete_branch" or "reset" or "push_tag"
+        || (write.Action == "push" && write.Arguments.Any(a => a.StartsWith("--force", StringComparison.Ordinal) || a == "-f" || a.StartsWith('+') || a.StartsWith(':')));
+
+    private static readonly HashSet<string> HeadSensitive = ["commit", "push", "pull", "delete_branch", "merge", "reset"];
 
     // HEAD and branch now. A failed rev-parse (an unborn HEAD, or no repo) reads as null, which still compares as a value.
     private async Task<RepoState> ReadStateAsync(string repoPath, CancellationToken ct)
@@ -389,7 +962,63 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 : new GitResult(false, -1, Strings.Format("VsCodeRouteFailed", route.Action));
         }
 
-        var result = await git.RunAsync(pending.RepoPath, pending.Arguments, ct);
+        var args = pending.Arguments;
+        if (pending.Action == "worktree_remove")
+        {
+            var worktreePath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            // The pointers that were approved at plan time must still be the ones to record.
+            if (!(await MovedSubmodulePointersAsync(worktreePath, ct)).SequenceEqual(pending.PointerSync, StringComparer.Ordinal))
+            {
+                return new GitResult(false, -1, Strings.Get("WorktreeSubmodulesMoved"));
+            }
+
+            var (refusal, hasSubmodules, anyInitialized) = await CheckSubmodulesCleanAsync(worktreePath, ct);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            // The clean check above has confirmed each moved submodule is pushed, so its new commit can be recorded.
+            // The pointer commits run before the deinit: a failed commit then leaves the worktree whole.
+            foreach (var sub in pending.PointerSync)
+            {
+                var add = await git.RunAsync(worktreePath, ["add", "--", sub], ct);
+                var commit = add.Ok ? await git.RunAsync(worktreePath, ["commit", "-m", $"Update {sub} pointer"], ct) : add;
+                if (!commit.Ok)
+                {
+                    return new GitResult(false, commit.ExitCode, commit.Output);
+                }
+            }
+
+            if (anyInitialized)
+            {
+                var deinit = await git.RunAsync(worktreePath, ["submodule", "deinit", "-f", "--all"], ct);
+                if (!deinit.Ok)
+                {
+                    return new GitResult(false, deinit.ExitCode, deinit.Output);
+                }
+            }
+
+            // git refuses to remove a worktree whose index has submodule entries, even after deinit. The checks above
+            // already confirmed they are clean and pushed, so --force only skips that refusal.
+            if (hasSubmodules)
+            {
+                args = ["worktree", "remove", "--force", pending.Arguments[^1]];
+            }
+        }
+
+        var result = await git.RunAsync(pending.RepoPath, args, ct);
+        if (pending.Action == "worktree_add" && result.Ok)
+        {
+            // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
+            var newPath = pending.WorktreePath!;
+            var submodules = await git.RunAsync(newPath, ["submodule", "update", "--init", "--recursive"], ct);
+            if (!submodules.Ok)
+            {
+                return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+        }
+
         if (pending.Action == "merge" && !result.Ok)
         {
             // git prints CONFLICT lines only; the unmerged paths need their own call.
@@ -401,6 +1030,38 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         }
 
         return result;
+    }
+
+    // Before a worktree with submodules is removed, each initialized submodule must have no changes and nothing unpushed.
+    // Returns the refusal (null when safe), whether the worktree has any submodule entries, and whether any is initialized.
+    private async Task<(GitResult? Refusal, bool HasSubmodules, bool AnyInitialized)> CheckSubmodulesCleanAsync(string worktreePath, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return (null, false, false);
+        }
+
+        var hasSubmodules = listed.Output.Trim().Length > 0;
+
+        var paths = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length >= 2 && !parts[0].StartsWith('-')) // "-" means not initialized: no checkout to inspect
+            .Select(parts => parts[1])
+            .ToList();
+
+        foreach (var sub in paths)
+        {
+            var subPath = Path.Combine(worktreePath, sub);
+            var changes = await git.RunAsync(subPath, ["status", "--porcelain"], ct);
+            var unpushed = await git.RunAsync(subPath, ["log", "--branches", "--not", "--remotes", "--oneline"], ct);
+            if (changes.Output.Trim().Length > 0 || unpushed.Output.Trim().Length > 0)
+            {
+                return (new GitResult(false, -1, Strings.Format("WorktreeSubmoduleNotClean", sub)), hasSubmodules, true);
+            }
+        }
+
+        return (null, hasSubmodules, paths.Count > 0);
     }
 
     // The VS Code action and arguments for an approved write, or null when the write stays on git.exe (push, pull, create_branch).
@@ -435,12 +1096,42 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
         }
 
+        // Each step may carry the state it was planned on; a step whose repo moved since planning refuses the whole sequence before any runs.
+        foreach (var guarded in sequence.Steps.Where(s => s.PlannedState is not null))
+        {
+            if (await ReadStateAsync(guarded.RepoPath, ct) != guarded.PlannedState)
+            {
+                return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
+            }
+        }
+
+        // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
+        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
+        {
+            if (!await IsAncestorAsync(check.RepoPath, RemoteRef(check.Branch!), check.MergedInto!, ct))
+            {
+                return new GitResult(false, -1, Strings.Format("BranchNotMergedBeforeConfirm", check.Branch!, check.MergedInto!));
+            }
+        }
+
         foreach (var step in sequence.Steps)
         {
             log.Append("$ ").Append(step.Description).Append('\n');
+            if (step.OnOrigin is { } pointer && await PointerNotOnOriginAsync(pointer, ct) is { } notOnOrigin)
+            {
+                log.Append(notOnOrigin).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
             if (await RefusalAsync(step, ct) is { } refusal)
             {
                 log.Append(Strings.Format("RulesChangedBeforeConfirm", refusal)).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
+            if (await BaseChangedAsync(step, ct))
+            {
+                log.Append(Strings.Get("BaseChangedBeforeConfirm")).Append('\n');
                 return new GitResult(false, -1, log.ToString());
             }
 
@@ -463,14 +1154,19 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
     // The refusal message when the rules now refuse a planned write, or null. A write waived at plan time is not checked again.
     private async Task<string?> RefusalAsync(PendingWrite pending, CancellationToken ct)
     {
-        if (pending.Overridden || rules?.For(pending.RepoPath) is not { } source || source.Rules.IsEmpty)
+        var rulesPath = pending.RulesPath ?? pending.RepoPath;
+        if (pending.Overridden || rules?.For(rulesPath) is not { } source || source.Rules.IsEmpty)
         {
             return null;
         }
 
-        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(pending.RepoPath, ct) : null;
+        var current = RuleGuard.NeedsCurrentBranch(pending.Action, pending.Branch) ? await CurrentBranchAsync(rulesPath, ct) : null;
         return RuleGuard.Check(source.Rules, pending.Action, pending.Branch, current)?.Message;
     }
+
+    // True when the write was planned Low but now changes the base folder's branch: the base moved, or the folder became the base.
+    private async Task<bool> BaseChangedAsync(PendingWrite pending, CancellationToken ct) =>
+        !pending.RequiresHigh && await _base.NeedsHighAsync(pending.RepoPath, pending.Action, pending.Branch, ct);
 
     // The checked-out branch, or null when git cannot say (a detached HEAD reports "HEAD", which no rule names).
     private async Task<string?> CurrentBranchAsync(string repoPath, CancellationToken ct)
@@ -480,7 +1176,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return result.Ok && text.Length > 0 && !text.Contains('\n') ? text : null;
     }
 
-    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch, string? pushRef = null, string? path = null, string? mergedInto = null)
+    public static IReadOnlyList<string> BuildArguments(string action, IReadOnlyList<string>? paths, string? message, string? branch, string? pushRef = null, string? path = null, string? mergedInto = null, string? from = null)
     {
         switch (action)
         {
@@ -508,6 +1204,9 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 }
 
                 return string.IsNullOrWhiteSpace(branch) ? ["push"] : ["push", "origin", branch!];
+            case "fetch":
+                RequireText(branch, Strings.Get("FetchNeedsBranch"));
+                return ["fetch", "origin", branch!];
             case "create_branch":
                 RequireText(branch, Strings.Get("CreateBranchNeedsName"));
                 return ["switch", "-c", branch!];
@@ -516,9 +1215,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 // -D only with mergedInto, after the ancestor check in PlanAsync and ConfirmAsync.
                 return mergedInto is null ? ["branch", "-d", branch!] : ["branch", "-D", branch!];
             case "worktree_add":
-                RequireText(branch, Strings.Get("WorktreeAddNeedsBranch"));
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
-                return ["worktree", "add", "-b", branch!, path!];
+                if (string.IsNullOrWhiteSpace(branch))
+                {
+                    RequireText(from, Strings.Get("WorktreeDetachNeedsFrom"));
+                    return ["worktree", "add", "--detach", path!, from!];
+                }
+                return from is null ? ["worktree", "add", "--no-track", "-b", branch!, path!] : ["worktree", "add", "--no-track", "-b", branch!, path!, from];
             case "worktree_remove":
                 RequireText(path, Strings.Get("WorktreePathNeeded"));
                 return ["worktree", "remove", path!];
@@ -535,6 +1238,14 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
                 // branch is the ref to merge in. The rule checks the current branch, which is the merge target.
                 RequireText(branch, Strings.Get("MergeNeedsSource"));
                 return ["merge", "--no-ff", "--no-edit", branch!];
+            case "reset":
+                // --keep moves the branch to the ref and refuses when local changes would be overwritten. It never discards them.
+                if (string.IsNullOrWhiteSpace(branch) || !IsValidRefName(branch))
+                {
+                    throw new ArgumentException(Strings.Get("ResetNeedsRef"), nameof(branch));
+                }
+
+                return ["reset", "--keep", branch];
             case "merge_abort":
                 return ["merge", "--abort"];
             default:
@@ -565,6 +1276,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
 /// <summary>Runs git.exe with an argument list (no shell), capturing stdout and stderr through the shared Common runner.</summary>
 public sealed class ProcessGitRunner : IGitRunner
 {
+    // git is looked up once: PATH, the standard Git for Windows folders, then the Program Files trees.
+    private static readonly Lazy<string> GitPath = new(() =>
+        ExecutableLocator.Find(
+            "git.exe",
+            Environment.GetEnvironmentVariable("PATH"),
+            File.Exists,
+            [@"C:\Program Files\Git\cmd", @"C:\Program Files\Git\bin"],
+            [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)])
+        ?? "git");
+
     // Commands that talk to a remote or run hooks get a longer ceiling; reads and local index changes get a short one.
     private static readonly HashSet<string> LongCommands = ["push", "pull", "fetch", "clone", "commit", "merge"];
 
@@ -576,7 +1297,7 @@ public sealed class ProcessGitRunner : IGitRunner
         var result = await CommandRunner.RunAsync(
             new CommandRequest
             {
-                FileName = "git",
+                FileName = GitPath.Value,
                 Arguments = arguments,
                 WorkingDirectory = workingDirectory,
                 // Never wait on a credential prompt, and stop a call that goes silent (no tty to answer it).

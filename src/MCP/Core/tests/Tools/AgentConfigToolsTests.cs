@@ -39,7 +39,7 @@ public sealed class AgentConfigToolsTests : IDisposable
 
     private static AgentConfigTools Tools() => new(Options.Create(new ModelServerOptions()));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Test_without_confirmation_asks_the_setup_questions_and_runs_nothing()
     {
         int calls = 0;
@@ -55,7 +55,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.Equal(0, calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirmed_test_scores_workspace_cases_and_reports_pass_rate()
     {
         File.WriteAllText(Path.Combine(_root, "Calc.cs"), """
@@ -82,7 +82,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.Contains("Calc.cs", report);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Confirmed_test_with_no_source_files_says_no_cases()
     {
         AgentConfigTools.TestModelCall = (_, _) => Task.FromResult("unused");
@@ -92,7 +92,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.Contains("No test cases", text);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Get_returns_agents_section_from_admin_config()
     {
         Use((req, _) => req.RequestUri!.AbsolutePath == "/admin/config"
@@ -106,7 +106,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.Contains("be exact", root.GetProperty("config").GetRawText());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Update_posts_the_setting_to_admin_config()
     {
         string? sentSetting = null;
@@ -131,7 +131,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.Equal("0.3", sentValue);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Update_without_agent_type_is_rejected()
     {
         Use((_, _) => Json("{\"success\":true}"));
@@ -141,7 +141,7 @@ public sealed class AgentConfigToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Save_stages_proposals_in_the_workspace_folder()
     {
         string proposals = """{"code":{"systemPrompt":"proposed","temperature":0.1,"topP":0.9}}""";

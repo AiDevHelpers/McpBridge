@@ -47,7 +47,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
 
     private static string Long(int words) => string.Join(' ', Enumerable.Range(0, words).Select(i => "word" + i));
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_short_snapshot_restores_the_same_text()
     {
         _ = await _sessions.SessionSnapshot(Root, "before", "short context");
@@ -58,7 +58,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
         Assert.Equal(0, _distiller.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_long_snapshot_is_distilled_and_full_restores_the_original()
     {
         string blob = Long(1200);
@@ -73,7 +73,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
         Assert.Equal(1, _distiller.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_failed_distill_stores_nothing()
     {
         _distiller.Fail = true;
@@ -85,7 +85,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
         Assert.False(restore.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task A_distilled_snapshot_is_recorded_as_a_saving()
     {
         _distiller.Reply = "tiny";
@@ -106,7 +106,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
         Assert.True(doc.RootElement.GetProperty("over_budget").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Worth_keeping_needs_five_calls_before_it_judges()
     {
         _distiller.Reply = "x";
@@ -120,7 +120,7 @@ public sealed class SessionAndSavingsToolsTests : IDisposable
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("worth_it").ValueKind);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Worth_keeping_says_yes_for_a_fast_high_saving_tool()
     {
         _distiller.Reply = "x";

@@ -207,6 +207,62 @@ public sealed partial class OutdatedPlanner(IPackageRunner runner, IPackageSuppo
     }
 
     // dotnet can print warnings before the JSON, and the runner merges stderr into the output.
+    /// <summary>Vulnerable NuGet packages in one solution or project: "project id version severity advisory-url" per finding.</summary>
+    public async Task<IReadOnlyList<string>> VulnerableAsync(string workingDirectory, string target, CancellationToken ct = default)
+    {
+        var (exit, output) = await runner.RunAsync(workingDirectory, ["list", target, "package", "--vulnerable", "--include-transitive", "--format", "json"], ct);
+        if (exit != 0)
+        {
+            throw new InvalidOperationException(Strings.Format("PackageListFailed", exit, output.Trim()));
+        }
+
+        var found = new List<string>();
+        using var doc = JsonDocument.Parse(JsonFrom(output));
+        if (!doc.RootElement.TryGetProperty("projects", out var projects))
+        {
+            return found;
+        }
+
+        foreach (var project in projects.EnumerateArray())
+        {
+            var path = project.GetProperty("path").GetString() ?? string.Empty;
+            if (!project.TryGetProperty("frameworks", out var frameworks))
+            {
+                continue;
+            }
+
+            foreach (var framework in frameworks.EnumerateArray())
+            {
+                foreach (var group in new[] { "topLevelPackages", "transitivePackages" })
+                {
+                    if (!framework.TryGetProperty(group, out var packages))
+                    {
+                        continue;
+                    }
+
+                    foreach (var package in packages.EnumerateArray())
+                    {
+                        if (!package.TryGetProperty("vulnerabilities", out var vulns))
+                        {
+                            continue;
+                        }
+
+                        var id = package.GetProperty("id").GetString() ?? string.Empty;
+                        var version = package.TryGetProperty("resolvedVersion", out var v) ? v.GetString() ?? string.Empty : string.Empty;
+                        foreach (var vuln in vulns.EnumerateArray())
+                        {
+                            var severity = vuln.TryGetProperty("severity", out var s) ? s.GetString() ?? string.Empty : string.Empty;
+                            var url = vuln.TryGetProperty("url", out var u) ? u.GetString() ?? string.Empty : string.Empty;
+                            found.Add($"{path} {id} {version} {severity} {url}");
+                        }
+                    }
+                }
+            }
+        }
+
+        return found.Distinct(StringComparer.Ordinal).ToList();
+    }
+
     private static string JsonFrom(string output)
     {
         var start = OpeningBrace().Match(output);

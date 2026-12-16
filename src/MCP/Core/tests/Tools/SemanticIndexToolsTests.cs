@@ -48,7 +48,7 @@ public sealed class SemanticIndexToolsTests : IDisposable
         }
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task IndexRepoSkipsBuildFoldersAndReportsChunks()
     {
         using JsonDocument doc = JsonDocument.Parse(await _tools.IndexRepo(_root));
@@ -57,7 +57,7 @@ public sealed class SemanticIndexToolsTests : IDisposable
         Assert.Equal(2, doc.RootElement.GetProperty("chunksTotal").GetInt32());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task IndexStatusCountsIndexedChunks()
     {
         _ = await _tools.IndexRepo(_root);
@@ -67,7 +67,7 @@ public sealed class SemanticIndexToolsTests : IDisposable
         Assert.Equal(2, doc.RootElement.GetProperty("chunks").GetInt32());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task SemanticGrepFindsIndexedFile()
     {
         _ = await _tools.IndexRepo(_root);
@@ -78,7 +78,7 @@ public sealed class SemanticIndexToolsTests : IDisposable
         Assert.Equal("Widget.cs", hits[0].GetProperty("path").GetString());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task PausedIndexRefusesToRun()
     {
         _ = await _tools.IndexPause(true);
@@ -88,7 +88,7 @@ public sealed class SemanticIndexToolsTests : IDisposable
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task IndexFilesChangedReindexesAfterEdit()
     {
         _ = await _tools.IndexRepo(_root);

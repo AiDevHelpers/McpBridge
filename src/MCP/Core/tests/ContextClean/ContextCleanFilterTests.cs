@@ -42,7 +42,7 @@ public sealed class ContextCleanFilterTests
         Assert.False(ContextCleanFilter.ShouldIntercept(null));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Cleaned_prompt_replaces_the_prompt_and_drops_history()
     {
         var cleaner = new FakeCleaner((_, _) => new CleanedPrompt("short", TaskType.Code));
@@ -56,7 +56,7 @@ public sealed class ContextCleanFilterTests
         Assert.Equal(new[] { "turn one", "turn two" }, cleaner.Calls[0].History);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Injects_the_task_type_doc_ahead_of_the_prompt()
     {
         var cleaner = new FakeCleaner((_, _) => new CleanedPrompt("cleaned", TaskType.Debug));
@@ -69,7 +69,7 @@ public sealed class ContextCleanFilterTests
         Assert.EndsWith("cleaned", prompt);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Other_tools_are_not_touched()
     {
         var cleaner = new FakeCleaner((_, _) => new CleanedPrompt("x", null));
@@ -82,7 +82,7 @@ public sealed class ContextCleanFilterTests
         Assert.Equal("raw", Prompt(args));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Missing_or_blank_prompt_passes_through()
     {
         var cleaner = new FakeCleaner((_, _) => new CleanedPrompt("x", null));
@@ -93,7 +93,7 @@ public sealed class ContextCleanFilterTests
         Assert.Empty(cleaner.Calls);
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Cleaner_failure_passes_the_call_through_unchanged()
     {
         Dictionary<string, JsonElement> args = Args("raw", "turn");
@@ -105,7 +105,7 @@ public sealed class ContextCleanFilterTests
         Assert.True(args.ContainsKey("history"));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Unchanged_prompt_leaves_arguments_alone()
     {
         var cleaner = new FakeCleaner((p, _) => new CleanedPrompt(p, null));

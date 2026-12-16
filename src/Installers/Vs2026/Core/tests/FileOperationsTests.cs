@@ -1,5 +1,6 @@
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.Installers.Vs2026.Core.Tests;
@@ -25,7 +26,7 @@ public sealed class FileOperationsTests : IDisposable
         return path;
     }
 
-    private static bool Ok(object reply) => JsonDocument.Parse(JsonSerializer.Serialize(reply)).RootElement.GetProperty("ok").GetBoolean();
+    private static bool Ok(object reply) => (bool)JObject.Parse(JsonConvert.SerializeObject(reply))["ok"]!;
 
     [Fact]
     public void ACreatedFileIsWrittenAndItsFolderMade()

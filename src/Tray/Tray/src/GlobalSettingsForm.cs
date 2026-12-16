@@ -8,7 +8,8 @@ public sealed record GlobalSettingsDraft(
     string Backend,
     string Strategy,
     string DraftModelType,
-    string DifficultModelType);
+    string DifficultModelType,
+    string ReviewPrompt);
 
 /// <summary>
 /// The global settings form on the Config page: every toggle, the model backend and endpoint strategy, and the two code_work model
@@ -25,10 +26,11 @@ public sealed class GlobalSettingsForm
         SettingKeys.OllamaStrategy,
         SettingKeys.CodeWorkDraftModelType,
         SettingKeys.CodeWorkDifficultModelType,
+        SettingKeys.ReviewPrompt,
     ];
 
-    /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit.</summary>
-    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes];
+    /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit, and text values edited elsewhere (worktree root).</summary>
+    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes, SettingKeys.WorktreeRoot];
 
     private readonly string _path;
 
@@ -47,7 +49,8 @@ public sealed class GlobalSettingsForm
             SettingsFile.LoadText(_path, SettingKeys.ModelsBackend) ?? ModelBackends.SimpleModelServer,
             SettingsFile.LoadText(_path, SettingKeys.OllamaStrategy) ?? ModelStrategies.Failover,
             SettingsFile.LoadText(_path, SettingKeys.CodeWorkDraftModelType) ?? string.Empty,
-            SettingsFile.LoadText(_path, SettingKeys.CodeWorkDifficultModelType) ?? string.Empty);
+            SettingsFile.LoadText(_path, SettingKeys.CodeWorkDifficultModelType) ?? string.Empty,
+            SettingsFile.LoadText(_path, SettingKeys.ReviewPrompt) ?? string.Empty);
     }
 
     /// <summary>Writes the draft. Refuses a backend or strategy outside its list before it writes anything.</summary>
@@ -72,6 +75,7 @@ public sealed class GlobalSettingsForm
         SettingsWriter.SetText(_path, SettingKeys.OllamaStrategy, draft.Strategy);
         WriteModelType(SettingKeys.CodeWorkDraftModelType, draft.DraftModelType);
         WriteModelType(SettingKeys.CodeWorkDifficultModelType, draft.DifficultModelType);
+        WriteModelType(SettingKeys.ReviewPrompt, draft.ReviewPrompt);
     }
 
     // A blank model type removes the key, so the default applies.

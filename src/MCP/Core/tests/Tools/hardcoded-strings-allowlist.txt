@@ -21,6 +21,8 @@ RoslynHelper|Solution not found: {solutionPath}.
 RoslynHelper|No .NET 10 SDK found. Install the .NET 10 SDK to load solutions.
 RoslynHelper|Project did not load and MSBuild reported no diagnostic.
 ConfigHelper|Remote Debugger
+# Default review prompt sent to the review model when review.prompt is blank; a setting value, not UI text.
+ConfigHelper|Review for what we should do better, issues, etc.
 ExtensionsHelper|Microsoft Visual Studio
 
 # WSL health probe: a bash script run inside the distro, not UI text.
@@ -81,6 +83,15 @@ TerminalControl|Windows Terminal
 
 # MCP.Core: parameter descriptions written inline in an attribute. They go into the tool list for the client, not into a reply.
 MCP.Core|Bookmark id
+MCP.Core|Timer id
+# Events route: descriptor text and protocol error messages sent to the MCP client, not shown to a person.
+MCP.Core|A timer you started with timer_start fired.
+MCP.Core|Unknown event.
+MCP.Core|The cursor must be a number from an earlier poll, or null.
+MCP.Core|The cursor is ahead of the event log.
+# Exception messages the timer sink throws to the registry (dropping an owner), never shown to a person.
+MCP.Core|The timer's session is not connected.
+MCP.Core|The timer's session has closed.
 MCP.Core|Full path of the .sln or its folder
 
 # MCP.Core: log message templates passed to a logger.
@@ -372,6 +383,8 @@ MCP.Core|(?i)(issue|problem|bug|error|warning|null|exception|No issues)
 MCP.Core|I cannot
 MCP.Core|I don't know
 MCP.Core|I don't understand
+# Plan status value: data written to the plan file, not user text.
+MCP.Core|in progress
 # Tool schema text for the required reason argument (metadata the client reads, not UI text).
 MCP.Core|Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.
 

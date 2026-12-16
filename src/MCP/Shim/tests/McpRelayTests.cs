@@ -107,6 +107,45 @@ public sealed class McpRelayTests
     }
 
     [Fact]
+    public async Task TheOwnerKeyIsSentOnEveryRequestIncludingAfterAReopen()
+    {
+        var initializes = 0;
+        var server = new FakeServer(request =>
+        {
+            if (request.Headers.TryGetValues("Mcp-Session-Id", out var ids))
+            {
+                return ids.Single() == "old"
+                    ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}");
+            }
+
+            initializes++;
+            var reply = Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
+            reply.Headers.Add("Mcp-Session-Id", initializes == 1 ? "old" : "new");
+            return reply;
+        });
+        var relay = Relay(server);
+
+        await relay.ForwardAsync(InitializeNamed, CancellationToken.None);
+        await relay.ForwardAsync(ListTools, CancellationToken.None);
+
+        var owners = server.Seen.Select(r => r.Headers.TryGetValues("X-Timer-Owner", out var v) ? v.Single() : null).ToList();
+        Assert.Equal(4, owners.Count);
+        Assert.All(owners, owner => Assert.Matches("^[0-9a-f]{32}$", owner!));
+        Assert.Single(owners.Distinct());
+    }
+
+    [Fact]
+    public async Task WithoutAClientNameNoOwnerKeyIsSent()
+    {
+        var server = new FakeServer(_ => Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
+
+        await Relay(server).ForwardAsync(Initialize, CancellationToken.None);
+
+        Assert.All(server.Seen, r => Assert.False(r.Headers.Contains("X-Timer-Owner")));
+    }
+
+    [Fact]
     public async Task AnUnapprovedCallerGetsAnErrorReply()
     {
         var server = new FakeServer(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));

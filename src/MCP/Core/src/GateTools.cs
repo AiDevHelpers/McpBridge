@@ -24,11 +24,7 @@ internal sealed class GateTools
         try
         {
             var findings = PackageChecks.Analyze(root);
-            if (findings.Count == 0)
-            {
-                return Json(new { ok = true, count = 0, findings, outdated = (object?)null });
-            }
-
+            // Always run the outdated and vulnerability checks: a vulnerable package is reported even when the setup is clean.
             var outdated = await OutdatedReportBuilder.BuildAsync(root, new ProcessPackageRunner(), new ProcessCommandRunner(), new NuGetPackageSupport(PackageTools.SharedHttp), ct);
             return Json(new { ok = true, count = findings.Count, findings, outdated });
         }
@@ -73,7 +69,7 @@ internal sealed class GateTools
     {
         try
         {
-            var results = await GateRunner.RunAsync(GatePlanner.Plan(root), root, new GateProcessRunner());
+            var results = await GateRunner.RunAsync(GatePlanner.Plan(root), root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()));
             var passed = results.All(r => r.Passed);
             return Json(new
             {
@@ -109,5 +105,31 @@ internal sealed class GateProcessRunner : IGateRunner
         }
 
         return (result.ExitCode, result.StdOut + result.StdErr);
+    }
+}
+
+/// <summary>
+/// Sends a gate step that elevates (<c>scripts/gate-tpm.ps1</c>) through the broker, so the person approves the script once in the broker
+/// instead of a raw UAC prompt. Every other step runs as a plain process.
+/// </summary>
+public sealed class GateStepRouter(IGateRunner plain, IElevRunner broker) : IGateRunner
+{
+    private const string ElevatedScript = "scripts/gate-tpm.ps1";
+
+    public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+    {
+        var script = step.Arguments.FirstOrDefault(a => a.Replace('\\', '/').EndsWith(ElevatedScript, StringComparison.OrdinalIgnoreCase));
+        if (script is null)
+        {
+            return plain.RunAsync(step, workingDirectory, ct);
+        }
+
+        return RunThroughBrokerAsync(script.Replace('\\', '/'), workingDirectory, ct);
+    }
+
+    private async Task<(int ExitCode, string Output)> RunThroughBrokerAsync(string script, string workingDirectory, CancellationToken ct)
+    {
+        var result = await broker.RunAsync(workingDirectory, script, [], ct);
+        return (result.ExitCode, result.Output);
     }
 }

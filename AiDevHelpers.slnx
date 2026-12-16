@@ -203,7 +203,13 @@
     <Project Path="external/IdeHelpers/src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
   </Folder>
   <Folder Name="/External/AgentHelpers/">
-    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers/AiDevHelpers.AgentHelpers.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Core/AiDevHelpers.AgentHelpers.Core.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Anthropic/AiDevHelpers.AgentHelpers.Anthropic.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.DeepSeek/AiDevHelpers.AgentHelpers.DeepSeek.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.OpenSource/AiDevHelpers.AgentHelpers.OpenSource.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Qwen/AiDevHelpers.AgentHelpers.Qwen.csproj" />
+    <Project Path="external/AgentHelpers/tests/AiDevHelpers.AgentHelpers.Core.Tests/AiDevHelpers.AgentHelpers.Core.Tests.csproj" />
+    <Project Path="external/AgentHelpers/tests/AiDevHelpers.AgentHelpers.Tests/AiDevHelpers.AgentHelpers.Tests.csproj" />
   </Folder>
   <Folder Name="/External/ProcessHelpers/">
     <Project Path="external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />

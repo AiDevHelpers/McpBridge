@@ -45,10 +45,11 @@ public static class McpServiceCollectionExtensions
         {
             var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
                 AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
-            options.ModelTypes = settings.GlobalModelTypes().ToDictionary(
-                kv => kv.Key,
-                kv => new ModelTypeSetting { Target = kv.Value.Target, Model = kv.Value.Model },
-                StringComparer.OrdinalIgnoreCase);
+            // Built-in defaults first (calling-ai); the settings file overrides or adds types by name.
+            foreach (var pair in settings.GlobalModelTypes())
+            {
+                options.ModelTypes[pair.Key] = new ModelTypeSetting { Target = pair.Value.Target, Model = pair.Value.Model };
+            }
         });
         services.Configure<CodeWorkOptions>(options =>
         {
@@ -159,6 +160,14 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.EventAutoSubscribeService>();
         services.AddSingleton(_ => new ToolPolicyStore(ToolPolicyStore.DefaultPath));
         services.AddHostedService<ToolPolicyWatcher>();
+        services.AddSingleton(sp => new AiDevHelpers.MCP.Core.Services.TimerRegistry(
+            TimeProvider.System,
+            new AiDevHelpers.MCP.Core.Services.SessionTimerSink(
+                owner => AiDevHelpers.MCP.Core.Services.TimerNotifications.For(owner, sp.GetService(typeof(AiDevHelpers.MCP.Core.Services.ITimerOwners)) as AiDevHelpers.MCP.Core.Services.ITimerOwners)),
+            perOwner: 20,
+            total: 200));
+        services.AddHostedService<AiDevHelpers.MCP.Core.Services.TimerTickService>();
+        services.AddSingleton(sp => AiDevHelpers.MCP.Core.Services.TimerEventsRoute.Configure(sp));
 
         // Caller-aware formatting (AiDevHelpers.AgentHelpers): the model adapter and client adapter for each caller.
         services.AddAgentHelpers()
@@ -299,10 +308,12 @@ public static class McpServiceCollectionExtensions
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
                     // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
-                    if (ToolClassification.RequiresApproval(toolName) || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
+                    // A confirm that runs a delete or a forced push asks at High even though the tool itself is Low.
+                    var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
+                    if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
-                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct).ConfigureAwait(false))
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson)).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
                             {
@@ -407,6 +418,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<ExtensionTools>()
             .WithTools<TestingTools>()
             .WithTools<BookmarkTools>()
+            .WithTools<TimerTools>()
             .WithTools<CodeIndexTools>()
             .WithTools<SemanticIndexTools>()
             .WithTools<SessionTools>()
@@ -424,11 +436,17 @@ public static class McpServiceCollectionExtensions
             .WithTools<LocalizationTools>()
             .WithTools<PreferredIdeTools>()
             .WithTools<SourceControlTools>()
+            .WithTools<GitHubTools>()
             .WithTools<IdeResetTools>()
             .WithTools<TestHostTools>()
             .WithTools<OutputTools>()
             .WithTools<SelfTestTools>()
             .WithTools<GateTools>()
+            .WithTools<PlanTools>()
+            .WithTools<ContextDiagTools>()
+            .WithTools<AgentConfigTools>()
+            .WithTools<PackageTools>()
+            .WithTools<ProjectTools>()
             .WithTools<ServerControlTools>()
             .WithTools<TerminalSessionTools>()
             .WithTools<ScriptHelperTools>()

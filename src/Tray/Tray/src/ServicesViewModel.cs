@@ -20,6 +20,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly IScriptRunner? _scripts;
     private readonly string _scriptsFolder;
     private readonly Func<ServiceStartType?>? _startType;
+    private readonly IElevatedRunner? _elevated;
 
     public ServicesViewModel(
         Func<ServiceState> state,
@@ -29,8 +30,10 @@ public sealed class ServicesViewModel : ObservableObject
         IProcessList? processes = null,
         IScriptRunner? scripts = null,
         string? scriptsFolder = null,
-        Func<ServiceStartType?>? startType = null)
+        Func<ServiceStartType?>? startType = null,
+        IElevatedRunner? elevated = null)
     {
+        _elevated = elevated;
         _startType = startType;
         _state = state;
         _actions = actions;
@@ -48,14 +51,14 @@ public sealed class ServicesViewModel : ObservableObject
     /// Installs the IDE extension from the package. Refused while Visual Studio runs. Runs the script as the signed-in user; the result
     /// goes to the status line.
     /// </summary>
-    public async Task InstallExtensionAsync(ExtensionTarget target)
+    public async Task InstallExtensionAsync(ExtensionTarget target, ExtensionMode mode = ExtensionMode.Install)
     {
         if (!CanInstallExtension)
         {
             return;
         }
 
-        var plan = ExtensionInstall.Plan(target, _processes!, _scriptsFolder);
+        var plan = ExtensionInstall.Plan(target, _processes!, _scriptsFolder, mode);
         StatusLine = plan.Message;
         if (!plan.Allowed || plan.Script is null)
         {
@@ -65,13 +68,36 @@ public sealed class ServicesViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _scripts!.RunAsync(plan.Script, CancellationToken.None).ConfigureAwait(true);
+            var result = await _scripts!.RunAsync(plan.Script, [.. plan.Arguments ?? []], CancellationToken.None).ConfigureAwait(true);
             StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
         }
         finally
         {
             IsBusy = false;
             OnPropertyChanged(nameof(CanInstallExtension));
+        }
+    }
+
+    /// <summary>
+    /// Uninstalls SimpleModelServer through its own script, elevated (one UAC prompt through scripthelper). Refused while another
+    /// action runs. The result goes to the status line.
+    /// </summary>
+    public async Task RunSmsUninstallAsync()
+    {
+        if (IsBusy || _elevated is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _elevated.RunAsync(PackageScripts.SmsUninstall, [], CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

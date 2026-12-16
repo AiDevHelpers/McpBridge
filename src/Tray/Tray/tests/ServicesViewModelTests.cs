@@ -39,7 +39,7 @@ public sealed class ServicesViewModelTests
         var type = ServiceStartType.Automatic;
         var vm = new ServicesViewModel(
             () => ServiceState.Running,
-            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             startType: () => type);
@@ -55,7 +55,7 @@ public sealed class ServicesViewModelTests
     private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner, FakeRunKey key) =>
         new(
             () => state,
-            new ServiceActions(new FakeControl(), runner, "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), runner, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(key, TrayPath),
             @"C:\pkg");
 
@@ -102,6 +102,30 @@ public sealed class ServicesViewModelTests
         await pending;
     }
 
+    private sealed class RecordingRunner : IElevatedRunner
+    {
+        public List<string> Scripts { get; } = [];
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct)
+        {
+            Scripts.Add(scriptPath);
+            return Task.FromResult(new ElevatedResult(0, "uninstalled"));
+        }
+    }
+
+    [Fact]
+    public async Task SmsUninstallRunsItsScriptElevated()
+    {
+        var recorder = new RecordingRunner();
+        var actions = new ServiceActions(new FakeControl(), recorder, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall, PackageScripts.ServiceReinstall);
+        var vm = new ServicesViewModel(() => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg", elevated: recorder);
+
+        await vm.RunSmsUninstallAsync();
+
+        Assert.Equal([PackageScripts.SmsUninstall], recorder.Scripts);
+        Assert.Equal("uninstalled", vm.StatusLine);
+    }
+
     private sealed class FakeProcesses(params string[] names) : IProcessList
     {
         public IReadOnlyList<string> RunningNames() => names;
@@ -111,9 +135,12 @@ public sealed class ServicesViewModelTests
     {
         public List<string> Ran { get; } = [];
 
-        public Task<ElevatedResult> RunAsync(string scriptPath, CancellationToken ct)
+        public List<string[]> Arguments { get; } = [];
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, string[] arguments, CancellationToken ct)
         {
             Ran.Add(scriptPath);
+            Arguments.Add(arguments);
             return Task.FromResult(new ElevatedResult(exitCode, message));
         }
     }
@@ -121,7 +148,7 @@ public sealed class ServicesViewModelTests
     private static ServicesViewModel BuildWithScripts(IProcessList processes, IScriptRunner scripts) =>
         new(
             () => ServiceState.Running,
-            new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1"),
+            new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1", "reinstall.ps1"),
             new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             processes,
@@ -139,6 +166,20 @@ public sealed class ServicesViewModelTests
         Assert.Equal([@"C:\pkg\install-vscode-extension.ps1"], scripts.Ran);
         Assert.Equal("Installed the bridge.", vm.StatusLine);
         Assert.False(vm.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(ExtensionMode.Install, "Install")]
+    [InlineData(ExtensionMode.Reinstall, "Reinstall")]
+    [InlineData(ExtensionMode.Repair, "Repair")]
+    public async Task ExtensionButtonsPassTheirModeToTheScript(ExtensionMode mode, string expected)
+    {
+        var scripts = new RecordingScripts(0, "ok");
+        var vm = BuildWithScripts(new FakeProcesses(), scripts);
+
+        await vm.InstallExtensionAsync(ExtensionTarget.VsCode, mode);
+
+        Assert.Equal(["-Mode", expected], scripts.Arguments.Single());
     }
 
     [Fact]

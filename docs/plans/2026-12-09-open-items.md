@@ -11,7 +11,7 @@ Rules for every unit:
 
 Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
-## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE (user-observed 2026-12-09: no e2e rows in the Clients tab)
+## Unit 1: Remove e2e test clients from tray Clients tab (row 11b) — DONE 2026-12-13: closed as no rows present. The Clients tab lists only codex-mcp-client, vscode-agent-host and Claude Code; no e2e rows. Nothing revoked. (user-observed 2026-12-09: no e2e rows in the Clients tab)
 - Check: `registered-clients.json` unchanged since 2026-12-07 21:31; `clients.json` written 2026-12-09 09:11. Not confirmed which store held the e2e records; no regression test added yet.
 - Progress 2026-12-09: baseline `ClientAdmin` tests green (4/4) in `feat/open-items-plan` worktree. Records live in `%LOCALAPPDATA%\AiDevHelpers\mcp-http\registered-clients.json` (DPAPI, mtime 2026-12-07 21:31, so no registry save since then) and `clients.json` (token store, mtime 2026-12-09 09:11). Contents not read.
 - Code path reads correct: `ClientAdmin.Revoke` removes from registry and tokens, and saves. Not reproduced by reading; a live tray run is needed.
@@ -34,7 +34,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: shim writes stderr to the log.
 - Done when: test green; fix on `wip`.
 
-## Unit 3b: Rebuild and reinstall package — HELD (needs yes)
+## Unit 3b: Rebuild and reinstall package — DONE 2026-12-12. Wip merged with feat/open-items-plan; package 1.0.12 built; installed via scripthelper.exe run (MCP server was disconnected). Tray About shows 1.0.12 for Tray, Service host, MCP HTTP server, MCP stdio shim, Script helper (VS and VS Code extensions not found, not in scope). Shim run: log line on stderr, stdout 0 bytes.
 - Depends on: Units 1, 2, 3a.
 - Needs a yes before running `build-package` and the installer (system change).
 - Done when: installed build shows About 1.0.12; shim stderr appears in the log.
@@ -51,9 +51,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Failing test: edit and save a setting round-trips through `ConfigHelper`.
 - Done when: test green; manual save checked in the tray.
 
-## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — HELD (needs yes)
-- Needs UAC and a person. Run after Unit 3b.
-- Done when: install, uninstall, and extension install from the Services page each recorded.
+## Unit 7: Elevated service install, uninstall, extension install (source "Units 3 and 8") — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Uninstall: `scripts/service-uninstall.ps1` through scripthelper, exit 0; the old folder was removed by hand (elevated).
+- Install: `scripts/service-install.ps1` through scripthelper from wip, 1.0.17; service Running, version 1.0.17.
+- Extension install from the Services page: Visual Studio and VS Code both report success (person's check). Two build fixes in `scripts/build-package.ps1`: the VS installer at the package root with its VSIX under `extensions\` (`06ef466`), and the VS Code VSIX under `extensions\` (`a2a2b88`).
+- Not verified: the VS Code Insiders extension button (not in scope of this check).
 
 ## Unit 8: HTTP client checks (Spike B) — HELD
 - Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
@@ -63,14 +65,24 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: no test is possible; use an evidence checklist.
 - Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
 
-## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — HELD (needs yes)
+## Unit 10: Logoff, logon, terminal_session, and plan-confirm collision (Spike D) — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Logon 2026-12-13 02:21 (after logoff): service AiDevHelpers Running; Host, MCP.Http and Tray processes running.
+- `terminal_session` through the service: open (InteractiveUser), exec `whoami` = `dragonfire\rsper`, close. Works.
+- Plan-confirm collision: two `git_plan` stage tokens on the same path were created, then confirmed in reverse order (second first). Both returned ok (exit 0); no collision.
 - Review: the plan-confirm collision (source line 17) was missing; added here.
 - Needs a logoff and logon, which need a yes.
 - Done when: each item recorded; if the service-based path fails, record it and stop that path.
 
-## Unit 11: Unit 11a and 11b remaining checks — TODO
+## Unit 11: Unit 11a and 11b remaining checks — PARTLY DONE (2026-12-13)
 - Depends on Unit 17.
-- Elevated `set-tool-policy` apply, tabs on screen, real client seeing a hidden category; stdio-only check after uninstall.
+- DONE: `.elevated.json` now lists `scripts/set-tool-policy.ps1` (pin `scripts/set-tool-policy.sha256`); approved for wip (user yes in chat); elevated apply `files=request` exit 0; reverted to `files=allow` exit 0 (`policy.json` now `{"categories": {}}`).
+- DECIDED 2026-12-13 (user): the tool policy is written by the service/tray on the user's click, not by an elevated script per change. Clients can read the policy but never write it. No repo-root policy file (a client with repo write access could loosen its own policy). Needs a plan change before code: the tray writes `ProgramData\AiDevHelpers\mcp-http\policy\policy.json` through the service; `set-tool-policy.ps1` and its `.elevated.json` entry are retired once that lands.
+- Current state: policy.json is `files=request` for the on-screen check (set 2026-12-13).
+- DONE 2026-12-13: service uninstalled (folder and leftover processes removed); service reinstalled from artifacts\package to run the shim; stdio check passed (initialize and tools/list over stdio; shim relays to 127.0.0.1:5058).
+- DONE 2026-12-13: tray Policy tab shows the files row; policy set to files=request by the user in the tray, verified in policy.json.
+- RESULT 2026-12-13: with files=request a stdio client still lists the 3 files tools (ide_list_snippets, ide_add_snippet, file_edit). Hiding happens only for deny, so the "hidden category" check is not met under request; a deny check is still open if wanted. Reverted to files=allow (policy.json is {"categories": {}}).
+- DONE 2026-12-13 (deny check): with files=deny, a stdio client's tools/list omits all 3 files tools (file_edit, ide_list_snippets, ide_add_snippet). Reverted to files=allow (policy.json is {"categories": {}}).
+- Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client is not listed in the tray's Clients tab (checked 2026-12-13 10:01; rows: codex-mcp-client, vscode-agent-host, Claude Code). No revoke was needed.
 - Done when: each check recorded.
 
 ## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
@@ -79,16 +91,20 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
+- 2026-12-13: the Services page MCP Service row has Start, Stop and Restart only; no Reinstall button exists there. Restart check done: "Restart done.", service Running, version 1.0.17 (tray, 10:04).
+- Scope conflict still open: 2026-12-10 says service only; 2026-12-13 says Everything. Unit 12 is PARTLY DONE; the reinstall check needs a page that has the button.
 
-## Unit 13: Release signing key, protected environment, release-package.yml, live update — HELD (needs yes)
+## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward)
 - Publishes outward. Do not run without a yes from the user.
 - Done when: user confirms; then run and record.
 
-## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — HELD (needs yes)
-- Review: live upgrade and repair change the installed SMS; hold until a yes.
-- Done when: S2, S3, S4 recorded.
+## Unit 14: SMS upgrade and repair (S2, S3) and full gate (S4) — DONE 2026-12-14 (closed by the user)
+- S2 Install: verified live (SMS uninstalled, then reinstalled 0.1.0 from the Services page, Unit 15).
+- S2 Repair and Upgrade: not tested. Only v0.1.0 exists, and the user chose not to downgrade or build an older SMS.
+- S3: verified live 2026-12-14 on an installer built from wip: SMS row is checked and grayed on Select Components.
+- S4: full gate passed on wip (MSBuild and CI test filter, 4,256 passed, 0 failed).
 
-## Unit 15: SMS installer download path — HELD (needs yes)
+## Unit 15: SMS installer download path — APPROVED 2026-12-12 (yes in chat); SMS uninstall first
 - Failing test: download path works when SMS is absent.
 - Requires SMS uninstalled first; needs a yes.
 - Done when: test green and a manual run recorded.
@@ -98,20 +114,20 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: name the seam first (an injectable running-process check) so the skip can be tested without VS running.
 - Failing test: running-VS skip via the seam; manual run recorded.
 
-## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green)
+## Unit 17: `set-tool-policy.ps1` approval test — DONE (user chose both paths: request validates, allow validates, unelevated apply refused exit 1 and writes nothing; 21/21 green; re-run 2026-12-13: 21/21 passed)
 - Review: `scripts/set-tool-policy.ps1`, its `.sha256`, and `SetToolPolicyScriptTests.cs` (five tests: manifest, installer copy, pin, category list, ACL) exist. No test covers an approval path.
 - Step 1: ASK THE USER what approval behaviour should be tested (the term is undefined).
 - Step 2 (failing test): add that test.
 - Done when: test green.
 
-## Unit 18: Roslyn net48 helper NU1507 — DONE (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
+## Unit 18: Roslyn net48 helper NU1507 — DONE (2026-12-13: duplicate `external/IdeHelpers/nuget.config` removed on submodule branch `chore/remove-duplicate-nuget-config` (`1e36838`, pushed); wip pin `80a264e`; IdeHelpers.Core restore exit 0) (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
 - Review: `NuGet.config` and `nuget.config` are identical and list four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), not three. No `packageSourceMapping` and no NU1507 text in the repo. Two copies differ only by case, which is a Windows hazard.
 - Step 1: reproduce the restore; record the exit code.
 - Step 2: ASK THE USER before adding source mapping, since it changes dependency sourcing.
 - Step 3 (failing test): restore command exits non-zero before the fix, zero after.
 - Done when: restore passes; the duplicate config question answered.
 
-## Unit 19: ScriptHelper flaky tests — WATCH (FingerprintBuilderTests cleanup fixed in Unit 26. New one seen once in 3 full ScriptHelper runs: GateTpmScriptTests.A_missing_process_exit_code_is_a_failure; not reproduced in 4 isolated reruns; error text not captured)
+## Unit 19: ScriptHelper flaky tests — WATCH; re-run 2026-12-13: GateTpm filter 3/3 green (5 each); full ScriptHelper suite 2/2 green (681 passed, 1 skipped, 0 failed). Not reproduced. (FingerprintBuilderTests cleanup fixed in Unit 26. New one seen once in 3 full ScriptHelper runs: GateTpmScriptTests.A_missing_process_exit_code_is_a_failure; not reproduced in 4 isolated reruns; error text not captured)
 
 ## Unit 26: FingerprintBuilderTests cleanup under a held file — DONE (red: Cleanup_removes_the_tree_while_a_scanner_still_holds_a_file failed with IOException; fix: DeleteTree retries up to 40 x 25 ms; ScriptHelper 681/682 with one skip)
 
@@ -120,10 +136,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 ## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 
-## Unit 20: MCP `gate_run` UAC path — HELD (needs yes)
-- Review: this changes how the gate elevates; needs a yes.
-- Failing test: `gate_run` uses the broker path (`scripthelper run`).
-- Done when: test green.
+## Unit 20: MCP `gate_run` UAC path — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
+- Red: the two `GateStepRouter` tests in `ScriptHelperToolsTests.cs` failed to compile (type missing).
+- Fix: `GateStepRouter` sends `scripts/gate-tpm.ps1` through `scripthelper run`; other steps run as before.
+- Green: MCP.Core tests pass. Branch `fix/gate-run-broker` (`ac0f2f5`) merged into local `wip` (`bf0a3c8`); not pushed.
+- Not verified: lite gate, and a live `gate_run` through the broker (the script must be allowlisted for the repo).
 
 ## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
 - Review: done-state was not checkable. Make it concrete.
@@ -131,8 +148,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Step 2 (failing test): a 401 returns a clear, named auth error, not a generic failure.
 - Done when: test green and the step's output recorded.
 
-## Unit 22: lint CHARSET in Sqlite `InitialCreate.cs` — HELD (not ours)
-- Owned by another session. Do not edit until the owner confirms.
+## Unit 22: lint CHARSET in Sqlite `InitialCreate.cs` — DONE 2026-12-12 (user chose edit now; cause: UTF-8 BOM in main checkout F:\source\McpBridge, removed, uncommitted on feat/tray-unit9-logs)
+- Owned by another session; user approved editing now. Commit left to that session's owner.
 
 ## Unit 23: Git state — PARTLY DONE
 - Review: local `wip` is ahead of origin by the plan commit `3708ffc`. Origin `wip` is `15c8f43`. Plan is unpushed.
@@ -140,6 +157,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
 
 ## Open questions for the user
+- Answered 2026-12-13: Unit 1 — yes, delete the two e2e client records once found. Unit 12 — reinstall scope is "Everything" (service, extensions and tray). Unit 17 — test both approval paths (request and allow). Unit 18 — keep the root `NuGet.config`. Unit 22 — other session's owner confirmed; the lint CHARSET edit may go ahead.
 - Unit 1: may I delete the two e2e client records once found? (The plan does not delete them without a yes.)
 - Unit 12: what does "reinstall scope to remove" mean?
 - Unit 17: what approval behaviour should the test cover?

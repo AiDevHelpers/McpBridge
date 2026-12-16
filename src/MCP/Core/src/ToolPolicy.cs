@@ -35,8 +35,8 @@ public static class ToolCatalog
     /// <summary>Every category name. A policy file may only name these.</summary>
     public static readonly IReadOnlyList<string> Categories =
     [
-        "ide-read", "ide-edit", "ide-debug", "code-index", "semantic-index", "token-economy", "code-work", "files", "git", "build-test", "process-exec",
-        "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "server-control", "other",
+        "ide-read", "ide-edit", "ide-debug", "code-index", "semantic-index", "planning", "token-economy", "code-work", "files", "git", "build-test", "process-exec",
+        "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "server-control", "timers", "other",
     ];
 
     /// <summary>The category that is always allowed, so a paused server can be resumed (see <see cref="ServerControlGate.AlwaysAllowed"/>).</summary>

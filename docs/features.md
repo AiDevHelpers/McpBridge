@@ -47,6 +47,8 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `git_status` and `git_diff` run at once; every write goes through `git_plan` then `git_confirm` with a single-use token.
 - Repo rules block commits and pushes on protected branches and bad branch names.
 - `pr_checks` and `ci_failure` read pull request checks and failed CI logs through `gh`.
+- `gh_pr`, `gh_issue`, `gh_run`, `gh_workflow`, `gh_release`, `gh_repo`, `gh_label` and `gh_search` read GitHub through `gh` (one tool per group, an `action` parameter, fixed arguments, bounded output).
+- `git_plan` (with `tool: gh`) and `git_confirm` write to GitHub in two steps, like git writes: pull requests, issues, runs, workflows, releases, repo description and topics, and labels. The repo's rules apply, and each git_confirm needs the person's approval.
 
 ## Build, test and quality
 
@@ -65,6 +67,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `config_resolve` and `config_read`: real paths for launch, app and solution settings, with secrets redacted.
 - Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step); workspace setup for C# Dev Kit.
 - Layered settings: global, repo `.aidevhelpers/settings.json`, per-user `user.json`.
+- Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for what we should do better, issues, etc." The plan review runs on `codeWork.difficultModelType` (default `calling-ai`).
 
 ## Server operations
 
@@ -75,6 +78,14 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - The tray's IDE Instances tab lists running Visual Studio and VS Code instances with their repo, branch, path, start time and user. It is read-only.
 - The tray's Config tab lists the global, user and per-solution settings files, read-only, with secret values masked.
 - The tray reports the HTTP MCP's connection state (Connected, Reconnecting, Disconnected, with a reason) and the `AiDevHelpers` service state. It only sends the token to the process that owns the MCP port. See [mcp-http.md](mcp-http.md#the-trays-view-of-the-server).
+
+## Timers (MCP Core)
+
+- `timer_start`, `timer_cancel`, `timer_list` (category `timers`): a timer fires once or repeats and queues a message for the calling session. Up to 20 per session and 200 in total; 1 to 1800 seconds.
+- Idle sessions drop their timers after 30 minutes by default; a timer may set `idleTtlMinutes` up to 1440.
+- Clients that declared the `io.modelcontextprotocol/events` extension get `events/list`, `events/poll` (cursor replay) and `events/stream` (events, heartbeats, a final result at the maximum age) for `timers.fired`. Other clients get -32601.
+- Clients without the extension get a logging notification when a timer fires, and read the events with `timer_list`.
+- Timers are kept in memory: a server restart drops them. See [self_test.md](self_test.md) and `src/MCP/Core/src/SelfTest.md`.
 
 ## Packaging and CI
 
