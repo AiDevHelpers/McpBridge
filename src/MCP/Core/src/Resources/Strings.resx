@@ -491,5 +491,9 @@ Please implement this directly.</value></data>
   <data name="PlanReviewMissing" xml:space="preserve"><value>Unit {0} needs a review before it can start: run review for it first.</value></data>
   <data name="PlanReviewNoModelType" xml:space="preserve"><value>codeWork.difficultModelType is not set, so there is no model to review the plan.</value></data>
   <data name="PlanReviewEmpty" xml:space="preserve"><value>The review model returned no findings.</value></data>
+  <data name="PlanStateRefused" xml:space="preserve"><value>Cannot {0} a plan that is {1}.</value></data>
+  <data name="PlanArchiveExists" xml:space="preserve"><value>A plan already exists at {0}.</value></data>
+  <data name="PlanChangeNeedsReason" xml:space="preserve"><value>A revision needs a reason: say why the plan changed.</value></data>
+  <data name="PlanNoUnitsSection" xml:space="preserve"><value>The plan has no '## Units' section.</value></data>
   <data name="PlanReviewRequest" xml:space="preserve"><value>{0} Review unit {1} ({2}) of this plan. Say what should be done better, what is wrong, and what needs an answer from the user. Plan: {3}</value></data>
 </root>
