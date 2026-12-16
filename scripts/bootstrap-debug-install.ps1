@@ -35,10 +35,11 @@ try {
     $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
     Write-Log 'service stopped'
     # The tray and the MCP shim can be running from the install folder and hold files open; stop them so the copy can replace them.
+    . (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
     foreach ($name in 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Shim', 'AiDevHelpers.MCP.Http') {
         Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Log "stopping $($_.ProcessName) pid $($_.Id) path $($_.Path)"
-            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+            Stop-AiDevProcess -Process $_ -Reason 'debug install replaces the files'
         }
     }
     Start-Sleep -Seconds 3

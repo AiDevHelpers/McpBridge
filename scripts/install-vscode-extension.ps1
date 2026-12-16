@@ -146,12 +146,13 @@ function Write-Log([string]$text) {
     [System.Windows.Forms.Application]::DoEvents()
 }
 
+. (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
 # Keeps the window responsive until the process exits. Returns the exit code, or throws on Cancel.
 function Wait-Responsive($process) {
     while (-not $process.HasExited) {
         [System.Windows.Forms.Application]::DoEvents()
         if ($script:cancelled) {
-            $process.Kill()
+            Stop-AiDevProcess -Process $process -Reason 'install cancelled by user' -GraceSeconds 3
             throw 'The install was cancelled.'
         }
         Start-Sleep -Milliseconds 100

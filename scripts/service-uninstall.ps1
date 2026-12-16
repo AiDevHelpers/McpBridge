@@ -36,7 +36,9 @@ if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
 }
 
 # The tray and MCP.Http run from this folder; their files cannot be removed while they run. Stop them first.
-Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue | Stop-Process -Force
+. (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
+$stale = @(Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue)
+if ($stale.Count -gt 0) { Stop-AiDevProcess -Process $stale -Reason 'uninstall: their files must be free to remove' }
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 
