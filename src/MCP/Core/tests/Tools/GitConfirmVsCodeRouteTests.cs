@@ -39,7 +39,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.True(result.Ok);
         Assert.Empty(router.Calls);
         // planning also reads the status for the commit-first check; the write itself is the one push.
-        Assert.Single(git.Calls.Where(c => c.Arguments.First() == "push"));
+        Assert.Single(git.Calls, c => c.Arguments.First() == "push");
         Assert.Equal(new[] { "push" }, git.Calls.First(c => c.Arguments.First() == "push").Arguments);
     }
 
@@ -110,7 +110,7 @@ public sealed class GitConfirmVsCodeRouteTests
         Assert.Equal(new[] { "gitStage", "gitCommit" }, router.Calls.Select(c => c.Action));
         Assert.Equal("fix", router.Calls[1].Arguments["message"]);
         // planning also reads the status for the commit-first check; the write itself is the one push.
-        Assert.Single(git.Calls.Where(c => c.Arguments.First() == "push"));
+        Assert.Single(git.Calls, c => c.Arguments.First() == "push");
         Assert.Equal(new[] { "push" }, git.Calls.First(c => c.Arguments.First() == "push").Arguments);
     }
 
