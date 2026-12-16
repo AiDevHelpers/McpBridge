@@ -91,7 +91,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
 - 2026-12-13: the Services page MCP Service row has Start, Stop and Restart only; no Reinstall button exists there. Restart check done: "Restart done.", service Running, version 1.0.17 (tray, 10:04).
-- Scope: Everything (answered 2026-12-13, replacing the 2026-12-10 service-only answer). The Services page has no Reinstall button. Decision 2026-12-16: add one (failing test first); not built yet.
+- Scope: Everything (answered 2026-12-13, replacing the 2026-12-10 service-only answer). The Services page has no Reinstall button. Decision 2026-12-16: add one (failing test first). Found 2026-12-16: the button already exists in wip (`ReinstallButton`, `53cc73a6`, 2026-12-13, under the Repair section, labelled "Repair"). Its state rule is covered by `ReinstallWhenInstalledOnly`, and the action by `ReinstallRunsOneDirectElevatedScript`. No new button added. The on-screen check needs a rebuild and install (a yes).
 
 ## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward); HELD by the user 2026-12-16 until they say to run it
 - Publishes outward. Do not run without a yes from the user.
