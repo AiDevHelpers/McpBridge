@@ -1,5 +1,5 @@
 # Plan review settings and implement plan
-State: approved
+State: done
 
 Decisions (2026-12-16): default difficult model is the chat type calling-ai (handoff to the calling AI, model sonnet). Plan state is a header line. The review gate applies to all plans, including existing ones.
 
@@ -43,6 +43,7 @@ Red: 4 tests failed to compile (no questions parameter). Green: all MCP Core tes
 set_status takes a questions parameter, which the calling AI sets when a clarifying question was asked during the unit. The tool stores it as a 'Questions: yes' line. When a unit with that line finishes, the calling AI runs review on the remaining units (revise if needed), then calls next without waiting. A held unit, waiting on an answer only the user can give, is skipped, not reviewed. Tests first in PlanToolsTests: the flag is stored and cleared; next skips held units; the flag is read back.
 
 ### Unit 7: Docs, skill text and gate
-Status: pending
+Status: done
+Red: none for the docs and skill text (the docs test checks tool names only). Green: MCP Core suite and Tray suite both pass on the feature branch at the end of this unit.
 
 The docs test checks only tool names, so the new actions are documented by hand in docs/ide-bridge.md, and docs/features.md gets review.prompt. The implement-plan skill is at C:\Users\rsper\.claude\skills\implement-plan\SKILL.md, outside the repo: change the description line, section 2 (the Sonnet review gate) and the Sonnet approval wording to the difficult-model setting. MCP Core and Tray test suites green. Record red and green runs in this file.
