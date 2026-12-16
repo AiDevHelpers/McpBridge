@@ -38,8 +38,8 @@ public sealed class IdeEditApplier : IIdeEditApplier
             return new EditResult(false, target.Error, op.FilePath);
         }
 
-        var edit = EditFor(op);
-        if (edit is null)
+        var edits = EditsFor(op);
+        if (edits is null)
         {
             return new EditResult(false, Strings.Get("IdeEditRegexUnsupported"), op.FilePath);
         }
@@ -48,15 +48,40 @@ public sealed class IdeEditApplier : IIdeEditApplier
         {
             ["root"] = root,
             ["file"] = target.FullPath,
-            ["edits"] = new List<IDictionary<string, object?>> { edit },
+            ["edits"] = edits,
             ["confirm"] = true,
         };
 
         var reply = await IdeInstanceRouter.CallAsync("replaceInFile", args, solutionPath, ct, "VisualStudio");
-        return Interpret(reply, target.FullPath);
+        var result = Interpret(reply, target.FullPath);
+        if (!result.Ok || !target.FullPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+        {
+            return result;
+        }
+
+        // Report only: the edit stands whatever the build says.
+        return result with { Description = await CompileReportAsync(solutionPath, ct) };
     }
 
-    /// <summary>The bridge's edit for one operation. Null for a regex delete, which the bridge cannot express.</summary>
+    /// <summary>The bridge's edits for one operation or a batch. Null when one of them is a regex delete, which the bridge cannot express.</summary>
+    private static List<IDictionary<string, object?>>? EditsFor(EditOperation op)
+    {
+        IReadOnlyList<EditOperation> ops = op is EditBatchOperation batch ? batch.Edits : new List<EditOperation> { op };
+        var edits = new List<IDictionary<string, object?>>();
+        foreach (var item in ops)
+        {
+            var edit = EditFor(item);
+            if (edit is null)
+            {
+                return null;
+            }
+
+            edits.Add(edit);
+        }
+
+        return edits;
+    }
+
     private static Dictionary<string, object?>? EditFor(EditOperation op) => op switch
     {
         ReplaceOperation r => Edit(r.OldText, r.NewText, r.Occurrence),
@@ -64,6 +89,44 @@ public sealed class IdeEditApplier : IIdeEditApplier
         DeleteOperation d when !d.IsRegex => Edit(d.Pattern, string.Empty, 0),
         _ => null,
     };
+
+    /// <summary>Builds the IDE's build and error list after a .cs edit. A build that does not finish is reported, not raised.</summary>
+    private static async Task<string> CompileReportAsync(string solutionPath, CancellationToken ct)
+    {
+        var build = await IdeInstanceRouter.CallAsync("build", new Dictionary<string, object?>(), solutionPath, ct, "VisualStudio");
+        using (var buildDoc = JsonDocument.Parse(build))
+        {
+            if (!Flag(buildDoc.RootElement, "ok"))
+            {
+                return Strings.Get("IdeCompileNotRun");
+            }
+        }
+
+        var diagnostics = await IdeInstanceRouter.CallAsync("getBuildDiagnostics", new Dictionary<string, object?> { ["severity"] = "error" }, solutionPath, ct, "VisualStudio");
+        return CompileSummary(diagnostics);
+    }
+
+    /// <summary>Describes a getBuildDiagnostics reply: no errors, the count with the first message, or that the check did not run.</summary>
+    public static string CompileSummary(string reply)
+    {
+        using var doc = JsonDocument.Parse(reply);
+        var root = doc.RootElement;
+        if (!Flag(root, "ok") || !root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
+        {
+            return Strings.Get("IdeCompileNotRun");
+        }
+
+        var count = Number(result, "count");
+        if (count == 0)
+        {
+            return Strings.Get("IdeCompileClean");
+        }
+
+        var first = result.TryGetProperty("diagnostics", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0
+            ? Text(list[0], "message") ?? string.Empty
+            : string.Empty;
+        return Strings.Format("IdeCompileErrors", count, first);
+    }
 
     private static Dictionary<string, object?> Edit(string oldText, string newText, int occurrence) => new()
     {

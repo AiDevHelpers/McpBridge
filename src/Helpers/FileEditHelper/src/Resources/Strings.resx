@@ -32,6 +32,8 @@
   <data name="PlanIdeLaunchAtConfirm" xml:space="preserve"><value>IDE: not open; the preferred IDE starts at confirm for {0}.</value></data>
   <data name="PlanNoIdeApplier" xml:space="preserve"><value>No IDE is available to apply this .NET edit.</value></data>
   <data name="PlanIdeKindUnsupported" xml:space="preserve"><value>{0} on a .NET file is not routed to the IDE yet; use replace, insert or delete.</value></data>
+  <data name="BatchEditFailed" xml:space="preserve"><value>Edit {0} of the batch failed: {1} No change was written.</value></data>
+  <data name="BatchNested" xml:space="preserve"><value>A batch cannot contain another batch.</value></data>
   <data name="PlanUnknownKind" xml:space="preserve"><value>Unknown plan kind.</value></data>
   <data name="ParamRequired" xml:space="preserve"><value>{0} is required for action '{1}'.</value></data>
   <data name="BadPosition" xml:space="preserve"><value>position must be 'before' or 'after', not '{0}'.</value></data>

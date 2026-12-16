@@ -511,4 +511,7 @@ Please implement this directly.</value></data>
   <data name="IdeEditSkipped" xml:space="preserve"><value>The IDE refused the edit: {0}</value></data>
   <data name="IdeEditFailed" xml:space="preserve"><value>The IDE could not write the file: {0}</value></data>
   <data name="IdeEditRegexUnsupported" xml:space="preserve"><value>A regex delete on a .NET file is not routed to the IDE yet.</value></data>
+  <data name="IdeCompileNotRun" xml:space="preserve"><value>Build: the compile check did not run (the IDE did not finish the build in time or did not answer).</value></data>
+  <data name="IdeCompileClean" xml:space="preserve"><value>Build: no errors.</value></data>
+  <data name="IdeCompileErrors" xml:space="preserve"><value>Build: {0} error(s). First: {1}</value></data>
 </root>

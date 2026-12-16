@@ -87,6 +87,8 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         InsertOperation i => ("insert", new PlanArgs(Anchor: i.Anchor, Content: i.Content, After: i.After)),
         DeleteOperation d => ("delete", new PlanArgs(Pattern: d.Pattern, IsRegex: d.IsRegex)),
         RenameOperation n => ("rename", new PlanArgs(OldName: n.OldName, NewName: n.NewName, WholeWordOnly: n.WholeWordOnly, ReplaceInComments: n.ReplaceInComments)),
+        EditBatchOperation b when b.Edits.All(e => e is not EditBatchOperation && Describe(e).Kind is not null) =>
+            ("batch", new PlanArgs(Steps: b.Edits.Select(e => new PlanStep(Describe(e).Kind!, Describe(e).Args)).ToList())),
         _ => (null, new PlanArgs()),
     };
 
@@ -146,6 +148,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
             "delete" => await engine.ApplyAsync(new DeleteOperation(record.FilePath, a.Pattern!, a.IsRegex), record.Root, ct),
             "rename" => await engine.ApplyAsync(new RenameOperation(record.FilePath, a.OldName!, a.NewName!, a.WholeWordOnly, a.ReplaceInComments), record.Root, ct),
             "rollback" => await engine.RollbackAsync(a.BackupPath!, record.FilePath, record.Root, ct),
+            "batch" => await engine.ApplyAsync(new EditBatchOperation(record.FilePath, a.Steps!.Select(s => OperationOf(record.FilePath, s.Kind, s.Args)!).ToList()), record.Root, ct),
             _ => new EditResult(false, Strings.Get("PlanUnknownKind"), record.FilePath),
         };
     }
@@ -182,15 +185,28 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
     /// <summary>The stored plan as an engine operation for the IDE path. Null for kinds the IDE path does not route yet.</summary>
     private static EditOperation? IdeOperation(PlanRecord record)
     {
-        var a = record.Args;
-        return record.Kind switch
+        if (record.Kind == "batch")
         {
-            "replace" => new ReplaceOperation(record.FilePath, a.OldText!, a.NewText!, a.Occurrence),
-            "insert" => new InsertOperation(record.FilePath, a.Anchor!, a.Content!, a.After),
-            "delete" when !a.IsRegex => new DeleteOperation(record.FilePath, a.Pattern!, false),
-            _ => null,
-        };
+            var ops = record.Args.Steps!.Select(s => IdeStep(record.FilePath, s.Kind, s.Args)).ToList();
+            return ops.Contains(null) ? null : new EditBatchOperation(record.FilePath, ops!);
+        }
+
+        return IdeStep(record.FilePath, record.Kind, record.Args);
     }
+
+    /// <summary>One step for the IDE path. Rename, rollback and regex delete are not routed to the IDE yet.</summary>
+    private static EditOperation? IdeStep(string filePath, string kind, PlanArgs a) =>
+        kind is "rename" or "rollback" || (kind == "delete" && a.IsRegex) ? null : OperationOf(filePath, kind, a);
+
+    /// <summary>The engine operation for one stored step. Null for rollback, which has no operation.</summary>
+    private static EditOperation? OperationOf(string filePath, string kind, PlanArgs a) => kind switch
+    {
+        "replace" => new ReplaceOperation(filePath, a.OldText!, a.NewText!, a.Occurrence),
+        "insert" => new InsertOperation(filePath, a.Anchor!, a.Content!, a.After),
+        "delete" => new DeleteOperation(filePath, a.Pattern!, a.IsRegex),
+        "rename" => new RenameOperation(filePath, a.OldName!, a.NewName!, a.WholeWordOnly, a.ReplaceInComments),
+        _ => null,
+    };
 
     private static string Sha256Hex(byte[] bytes) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
@@ -205,5 +221,8 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         string? Anchor = null, string? Content = null, bool After = true,
         string? Pattern = null, bool IsRegex = false,
         string? OldName = null, string? NewName = null, bool WholeWordOnly = true, bool ReplaceInComments = false,
-        string? BackupPath = null);
+        string? BackupPath = null, IReadOnlyList<PlanStep>? Steps = null);
+
+    /// <summary>One edit of a batch: its kind and arguments.</summary>
+    private sealed record PlanStep(string Kind, PlanArgs Args);
 }
