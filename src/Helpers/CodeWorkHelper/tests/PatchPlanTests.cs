@@ -1,3 +1,4 @@
+using FE = AiDevHelpers.Helpers.FileEditHelper;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -23,6 +24,52 @@ public sealed class PatchPlanTests : IDisposable
 
     private static ReplaceOperation Replace(string file, string oldText, string newText) =>
         new() { FilePath = file, OldText = oldText, NewText = newText };
+
+    /// <summary>A .NET plan-and-confirm through PatchEngine goes to the IDE applier, not the disk.</summary>
+    [Fact]
+    public async Task A_dotnet_patch_is_applied_through_the_ide_applier()
+    {
+        var dir = Path.Combine(@"F:\scratch", "patch-ide-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, "Program.cs");
+        File.WriteAllText(file, "class A { }");
+        var applier = new IdeSpy();
+        var router = new OkRouter(@"F:\x\app.sln");
+        try
+        {
+            var engine = new PatchEngine(Options.Create(new CodeWorkOptions()), new NoOpFileReindexer(),
+                NullLogger<PatchEngine>.Instance, router, applier);
+
+            var result = await engine.PlanAndConfirmAsync(
+                new ReplaceOperation { FilePath = "Program.cs", OldText = "class", NewText = "record" }, dir);
+
+            Assert.Equal(["apply:" + @"F:\x\app.sln"], applier.Calls);
+            Assert.Equal("class A { }", File.ReadAllText(file));
+            Assert.True(result.Success, result.Error);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private sealed class OkRouter(string sln) : FE.IIdeEditRouter
+    {
+        public FE.IdeRoute Resolve(string root) => new(FE.IdeRouteStatus.Ok, sln, null);
+    }
+
+    private sealed class IdeSpy : FE.IIdeEditApplier
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task<string?> LaunchAsync(string solutionPath, CancellationToken ct) => Task.FromResult<string?>(null);
+
+        public Task<FE.EditResult> ApplyAsync(FE.EditOperation op, string root, string solutionPath, CancellationToken ct)
+        {
+            Calls.Add("apply:" + solutionPath);
+            return Task.FromResult(new FE.EditResult(true, null, op.FilePath, 1));
+        }
+    }
 
     [Fact]
     public async Task Plan_WritesNothing_AndConfirmApplies()
