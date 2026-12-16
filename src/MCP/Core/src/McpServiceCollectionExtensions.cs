@@ -264,6 +264,14 @@ public static class McpServiceCollectionExtensions
                     };
                 }
 
+                // On a locked toolset, file_edit with no root plans in the locked repo (before the approval gate reads the root).
+                var injectedRoot = AiDevHelpers.MCP.Core.Services.FileEditLockedRoot.RootToInject(
+                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.RepoRoot);
+                if (injectedRoot is not null && context.Params?.Arguments is not null)
+                {
+                    context.Params.Arguments["root"] = System.Text.Json.JsonSerializer.SerializeToElement(injectedRoot);
+                }
+
                 // A dangerous tool needs the person's yes on the tray for this exact call. Only a host that registers a channel (HTTP) asks;
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
