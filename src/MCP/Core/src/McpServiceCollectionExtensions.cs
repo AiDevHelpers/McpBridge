@@ -271,9 +271,9 @@ public static class McpServiceCollectionExtensions
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
                     // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
-                    var ourRoots = (context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
+                    var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
                         .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
-                        .ToList();
+                        .ToList());
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
