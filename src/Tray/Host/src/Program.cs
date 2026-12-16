@@ -1,6 +1,7 @@
 // The Host service (LocalSystem). It starts AiDevHelpers.MCP.Http in the user's session and restarts it with a bounded backoff
 // (unit 2 of docs/plans/2026-11-26-tray-service.md). It installs signed updates (unit 10b) only from the admin-only updates folder,
 // and only after the package's signature and hashes verify against the release key.
+using AiDevHelpers.Common;
 using System.Diagnostics;
 using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.Helpers.WindowsSession;
@@ -88,7 +89,11 @@ builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<IUpdateDownloader>(),
     sp.GetRequiredService<IStagedUpdateInstaller>(),
     HostVersion.Current,
-    Environment.Exit,
+    code =>
+    {
+        ProcessStopper.Record("host exit", "staged update installed", "StagedUpdateWatcher");
+        Environment.Exit(code);
+    },
     sp.GetRequiredService<ILogger<StagedUpdateWatcher>>(),
     allowDevPackages: allowDev));
 await builder.Build().RunAsync();
@@ -307,7 +312,7 @@ public sealed class McpSupervisor(
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "tray process stop");
             }
         }
         catch (InvalidOperationException)

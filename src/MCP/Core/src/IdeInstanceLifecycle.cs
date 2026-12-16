@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.Bridge;
 using System;
 using System.Collections.Generic;
@@ -166,7 +167,7 @@ internal static class IdeInstanceLifecycle
 
             try
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "IDE instance stop");
             }
             catch (System.ComponentModel.Win32Exception)
             {

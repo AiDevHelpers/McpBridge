@@ -27,4 +27,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging.EventLog" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+  </ItemGroup>
 </Project>

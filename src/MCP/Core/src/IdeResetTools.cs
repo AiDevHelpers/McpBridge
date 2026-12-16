@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -46,7 +47,7 @@ internal sealed class IdeResetTools
             return Json(new { ok = false, error = Strings.Format("ResetNotDevenv", instancePid, process.ProcessName) });
         }
 
-        process.Kill(entireProcessTree: true);
+        ProcessStopper.Kill(process, "IDE instance reset");
         StartingInstances.Clear(instancePid);
         return Json(new { ok = true, reset = instancePid, next = Strings.Get("ResetNext") });
     }

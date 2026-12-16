@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Common.Processes;
@@ -272,7 +273,7 @@ internal sealed class TestingTools
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "test run cleanup");
             }
         }
     }

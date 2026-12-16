@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
@@ -206,7 +207,7 @@ public partial class StatusWindow
             Action work = action switch
             {
                 ServiceAction.Start => () => _smsControl.Start(),
-                ServiceAction.Stop => () => _smsControl.Stop(),
+                ServiceAction.Stop => () => { ProcessStopper.Record("stop SimpleModelServer", "user stop request"); _smsControl.Stop(); },
                 ServiceAction.Restart => () => _smsControl.Restart(),
                 ServiceAction.StartupAutomatic => () => _smsControl.SetStartMode(ServiceStartType.Automatic),
                 ServiceAction.StartupManual => () => _smsControl.SetStartMode(ServiceStartType.Manual),
