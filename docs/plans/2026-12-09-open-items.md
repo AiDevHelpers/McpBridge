@@ -1,7 +1,7 @@
 # Implementation plan: open items from McpBridge sessions (2026-12-09)
 
 Source: `docs/open-items-2026-12-08.md` (on `wip`, commit 15c8f43). Scope: all open items, per the user's answer on 2026-12-09.
-Revised after read-only Sonnet review (2026-12-09). Review changes are marked "Review:".
+Revised after read-only Sonnet review (2026-12-09). Review changes are marked "Review:". Status updated 2026-12-16.
 
 Rules for every unit:
 - Failing test first, red run recorded in the unit. If a unit is manual or live-only, the done-state is a checked list with date and evidence.
@@ -29,8 +29,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Done when: the test is green and Unit 3 shows About at 1.0.12 from a build run with `-Version 1.0.12`.
 
 ## Unit 3a: Shim stderr logging — DONE (red run recorded: with the Console.SetOut line removed, both StdoutIsOnlyJsonRpcTests failed; restored, 2/2 green)
-- Fix present: `src/MCP/Shim/src/Program.cs:7-8` sends the logger's console sink to stderr (`Console.SetOut(Console.Error)`). No shim test covers stderr routing yet, so the regression guard is still missing.
-- Review: the stdio stderr fix is listed in the source as a fix to make, not as done. No implementation exists in this plan yet.
+- Fix present: `src/MCP/Shim/src/Program.cs:7-8` sends the logger's console sink to stderr (`Console.SetOut(Console.Error)`). Regression guard: `StdoutIsOnlyJsonRpcTests` (2/2 green; red run in the header).
 - Failing test: shim writes stderr to the log.
 - Done when: test green; fix on `wip`.
 
@@ -85,14 +84,14 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client is not listed in the tray's Clients tab (checked 2026-12-13 10:01; rows: codex-mcp-client, vscode-agent-host, Claude Code). No revoke was needed.
 - Done when: each check recorded.
 
-## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: reinstall-scope question (user) and elevated manual checks)
+## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: elevated manual checks; reinstall scope answered 2026-12-10)
 - Review: `ServiceActions.cs:60-95` already uses `Strings.Format` and `Strings.Get`. The English-string claim may be stale.
 - Step 1: confirm which strings are still hardcoded; record the result.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
 - 2026-12-13: the Services page MCP Service row has Start, Stop and Restart only; no Reinstall button exists there. Restart check done: "Restart done.", service Running, version 1.0.17 (tray, 10:04).
-- Scope conflict still open: 2026-12-10 says service only; 2026-12-13 says Everything. Unit 12 is PARTLY DONE; the reinstall check needs a page that has the button.
+- Scope: Everything (answered 2026-12-13, replacing the 2026-12-10 service-only answer). The Services page has no Reinstall button, so this check still needs a page that has one.
 
 ## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward)
 - Publishes outward. Do not run without a yes from the user.
@@ -121,9 +120,9 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Done when: test green.
 
 ## Unit 18: Roslyn net48 helper NU1507 — DONE (2026-12-13: duplicate `external/IdeHelpers/nuget.config` removed on submodule branch `chore/remove-duplicate-nuget-config` (`1e36838`, pushed); wip pin `80a264e`; IdeHelpers.Core restore exit 0) (commit 56c12f1: renamed to NuGet.config, packageSourceMapping added; tray restore exit 0, no NU1 warnings. User chose the NuGet.config name. Earlier accidental delete and restore are net no change)
-- Review: `NuGet.config` and `nuget.config` are identical and list four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), not three. No `packageSourceMapping` and no NU1507 text in the repo. Two copies differ only by case, which is a Windows hazard.
+- Pre-fix review (resolved by 56c12f1): `NuGet.config` and `nuget.config` were identical, listed four sources (nuget.org, dotnet-tools, localnuget, dotnet-eng), had no `packageSourceMapping`, and differed only by case (a Windows hazard).
 - Step 1: reproduce the restore; record the exit code.
-- Step 2: ASK THE USER before adding source mapping, since it changes dependency sourcing.
+- Step 2: applied in 56c12f1 (packageSourceMapping added). The plan does not record the user's approval for this step.
 - Step 3 (failing test): restore command exits non-zero before the fix, zero after.
 - Done when: restore passes; the duplicate config question answered.
 
@@ -133,7 +132,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 24: SettingsWriter rename under a file lock — DONE (red: A_briefly_locked_file_is_written_after_the_lock_clears failed with UnauthorizedAccessException; fix: MoveWithRetry, 20 tries x 25 ms; ConfigHelper 42/42; Tray GlobalSettingsForm flake gone over 5 runs)
 
-## Unit 25: NU1507 warning on solution restore — DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507)
+## Unit 25: NU1507 warning on solution restore — PARTLY DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507; two-run suite check not yet recorded)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 
 ## Unit 20: MCP `gate_run` UAC path — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
@@ -152,15 +151,11 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Owned by another session; user approved editing now. Commit left to that session's owner.
 
 ## Unit 23: Git state — PARTLY DONE
-- Review: local `wip` is ahead of origin by the plan commit `3708ffc`. Origin `wip` is `15c8f43`. Plan is unpushed.
+- Updated 2026-12-16: plan commit `3708ffc` is on origin `wip`, which is at `9f32159e`. Nothing is unpushed.
 - Remote push only on explicit instruction.
 - The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
 
 ## Open questions for the user
 - Answered 2026-12-13: Unit 1 — yes, delete the two e2e client records once found. Unit 12 — reinstall scope is "Everything" (service, extensions and tray). Unit 17 — test both approval paths (request and allow). Unit 18 — keep the root `NuGet.config`. Unit 22 — other session's owner confirmed; the lint CHARSET edit may go ahead.
-- Unit 1: may I delete the two e2e client records once found? (The plan does not delete them without a yes.)
-- Unit 12: what does "reinstall scope to remove" mean?
-- Unit 17: what approval behaviour should the test cover?
-- Unit 18: should I add `packageSourceMapping`, and which duplicate `NuGet.config` should be kept?
-- Units 3b, 7, 10, 13, 14, 15, 20: confirm each before the outward, UAC, install, uninstall or logoff step.
+- Units 13, 15: approved 2026-12-12 and not yet recorded done. UAC and outward steps still need you present.
 - Unit 22: confirm with the other session's owner before any edit.
