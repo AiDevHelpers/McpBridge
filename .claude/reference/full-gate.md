@@ -3,7 +3,7 @@
 Run before a PR to `dev` or `main`. One command per line in the `gate` block; a line that starts with `!` is advisory
 (it may fail without stopping the gate). The gate stops at the first failing step.
 
-Close running `AiDevHelpers.MCP` processes first: they lock the server's output files and fail the build.
+Close running `AiDevHelpers.MCP` processes yourself first: they lock the server's output files. The build step refuses to run while one is up and lists its pid; it never stops a process.
 
 The `gate-tpm.ps1` step runs the `Category=Tpm` tests elevated and shows a UAC prompt; someone must be at the machine to approve it.
 
@@ -26,7 +26,7 @@ npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode test
 ## Steps through aidevtools
 
 The `gate` block above is what `gate_run` runs. The same gate through the aidevtools MCP tools, in an open Visual Studio
-instance on the solution, is below. Stop at the first failing step. Close the running `AiDevHelpers.MCP` servers first.
+instance on the solution, is below. Stop at the first failing step. Close the running `AiDevHelpers.MCP` servers yourself first.
 
 1. **Instance.** `mcp__aidevhelpers__ide_list_instances`; if `AiDevHelpers.slnx` is not open, `mcp__aidevhelpers__ide_open_solution`.
 2. **Release build.** `mcp__aidevhelpers__ide_set_configuration` with `Release`, then `mcp__aidevhelpers__ide_build`. On failure,

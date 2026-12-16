@@ -296,7 +296,7 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
-                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.IsDangerous(toolName))
+                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.RequiresApproval(toolName))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
