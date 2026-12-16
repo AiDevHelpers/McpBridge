@@ -84,7 +84,7 @@ public sealed partial class PlanExecutor
 
         LogExecutingStep(_logger, stepNumber, step.Description);
 
-        PatchResult result = await _patch.ApplyAsync(op, workspaceRoot, ct);
+        PatchResult result = await _patch.PlanAndConfirmAsync(op, workspaceRoot, ct);
 
         // Update step status in store
         UpdateStepStatus(plan, stepNumber, result.Success ? PlanStepStatus.Completed : PlanStepStatus.Failed);

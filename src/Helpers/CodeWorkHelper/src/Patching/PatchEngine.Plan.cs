@@ -25,6 +25,18 @@ public sealed partial class PatchEngine
             : new PatchPlanResult(plan.Token, null, op.Description);
     }
 
+    /// <summary>Plans and then confirms one patch in-process, for callers that run a whole step (the plan executor). A refused plan writes nothing.</summary>
+    public async Task<PatchResult> PlanAndConfirmAsync(PatchOperation op, string workspaceRoot, CancellationToken ct = default)
+    {
+        PatchPlanResult planned = await PlanAsync(op, workspaceRoot, ct);
+        if (planned.Token is null)
+        {
+            return new PatchResult { Success = false, FilePath = op.FilePath, Description = op.Description, Error = planned.Error };
+        }
+
+        return await ConfirmAsync(planned.Token, workspaceRoot, ct);
+    }
+
     /// <summary>Applies a planned patch. The token is single use and refused if the file changed after the plan.</summary>
     public async Task<PatchResult> ConfirmAsync(string token, string workspaceRoot, CancellationToken ct = default)
     {
