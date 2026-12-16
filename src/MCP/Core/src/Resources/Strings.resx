@@ -495,5 +495,11 @@ Please implement this directly.</value></data>
   <data name="PlanArchiveExists" xml:space="preserve"><value>A plan already exists at {0}.</value></data>
   <data name="PlanChangeNeedsReason" xml:space="preserve"><value>A revision needs a reason: say why the plan changed.</value></data>
   <data name="PlanNoUnitsSection" xml:space="preserve"><value>The plan has no '## Units' section.</value></data>
+  <data name="PlanImplementNeedsWorktree" xml:space="preserve"><value>Implement needs the worktree path that the calling AI created with git_plan worktree_add.</value></data>
+  <data name="PlanImplementNeedsBranch" xml:space="preserve"><value>Implement needs the branch name of that worktree.</value></data>
+  <data name="PlanStepRed" xml:space="preserve"><value>- [ ] Write the failing test and record the red run.</value></data>
+  <data name="PlanStepImplement" xml:space="preserve"><value>- [ ] Implement until the test passes.</value></data>
+  <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Verify: run the lite gate for the touched projects.</value></data>
+  <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
   <data name="PlanReviewRequest" xml:space="preserve"><value>{0} Review unit {1} ({2}) of this plan. Say what should be done better, what is wrong, and what needs an answer from the user. Plan: {3}</value></data>
 </root>

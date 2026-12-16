@@ -28,9 +28,9 @@ public sealed class PlanToolsTests : IDisposable
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -341,5 +341,76 @@ public sealed class PlanToolsTests : IDisposable
         Call("create", title: "Repo management", units: Units);
 
         Assert.False(Call("revise", units: "[{\"title\":\"Replacement\"}]").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Implement_writes_the_steps_for_each_unit()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var result = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        var text = File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
+        Assert.Contains("## Unit 1: Settings", text);
+        Assert.Contains("## Unit 2: Registry", text);
+        Assert.Equal(2, text.Split("- [ ] Write the failing test").Length - 1);
+        Assert.Equal(2, text.Split("- [ ] Commit").Length - 1);
+    }
+
+    [Fact]
+    public void Implement_refuses_a_draft_plan()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Implement_needs_the_worktree_and_the_branch()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("implement").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Implement_records_the_worktree_branch_and_implementing_state_in_the_plan_header()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var text = File.ReadAllText(PlanPath());
+        Assert.Contains("State: implementing", text);
+        Assert.Contains("Worktree: F:\\wt\\repo", text);
+        Assert.Contains("Branch: feat/repo", text);
+    }
+
+    [Fact]
+    public void Implement_leaves_the_unit_statuses_and_bodies_of_the_plan_alone()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var text = File.ReadAllText(PlanPath());
+        Assert.Equal(2, text.Split("Status: pending").Length - 1);
+        Assert.Contains("Add the store.", text);
+        Assert.DoesNotContain("- [ ]", text);
+    }
+
+    [Fact]
+    public void A_done_unit_records_its_commit_directly_under_the_status_line()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Call("set_status", unit: 1, status: "done", commit: "abc123");
+
+        Assert.Contains("Status: done\nCommit: abc123", File.ReadAllText(PlanPath()).Replace("\r\n", "\n"));
     }
 }

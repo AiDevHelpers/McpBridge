@@ -26,7 +26,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
-    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
+    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps; needs the worktree path and branch the calling AI created), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
     public async Task<string> Plan(
         [Description("Repo root")] string root,
         [Description("create, read or set_status")] string action,
@@ -37,6 +37,9 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("New status for the unit (set_status): pending, in progress, done or held")] string? status = null,
         [Description("The calling AI's review findings for a chat-type difficult model (review)")] string? findings = null,
         [Description("Why the plan changes (revise): kept in a Change line")] string? reason = null,
+        [Description("Worktree path the calling AI created for the plan (implement)")] string? worktree = null,
+        [Description("Branch of that worktree (implement)")] string? branch = null,
+        [Description("Commit that finished a unit (set_status done)")] string? commit = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -45,7 +48,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
             {
                 "create" => PlanDocument.Create(root, name, title, units),
                 "read" => PlanDocument.Read(root, name),
-                "set_status" => PlanDocument.SetStatus(root, name, unit, status),
+                "set_status" => PlanDocument.SetStatus(root, name, unit, status, commit),
+                "implement" => PlanDocument.Implement(root, name, worktree, branch),
                 "review" => await Review(root, name, unit, findings, cancellationToken),
                 "approve" => PlanDocument.Approve(root, name),
                 "next" => PlanDocument.Next(root, name),
@@ -198,7 +202,7 @@ internal static class PlanDocument
         return PlanTools.Json(new { ok = true, path, title = TitleOf(lines), units = listed });
     }
 
-    internal static string SetStatus(string root, string name, int unit, string? status)
+    internal static string SetStatus(string root, string name, int unit, string? status, string? commit = null)
     {
         if (!Valid(name, out var error))
         {
@@ -229,6 +233,24 @@ internal static class PlanDocument
         }
 
         lines[index + 1] = "Status: " + status;
+        if (!string.IsNullOrWhiteSpace(commit))
+        {
+            var at = Math.Min(index + 2, lines.Count);
+            if (at < lines.Count && lines[at].StartsWith("Review: ", StringComparison.Ordinal))
+            {
+                at = Math.Min(at + 2, lines.Count);
+            }
+
+            if (at < lines.Count && lines[at].StartsWith("Commit: ", StringComparison.Ordinal))
+            {
+                lines[at] = "Commit: " + commit.Trim();
+            }
+            else
+            {
+                lines.Insert(at, "Commit: " + commit.Trim());
+            }
+        }
+
         File.WriteAllLines(path, lines);
         if (AllDone(lines))
         {
@@ -239,6 +261,124 @@ internal static class PlanDocument
 
     private const string StatePrefix = "State: ";
     private const string ChangePrefix = "Change: ";
+
+    internal static string Implement(string root, string name, string? worktree, string? branch)
+    {
+        if (!TryLoad(root, name, out var path, out var text, out var error))
+        {
+            return Fail(error);
+        }
+
+        var state = StateOf(text);
+        if (state is not ("approved" or "implementing"))
+        {
+            return Fail(Strings.Format("PlanStateRefused", "implement", state));
+        }
+
+        if (string.IsNullOrWhiteSpace(worktree))
+        {
+            return Fail(Strings.Get("PlanImplementNeedsWorktree"));
+        }
+
+        if (string.IsNullOrWhiteSpace(branch))
+        {
+            return Fail(Strings.Get("PlanImplementNeedsBranch"));
+        }
+
+        var stepsName = "implement-" + name;
+        var stepsPath = Path.Combine(Path.GetDirectoryName(path)!, stepsName + ".md");
+        if (File.Exists(stepsPath))
+        {
+            return Fail(Strings.Format("PlanExists", stepsName));
+        }
+
+        var lines = Lines(text);
+        var units = UnitsOf(lines);
+        var output = new System.Text.StringBuilder();
+        output.Append("# Implement: ").Append(TitleOf(lines)).Append('\n')
+            .Append("Plan: docs/plans/").Append(name).Append(".md\n")
+            .Append("Worktree: ").Append(worktree.Trim()).Append('\n')
+            .Append("Branch: ").Append(branch.Trim()).Append('\n');
+        foreach (var unit in units)
+        {
+            output.Append("\n## Unit ").Append(unit.Number).Append(": ").Append(unit.Title).Append("\n\n")
+                .Append(Strings.Get("PlanStepRed")).Append('\n')
+                .Append(Strings.Get("PlanStepImplement")).Append('\n')
+                .Append(Strings.Get("PlanStepVerify")).Append('\n')
+                .Append(Strings.Get("PlanStepCommit")).Append('\n');
+            if (unit.Body.Length > 0)
+            {
+                output.Append('\n').Append(unit.Body).Append('\n');
+            }
+        }
+
+        File.WriteAllText(stepsPath, output.ToString());
+
+        var planLines = File.ReadAllLines(path).ToList();
+        UpsertHeader(planLines, StatePrefix, "implementing");
+        UpsertHeader(planLines, "Worktree: ", worktree.Trim());
+        UpsertHeader(planLines, "Branch: ", branch.Trim());
+        File.WriteAllLines(path, planLines);
+        return PlanTools.Json(new { ok = true, path = stepsPath, plan = path, units = units.Count, state = "implementing" });
+    }
+
+    private static void UpsertHeader(List<string> lines, string prefix, string value)
+    {
+        var line = prefix + value;
+        var index = lines.FindIndex(existing => existing.StartsWith(prefix, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            lines[index] = line;
+            return;
+        }
+
+        var anchor = lines.FindLastIndex(existing => existing.StartsWith(StatePrefix, StringComparison.Ordinal) || existing.StartsWith(ChangePrefix, StringComparison.Ordinal));
+        if (anchor < 0)
+        {
+            anchor = lines.FindIndex(existing => existing.StartsWith("# ", StringComparison.Ordinal));
+        }
+
+        lines.Insert(anchor + 1, line);
+    }
+
+    private static List<(int Number, string Title, string Status, string Body)> UnitsOf(string[] lines)
+    {
+        var units = new List<(int Number, string Title, string Status, string Body)>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var header = UnitHeader.Match(lines[i]);
+            if (!header.Success)
+            {
+                continue;
+            }
+
+            var body = new List<string>();
+            var skipNext = false;
+            for (var j = i + 1; j < lines.Length && !IsSectionEnd(lines[j]); j++)
+            {
+                if (skipNext)
+                {
+                    skipNext = false;
+                    continue;
+                }
+
+                if (lines[j].StartsWith("Review: ", StringComparison.Ordinal))
+                {
+                    skipNext = true;
+                    continue;
+                }
+
+                if (!IsMeta(lines[j]))
+                {
+                    body.Add(lines[j]);
+                }
+            }
+
+            units.Add((int.Parse(header.Groups[1].Value), header.Groups[2].Value, StatusAt(lines, i), string.Join('\n', body).Trim()));
+        }
+
+        return units;
+    }
 
     internal static string Approve(string root, string name)
     {

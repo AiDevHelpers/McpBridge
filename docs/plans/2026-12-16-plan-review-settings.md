@@ -31,7 +31,8 @@ Red: not recorded. The tests and the code were written in one pass, so no separa
 Plan state is a header line 'State: <draft|approved|implementing|done|archived>' directly under the title. Actions: approve (draft to approved); implement sets implementing (in unit 5); done is set when every unit is done; archive moves the file to docs/plans/archived and is refused unless done. revise changes the remaining units and records a 'Change:' line with the reason (implement-plan section 6). next returns the first unit not done, with its title and body. Tests first in PlanToolsTests: each transition, each refusal, and read and set_status round-trip with the State and Change lines present.
 
 ### Unit 5: Implement action with worktree and commit records
-Status: pending
+Status: done
+Red: 12 implement and commit tests failed to compile (no worktree, branch or commit parameters). Green: 2 failed first (hard-coded step text, CRLF in one assertion); fixed; all MCP Core tests pass. Commit line goes under the Status line, after any Review block.
 
 implement writes docs/plans/implement-<name>.md, with each unit expanded into steps (failing test, implement, verify, commit). The plan file keeps the statuses. The tool does not call git: the calling AI creates the worktree with git_plan worktree_add (git-worktree-workflow) and passes the path and branch to implement, which records them in the header. A 'Commit: <sha>' line is added after a unit's Status line when the unit is done. Tests first in PlanToolsTests: file created; steps listed per unit; header and Commit lines recorded; plan file otherwise unchanged.
 
