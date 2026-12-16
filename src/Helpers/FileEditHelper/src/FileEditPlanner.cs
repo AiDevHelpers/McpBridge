@@ -6,8 +6,19 @@ using AiDevHelpers.Common;
 public sealed record EditPlan(string Token, string ResolvedPath, string Root, string FileSha256, string NewContentSha256, string Summary);
 
 /// <summary>Plans a text edit without writing, then applies it only on confirm with that token.</summary>
-public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null)
+public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null, IIdeEditRouter? router = null)
 {
+    /// <summary>File types that must go through the IDE edit path. Other files keep the direct text path.</summary>
+    private static readonly string[] DotNetExtensions = [".cs", ".vb", ".fs", ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".sln", ".slnx", ".resx", ".xaml"];
+
+    /// <summary>True when the file is a .NET file whose edit must route through an IDE.</summary>
+    public static bool RequiresIde(string filePath) =>
+        DotNetExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True when the route allows an edit; a .NET file with no single IDE route is refused.</summary>
+    private bool RouteAllows(string filePath, string root) =>
+        !RequiresIde(filePath) || router is null || router.Resolve(root).Status == IdeRouteStatus.Ok;
+
     /// <summary>Folder under the root that holds one JSON file per pending plan.</summary>
     public const string PlanFolder = ".aidevhelpers/plans";
 
@@ -20,7 +31,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null)
             return null;
 
         var (kind, args) = Describe(op);
-        if (kind is null)
+        if (kind is null || !RouteAllows(op.FilePath, root))
             return null;
 
         var target = WorkspacePathGuard.Resolve(op.FilePath, root);
@@ -79,27 +90,30 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null)
     public async Task<EditResult> ConfirmAsync(string token, string root, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(token) || token.Any(c => !Uri.IsHexDigit(c)) || string.IsNullOrWhiteSpace(root))
-            return new EditResult(false, "Unknown plan token.", string.Empty);
+            return new EditResult(false, Strings.Get("PlanTokenUnknown"), string.Empty);
 
         var path = Path.Combine(root, PlanFolder, token + ".json");
         if (!File.Exists(path))
-            return new EditResult(false, "Unknown or already used plan token.", string.Empty);
+            return new EditResult(false, Strings.Get("PlanTokenUnknownOrUsed"), string.Empty);
 
         var record = System.Text.Json.JsonSerializer.Deserialize<PlanRecord>(await File.ReadAllTextAsync(path, ct));
         File.Delete(path);
         if (record is null)
-            return new EditResult(false, "Unknown plan token.", string.Empty);
+            return new EditResult(false, Strings.Get("PlanTokenUnknown"), string.Empty);
 
         if (DateTime.UtcNow - record.CreatedUtc > _ttl)
-            return new EditResult(false, "Plan token expired; plan again.", record.FilePath);
+            return new EditResult(false, Strings.Get("PlanTokenExpired"), record.FilePath);
 
         var target = WorkspacePathGuard.Resolve(record.FilePath, root);
         if (!target.Ok)
             return new EditResult(false, target.Error, record.FilePath);
 
+        if (!RouteAllows(record.FilePath, root))
+            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), record.FilePath);
+
         var raw = await File.ReadAllBytesAsync(target.FullPath, ct);
         if (Sha256Hex(raw) != record.FileSha256)
-            return new EditResult(false, "The file changed after the plan; plan again.", record.FilePath);
+            return new EditResult(false, Strings.Get("PlanFileChanged"), record.FilePath);
 
         var a = record.Args;
         return record.Kind switch
@@ -109,7 +123,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null)
             "delete" => await engine.ApplyAsync(new DeleteOperation(record.FilePath, a.Pattern!, a.IsRegex), record.Root, ct),
             "rename" => await engine.ApplyAsync(new RenameOperation(record.FilePath, a.OldName!, a.NewName!, a.WholeWordOnly, a.ReplaceInComments), record.Root, ct),
             "rollback" => await engine.RollbackAsync(a.BackupPath!, record.FilePath, record.Root, ct),
-            _ => new EditResult(false, "Unknown plan kind.", record.FilePath),
+            _ => new EditResult(false, Strings.Get("PlanUnknownKind"), record.FilePath),
         };
     }
 

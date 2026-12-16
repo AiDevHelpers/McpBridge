@@ -23,6 +23,12 @@
   <data name="NamesEmpty" xml:space="preserve"><value>OldName and NewName must not be empty.</value></data>
   <data name="NameNotFound" xml:space="preserve"><value>'{0}' not found in {1}.</value></data>
   <data name="UnknownAction" xml:space="preserve"><value>Unknown action. Use 'apply', 'insert', 'delete', 'rename', or 'rollback'.</value></data>
+  <data name="PlanTokenUnknown" xml:space="preserve"><value>Unknown plan token.</value></data>
+  <data name="PlanTokenUnknownOrUsed" xml:space="preserve"><value>Unknown or already used plan token.</value></data>
+  <data name="PlanTokenExpired" xml:space="preserve"><value>Plan token expired; plan again.</value></data>
+  <data name="PlanNoIdeRoute" xml:space="preserve"><value>No single IDE instance owns this solution; open it and plan again.</value></data>
+  <data name="PlanFileChanged" xml:space="preserve"><value>The file changed after the plan; plan again.</value></data>
+  <data name="PlanUnknownKind" xml:space="preserve"><value>Unknown plan kind.</value></data>
   <data name="ParamRequired" xml:space="preserve"><value>{0} is required for action '{1}'.</value></data>
   <data name="BadPosition" xml:space="preserve"><value>position must be 'before' or 'after', not '{0}'.</value></data>
 </root>

@@ -502,4 +502,8 @@ Please implement this directly.</value></data>
   <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Verify: run the lite gate for the touched projects.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
   <data name="PlanReviewRequest" xml:space="preserve"><value>{0} Review unit {1} ({2}) of this plan. Say what should be done better, what is wrong, and what needs an answer from the user. Plan: {3}</value></data>
+  <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
+  <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
+  <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>
+  <data name="IdeRouteAmbiguousInstances" xml:space="preserve"><value>Several IDE instances have this solution open.</value></data>
 </root>
