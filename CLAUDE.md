@@ -22,7 +22,7 @@ This repo builds the aidevtools MCP server and the VS/VS Code bridge. Use them f
 - Check a change in the real IDEs through the bridge (`ide_launch_instance`, `ide_list_instances`, `terminal_session`), not only unit tests.
 - Tpm tests (elevated), Test Explorer use, and extension install (one installer run, `scripts/update-vs-extension.ps1`, check Community and Insiders): see `.claude/reference/dogfood-notes.md`.
 - When a tool is missing, broken or worse than the raw command, add a row to the gaps table in `~/.claude/docs/dogfood.md` (tool, gap, manual step, candidate tool, repo, date), then use the fallback. Never fall back silently.
-- Close running `AiDevHelpers.MCP` processes by PID before a build; they lock the output files.
+- Running `AiDevHelpers.MCP` processes lock the output files. Close them yourself before a build; the gate never stops a process.
 - When a tool is added, list it in `docs/ide-bridge.md` (`DocsMatchCodeTests` fails until it is) and name it in `src/Common/src/Resources/mcp-tools.md`, so the team knows it exists. Run it once through the bridge before the PR so the dogfood run covers it.
 
 ## Elevated scripts
