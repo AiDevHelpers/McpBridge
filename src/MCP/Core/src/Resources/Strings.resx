@@ -488,4 +488,8 @@ Please implement this directly.</value></data>
   <data name="PlanUnitNeedsTitle" xml:space="preserve"><value>Every unit needs a title.</value></data>
   <data name="PlanNeedsUnit" xml:space="preserve"><value>A plan needs at least one unit.</value></data>
   <data name="PlanUnitsFormat" xml:space="preserve"><value>Units must be a JSON array of {title, body}.</value></data>
+  <data name="PlanReviewMissing" xml:space="preserve"><value>Unit {0} needs a review before it can start: run review for it first.</value></data>
+  <data name="PlanReviewNoModelType" xml:space="preserve"><value>codeWork.difficultModelType is not set, so there is no model to review the plan.</value></data>
+  <data name="PlanReviewEmpty" xml:space="preserve"><value>The review model returned no findings.</value></data>
+  <data name="PlanReviewRequest" xml:space="preserve"><value>{0} Review unit {1} ({2}) of this plan. Say what should be done better, what is wrong, and what needs an answer from the user. Plan: {3}</value></data>
 </root>
