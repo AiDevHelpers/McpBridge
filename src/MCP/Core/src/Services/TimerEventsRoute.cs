@@ -73,7 +73,7 @@ public static class TimerEventsRoute
                 && ClientDeclares(request)
                 && await TryHandleAsync(
                     request,
-                    context.Server.SessionId ?? string.Empty,
+                    TimerOwner.Of(context.Server.SessionId, context.Services?.GetService(typeof(ITimerOwners)) as ITimerOwners),
                     message => context.Server.SendMessageAsync(message, ct),
                     registry,
                     timings,

@@ -17,7 +17,7 @@ public sealed class SessionTimerSink(Func<string, TimerNotify?> lookup) : ITimer
             return;
         }
 
-        var notify = lookup(owner) ?? throw new ObjectDisposedException(owner, "The timer's session is gone.");
+        var notify = lookup(owner) ?? throw new IOException("The timer's session is not connected.");
         try
         {
             await notify(events, ct).ConfigureAwait(false);

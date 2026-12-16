@@ -82,7 +82,8 @@ internal sealed class TimerTools
     private static TimerRegistry? RegistryOf(RequestContext<CallToolRequestParams>? context) =>
         context?.Services?.GetService(typeof(TimerRegistry)) as TimerRegistry;
 
-    private static string OwnerOf(RequestContext<CallToolRequestParams>? context) => context?.Server?.SessionId ?? string.Empty;
+    private static string OwnerOf(RequestContext<CallToolRequestParams>? context) =>
+        AiDevHelpers.MCP.Core.Services.TimerOwner.Of(context?.Server?.SessionId, context?.Services?.GetService(typeof(AiDevHelpers.MCP.Core.Services.ITimerOwners)) as AiDevHelpers.MCP.Core.Services.ITimerOwners);
 
     private static string Unavailable() => JsonSerializer.Serialize(new { ok = false, error = "timers_unavailable" });
 }

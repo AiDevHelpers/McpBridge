@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Http;
 /// The timer owner key each MCP session reported (the shim's X-Timer-Owner header), by session id. Forgetting a session removes only its own entry,
 /// so a reopened session with the same key keeps the key it shares with the session it replaced.
 /// </summary>
-public sealed class SessionOwners
+public sealed class SessionOwners : AiDevHelpers.MCP.Core.Services.ITimerOwners
 {
     private readonly ConcurrentDictionary<string, string> _ownerBySession = new();
 

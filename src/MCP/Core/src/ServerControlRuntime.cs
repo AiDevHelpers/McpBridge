@@ -33,25 +33,28 @@ public static class ServerControlGate
 /// </summary>
 internal static class ControlSession
 {
-    private static readonly ConcurrentDictionary<string, McpServer> ServersBySession = new(StringComparer.Ordinal);
+    private static readonly OwnerIndex<McpServer> Servers = new();
 
     /// <summary>Remembers a session's server. Called from every tool call.</summary>
     public static void Remember(McpServer server)
     {
         if (!string.IsNullOrEmpty(server.SessionId))
         {
-            ServersBySession[server.SessionId] = server;
+            Servers.Remember(server.SessionId, server);
         }
     }
 
     /// <summary>The remembered server for one session, or null when the session is not known.</summary>
     public static McpServer? Find(string sessionId) =>
-        !string.IsNullOrEmpty(sessionId) && ServersBySession.TryGetValue(sessionId, out var server) ? server : null;
+        string.IsNullOrEmpty(sessionId) ? null : Servers.Find(sessionId);
+
+    /// <summary>The newest remembered server whose session maps to the owner, or null when none is connected.</summary>
+    public static McpServer? FindForOwner(string owner, Func<string, string> ownerOf) => Servers.FindForOwner(owner, ownerOf);
 
     /// <summary>Runs <paramref name="send"/> for every remembered session. A session whose send fails is forgotten, since it is gone.</summary>
     public static async Task BroadcastAsync(Func<McpServer, Task> send)
     {
-        foreach (var (id, server) in ServersBySession)
+        foreach (var (id, server) in Servers.All())
         {
             try
             {
@@ -59,7 +62,7 @@ internal static class ControlSession
             }
             catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or IOException or OperationCanceledException)
             {
-                ServersBySession.TryRemove(id, out _);
+                Servers.Forget(id);
             }
         }
     }

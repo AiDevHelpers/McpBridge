@@ -159,9 +159,10 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.EventAutoSubscribeService>();
         services.AddSingleton(_ => new ToolPolicyStore(ToolPolicyStore.DefaultPath));
         services.AddHostedService<ToolPolicyWatcher>();
-        services.AddSingleton(_ => new AiDevHelpers.MCP.Core.Services.TimerRegistry(
+        services.AddSingleton(sp => new AiDevHelpers.MCP.Core.Services.TimerRegistry(
             TimeProvider.System,
-            new AiDevHelpers.MCP.Core.Services.SessionTimerSink(AiDevHelpers.MCP.Core.Services.TimerNotifications.For),
+            new AiDevHelpers.MCP.Core.Services.SessionTimerSink(
+                owner => AiDevHelpers.MCP.Core.Services.TimerNotifications.For(owner, sp.GetService(typeof(AiDevHelpers.MCP.Core.Services.ITimerOwners)) as AiDevHelpers.MCP.Core.Services.ITimerOwners)),
             perOwner: 20,
             total: 200));
         services.AddHostedService<AiDevHelpers.MCP.Core.Services.TimerTickService>();

@@ -88,7 +88,7 @@ MCP.Core|Unknown event.
 MCP.Core|The cursor must be a number from an earlier poll, or null.
 MCP.Core|The cursor is ahead of the event log.
 # Exception messages the timer sink throws to the registry (dropping an owner), never shown to a person.
-MCP.Core|The timer's session is gone.
+MCP.Core|The timer's session is not connected.
 MCP.Core|The timer's session has closed.
 MCP.Core|Full path of the .sln or its folder
 
