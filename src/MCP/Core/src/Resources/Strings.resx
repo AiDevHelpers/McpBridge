@@ -514,4 +514,5 @@ Please implement this directly.</value></data>
   <data name="IdeCompileNotRun" xml:space="preserve"><value>Build: the compile check did not run (the IDE did not finish the build in time or did not answer).</value></data>
   <data name="IdeCompileClean" xml:space="preserve"><value>Build: no errors.</value></data>
   <data name="IdeCompileErrors" xml:space="preserve"><value>Build: {0} error(s). First: {1}</value></data>
+  <data name="FileEditPlanRefused" xml:space="preserve"><value>The edit was not planned: check the path and the text, and for a .NET file that exactly one IDE solution is open or known.</value></data>
 </root>

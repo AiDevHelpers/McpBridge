@@ -262,36 +262,6 @@ public static class McpServiceCollectionExtensions
                     };
                 }
 
-                // file_edit on an IDE path runs as the bridge's replaceInFile action, in the locked repo.
-                if (context.Params?.Name == "file_edit" && toolsetPath != AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone)
-                {
-                    var editArguments = context.Params?.Arguments ?? new Dictionary<string, System.Text.Json.JsonElement>();
-                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments, toolsetPath);
-                    if (mapping.Refusal is not null)
-                    {
-                        return new ModelContextProtocol.Protocol.CallToolResult
-                        {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = mapping.Refusal }],
-                        };
-                    }
-
-                    if (toolsetLock is not null)
-                    {
-                        mapping.Args["root"] = toolsetLock.RepoRoot;
-                    }
-
-                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        Content =
-                        [
-                            .. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }),
-                            new ModelContextProtocol.Protocol.TextContentBlock { Text = reply },
-                        ],
-                    };
-                }
-
                 // A dangerous tool needs the person's yes on the tray for this exact call. Only a host that registers a channel (HTTP) asks;
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
@@ -431,6 +401,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<CompletionTools>()
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
+            .WithTools<FileEditConfirmTools>()
             .WithTools<ContainerTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()
