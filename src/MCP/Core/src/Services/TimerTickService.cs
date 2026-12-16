@@ -51,9 +51,9 @@ public sealed class TimerTickService(TimerRegistry registry) : BackgroundService
 public static class TimerNotifications
 {
     /// <summary>The notifier for a session that is still connected, or null when it is not.</summary>
-    public static TimerNotify? For(string owner)
+    public static TimerNotify? For(string owner, ITimerOwners? owners)
     {
-        var server = ControlSession.Find(owner);
+        var server = ControlSession.FindForOwner(owner, sessionId => TimerOwner.Of(sessionId, owners));
         return server is null ? null : (events, _) => server.SendNotificationAsync(
             NotificationMethods.LoggingMessageNotification,
             new LoggingMessageNotificationParams

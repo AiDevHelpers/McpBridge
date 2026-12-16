@@ -68,7 +68,7 @@ public sealed class TimerDeliveryTests
     }
 
     [Fact]
-    public async Task AUnknownSessionDropsItsTimers()
+    public async Task AUnconnectedSessionKeepsItsTimersUntilTheIdleSweep()
     {
         var (registry, clock, ticks) = Create(_ => null);
         registry.Start("s9", "t", TimeSpan.FromSeconds(1), repeat: false, "m", idleTtlMinutes: null);
@@ -76,7 +76,7 @@ public sealed class TimerDeliveryTests
         clock.Advance(TimeSpan.FromSeconds(1));
         await ticks.TickOnceAsync(CancellationToken.None);
 
-        Assert.Empty(registry.List("s9", touch: false).Timers);
+        Assert.Single(registry.List("s9", touch: false).Events);
     }
 
     [Fact]
