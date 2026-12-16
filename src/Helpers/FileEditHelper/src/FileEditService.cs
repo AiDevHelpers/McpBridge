@@ -24,6 +24,35 @@ public sealed record FileEditRequest(
 /// <summary>Validates a <see cref="FileEditRequest" /> and runs it on a <see cref="FileEditEngine" />.</summary>
 public sealed class FileEditService(FileEditEngine engine)
 {
+    private readonly FileEditPlanner _planner = new(engine);
+
+    /// <summary>Plans an edit request. Returns null when the request is not a plannable kind or the plan fails. Writes nothing.</summary>
+    public async Task<EditPlan?> PlanAsync(FileEditRequest r, string? root, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(r.FilePath) && string.IsNullOrWhiteSpace(r.TargetFilePath))
+            return null;
+
+        var action = (r.Action ?? "").Trim().ToLowerInvariant();
+        return action switch
+        {
+            "apply" when r.OldText is not null && r.NewText is not null
+                => await _planner.PlanAsync(new ReplaceOperation(r.FilePath!, r.OldText, r.NewText, r.Occurrence, r.Description), root, ct),
+            "insert" when r.Anchor is not null && r.Content is not null
+                => await _planner.PlanAsync(new InsertOperation(r.FilePath!, r.Anchor, r.Content, (r.Position ?? "after").Trim().ToLowerInvariant() != "before", r.Description), root, ct),
+            "delete" when r.Pattern is not null
+                => await _planner.PlanAsync(new DeleteOperation(r.FilePath!, r.Pattern, r.IsRegex, r.Description), root, ct),
+            "rename" when r.OldName is not null && r.NewName is not null
+                => await _planner.PlanAsync(new RenameOperation(r.FilePath!, r.OldName, r.NewName, r.WholeWordOnly, r.ReplaceInComments, r.Description), root, ct),
+            "rollback" when r.BackupPath is not null && r.TargetFilePath is not null
+                => await _planner.PlanRollbackAsync(r.BackupPath, r.TargetFilePath, root, ct),
+            _ => null,
+        };
+    }
+
+    /// <summary>Applies a planned edit from its token. Refuses an unknown, reused or expired token, and a changed file.</summary>
+    public Task<EditResult> ConfirmAsync(string token, string root, CancellationToken ct = default) =>
+        _planner.ConfirmAsync(token, root, ct);
+
     public async Task<EditResult> ExecuteAsync(FileEditRequest r, string? root, CancellationToken ct = default)
     {
         var action = (r.Action ?? "").Trim().ToLowerInvariant();

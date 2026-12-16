@@ -180,6 +180,29 @@ public sealed class PlanConfirmTests : IDisposable
     }
 
     [Fact]
+    public async Task The_service_plans_an_apply_request_and_confirms_it()
+    {
+        var svc = new FileEditService(new FileEditEngine());
+        var request = new FileEditRequest("apply", FilePath: "a.txt", OldText: "one", NewText: "1");
+
+        var plan = await svc.PlanAsync(request, _root);
+        var r = await svc.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("1 two", Text);
+    }
+
+    [Fact]
+    public async Task The_service_returns_no_plan_for_an_unknown_action()
+    {
+        var svc = new FileEditService(new FileEditEngine());
+
+        var plan = await svc.PlanAsync(new FileEditRequest("bogus", FilePath: "a.txt"), _root);
+
+        Assert.Null(plan);
+    }
+
+    [Fact]
     public async Task A_confirm_writes_a_byte_exact_backup_before_the_edit()
     {
         var plan = await _planner.PlanAsync(Replace(), _root);
