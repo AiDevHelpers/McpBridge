@@ -26,7 +26,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
-    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps; needs the worktree path and branch the calling AI created), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
+    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps; needs the worktree path and branch the calling AI created), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review; questions true or false stores or clears a Questions line for the unit). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
     public async Task<string> Plan(
         [Description("Repo root")] string root,
         [Description("create, read or set_status")] string action,
@@ -40,6 +40,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Worktree path the calling AI created for the plan (implement)")] string? worktree = null,
         [Description("Branch of that worktree (implement)")] string? branch = null,
         [Description("Commit that finished a unit (set_status done)")] string? commit = null,
+        [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -48,7 +49,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
             {
                 "create" => PlanDocument.Create(root, name, title, units),
                 "read" => PlanDocument.Read(root, name),
-                "set_status" => PlanDocument.SetStatus(root, name, unit, status, commit),
+                "set_status" => PlanDocument.SetStatus(root, name, unit, status, commit, questions),
                 "implement" => PlanDocument.Implement(root, name, worktree, branch),
                 "review" => await Review(root, name, unit, findings, cancellationToken),
                 "approve" => PlanDocument.Approve(root, name),
@@ -196,13 +197,13 @@ internal static class PlanDocument
             }
 
             var statusLine = i + 1 < lines.Length && lines[i + 1].StartsWith("Status: ", StringComparison.Ordinal) ? lines[i + 1] : "Status: ";
-            listed.Add(new { number = int.Parse(header.Groups[1].Value), title = header.Groups[2].Value, status = statusLine["Status: ".Length..] });
+            listed.Add(new { number = int.Parse(header.Groups[1].Value), title = header.Groups[2].Value, status = statusLine["Status: ".Length..], questions = QuestionsOn(lines, i) });
         }
 
         return PlanTools.Json(new { ok = true, path, title = TitleOf(lines), units = listed });
     }
 
-    internal static string SetStatus(string root, string name, int unit, string? status, string? commit = null)
+    internal static string SetStatus(string root, string name, int unit, string? status, string? commit = null, bool? questions = null)
     {
         if (!Valid(name, out var error))
         {
@@ -248,6 +249,36 @@ internal static class PlanDocument
             else
             {
                 lines.Insert(at, "Commit: " + commit.Trim());
+            }
+        }
+
+        if (questions is not null)
+        {
+            var existing = -1;
+            var blockEnd = StatusBlockEnd(lines, index);
+            for (var j = index + 2; j < blockEnd; j++)
+            {
+                if (lines[j].StartsWith("Questions: ", StringComparison.Ordinal))
+                {
+                    existing = j;
+                    break;
+                }
+            }
+
+            if (questions == true)
+            {
+                if (existing >= 0)
+                {
+                    lines[existing] = "Questions: yes";
+                }
+                else
+                {
+                    lines.Insert(blockEnd, "Questions: yes");
+                }
+            }
+            else if (existing >= 0)
+            {
+                lines.RemoveAt(existing);
             }
         }
 
@@ -414,7 +445,7 @@ internal static class PlanDocument
             }
 
             var status = StatusAt(lines, i);
-            if (status == "done")
+            if (status is "done" or "held")
             {
                 continue;
             }
@@ -613,6 +644,43 @@ internal static class PlanDocument
         header + 1 < lines.Count && lines[header + 1].StartsWith("Status: ", StringComparison.Ordinal)
             ? lines[header + 1]["Status: ".Length..]
             : string.Empty;
+
+    /// <summary>The line index just after a unit's Status block: its Review (two lines), Commit and Questions lines.</summary>
+    private static int StatusBlockEnd(IReadOnlyList<string> lines, int header)
+    {
+        var pos = header + 2;
+        while (pos < lines.Count)
+        {
+            if (lines[pos].StartsWith("Review: ", StringComparison.Ordinal))
+            {
+                pos += 2;
+            }
+            else if (lines[pos].StartsWith("Commit: ", StringComparison.Ordinal) || lines[pos].StartsWith("Questions: ", StringComparison.Ordinal))
+            {
+                pos += 1;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return Math.Min(pos, lines.Count);
+    }
+
+    private static bool QuestionsOn(IReadOnlyList<string> lines, int header)
+    {
+        var end = StatusBlockEnd(lines, header);
+        for (var j = header + 2; j < end; j++)
+        {
+            if (lines[j] == "Questions: yes")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool IsMeta(string line) =>
         line.StartsWith("Status: ", StringComparison.Ordinal)

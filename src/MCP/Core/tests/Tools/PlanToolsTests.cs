@@ -28,9 +28,9 @@ public sealed class PlanToolsTests : IDisposable
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -412,5 +412,37 @@ public sealed class PlanToolsTests : IDisposable
         Call("set_status", unit: 1, status: "done", commit: "abc123");
 
         Assert.Contains("Status: done\nCommit: abc123", File.ReadAllText(PlanPath()).Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    public void A_questions_flag_is_stored_under_the_status_line_and_read_back()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Call("set_status", unit: 1, status: "held", questions: true);
+
+        Assert.Contains("Status: held\nQuestions: yes", File.ReadAllText(PlanPath()).Replace("\r\n", "\n"));
+        Assert.True(Call("read").GetProperty("units")[0].GetProperty("questions").GetBoolean());
+    }
+
+    [Fact]
+    public void A_questions_flag_is_cleared_when_set_to_false()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("set_status", unit: 1, status: "held", questions: true);
+
+        Call("set_status", unit: 1, status: "pending", questions: false);
+
+        Assert.DoesNotContain("Questions: yes", File.ReadAllText(PlanPath()));
+        Assert.False(Call("read").GetProperty("units")[0].GetProperty("questions").GetBoolean());
+    }
+
+    [Fact]
+    public void Next_skips_held_units()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("set_status", unit: 1, status: "held");
+
+        Assert.Equal(2, Call("next").GetProperty("number").GetInt32());
     }
 }
