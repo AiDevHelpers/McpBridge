@@ -1,5 +1,10 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
+using AiDevHelpers.Helpers.ModelServerHelper;
 using AiDevHelpers.MCP.Core.Tools;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Tools;
@@ -8,10 +13,13 @@ public sealed class PlanToolsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "plan-tools-tests", Guid.NewGuid().ToString("N"));
 
+    private PlanTools _tools = Tools("calling-ai");
+
     public PlanToolsTests() => Directory.CreateDirectory(_root);
 
     public void Dispose()
     {
+        PlanTools.GeneratorFactory = null;
         if (Directory.Exists(_root))
         {
             Directory.Delete(_root, recursive: true);
@@ -20,10 +28,38 @@ public sealed class PlanToolsTests : IDisposable
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null)
     {
-        var json = PlanTools.Plan(_root, action, name, title, units, unit, status);
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
+    }
+
+    private static PlanTools Tools(string difficultType)
+    {
+        var models = new ModelServerOptions();
+        models.ModelTypes["hard"] = new ModelTypeSetting { Target = "router", Model = "qwen" };
+        return new PlanTools(Options.Create(new CodeWorkOptions { DifficultModelType = difficultType }), Options.Create(models));
+    }
+
+    private static FakeHandler UseModel(HttpStatusCode status = HttpStatusCode.OK, string body = "{\"response\":\"Looks fine.\"}")
+    {
+        var handler = new FakeHandler(status, body);
+        PlanTools.GeneratorFactory = () => new ModelServerGenerator(
+            new HttpClient(handler), new Uri("http://localhost:11435"), (_, _) => Task.CompletedTask);
+        return handler;
+    }
+
+    private string PlanPath() => Path.Combine(_root, "docs", "plans", "repo-management.md");
+
+    private sealed class FakeHandler(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Bodies.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
     }
 
     [Fact]
@@ -96,5 +132,117 @@ public sealed class PlanToolsTests : IDisposable
 
         Assert.False(Call("set_status", unit: 9, status: "done").GetProperty("ok").GetBoolean());
         Assert.False(Call("set_status", unit: 1, status: "maybe").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Start_is_refused_until_the_unit_has_a_review()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_router_review_records_the_model_and_findings_and_then_start_is_allowed()
+    {
+        _tools = Tools("hard");
+        var model = UseModel();
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review", unit: 1);
+
+        Assert.True(review.GetProperty("ok").GetBoolean());
+        var text = File.ReadAllText(PlanPath());
+        Assert.Contains("Review: model=qwen prompt=", text);
+        Assert.Contains("Looks fine.", text);
+        Assert.Contains("Add the key.", model.Bodies[0]);
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_chat_type_review_hands_off_the_prompt_and_records_nothing()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review", unit: 1);
+
+        Assert.True(review.GetProperty("ok").GetBoolean());
+        Assert.True(review.GetProperty("handoff").GetBoolean());
+        Assert.Contains("Add the key.", review.GetProperty("prompt").GetString());
+        Assert.DoesNotContain("Review:", File.ReadAllText(PlanPath()));
+        Assert.False(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_chat_type_review_records_the_findings_the_calling_ai_returns()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review", unit: 1, findings: "Checked: fine.");
+
+        Assert.True(review.GetProperty("ok").GetBoolean());
+        var text = File.ReadAllText(PlanPath());
+        Assert.Contains("Review: model=sonnet prompt=", text);
+        Assert.Contains("Checked: fine.", text);
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void An_unset_difficult_type_is_an_error_and_the_unit_stays_blocked()
+    {
+        _tools = Tools(string.Empty);
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("review", unit: 1).GetProperty("ok").GetBoolean());
+        Assert.False(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_difficult_type_with_no_model_types_entry_is_an_error()
+    {
+        _tools = Tools("nope");
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("review", unit: 1).GetProperty("ok").GetBoolean());
+        Assert.DoesNotContain("Review:", File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void An_unreachable_model_records_no_review_and_the_unit_stays_blocked()
+    {
+        _tools = Tools("hard");
+        UseModel(HttpStatusCode.InternalServerError, "{\"error\":\"down\"}");
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("review", unit: 1).GetProperty("ok").GetBoolean());
+        Assert.DoesNotContain("Review:", File.ReadAllText(PlanPath()));
+        Assert.False(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Read_and_set_status_still_work_with_a_review_line_present()
+    {
+        _tools = Tools("hard");
+        UseModel();
+        Call("create", title: "Repo management", units: Units);
+        Call("review", unit: 1);
+
+        Assert.Equal("pending", Call("read").GetProperty("units")[0].GetProperty("status").GetString());
+        Assert.True(Call("set_status", unit: 1, status: "done").GetProperty("ok").GetBoolean());
+        Assert.Equal("done", Call("read").GetProperty("units")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public void A_second_review_replaces_the_first_review_line()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("review", unit: 1, findings: "First.");
+
+        Call("review", unit: 1, findings: "Second.");
+
+        var text = File.ReadAllText(PlanPath());
+        Assert.Equal(1, text.Split("Review: ").Length - 1);
+        Assert.Contains("Second.", text);
+        Assert.DoesNotContain("First.", text);
     }
 }
