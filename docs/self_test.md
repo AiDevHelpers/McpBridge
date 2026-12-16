@@ -71,7 +71,7 @@ Run on a scratch repo with a `.aidevhelpers/settings.json` and a server that has
 3. `preferredIde` in `.claude/aidevhelpers.json` set to `VsCode`, `toolsetPath` set to `Standalone`: the session runs on `VsCode`.
 4. On a `VisualStudio` or `VsCode` path, `container` and `wsl` refuse, and the refusal names the path.
 5. `model_server_status` and `model_server_capacity` return a result on each of the three paths.
-6. `file_edit` apply on an IDE path runs as `replaceInFile` in the locked repo. `rename`, `rollback`, and regex `delete` are refused there.
+6. `file_edit` plans an edit and `file_edit_confirm` applies its token. A `.NET` file goes to the open IDE's `replaceInFile` on confirm. `rename`, `rollback`, and regex `delete` are refused for `.NET` files there.
 7. A call that names a second repo with `root` or `solutionPath` re-locks the session to that repo. A call with no repo argument keeps the lock.
 
 Results, 2026-11-29 (server on the merged tree, scratch repos under `build\selftest`; `container`, `wsl` and `model_server_*` take no `root`, so their path comes from the session lock):
