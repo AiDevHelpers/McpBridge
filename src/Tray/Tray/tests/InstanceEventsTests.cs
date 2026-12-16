@@ -101,20 +101,20 @@ public sealed class InstanceEventsTests
         return Task.Run(async () =>
         {
             await using var _ = pipe;
-        using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await pipe.WaitForConnectionAsync(connect.Token);
-        using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
-        using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
-        await reader.ReadLineAsync(); // the subscribe line
-        foreach (var line in lines)
-        {
-            await writer.WriteLineAsync(line);
-        }
+            using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await pipe.WaitForConnectionAsync(connect.Token);
+            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+            await reader.ReadLineAsync(); // the subscribe line
+            foreach (var line in lines)
+            {
+                await writer.WriteLineAsync(line);
+            }
 
-        if (holdOpenMs > 0)
-        {
-            await Task.Delay(holdOpenMs);
-        }
+            if (holdOpenMs > 0)
+            {
+                await Task.Delay(holdOpenMs);
+            }
         });
     }
 }
