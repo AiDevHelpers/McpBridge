@@ -14,7 +14,11 @@ public sealed class ModelTypeSetting
 public sealed class ModelServerOptions
 {
     /// <summary>Model types by name, for example <c>code</c> routed to a router model, or <c>hard</c> handed back to chat.</summary>
-    public Dictionary<string, ModelTypeSetting> ModelTypes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, ModelTypeSetting> ModelTypes { get; set; } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // The default difficult model: hand the step to the calling AI, with Sonnet as the model it asks for.
+        ["calling-ai"] = new ModelTypeSetting { Target = "chat", Model = "sonnet" },
+    };
 
     public IReadOnlyDictionary<string, ModelTypeRoute> ToRoutes() =>
         ModelTypes.ToDictionary(

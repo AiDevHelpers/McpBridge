@@ -45,10 +45,11 @@ public static class McpServiceCollectionExtensions
         {
             var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
                 AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
-            options.ModelTypes = settings.GlobalModelTypes().ToDictionary(
-                kv => kv.Key,
-                kv => new ModelTypeSetting { Target = kv.Value.Target, Model = kv.Value.Model },
-                StringComparer.OrdinalIgnoreCase);
+            // Built-in defaults first (calling-ai); the settings file overrides or adds types by name.
+            foreach (var pair in settings.GlobalModelTypes())
+            {
+                options.ModelTypes[pair.Key] = new ModelTypeSetting { Target = pair.Value.Target, Model = pair.Value.Model };
+            }
         });
         services.Configure<CodeWorkOptions>(options =>
         {

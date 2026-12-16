@@ -11,5 +11,5 @@ public sealed class CodeWorkOptions
 
     public string DraftModelType { get; set; } = "draft";
 
-    public string DifficultModelType { get; set; } = "hard";
+    public string DifficultModelType { get; set; } = "calling-ai";
 }
