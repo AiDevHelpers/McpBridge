@@ -1,5 +1,6 @@
 namespace AiDevHelpers.Helpers.TerminalControl.Core;
 
+using AiDevHelpers.Common;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Principal;
@@ -393,12 +394,12 @@ public class StandardTerminalSession : ITerminalSession, IDisposable
                     _process.CloseMainWindow();
                     if (!await WaitForExitAsync(_process, _config?.ActualGracefulCloseTimeout ?? TimeSpan.FromSeconds(5)))
                     {
-                        _process.Kill();
+                        ProcessStopper.Kill(_process, "terminal session close");
                     }
                 }
                 else
                 {
-                    _process.Kill();
+                    ProcessStopper.Kill(_process, "terminal session close");
                 }
 
                 _process.Dispose();

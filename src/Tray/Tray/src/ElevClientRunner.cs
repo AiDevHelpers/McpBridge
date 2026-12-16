@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -69,7 +70,7 @@ public static class ToolProcess
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "elevated client timeout");
                 return new ElevatedResult(1, Strings.Get(timeoutKey));
             }
 

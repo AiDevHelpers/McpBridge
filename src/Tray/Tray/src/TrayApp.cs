@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
@@ -462,6 +463,7 @@ public sealed class TrayApp : IDisposable
             // reached the tray still exits; the next logon starts it again.
             QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Quit);
             _window.AllowClose();
+            ProcessStopper.Record("tray application exit", "tray quit");
             Application.Current.Shutdown();
         };
         var clearAlways = new MenuItem { Header = Strings.Get("ClearAlwaysAllow") };

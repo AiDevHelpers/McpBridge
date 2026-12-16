@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 using System.ServiceProcess;
 
@@ -105,7 +106,7 @@ public sealed class WindowsServiceControl(string serviceName = "AiDevHelpers") :
 {
     public void Start() => Wait(() => { using var sc = new ServiceController(serviceName); sc.Start(); }, ServiceControllerStatus.Running);
 
-    public void Stop() => Wait(() => { using var sc = new ServiceController(serviceName); sc.Stop(); }, ServiceControllerStatus.Stopped);
+    public void Stop() => Wait(() => { using var sc = new ServiceController(serviceName); ProcessStopper.Record($"stop service {serviceName}", "user stop request"); sc.Stop(); }, ServiceControllerStatus.Stopped);
 
     public void Restart()
     {

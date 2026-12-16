@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -104,7 +105,7 @@ internal static class ManagedProcessRegistry
 
         using (process)
         {
-            process.Kill(entireProcessTree: true);
+            ProcessStopper.Kill(process, "managed process kill request");
         }
 
         Entries.TryRemove(pid, out _);

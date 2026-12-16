@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.Common.Contracts;
 
 using Microsoft.Extensions.Logging;
@@ -156,12 +157,12 @@ internal sealed class IDELauncherService : IIDELauncher
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
                     _logger.LogWarning("Graceful shutdown timeout for {IdeType}, force-killing", ideType);
-                    ide.Process.Kill();
+                    ProcessStopper.Kill(ide.Process, "IDE stop request");
                 }
             }
             else
             {
-                ide.Process.Kill();
+                ProcessStopper.Kill(ide.Process, "IDE stop request");
             }
 
             if (_logger.IsEnabled(LogLevel.Information))

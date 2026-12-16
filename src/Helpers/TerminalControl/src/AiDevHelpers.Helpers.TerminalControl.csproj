@@ -22,4 +22,7 @@
   <ItemGroup>
     <EmbeddedResource Include="SelfTest.md" LogicalName="AiDevHelpers.SelfTest.md" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+  </ItemGroup>
 </Project>

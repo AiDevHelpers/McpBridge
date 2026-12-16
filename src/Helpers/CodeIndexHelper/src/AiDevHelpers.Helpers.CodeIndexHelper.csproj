@@ -21,4 +21,7 @@
     <ProjectReference Include="..\..\Data\Database.Sqlite\src\AiDevHelpers.Data.Database.Sqlite.csproj" />
     <PackageReference Include="Microsoft.Security.Utilities.Core" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+  </ItemGroup>
 </Project>

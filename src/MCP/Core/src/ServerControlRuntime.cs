@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
@@ -442,6 +443,7 @@ internal sealed class ServerControlService(IHostApplicationLifetime lifetime) : 
 
                 // Give the notification and any reply in flight a moment, then release the process.
                 await Task.Delay(ClosingGrace, stoppingToken);
+                ProcessStopper.Record("host application stop", "server control closing");
                 lifetime.StopApplication();
                 return;
             }
