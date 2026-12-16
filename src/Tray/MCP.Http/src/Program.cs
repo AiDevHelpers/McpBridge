@@ -21,6 +21,7 @@ builder.Logging.AddLogFileSink(LogFolders.Default, "mcp");
 // The shared settings file is the default; an explicit Http:Port (appsettings, environment, command line) still wins.
 var port = builder.Configuration.GetValue("Http:Port", McpPortSettings.Read(McpPortSettings.DefaultPath));
 var sessions = new SessionCounter();
+var owners = new SessionOwners();
 // Enforced bearer auth on /mcp is the default. Http:RequireAuth=false turns it off (localhost only; Host and Origin still apply).
 var requireAuth = builder.Configuration.GetValue("Http:RequireAuth", true);
 var pfxPath = builder.Configuration["Http:PfxPath"];
@@ -59,9 +60,17 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
 #pragma warning restore MCP9006
     // Counts the running sessions for /healthz; the session itself runs as before. RunSessionHandler is an SDK preview API (MCPEXP002).
 #pragma warning disable MCPEXP002
-    options.RunSessionHandler = async (_, server, ct) =>
+    options.RunSessionHandler = async (httpContext, server, ct) =>
     {
         sessions.Enter();
+        // The shim's owner key for this session, kept only when auth is on and the caller is on loopback (SessionOwners.Trusted).
+        var ownerHeader = httpContext.Request.Headers["X-Timer-Owner"].FirstOrDefault();
+        var trusted = server.SessionId is { } sessionId && SessionOwners.Trusted(ownerHeader, requireAuth, httpContext.Connection.RemoteIpAddress);
+        if (trusted)
+        {
+            owners.Record(server.SessionId!, ownerHeader!);
+        }
+
         try
         {
             await server.RunAsync(ct);
@@ -69,6 +78,10 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
         finally
         {
             sessions.Exit();
+            if (server.SessionId is { } endedSession)
+            {
+                owners.Forget(endedSession);
+            }
         }
     };
 #pragma warning restore MCPEXP002
