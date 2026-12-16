@@ -104,6 +104,9 @@ public sealed class SettingsResolver
         return repo ?? SettingsFile.LoadStrategy(_globalPath) ?? "failover";
     }
 
+    /// <summary>The review prompt when neither the repo nor the global file sets one.</summary>
+    public const string DefaultReviewPrompt = "Review for what we should do better, issues, etc.";
+
     /// <summary>The review prompt: the repo file's non-empty value, else the global value, else the default.</summary>
     public string ReviewPrompt()
     {
@@ -114,7 +117,7 @@ public sealed class SettingsResolver
         }
 
         var global = SettingsFile.LoadText(_globalPath, SettingKeys.ReviewPrompt);
-        return string.IsNullOrWhiteSpace(global) ? SettingKeys.ReviewPromptDefault : global;
+        return string.IsNullOrWhiteSpace(global) ? DefaultReviewPrompt : global;
     }
 
     /// <summary>The global model types (modelServer.modelTypes). Repo files are not read.</summary>

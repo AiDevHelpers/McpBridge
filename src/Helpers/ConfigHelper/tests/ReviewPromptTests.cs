@@ -31,7 +31,7 @@ public sealed class ReviewPromptTests : IDisposable
     {
         var resolver = new SettingsResolver(Missing("g.json"), Missing("r.json"));
 
-        Assert.Equal("Review for what we should do better, issues, etc.", resolver.ReviewPrompt());
+        Assert.Equal(SettingsResolver.DefaultReviewPrompt, resolver.ReviewPrompt());
     }
 
     [Fact]
