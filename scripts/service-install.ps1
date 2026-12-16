@@ -65,13 +65,14 @@ function Write-ActionResult([bool]$Ok, [string]$Message) {
 }
 
 # The service holds its files open while it runs. Stop it before an in-place update copies over them.
+. (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
 if ($existing) {
-    Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
-    $existing.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    Stop-AiDevService -Name $serviceName -Reason 'reinstall replaces the service' -TimeoutSeconds 30
 }
 
 # A tray or MCP.Http left running from an earlier install holds its files open. Stop them before copying over them.
-Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force
+$stale = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase) })
+if ($stale.Count -gt 0) { Stop-AiDevProcess -Process $stale -Reason 'files under the install folder must be free to copy' }
 
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
 # Keep a copy of the package under ProgramData, so the repair script can restore an altered file without the installer. Only

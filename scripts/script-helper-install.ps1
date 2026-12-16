@@ -64,6 +64,8 @@ if ($LASTEXITCODE -eq 2) { Write-Warning 'scripthelper verify got no answer from
 elseif ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
 
 # The running broker still holds the old code: stop it a few seconds from now (after this run's result is returned); the next scripthelper call starts the new one.
-Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 5; Stop-Process -Name scripthelper-broker -Force -ErrorAction SilentlyContinue'
+$libPath = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
+$stopCommand = 'Start-Sleep -Seconds 5; $stop = Join-Path $env:ProgramData ''AiDevHelpers\script-helper\broker.stop''; New-Item -ItemType File -Force -Path $stop | Out-Null; . ''' + $libPath + '''; $b = @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue); $b | ForEach-Object { [void]$_.WaitForExit(20000) }; $left = @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue); if ($left.Count) { Stop-AiDevProcess -Process $left -Reason ''broker did not stop on its stop file; the new build replaces it'' }'
+Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $stopCommand
 Write-Output "Script Helper set up for $Target."
 exit 0
