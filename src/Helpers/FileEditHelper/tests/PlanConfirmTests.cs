@@ -1,0 +1,133 @@
+using Xunit;
+
+namespace AiDevHelpers.Helpers.FileEditHelper.Tests;
+
+/// <summary>Plan-then-confirm for FileEditHelper. Written before the implementation: every test fails until unit 3.</summary>
+public sealed class PlanConfirmTests : IDisposable
+{
+    private readonly string _root = Path.Combine(@"F:\scratch", "fe-plan-" + Guid.NewGuid().ToString("N"));
+    private readonly FileEditPlanner _planner = new(new FileEditEngine());
+
+    public PlanConfirmTests()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "a.txt"), "one two");
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
+    }
+
+    private string File_ => Path.Combine(_root, "a.txt");
+
+    private string Text => File.ReadAllText(File_);
+
+    private ReplaceOperation Replace(string oldText = "one", string newText = "1") =>
+        new("a.txt", oldText, newText);
+
+    [Fact]
+    public async Task A_plan_returns_a_token_and_writes_nothing()
+    {
+        var plan = await _planner.PlanAsync(Replace(), _root);
+
+        Assert.NotNull(plan);
+        Assert.False(string.IsNullOrWhiteSpace(plan!.Token));
+        Assert.Equal("one two", Text);
+    }
+
+    [Fact]
+    public async Task A_confirm_with_the_token_applies_the_planned_edit()
+    {
+        var plan = await _planner.PlanAsync(Replace(), _root);
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.Equal("1 two", Text);
+    }
+
+    [Fact]
+    public async Task A_failed_plan_returns_no_token()
+    {
+        var plan = await _planner.PlanAsync(Replace(oldText: "missing"), _root);
+
+        Assert.Null(plan);
+        Assert.Equal("one two", Text);
+    }
+
+    [Fact]
+    public async Task A_confirm_is_refused_when_the_file_changed_after_the_plan()
+    {
+        var plan = await _planner.PlanAsync(Replace(), _root);
+        File.WriteAllText(File_, "two two");
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(r.Ok);
+        Assert.Contains("changed", r.Error ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("two two", Text);
+    }
+
+    [Fact]
+    public async Task A_same_length_change_after_the_plan_is_still_refused()
+    {
+        // Same length, different bytes: a size or mtime check alone would pass this.
+        File.WriteAllText(File_, "xne two");
+        var plan = await _planner.PlanAsync(Replace(oldText: "xne"), _root);
+        File.WriteAllText(File_, "yne two");
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(r.Ok);
+        Assert.Equal("yne two", Text);
+    }
+
+    [Fact]
+    public async Task A_CRLF_to_LF_change_after_the_plan_is_refused()
+    {
+        File.WriteAllText(File_, "one\r\ntwo");
+        var plan = await _planner.PlanAsync(Replace(oldText: "one"), _root);
+        File.WriteAllText(File_, "one\ntwo");
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(r.Ok);
+    }
+
+    [Fact]
+    public async Task A_confirm_with_an_unknown_token_is_refused()
+    {
+        var r = await _planner.ConfirmAsync("not-a-real-token", _root);
+
+        Assert.False(r.Ok);
+        Assert.Equal("one two", Text);
+    }
+
+    [Fact]
+    public async Task A_confirm_with_a_reused_token_is_refused()
+    {
+        var plan = await _planner.PlanAsync(Replace(), _root);
+        Assert.True((await _planner.ConfirmAsync(plan!.Token, _root)).Ok);
+
+        var again = await _planner.ConfirmAsync(plan.Token, _root);
+
+        Assert.False(again.Ok);
+        Assert.Equal("1 two", Text);
+    }
+
+    [Fact]
+    public async Task A_confirm_writes_a_byte_exact_backup_before_the_edit()
+    {
+        var plan = await _planner.PlanAsync(Replace(), _root);
+
+        var r = await _planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.True(r.Ok);
+        Assert.NotNull(r.BackupPath);
+        Assert.Equal("one two", File.ReadAllText(r.BackupPath!));
+    }
+}
