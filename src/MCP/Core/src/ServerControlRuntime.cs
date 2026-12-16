@@ -123,6 +123,13 @@ public static class ApprovalGate
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// True when a call needs the person's yes on the tray. Only High and Critical tools ask; Low tools run without a prompt.
+    /// The tray gate itself is unchanged for the tools that still ask.
+    /// </summary>
+    public static bool ShouldAsk(string toolName, string argumentsJson) =>
+        ToolClassification.RequiresApproval(toolName);
+
     /// <param name="plannedCommand">For a confirm: the command its token will run, so the person sees what they approve. Replaces the action argument when given.</param>
     public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
