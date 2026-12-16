@@ -50,6 +50,19 @@ public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? route
     }
 
     /// <summary>Applies a planned edit from its token. Refuses an unknown, reused or expired token, and a changed file.</summary>
+    /// <summary>
+    /// Plans and then confirms one edit in-process, for a tool that already holds its own confirm step. The write still goes through
+    /// the planner's token; a refused plan writes nothing.
+    /// </summary>
+    public async Task<EditResult> PlanAndConfirmAsync(FileEditRequest r, string root, CancellationToken ct = default)
+    {
+        var plan = await PlanAsync(r, root, ct);
+        if (plan is null)
+            return new EditResult(false, Strings.Get("PlanRefusedInProcess"), r.FilePath ?? string.Empty);
+
+        return await ConfirmAsync(plan.Token, root, ct);
+    }
+
     public Task<EditResult> ConfirmAsync(string token, string root, CancellationToken ct = default) =>
         _planner.ConfirmAsync(token, root, ct);
 
