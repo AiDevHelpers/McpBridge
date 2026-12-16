@@ -506,4 +506,9 @@ Please implement this directly.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>
   <data name="IdeRouteAmbiguousInstances" xml:space="preserve"><value>Several IDE instances have this solution open.</value></data>
+  <data name="IdeVsCodeLaunchUnsupported" xml:space="preserve"><value>Launching a VS Code solution is not supported yet. Open it in VS Code yourself, then plan again.</value></data>
+  <data name="IdeEditNoReply" xml:space="preserve"><value>The IDE gave no usable reply to the edit.</value></data>
+  <data name="IdeEditSkipped" xml:space="preserve"><value>The IDE refused the edit: {0}</value></data>
+  <data name="IdeEditFailed" xml:space="preserve"><value>The IDE could not write the file: {0}</value></data>
+  <data name="IdeEditRegexUnsupported" xml:space="preserve"><value>A regex delete on a .NET file is not routed to the IDE yet.</value></data>
 </root>

@@ -6,7 +6,7 @@ using AiDevHelpers.Common;
 public sealed record EditPlan(string Token, string ResolvedPath, string Root, string FileSha256, string NewContentSha256, string Summary);
 
 /// <summary>Plans a text edit without writing, then applies it only on confirm with that token.</summary>
-public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null, IIdeEditRouter? router = null)
+public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
 {
     /// <summary>File types that must go through the IDE edit path. Other files keep the direct text path.</summary>
     private static readonly string[] DotNetExtensions = [".cs", ".vb", ".fs", ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".sln", ".slnx", ".resx", ".xaml"];
@@ -15,9 +15,31 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
     public static bool RequiresIde(string filePath) =>
         DotNetExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>True when the route allows an edit; a .NET file with no single IDE route is refused.</summary>
-    private bool RouteAllows(string filePath, string root) =>
-        !RequiresIde(filePath) || router is null || router.Resolve(root).Status == IdeRouteStatus.Ok;
+    /// <summary>
+    /// Whether a plan may proceed for this file, and the IDE state to report. A .NET file needs one open IDE, or a known solution
+    /// whose preferred IDE starts at confirm. Ambiguous and unknown routes are refused. Text files need no route.
+    /// </summary>
+    private bool RouteAllows(string filePath, string root, out string ideState)
+    {
+        ideState = string.Empty;
+        if (!RequiresIde(filePath) || router is null)
+            return true;
+
+        var route = router.Resolve(root);
+        if (route.Status == IdeRouteStatus.Ok)
+        {
+            ideState = Strings.Format("PlanIdeOpen", route.SolutionPath);
+            return true;
+        }
+
+        if (route.Status == IdeRouteStatus.NoInstance && route.SolutionPath is not null)
+        {
+            ideState = Strings.Format("PlanIdeLaunchAtConfirm", route.SolutionPath);
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>Folder under the root that holds one JSON file per pending plan.</summary>
     public const string PlanFolder = ".aidevhelpers/plans";
@@ -31,7 +53,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
             return null;
 
         var (kind, args) = Describe(op);
-        if (kind is null || !RouteAllows(op.FilePath, root))
+        if (kind is null || !RouteAllows(op.FilePath, root, out var ideState))
             return null;
 
         var target = WorkspacePathGuard.Resolve(op.FilePath, root);
@@ -43,7 +65,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         if (!check.Ok)
             return null;
 
-        return await StoreAsync(kind, op.FilePath, args, target.FullPath, root, ct);
+        return await StoreAsync(kind, op.FilePath, args, target.FullPath, root, ct, ideState);
     }
 
     /// <summary>Plans a rollback of <paramref name="targetFile" /> to <paramref name="backupPath" />, the backup an earlier edit wrote.</summary>
@@ -68,7 +90,7 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         _ => (null, new PlanArgs()),
     };
 
-    private async Task<EditPlan> StoreAsync(string kind, string filePath, PlanArgs args, string absPath, string root, CancellationToken ct)
+    private async Task<EditPlan> StoreAsync(string kind, string filePath, PlanArgs args, string absPath, string root, CancellationToken ct, string ideState = "")
     {
         var raw = await File.ReadAllBytesAsync(absPath, ct);
         var fileSha = Sha256Hex(raw);
@@ -80,7 +102,8 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         var folder = Path.Combine(root, PlanFolder);
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, token + ".json"), System.Text.Json.JsonSerializer.Serialize(record), ct);
-        return new EditPlan(token, absPath, root, fileSha, newSha, $"{kind} in {filePath}");
+        var summary = $"{kind} in {filePath}" + (ideState.Length > 0 ? " " + ideState : string.Empty);
+        return new EditPlan(token, absPath, root, fileSha, newSha, summary);
     }
 
     /// <summary>
@@ -108,12 +131,12 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         if (!target.Ok)
             return new EditResult(false, target.Error, record.FilePath);
 
-        if (!RouteAllows(record.FilePath, root))
-            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), record.FilePath);
-
         var raw = await File.ReadAllBytesAsync(target.FullPath, ct);
         if (Sha256Hex(raw) != record.FileSha256)
             return new EditResult(false, Strings.Get("PlanFileChanged"), record.FilePath);
+
+        if (router is not null && RequiresIde(record.FilePath))
+            return await ApplyThroughIdeAsync(record, ct);
 
         var a = record.Args;
         return record.Kind switch
@@ -124,6 +147,48 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
             "rename" => await engine.ApplyAsync(new RenameOperation(record.FilePath, a.OldName!, a.NewName!, a.WholeWordOnly, a.ReplaceInComments), record.Root, ct),
             "rollback" => await engine.RollbackAsync(a.BackupPath!, record.FilePath, record.Root, ct),
             _ => new EditResult(false, Strings.Get("PlanUnknownKind"), record.FilePath),
+        };
+    }
+
+    /// <summary>
+    /// Confirm for a .NET file with a router: the edit runs in the IDE, never on the disk. A closed IDE is launched first, and only
+    /// here, so a plan never starts one. Rename and rollback are not routed to the IDE yet and are refused.
+    /// </summary>
+    private async Task<EditResult> ApplyThroughIdeAsync(PlanRecord record, CancellationToken ct)
+    {
+        if (applier is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeApplier"), record.FilePath);
+
+        var op = IdeOperation(record);
+        if (op is null)
+            return new EditResult(false, Strings.Format("PlanIdeKindUnsupported", record.Kind), record.FilePath);
+
+        var route = router!.Resolve(record.Root);
+        if (route.Status == IdeRouteStatus.NoInstance && route.SolutionPath is { } solution)
+        {
+            var launchError = await applier.LaunchAsync(solution, ct);
+            if (launchError is not null)
+                return new EditResult(false, launchError, record.FilePath);
+
+            route = router.Resolve(record.Root);
+        }
+
+        if (route.Status != IdeRouteStatus.Ok || route.SolutionPath is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), record.FilePath);
+
+        return await applier.ApplyAsync(op, record.Root, route.SolutionPath, ct);
+    }
+
+    /// <summary>The stored plan as an engine operation for the IDE path. Null for kinds the IDE path does not route yet.</summary>
+    private static EditOperation? IdeOperation(PlanRecord record)
+    {
+        var a = record.Args;
+        return record.Kind switch
+        {
+            "replace" => new ReplaceOperation(record.FilePath, a.OldText!, a.NewText!, a.Occurrence),
+            "insert" => new InsertOperation(record.FilePath, a.Anchor!, a.Content!, a.After),
+            "delete" when !a.IsRegex => new DeleteOperation(record.FilePath, a.Pattern!, false),
+            _ => null,
         };
     }
 

@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class FileEditTools
 {
-    private static readonly FileEditService Service = new(new FileEditEngine());
+    private static readonly FileEditService Service = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]

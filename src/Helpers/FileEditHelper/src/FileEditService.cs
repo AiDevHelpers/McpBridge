@@ -22,9 +22,9 @@ public sealed record FileEditRequest(
     string? TargetFilePath = null);
 
 /// <summary>Validates a <see cref="FileEditRequest" /> and runs it on a <see cref="FileEditEngine" />.</summary>
-public sealed class FileEditService(FileEditEngine engine)
+public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
 {
-    private readonly FileEditPlanner _planner = new(engine);
+    private readonly FileEditPlanner _planner = new(engine, router: router, applier: applier);
 
     /// <summary>Plans an edit request. Returns null when the request is not a plannable kind or the plan fails. Writes nothing.</summary>
     public async Task<EditPlan?> PlanAsync(FileEditRequest r, string? root, CancellationToken ct = default)
