@@ -41,6 +41,27 @@ public sealed class FileEditPlanConfirmToolTests : IDisposable
     }
 
     [Fact]
+    public async Task file_edit_confirm_refuses_a_token_presented_under_another_root()
+    {
+        var planned = JsonDocument.Parse(await FileEditTools.FileEdit(
+            editAction: "apply", filePath: "a.txt", oldText: "alpha", newText: "ALPHA", reason: "test", root: _root));
+        var token = planned.RootElement.GetProperty("token").GetString()!;
+        var otherRoot = Path.Combine(@"F:\scratch", "mcp-plan-other-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(otherRoot);
+        try
+        {
+            var applied = JsonDocument.Parse(await FileEditConfirmTools.FileEditConfirm(token, reason: "test", root: otherRoot));
+
+            Assert.False(applied.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal("alpha beta", File.ReadAllText(Path.Combine(_root, "a.txt")));
+        }
+        finally
+        {
+            Directory.Delete(otherRoot, true);
+        }
+    }
+
+    [Fact]
     public async Task file_edit_confirm_refuses_a_reused_token()
     {
         var planned = JsonDocument.Parse(await FileEditTools.FileEdit(

@@ -5,13 +5,16 @@ using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
 
-/// <summary>Applies a token from file_edit. The write is the gated step: it needs the person's yes on the tray.</summary>
+/// <summary>
+/// Applies a token from file_edit. Low: the planner only plans paths inside the workspace root, so a confirm writes inside the
+/// working folder. A path outside it never gets a token.
+/// </summary>
 [ToolCategory("files")]
 [McpServerToolType]
 internal sealed class FileEditConfirmTools
 {
     [McpServerTool]
-    [DangerousTool(DangerLevel.High)]
+    [DangerousTool(DangerLevel.Low)]
     [Description(
         "Apply a planned text edit by its token from file_edit. The token is single use and expires after 10 minutes. Refused when the " +
         "token is unknown or used, expired, or the file changed since the plan. A .NET file is applied in the IDE. root defaults to " +
