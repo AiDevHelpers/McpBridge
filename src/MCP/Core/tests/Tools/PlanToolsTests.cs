@@ -28,9 +28,9 @@ public sealed class PlanToolsTests : IDisposable
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -244,5 +244,102 @@ public sealed class PlanToolsTests : IDisposable
         Assert.Equal(1, text.Split("Review: ").Length - 1);
         Assert.Contains("Second.", text);
         Assert.DoesNotContain("First.", text);
+    }
+
+    [Fact]
+    public void Create_starts_the_plan_as_a_draft_with_the_state_under_the_title()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.Contains("# Repo management\nState: draft\n", File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void Approve_moves_a_draft_to_approved_and_refuses_it_again()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.True(Call("approve").GetProperty("ok").GetBoolean());
+        Assert.Contains("State: approved", File.ReadAllText(PlanPath()));
+        Assert.False(Call("approve").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_plan_without_a_state_line_reads_as_a_draft()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "plans"));
+        File.WriteAllText(PlanPath(), "# Repo management\n\n## Units\n\n### Unit 1: Settings\nStatus: pending\n");
+
+        Assert.True(Call("approve").GetProperty("ok").GetBoolean());
+        Assert.Contains("State: approved", File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void Next_returns_the_first_unit_not_done_with_its_title_and_body()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var first = Call("next");
+        Assert.Equal(1, first.GetProperty("number").GetInt32());
+        Assert.Equal("Settings", first.GetProperty("title").GetString());
+        Assert.Equal("Add the key.", first.GetProperty("body").GetString());
+
+        Call("set_status", unit: 1, status: "done");
+        Assert.Equal(2, Call("next").GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public void The_state_becomes_done_when_every_unit_is_done()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("set_status", unit: 1, status: "done");
+        Assert.DoesNotContain("State: done", File.ReadAllText(PlanPath()));
+
+        Call("set_status", unit: 2, status: "done");
+
+        Assert.Contains("State: done", File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void Archive_is_refused_until_the_plan_is_done_and_then_moves_the_file()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Assert.False(Call("archive").GetProperty("ok").GetBoolean());
+
+        Call("set_status", unit: 1, status: "done");
+        Call("set_status", unit: 2, status: "done");
+        Assert.True(Call("archive").GetProperty("ok").GetBoolean());
+
+        Assert.False(File.Exists(PlanPath()));
+        var archived = Path.Combine(_root, "docs", "plans", "archived", "repo-management.md");
+        Assert.Contains("State: archived", File.ReadAllText(archived));
+    }
+
+    [Fact]
+    public void Revise_keeps_done_units_replaces_the_rest_and_records_the_change()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("set_status", unit: 1, status: "done");
+
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        var text = File.ReadAllText(PlanPath());
+        Assert.Contains("Change: Scope changed.", text);
+        Assert.DoesNotContain("### Unit 2: Registry", text);
+        Assert.Contains("### Unit 2: Replacement", text);
+        Assert.Contains("New work.", text);
+        var units = Call("read").GetProperty("units");
+        Assert.Equal(2, units.GetArrayLength());
+        Assert.Equal("done", units[0].GetProperty("status").GetString());
+        Assert.Equal("pending", units[1].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public void Revise_needs_a_reason()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("revise", units: "[{\"title\":\"Replacement\"}]").GetProperty("ok").GetBoolean());
     }
 }

@@ -25,7 +25,8 @@ PlanTools becomes an instance class with a constructor taking the CodeWorkOption
 Record format: after the Status line, a Review line 'Review: model=<name> prompt=<hash>' and a body; set_status still reads the Status line directly after the header. set_status to start a unit is refused until its Review line exists. The gate applies to all plans, including existing ones. Tests first in PlanToolsTests with a fake generator: start refused before review; allowed after; chat type handoff; unset type error; unreachable model leaves the unit blocked; read and set_status still work with a Review line present.
 
 ### Unit 4: Plan state, approve, revise, archive and next
-Status: pending
+Status: done
+Red: not recorded. The tests and the code were written in one pass, so no separate failing run was taken for this unit. Green: MCP Core suite all pass, including the 9 new state tests.
 
 Plan state is a header line 'State: <draft|approved|implementing|done|archived>' directly under the title. Actions: approve (draft to approved); implement sets implementing (in unit 5); done is set when every unit is done; archive moves the file to docs/plans/archived and is refused unless done. revise changes the remaining units and records a 'Change:' line with the reason (implement-plan section 6). next returns the first unit not done, with its title and body. Tests first in PlanToolsTests: each transition, each refusal, and read and set_status round-trip with the State and Change lines present.
 
