@@ -91,9 +91,9 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Review: "reinstall scope to remove" has no code reference. ANSWERED by the user 2026-12-10: reinstall scope is the service only (not the installed files). No reinstall code exists in the repo; apply this scope to the reinstall step in Unit 3b.
 - Done when: test green; manual elevated checks recorded; the reinstall-scope question answered.
 - 2026-12-13: the Services page MCP Service row has Start, Stop and Restart only; no Reinstall button exists there. Restart check done: "Restart done.", service Running, version 1.0.17 (tray, 10:04).
-- Scope: Everything (answered 2026-12-13, replacing the 2026-12-10 service-only answer). The Services page has no Reinstall button, so this check still needs a page that has one.
+- Scope: Everything (answered 2026-12-13, replacing the 2026-12-10 service-only answer). The Services page has no Reinstall button. Decision 2026-12-16: add one (failing test first); not built yet.
 
-## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward)
+## Unit 13: Release signing key, protected environment, release-package.yml, live update — APPROVED 2026-12-12 (yes in chat, publishes outward); HELD by the user 2026-12-16 until they say to run it
 - Publishes outward. Do not run without a yes from the user.
 - Done when: user confirms; then run and record.
 
@@ -103,7 +103,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - S3: verified live 2026-12-14 on an installer built from wip: SMS row is checked and grayed on Select Components.
 - S4: full gate passed on wip (MSBuild and CI test filter, 4,256 passed, 0 failed).
 
-## Unit 15: SMS installer download path — APPROVED 2026-12-12 (yes in chat); SMS uninstall first
+## Unit 15: SMS installer download path — DONE (manual install recorded in Unit 14; marked done by the user 2026-12-16)
 - Failing test: download path works when SMS is absent.
 - Requires SMS uninstalled first; needs a yes.
 - Done when: test green and a manual run recorded.
@@ -157,5 +157,5 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Open questions for the user
 - Answered 2026-12-13: Unit 1 — yes, delete the two e2e client records once found. Unit 12 — reinstall scope is "Everything" (service, extensions and tray). Unit 17 — test both approval paths (request and allow). Unit 18 — keep the root `NuGet.config`. Unit 22 — other session's owner confirmed; the lint CHARSET edit may go ahead.
-- Units 13, 15: approved 2026-12-12 and not yet recorded done. UAC and outward steps still need you present.
+- Answered 2026-12-16: Unit 15 done; Unit 12 gets a Reinstall button (failing test first); Unit 13 held until you say to run it.
 - Unit 22: confirm with the other session's owner before any edit.
