@@ -18,6 +18,19 @@ public sealed class TimerToolsTests
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     [Fact]
+    public void TwoSessionsWithOneOwnerKeySeeTheSameTimers()
+    {
+        var registry = NewRegistry();
+        TimerToolCore.Start(registry, "key-abc", "build", 30, repeat: false, "done", idleTtlMinutes: null);
+
+        var listed = Parse(TimerToolCore.List(registry, "key-abc")).GetProperty("timers").EnumerateArray().ToList();
+
+        Assert.Single(listed);
+        Assert.Equal("build", listed[0].GetProperty("id").GetString());
+        Assert.Empty(Parse(TimerToolCore.List(registry, "other-key")).GetProperty("timers").EnumerateArray());
+    }
+
+    [Fact]
     public void StartReturnsTheIdAndTheTimerIsListed()
     {
         var registry = NewRegistry();
