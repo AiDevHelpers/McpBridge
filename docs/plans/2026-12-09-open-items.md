@@ -134,12 +134,14 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 25: NU1507 warning on solution restore — PARTLY DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507; two-run suite check not yet recorded)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
+- 2026-12-16 two-run check on wip: run 1 PASS; run 2 FAIL: `AiDevHelpers.Common.Tests.ElevationFilesTests.SetModeAndDecline_KeepTheAllowAllPointerAndOtherKeys_AndGitIgnoreTheFile` (`UnauthorizedAccessException`, "Access to the path is denied", in `RepoSettingsFile.UpdateUserFile`, `RepoSettingsFile.cs:81`). Common.Tests 114/115. Suspect a file lock; not yet reproduced or filed. Later run (fallback) PASS. Not two consecutive passes, so the unit stays PARTLY DONE.
 
 ## Unit 20: MCP `gate_run` UAC path — DONE 2026-12-13 (approved 2026-12-12, yes in chat)
 - Red: the two `GateStepRouter` tests in `ScriptHelperToolsTests.cs` failed to compile (type missing).
 - Fix: `GateStepRouter` sends `scripts/gate-tpm.ps1` through `scripthelper run`; other steps run as before.
 - Green: MCP.Core tests pass. Branch `fix/gate-run-broker` (`ac0f2f5`) merged into local `wip` (`bf0a3c8`); not pushed.
-- Not verified: lite gate, and a live `gate_run` through the broker (the script must be allowlisted for the repo).
+- 2026-12-16 lite gate on wip (VS instance pid 27772): build succeeded, 0 errors; lint_check clean; resx_check 159 unused keys, no missing or duplicate keys; test_affected 0 (clean tree); IDE Test Explorer result could not be read ("Could not read the Tests output pane"), so tests ran through `run_tests`: PASS. npm steps not run (no .ts or package.json change).
+- Not verified: live `gate_run` through the broker (not run; it runs the full gate including the elevated Tpm step, needs a yes), and the IDE Test Explorer read-back (logged as a gap).
 
 ## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
 - Review: done-state was not checkable. Make it concrete.
