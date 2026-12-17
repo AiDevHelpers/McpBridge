@@ -65,7 +65,10 @@ function Write-ActionResult([bool]$Ok, [string]$Message) {
 }
 
 # The service holds its files open while it runs. Stop it before an in-place update copies over them.
-. (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
+$libFile = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
+$libPin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lib\stop-process.sha256') -Raw).Trim()
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash -ne $libPin) { Write-Error 'lib\stop-process.ps1 does not match its pin. Review the change, then re-pin.'; exit 4 }
+. $libFile
 if ($existing) {
     Stop-AiDevService -Name $serviceName -Reason 'reinstall replaces the service' -TimeoutSeconds 30
 }

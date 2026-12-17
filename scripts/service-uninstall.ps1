@@ -36,7 +36,10 @@ if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
 }
 
 # The tray and MCP.Http run from this folder; their files cannot be removed while they run. Stop them first.
-. (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
+$libFile = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
+$libPin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lib\stop-process.sha256') -Raw).Trim()
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash -ne $libPin) { Write-Error 'lib\stop-process.ps1 does not match its pin. Review the change, then re-pin.'; exit 4 }
+. $libFile
 $stale = @(Get-Process -Name 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Http' -ErrorAction SilentlyContinue)
 if ($stale.Count -gt 0) { Stop-AiDevProcess -Process $stale -Reason 'uninstall: their files must be free to remove' }
 

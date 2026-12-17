@@ -35,7 +35,10 @@ try {
     $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
     Write-Log 'service stopped'
     # The tray and the MCP shim can be running from the install folder and hold files open; stop them so the copy can replace them.
-    . (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
+    $libFile = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
+    $libPin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lib\stop-process.sha256') -Raw).Trim()
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash -ne $libPin) { throw 'lib\stop-process.ps1 does not match its pin. Review the change, then re-pin.' }
+    . $libFile
     foreach ($name in 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Shim', 'AiDevHelpers.MCP.Http') {
         Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Log "stopping $($_.ProcessName) pid $($_.Id) path $($_.Path)"
