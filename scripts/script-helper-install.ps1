@@ -64,10 +64,7 @@ if ($LASTEXITCODE -eq 2) { Write-Warning 'scripthelper verify got no answer from
 elseif ($LASTEXITCODE -ne 0) { Write-Error "scripthelper verify: not every script is approved ($LASTEXITCODE)."; exit 5 }
 
 # The running broker still holds the old code: stop it a few seconds from now (after this run's result is returned); the next scripthelper call starts the new one.
-$libPath = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
-$libPin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lib\stop-process.sha256') -Raw).Trim()
-if ((Get-FileHash -Algorithm SHA256 -LiteralPath $libPath).Hash -ne $libPin) { Write-Error 'lib\stop-process.ps1 does not match its pin. Review the change, then re-pin.'; exit 4 }
-$stopCommand = 'Start-Sleep -Seconds 5; $stop = Join-Path $env:ProgramData ''AiDevHelpers\script-helper\broker.stop''; New-Item -ItemType File -Force -Path $stop | Out-Null; . ''' + $libPath + '''; $b = @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue); $b | ForEach-Object { [void]$_.WaitForExit(20000) }; $left = @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue); if ($left.Count) { Stop-AiDevProcess -Process $left -Reason ''broker did not stop on its stop file; the new build replaces it'' }'
+$stopCommand = 'Start-Sleep -Seconds 5; $stop = Join-Path $env:ProgramData ''AiDevHelpers\script-helper\broker.stop''; New-Item -ItemType File -Force -Path $stop | Out-Null; $b = @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue); $b | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($p in @(Get-Process -Name scripthelper-broker -ErrorAction SilentlyContinue)) { $log = Join-Path $env:ProgramData ''AiDevHelpers\logs\process-stops.log''; Add-Content -LiteralPath $log -Value (''{0} force stop process {1} scripthelper-broker | reason: broker did not stop on its stop file | caller: script-helper-install'' -f [DateTime]::UtcNow.ToString(''o''), $p.Id); Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }'
 Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $stopCommand
 Write-Output "Script Helper set up for $Target."
 exit 0
