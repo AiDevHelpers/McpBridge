@@ -17,6 +17,49 @@ public sealed class FileEditServiceTests : IDisposable
 
     private string Text => File.ReadAllText(Path.Combine(_root, "a.txt"));
 
+    [Fact]
+    public async Task A_dry_run_validates_and_writes_nothing_and_makes_no_backup()
+    {
+        var r = await _svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "a.txt", OldText: "one", NewText: "1", DryRun: true), _root);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.True(r.DryRun);
+        Assert.Null(r.BackupPath);
+        Assert.Equal("one two", Text);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".aidevhelpers", "backups")));
+    }
+
+    [Fact]
+    public async Task A_dry_run_with_missing_old_text_reports_the_error_and_writes_nothing()
+    {
+        var r = await _svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "a.txt", OldText: "missing", NewText: "x", DryRun: true), _root);
+
+        Assert.False(r.Ok);
+        Assert.False(string.IsNullOrWhiteSpace(r.Error));
+        Assert.Equal("one two", Text);
+    }
+
+    [Fact]
+    public async Task A_failed_check_before_a_real_apply_writes_nothing_and_makes_no_backup()
+    {
+        var r = await _svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "a.txt", OldText: "one", NewText: "1", Occurrence: 5), _root);
+
+        Assert.False(r.Ok);
+        Assert.Equal("one two", Text);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".aidevhelpers", "backups")));
+    }
+
+    [Fact]
+    public async Task A_valid_apply_in_one_call_writes_and_makes_a_backup()
+    {
+        var r = await _svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "a.txt", OldText: "one", NewText: "1"), _root);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal("1 two", Text);
+        Assert.NotNull(r.BackupPath);
+        Assert.Equal("one two", File.ReadAllText(r.BackupPath!));
+    }
+
     [Theory]
     [InlineData("apply")]
     [InlineData("  APPLY ")]

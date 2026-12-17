@@ -37,4 +37,15 @@ public sealed class ToolRegistrationTests
 
         Assert.Empty(missing);
     }
+
+    [Fact]
+    public void TheRemovedFileEditConfirmToolIsNotRegistered()
+    {
+        var registration = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MCP", "Core", "src", "McpServiceCollectionExtensions.cs"));
+        var core = Assembly.Load("AiDevHelpers.MCP.Core");
+
+        Assert.DoesNotContain("FileEditConfirmTools", registration);
+        Assert.DoesNotContain(core.GetTypes(), t => t.Name == "FileEditConfirmTools");
+        Assert.DoesNotContain(core.GetTypes(), t => t.GetMethods().Any(m => m.Name == "FileEditConfirm"));
+    }
 }
