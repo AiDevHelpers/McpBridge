@@ -38,7 +38,7 @@ try {
     $libFile = Join-Path $PSScriptRoot 'lib\stop-process.ps1'
     $libPin = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lib\stop-process.sha256') -Raw).Trim()
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash -ne $libPin) { throw 'lib\stop-process.ps1 does not match its pin. Review the change, then re-pin.' }
-    . (Join-Path $PSScriptRoot 'lib\stop-process.ps1')
+    . "$PSScriptRoot\lib\stop-process.ps1"
     foreach ($name in 'AiDevHelpers.Tray', 'AiDevHelpers.MCP.Shim', 'AiDevHelpers.MCP.Http') {
         Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Log "stopping $($_.ProcessName) pid $($_.Id) path $($_.Path)"
