@@ -30,14 +30,14 @@ Use a fresh session for each run. Timers are in memory, so a server restart clea
 Each request carries `_meta` with `io.modelcontextprotocol/clientCapabilities.extensions["io.modelcontextprotocol/events"]` set to `{}`.
 
 - `events/list`: PASS when `events[0].name` is `timers.fired` and `delivery` contains `poll` and `push`.
-- `events/poll` (cursor = null): PASS when `events` is empty and `cursor` is the owner's current head, as a string.
-- After a timer fires, `events/poll` (cursor = `0`): PASS when `events` has the fired timer and `cursor` is its `eventId`. Repeat the same poll: PASS when the same events come back (replay).
-- `events/poll` (cursor = `abc`): PASS when the reply is error `-32602`.
-- `events/poll` (cursor = `999`, ahead of the log): PASS when the reply is error `-32602`.
+- `events/poll` (name = `timers.fired`, cursor = null): PASS when `events` is empty and `cursor` is the owner's current head, as a string.
+- After a timer fires, `events/poll` (name = `timers.fired`, cursor = `0`): PASS when `events` has the fired timer and `cursor` is its `eventId`. Repeat the same poll: PASS when the same events come back (replay).
+- `events/poll` (name = `timers.fired`, cursor = `abc`): PASS when the reply is error `-32602`.
+- `events/poll` (name = `timers.fired`, cursor = `999`, ahead of the log): PASS when the reply is error `-32602`.
 - `events/poll` (name = `other.event`): PASS when the reply is error `-32023`.
-- `events/stream` (cursor = `0`, heartbeatMs = 15000, maxAgeMs = 2000): PASS when the first notification is `notifications/events/active`, then the fired timer arrives as `notifications/events/event`, and the final frame is a result with `resultType` `complete` after about 2 seconds.
+- `events/stream` (name = `timers.fired`, cursor = `0`, heartbeatMs = 15000, maxAgeMs = 2000): PASS when the first notification is `notifications/events/active`, then the fired timer arrives as `notifications/events/event`, and the final frame is a result with `resultType` `complete` after about 2 seconds.
 - A client that cancels its `events/stream` request: PASS when no final result arrives.
-- A client that does not declare the extension, `events/poll`: PASS when the reply is error `-32601`.
+- A client that does not declare the extension, `events/poll` (name = `timers.fired`): PASS when the reply is error `-32601`.
 - Two sessions: a timer fired in session A never appears in session B's `events/poll` or `timer_list`.
 
 ## Idle
