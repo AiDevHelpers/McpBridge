@@ -30,13 +30,14 @@ public sealed class IdeRoutingTests : IDisposable
     private static ReplaceOperation Replace(string file) => new(file, "class", "record");
 
     [Fact]
-    public async Task A_dotnet_file_with_no_IDE_open_is_refused_at_plan_time()
+    public async Task A_dotnet_file_with_no_IDE_open_is_refused_before_any_write()
     {
         var planner = new FileEditPlanner(new FileEditEngine(), router: new FakeRouter(new IdeRoute(IdeRouteStatus.NoInstance, null, "no IDE")));
 
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
+        var r = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
-        Assert.Null(plan);
+        Assert.False(r.Ok);
+        Assert.Equal("class A { }", File.ReadAllText(Path.Combine(_root, "Program.cs")));
     }
 
     [Fact]
@@ -44,28 +45,20 @@ public sealed class IdeRoutingTests : IDisposable
     {
         var planner = new FileEditPlanner(new FileEditEngine(), router: new FakeRouter(new IdeRoute(IdeRouteStatus.Ambiguous, null, "two solutions")));
 
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
+        var r = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
-        Assert.Null(plan);
+        Assert.False(r.Ok);
+        Assert.Equal("class A { }", File.ReadAllText(Path.Combine(_root, "Program.cs")));
     }
 
     [Fact]
-    public async Task A_dotnet_file_with_one_IDE_route_is_planned()
-    {
-        var planner = new FileEditPlanner(new FileEditEngine(), router: new FakeRouter(new IdeRoute(IdeRouteStatus.Ok, @"F:\x\app.sln", null)));
-
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
-
-        Assert.NotNull(plan);
-    }
-
-    [Fact]
-    public async Task A_text_file_is_planned_even_with_no_IDE_open()
+    public async Task A_text_file_is_applied_even_with_no_IDE_open()
     {
         var planner = new FileEditPlanner(new FileEditEngine(), router: new FakeRouter(new IdeRoute(IdeRouteStatus.NoInstance, null, "no IDE")));
 
-        var plan = await planner.PlanAsync(new ReplaceOperation("notes.txt", "hello", "bye"), _root);
+        var r = await planner.ApplyAsync(new ReplaceOperation("notes.txt", "hello", "bye"), _root);
 
-        Assert.NotNull(plan);
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal("bye", File.ReadAllText(Path.Combine(_root, "notes.txt")));
     }
 }

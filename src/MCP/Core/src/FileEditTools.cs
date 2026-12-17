@@ -13,12 +13,12 @@ internal sealed class FileEditTools
 {
     internal static readonly FileEditService Service = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
 
-    /// <summary>Plans an edit and returns its token. Nothing is written; file_edit_confirm applies the token.</summary>
+    /// <summary>Applies one edit in a single call. A dry run validates it first, so a failed check writes nothing.</summary>
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
     [Description(
-        "Plan a text edit in a file inside the workspace root. Writes nothing: returns a single-use token and a summary. Apply it with " +
-        "file_edit_confirm. A .NET file is applied in the IDE on confirm. editAction:\n" +
+        "Apply a text edit in a file inside the workspace root, in one call. A dry run validates it first; a failed check writes " +
+        "nothing. A .NET file is applied through the IDE. editAction:\n" +
         "  apply    - replace oldText with newText (occurrence 0 = all, N = the Nth match).\n" +
         "  insert   - insert content before or after an anchor (position 'before' or 'after', default 'after').\n" +
         "  delete   - remove pattern (isRegex=true for a regex).\n" +
@@ -53,10 +53,10 @@ internal sealed class FileEditTools
 
         var request = new FileEditRequest(editAction, filePath, oldText, newText, occurrence, anchor, content, position, pattern, isRegex,
             oldName, newName, wholeWordOnly, replaceInComments, description, dryRun, backupPath, targetFilePath);
-        var plan = await Service.PlanAsync(request, effectiveRoot, ct);
+        var r = await Service.ExecuteAsync(request, effectiveRoot, ct);
 
-        return plan is null
-            ? JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileEditPlanRefused") })
-            : JsonSerializer.Serialize(new { ok = true, planned = true, token = plan.Token, summary = plan.Summary });
+        return r.Ok
+            ? JsonSerializer.Serialize(new { ok = true, filePath = r.FilePath, linesChanged = r.LinesChanged, backupPath = r.BackupPath, dryRun = r.DryRun, description = r.Description })
+            : JsonSerializer.Serialize(new { ok = false, error = r.Error });
     }
 }

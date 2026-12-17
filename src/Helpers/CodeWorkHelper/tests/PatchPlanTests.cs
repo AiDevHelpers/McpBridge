@@ -72,64 +72,27 @@ public sealed class PatchPlanTests : IDisposable
     }
 
     [Fact]
-    public async Task Plan_WritesNothing_AndConfirmApplies()
+    public async Task PlanAndConfirm_applies_in_one_call()
     {
         string path = Path.Combine(_root, "p.txt");
         File.WriteAllText(path, "alpha beta");
 
-        PatchPlanResult plan = await _engine.PlanAsync(Replace("p.txt", "alpha", "ALPHA"), _root);
-
-        Assert.NotNull(plan.Token);
-        Assert.Equal("alpha beta", File.ReadAllText(path));
-
-        PatchResult result = await _engine.ConfirmAsync(plan.Token!, _root);
+        PatchResult result = await _engine.PlanAndConfirmAsync(Replace("p.txt", "alpha", "ALPHA"), _root);
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("ALPHA beta", File.ReadAllText(path));
     }
 
     [Fact]
-    public async Task Plan_FailingEdit_GivesNoToken()
+    public async Task PlanAndConfirm_failing_edit_writes_nothing()
     {
-        File.WriteAllText(Path.Combine(_root, "f.txt"), "alpha");
+        string path = Path.Combine(_root, "f.txt");
+        File.WriteAllText(path, "alpha");
 
-        PatchPlanResult plan = await _engine.PlanAsync(Replace("f.txt", "missing", "x"), _root);
-
-        Assert.Null(plan.Token);
-        Assert.False(string.IsNullOrEmpty(plan.Error));
-    }
-
-    [Fact]
-    public async Task Confirm_TokenIsSingleUse()
-    {
-        File.WriteAllText(Path.Combine(_root, "s.txt"), "one two");
-        PatchPlanResult plan = await _engine.PlanAsync(Replace("s.txt", "one", "1"), _root);
-
-        Assert.True((await _engine.ConfirmAsync(plan.Token!, _root)).Success);
-        PatchResult again = await _engine.ConfirmAsync(plan.Token!, _root);
-
-        Assert.False(again.Success);
-    }
-
-    [Fact]
-    public async Task Confirm_RefusesWhenFileChangedAfterPlan()
-    {
-        string path = Path.Combine(_root, "c.txt");
-        File.WriteAllText(path, "alpha beta");
-        PatchPlanResult plan = await _engine.PlanAsync(Replace("c.txt", "alpha", "ALPHA"), _root);
-
-        File.WriteAllText(path, "alpha gamma");
-        PatchResult result = await _engine.ConfirmAsync(plan.Token!, _root);
+        PatchResult result = await _engine.PlanAndConfirmAsync(Replace("f.txt", "missing", "x"), _root);
 
         Assert.False(result.Success);
-        Assert.Equal("alpha gamma", File.ReadAllText(path));
-    }
-
-    [Fact]
-    public async Task Confirm_UnknownToken_IsRefused()
-    {
-        PatchResult result = await _engine.ConfirmAsync("00112233445566778899AABBCCDDEEFF", _root);
-
-        Assert.False(result.Success);
+        Assert.False(string.IsNullOrEmpty(result.Error));
+        Assert.Equal("alpha", File.ReadAllText(path));
     }
 }

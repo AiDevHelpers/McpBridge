@@ -194,7 +194,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             if (current.Length == 0)
                 return Refuse(Strings.Format("CodeWorkFileEmpty", step.File));
 
-            var result = await Edits.PlanAndConfirmAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
+            var result = await Edits.ExecuteAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
             if (!result.Ok)
                 return Refuse(result.Error ?? Strings.Get("CodeWorkWriteFailed"));
 

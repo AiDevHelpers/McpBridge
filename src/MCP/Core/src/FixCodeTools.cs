@@ -82,7 +82,7 @@ internal sealed class FixCodeTools
         if (!confirm)
             return Json(new { ok = true, written = false, path = config, block = Block });
 
-        var result = await Edits.PlanAndConfirmAsync(
+        var result = await Edits.ExecuteAsync(
             new FileEditRequest("apply", FilePath: ".editorconfig", OldText: current, NewText: updated), root, ct);
         return Json(new { ok = result.Ok, written = result.Ok, path = config, error = result.Error, backupPath = result.BackupPath });
     }

@@ -30,7 +30,7 @@ Resolution order for a repo:
 
 ## File edits on IDE paths
 
-On `VisualStudio` and `VsCode`, `file_edit` plans the edit and `file_edit_confirm` applies it. A `.NET` file goes to the open IDE's `replaceInFile` on confirm; rename, rollback and regex delete are refused for `.NET` files there. On a locked toolset, `file_edit` with no `root` argument plans in the locked repo. An explicit `root` is used as given, and the approval gate prompts for a root outside the approval roots.
+On `VisualStudio` and `VsCode`, `file_edit` validates and applies the edit in one call. A `.NET` file goes to the open IDE's `replaceInFile` in that call; rename, rollback and regex delete are refused for `.NET` files there. On a locked toolset, `file_edit` with no `root` argument plans in the locked repo. An explicit `root` is used as given, and the approval gate prompts for a root outside the approval roots.
 
 ## Config reading
 

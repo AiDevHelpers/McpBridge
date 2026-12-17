@@ -3,12 +3,13 @@
 Behavior ported from TokenSaver `PatchEngine` (`TokenSaver.CodeHelper/Patching/PatchEngine.cs`) and `CodeHelperTools.EditFile`.
 Differences by design: results are JSON (`{ok, error, ...}`), no re-indexing, backup folder `.aidevhelpers/backups`.
 
-## Tools: plan, then confirm
-- `file_edit(editAction, filePath?, root?, ...)` (Low) plans an edit. It writes nothing and returns `{ok, planned: true, token, summary}`. A refused plan returns `ok=false` with the reason.
-- `file_edit_confirm(token, root?)` (Low, inside the approval roots) applies the token. A token is single use and expires. It is refused when unknown, used, or expired, when the file changed since the plan, or when it is presented under another root.
-- `editAction` is trimmed and case-insensitive: `apply, insert, delete, rename, rollback`. Unknown action: refused at plan.
-- A `.NET` file (`.cs`, `.csproj`, `.sln`, …) is applied in the open IDE on confirm, through the bridge's `replaceInFile` (see the plan-path section below). It needs one IDE solution open or known for the root; otherwise the plan is refused.
-- `code_work` confirm, `fix_code` enable-analysis and the plan executor write through the same planner in-process (`PlanAndConfirmAsync`); they write nothing that the planner did not plan.
+## Tool: one step
+- `file_edit(editAction, filePath?, root?, ...)` (Low) validates and applies an edit in one call. It returns `{ok, filePath, linesChanged, backupPath, dryRun, description}`, or `{ok: false, error}` with the reason. There is no token and no confirm tool.
+- Before any write the edit is checked with a dry run: the old text must be found and the occurrence must be valid. A failed check writes nothing and returns its error.
+- `dryRun=true` runs the check only and writes nothing.
+- `editAction` is trimmed and case-insensitive: `apply, insert, delete, rename, rollback`. Unknown action: refused.
+- A `.NET` file (`.cs`, `.csproj`, `.sln`, …) is applied through the open IDE's `replaceInFile` in the same call (see the IDE path section below). The IDE launches only when the apply needs it. It needs one IDE solution open or known for the root; otherwise the call is refused before any write.
+- `code_work` confirm, `fix_code` enable-analysis and the plan executor write through the same one-step path in-process (`ExecuteAsync`/`PlanAndConfirmAsync`).
 
 | action | parameters (required first) | behavior |
 |---|---|---|
@@ -39,11 +40,11 @@ Missing parameter text: "<name> is required for action '<action>'." Applies to f
 - Rollback source must resolve under the backup root; the target under the workspace root.
 
 ## Batch
-A batch (`EditBatchOperation`) applies its steps in order to one text copy and writes once. A failing step returns the step number and writes nothing. Batch plans are one plan kind, `batch`, with its steps in the plan. A batch with a rename, rollback or regex delete is refused on the IDE path.
+A batch (`EditBatchOperation`) applies its steps in order to one text copy and writes once. A failing step returns the step number and writes nothing. A batch with a rename or regex delete is refused on the IDE path.
 
 ## IDE path (.NET files)
-- Plan: refused unless exactly one solution is open or known for the root (a route with no open instance but one known solution is planned, and launched only at confirm).
-- Confirm: `replaceInFile` with `confirm=true`, one call per plan. Open unsaved documents are skipped and reported, and the write is refused for that file.
+- Route: refused unless exactly one solution is open or known for the root. A known solution with no open instance is launched only when the apply needs it, and the apply stops with an error if the launch fails.
+- Apply: `replaceInFile` in one call. Open unsaved documents are skipped and reported, and the write is refused for that file. A refused IDE reply with the file unchanged keeps the IDE's error; a changed file reports the outcome as unknown.
 - Compile check: after a `.cs` write, the IDE builds and reports error count and the first message. The check only reports; it never refuses the write. A build that does not finish in time reports "did not run".
 
 ## Config
