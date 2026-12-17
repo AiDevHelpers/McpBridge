@@ -24,11 +24,13 @@ public sealed class SupervisorPolicyTests
         Assert.Equal("--serve", SupervisorPolicy.ServeArguments);
     }
 
+    // Waiting for a logon used to poll every 5 seconds forever (about 17,000 log lines a day). The wait now grows and then stops at a minute.
     [Fact]
-    public void TheNoSessionWaitIsFixedAndShort()
+    public void TheNoSessionWaitStartsShortAndBacksOffToAMinute()
     {
-        var (_, delay) = SupervisorPolicy.AfterNoSession(0);
-
-        Assert.Equal(TimeSpan.FromSeconds(5), delay);
+        Assert.Equal(TimeSpan.FromSeconds(5), SupervisorPolicy.NoSessionDelay(0));
+        Assert.Equal(TimeSpan.FromSeconds(10), SupervisorPolicy.NoSessionDelay(1));
+        Assert.Equal(TimeSpan.FromSeconds(60), SupervisorPolicy.NoSessionDelay(10));
+        Assert.Equal(TimeSpan.FromSeconds(60), SupervisorPolicy.NoSessionDelay(int.MaxValue));
     }
 }
