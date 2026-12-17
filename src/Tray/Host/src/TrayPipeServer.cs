@@ -45,7 +45,16 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
     private async Task HandleAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
     {
         string? sid = null;
-        pipe.RunAsClient(() => sid = WindowsIdentity.GetCurrent().User?.Value);
+        try
+        {
+            pipe.RunAsClient(() => sid = WindowsIdentity.GetCurrent().User?.Value);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Tray pipe: could not read the caller's identity (step: impersonate).");
+            throw;
+        }
+
         if (!GetNamedPipeClientSessionId(pipe.SafePipeHandle.DangerousGetHandle(), out uint session) || sid is null)
         {
             return;
@@ -54,7 +63,16 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         timeout.CancelAfter(ReadTimeout);
         var buffer = new byte[MaxLineBytes];
-        int read = await pipe.ReadAsync(buffer.AsMemory(), timeout.Token);
+        int read;
+        try
+        {
+            read = await pipe.ReadAsync(buffer.AsMemory(), timeout.Token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "Tray pipe: no message read from the client (step: read; timeout {Timeout}s).", ReadTimeout.TotalSeconds);
+            throw;
+        }
         var line = Encoding.UTF8.GetString(buffer, 0, read);
         int end = line.IndexOf('\n');
         TrayPipeHandler.Handle(store, end < 0 ? line : line[..end], sid, session);
