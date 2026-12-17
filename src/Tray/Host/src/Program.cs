@@ -165,12 +165,21 @@ public static class RestartBackoff
 /// </summary>
 public static class SupervisorPolicy
 {
-    private static readonly TimeSpan NoSessionWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan NoSessionFirstWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan NoSessionMaxWait = TimeSpan.FromMinutes(1);
 
     /// <summary>The argument that makes MCP.Http run as the HTTP server. The service passes it; a program launched any other way does not serve.</summary>
     public const string ServeArguments = "--serve";
 
-    public static (int Failures, TimeSpan Delay) AfterNoSession(int failures) => (failures, NoSessionWait);
+    public static (int Failures, TimeSpan Delay) AfterNoSession(int failures) => (failures, NoSessionMaxWait);
+
+    /// <summary>The wait before the next look for a logon: 5 s, doubling each time, capped at a minute.</summary>
+    public static TimeSpan NoSessionDelay(int waitsSoFar)
+    {
+        var shift = Math.Min(waitsSoFar, 4);
+        var seconds = NoSessionFirstWait.TotalSeconds * (1 << shift);
+        return TimeSpan.FromSeconds(Math.Min(seconds, NoSessionMaxWait.TotalSeconds));
+    }
 }
 
 /// <summary>Picks the session to start in: the console session when a user is logged on there, otherwise the first logged-on session.</summary>
@@ -200,6 +209,7 @@ public sealed class McpSupervisor(
         var exe = configuration["Mcp:Exe"] ?? Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.MCP.Http.exe");
         var folder = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
         var failures = 0;
+        var noSessionWaits = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -216,12 +226,17 @@ public sealed class McpSupervisor(
             if (session == UserSession.NoSession)
             {
                 // Nobody is logged on yet: wait and look again. This is not a failure and never ends the supervisor.
-                log.LogInformation("No user session to start {Exe} in yet; checking again.", exe);
-                var wait = SupervisorPolicy.AfterNoSession(failures);
-                failures = wait.Failures;
-                await PauseAsync(wait.Delay, stoppingToken);
+                // The wait backs off to a minute and is logged once, not on every look.
+                if (noSessionWaits == 0)
+                {
+                    log.LogInformation("No user session to start {Exe} in yet; checking again, backing off to one minute.", exe);
+                }
+                await PauseAsync(SupervisorPolicy.NoSessionDelay(noSessionWaits), stoppingToken);
+                noSessionWaits++;
                 continue;
             }
+
+            noSessionWaits = 0;
 
             var process = launcher.Start(session, exe, SupervisorPolicy.ServeArguments, folder);
             if (process is null)
