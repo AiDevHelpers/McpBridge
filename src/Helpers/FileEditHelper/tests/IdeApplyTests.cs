@@ -30,7 +30,7 @@ public sealed class IdeApplyTests : IDisposable
         public IdeRoute Resolve(string root) => Launched ? after : before;
     }
 
-    private sealed class FakeApplier(ScriptedRouter? router, string? launchError = null, EditResult? applyResult = null) : IIdeEditApplier
+    private sealed class FakeApplier(ScriptedRouter? router, string? launchError = null, EditResult? applyResult = null, string? writeOnApply = null) : IIdeEditApplier
     {
         public List<string> Calls { get; } = [];
 
@@ -48,6 +48,11 @@ public sealed class IdeApplyTests : IDisposable
         public Task<EditResult> ApplyAsync(EditOperation op, string root, string solutionPath, CancellationToken ct)
         {
             Calls.Add("apply:" + solutionPath);
+            if (writeOnApply is not null)
+            {
+                File.WriteAllText(Path.Combine(root, op.FilePath), writeOnApply);
+            }
+
             return Task.FromResult(applyResult ?? new EditResult(true, null, op.FilePath, 1));
         }
     }
@@ -132,6 +137,35 @@ public sealed class IdeApplyTests : IDisposable
         Assert.False(result.Ok);
         Assert.Empty(applier.Calls);
         Assert.Equal("class A { }", File.ReadAllText(Path.Combine(_root, "Program.cs")));
+    }
+
+    [Fact]
+    public async Task Failed_IDE_reply_after_the_file_changed_on_disk_reports_an_unknown_outcome()
+    {
+        var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
+        var applier = new FakeApplier(router, applyResult: new EditResult(false, "The IDE gave no usable reply to the edit.", "Program.cs"), writeOnApply: "class B { }");
+        var planner = Planner(router, applier);
+        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
+
+        var result = await planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(result.Ok);
+        Assert.Contains("unknown", result.Error ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no usable reply", result.Error ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task Failed_IDE_reply_with_the_file_unchanged_keeps_the_IDE_error()
+    {
+        var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
+        var applier = new FakeApplier(router, applyResult: new EditResult(false, "The IDE gave no usable reply to the edit.", "Program.cs"));
+        var planner = Planner(router, applier);
+        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
+
+        var result = await planner.ConfirmAsync(plan!.Token, _root);
+
+        Assert.False(result.Ok);
+        Assert.Equal("The IDE gave no usable reply to the edit.", result.Error);
     }
 
     [Fact]

@@ -179,7 +179,19 @@ public sealed class FileEditPlanner(FileEditEngine engine, TimeSpan? ttl = null,
         if (route.Status != IdeRouteStatus.Ok || route.SolutionPath is null)
             return new EditResult(false, Strings.Get("PlanNoIdeRoute"), record.FilePath);
 
-        return await applier.ApplyAsync(op, record.Root, route.SolutionPath, ct);
+        var outcome = await applier.ApplyAsync(op, record.Root, route.SolutionPath, ct);
+        if (outcome.Ok || await FileUnchangedAsync(record, ct))
+            return outcome;
+
+        // The IDE failed but the file changed on disk: the write may have landed, so say the outcome is unknown.
+        return new EditResult(false, Strings.Format("IdeOutcomeUnknown", outcome.Error ?? string.Empty), record.FilePath);
+    }
+
+    /// <summary>True when the file still has the bytes the plan was made from.</summary>
+    private async Task<bool> FileUnchangedAsync(PlanRecord record, CancellationToken ct)
+    {
+        var target = WorkspacePathGuard.Resolve(record.FilePath, record.Root);
+        return !target.Ok || Sha256Hex(await File.ReadAllBytesAsync(target.FullPath, ct)) == record.FileSha256;
     }
 
     /// <summary>The stored plan as an engine operation for the IDE path. Null for kinds the IDE path does not route yet.</summary>
