@@ -36,6 +36,10 @@ public sealed class LogFileSinkLoggerProvider(LogFileSink sink, LogLevel minLeve
             if (exception is not null)
             {
                 message = $"{message} {exception.GetType().Name}: {exception.Message}";
+                for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+                {
+                    message = $"{message} inner {inner.GetType().Name}: {inner.Message}";
+                }
             }
 
             sink.Write($"{Code(logLevel)} {category}: {message}");

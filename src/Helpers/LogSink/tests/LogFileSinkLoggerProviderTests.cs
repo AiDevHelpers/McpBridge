@@ -54,6 +54,20 @@ public sealed class LogFileSinkLoggerProviderTests : IDisposable
         Assert.Contains("ERR probe: failed for 7 InvalidOperationException: boom\\nsecond line", line);
     }
 
+    // The warnings in the host log showed only "FileNotFoundException:" with no message, because the inner exception was dropped.
+    [Fact]
+    public void An_inner_exception_is_appended_so_the_real_cause_is_visible()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.AddLogFileSink(_dir, "host"));
+        var logger = factory.CreateLogger("probe");
+        var inner = new IOException("the pipe was broken");
+
+        logger.LogWarning(new InvalidOperationException("outer", inner), "pipe failed");
+
+        var line = Assert.Single(File.ReadAllLines(Assert.Single(LogFiles.Find(_dir, "host"))));
+        Assert.Contains("inner IOException: the pipe was broken", line);
+    }
+
     [Fact]
     public void Each_channel_gets_its_own_files()
     {

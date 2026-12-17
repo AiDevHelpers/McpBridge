@@ -46,7 +46,8 @@ public sealed class StagedUpdateWatcher(
         }
         catch (HttpRequestException ex)
         {
-            log.LogWarning("Could not check for updates: {Error}", ex.Message);
+            // Pass the exception itself so the log shows its inner exception, which holds the TLS or proxy cause.
+            log.LogWarning(ex, "Could not check for updates.");
             return StagedWatchOutcome.Failed;
         }
 
