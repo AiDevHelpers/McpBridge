@@ -143,7 +143,7 @@ public sealed class TrayApp : IDisposable
             logDirectory,
             new WindowsEventLogSource(),
             () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-        _policyPage = new PolicyViewModel(new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder), PackageScripts.SetToolPolicy);
+        _policyPage = new PolicyViewModel(TrayPolicyClient.SetAsync);
         var about = AboutInfo.Read(packageFolder);
         _window = new StatusWindow(
             _status,
