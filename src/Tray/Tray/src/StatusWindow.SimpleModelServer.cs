@@ -192,6 +192,13 @@ public partial class StatusWindow
         _ = RunSmsServiceAsync(action);
     }
 
+    /// <summary>Records the user stop request, then stops the SimpleModelServer service.</summary>
+    private void StopSmsRecorded()
+    {
+        ProcessStopper.Record("stop SimpleModelServer", "user stop request");
+        _smsControl.Stop();
+    }
+
     /// <summary>Runs a start, stop, restart or startup change on the SimpleModelServer service and reports the result.</summary>
     private async Task RunSmsServiceAsync(ServiceAction action)
     {
@@ -207,7 +214,7 @@ public partial class StatusWindow
             Action work = action switch
             {
                 ServiceAction.Start => () => _smsControl.Start(),
-                ServiceAction.Stop => () => { ProcessStopper.Record("stop SimpleModelServer", "user stop request"); _smsControl.Stop(); },
+                ServiceAction.Stop => StopSmsRecorded,
                 ServiceAction.Restart => () => _smsControl.Restart(),
                 ServiceAction.StartupAutomatic => () => _smsControl.SetStartMode(ServiceStartType.Automatic),
                 ServiceAction.StartupManual => () => _smsControl.SetStartMode(ServiceStartType.Manual),

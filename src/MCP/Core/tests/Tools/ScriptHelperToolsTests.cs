@@ -100,6 +100,7 @@ public sealed class ScriptHelperToolsTests
         Assert.Equal(0, inner.Calls);
         Assert.Equal(1, elev.Calls);
         Assert.Equal("scripts/gate-tpm.ps1", elev.Script);
+        Assert.Equal(new[] { "-Root", @"F:\scratch\gate-fixture" }, elev.Args);
         Assert.True(results[0].Passed);
     }
 

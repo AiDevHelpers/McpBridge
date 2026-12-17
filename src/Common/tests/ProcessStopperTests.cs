@@ -49,3 +49,6 @@ public sealed class ProcessStopperTests : IDisposable
         Assert.Contains("CallerForTest", lines[0]);
     }
 }
+
+
+
