@@ -41,7 +41,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vscode-extension.ps1') 
 
 # The Services page runs the service scripts from the package root, elevated through scripthelper. Each one checks its own pin in
 # the same folder, and the root .elevated.json is the manifest scripthelper reads for this folder.
-$elevated = 'service-install.ps1', 'service-uninstall.ps1', 'set-tool-policy.ps1', 'sms-uninstall.ps1', 'service-reinstall.ps1'
+$elevated = 'service-install.ps1', 'service-uninstall.ps1', 'sms-uninstall.ps1', 'service-reinstall.ps1'
 foreach ($name in $elevated) {
     $pin = [IO.Path]::ChangeExtension($name, '.sha256')
     foreach ($file in $name, $pin) {
@@ -54,7 +54,6 @@ $manifest = [ordered]@{
     scripts = @(
         [ordered]@{ path = 'service-install.ps1'; args = @('-SourceFolder', '*'); pins = @('service-install.sha256') },
         [ordered]@{ path = 'service-uninstall.ps1'; pins = @('service-uninstall.sha256') },
-        [ordered]@{ path = 'set-tool-policy.ps1'; args = @('-Changes', '*'); pins = @('set-tool-policy.sha256') },
         [ordered]@{ path = 'sms-uninstall.ps1'; pins = @('sms-uninstall.sha256') }
     )
 }

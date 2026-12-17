@@ -55,9 +55,6 @@ if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-install.ps1
 & $scripthelper approve $Target 'service-uninstall.ps1' --approved-in-chat
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-uninstall.ps1 failed with $LASTEXITCODE."; exit 5 }
 
-& $scripthelper approve $Target 'set-tool-policy.ps1' --approved-in-chat
-if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve set-tool-policy.ps1 failed with $LASTEXITCODE."; exit 5 }
-
 & $scripthelper verify $Target
 # Exit 2 means the broker did not answer: when the broker itself runs this script it is busy with it, so the approvals above are the check.
 if ($LASTEXITCODE -eq 2) { Write-Warning 'scripthelper verify got no answer from the broker; the approve steps above stand.' }
