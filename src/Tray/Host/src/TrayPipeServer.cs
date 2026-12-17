@@ -44,18 +44,7 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
 
     private async Task HandleAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
     {
-        string? sid = null;
-        try
-        {
-            pipe.RunAsClient(() => sid = WindowsIdentity.GetCurrent().User?.Value);
-        }
-        catch (Exception ex)
-        {
-            log.LogWarning(ex, "Tray pipe: could not read the caller's identity (step: impersonate).");
-            throw;
-        }
-
-        if (!GetNamedPipeClientSessionId(pipe.SafePipeHandle.DangerousGetHandle(), out uint session) || sid is null)
+        if (!GetNamedPipeClientSessionId(pipe.SafePipeHandle.DangerousGetHandle(), out uint session))
         {
             return;
         }
@@ -76,6 +65,13 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
         var line = Encoding.UTF8.GetString(buffer, 0, read);
         int end = line.IndexOf('\n');
         var text = end < 0 ? line : line[..end];
+        var sid = ClientSid(pipe);
+        if (sid is null)
+        {
+            log.LogWarning("Tray pipe: could not read the caller's SID from its process token.");
+            return;
+        }
+
         if (TrayPolicyWire.TryParse(text, out var changes))
         {
             var reply = Answer(pipe, changes, session);
@@ -92,7 +88,7 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
     private static string Answer(NamedPipeServerStream pipe, string changes, uint session)
     {
         var image = ClientImagePath(pipe);
-        var caller = new PolicyCaller(image ?? string.Empty, InstalledTrayPath, session, ConsoleSessionId());
+        var caller = new PolicyCaller(image ?? string.Empty, InstalledTrayPath, IsActiveSession(session));
         var result = PolicyWriter.Write(PolicyFolder, changes, caller);
         return result.Ok ? "ok" : "refused " + result.Message;
     }
@@ -144,10 +140,32 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
 
-    [DllImport("kernel32.dll")]
-    private static extern uint WTSGetActiveConsoleSessionId();
+    [DllImport("wtsapi32.dll", SetLastError = true)]
+    private static extern bool WTSQuerySessionInformation(IntPtr server, uint session, int infoClass, out IntPtr buffer, out uint bytes);
 
-    private static uint ConsoleSessionId() => WTSGetActiveConsoleSessionId();
+    [DllImport("wtsapi32.dll")]
+    private static extern void WTSFreeMemory(IntPtr memory);
+
+    private const int WTSConnectState = 8;
+    private const int WTSActive = 0;
+
+    /// <summary>True when the session is an active logon (at the console or over RDP). A disconnected session is not.</summary>
+    private static bool IsActiveSession(uint session)
+    {
+        if (!WTSQuerySessionInformation(IntPtr.Zero, session, WTSConnectState, out var buffer, out _))
+        {
+            return false;
+        }
+
+        try
+        {
+            return Marshal.ReadInt32(buffer) == WTSActive;
+        }
+        finally
+        {
+            WTSFreeMemory(buffer);
+        }
+    }
 
     private static NamedPipeServerStream Create()
     {
@@ -168,4 +186,80 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeClientSessionId(IntPtr pipe, out uint clientSessionId);
+
+    private const uint TokenQuery = 0x0008;
+    private const int TokenUserClass = 1;
+
+    /// <summary>
+    /// The caller's user SID, read from the client process token. No impersonation: the pipe must not be impersonated before the
+    /// message is read, and WindowsIdentity is not needed for a SID.
+    /// </summary>
+    private static string? ClientSid(NamedPipeServerStream pipe)
+    {
+        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out uint pid))
+        {
+            return null;
+        }
+
+        var process = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (process == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!OpenProcessToken(process, TokenQuery, out var token))
+            {
+                return null;
+            }
+
+            try
+            {
+                GetTokenInformation(token, TokenUserClass, IntPtr.Zero, 0, out uint needed);
+                var buffer = Marshal.AllocHGlobal((int)needed);
+                try
+                {
+                    if (!GetTokenInformation(token, TokenUserClass, buffer, needed, out _))
+                    {
+                        return null;
+                    }
+
+                    var sidPointer = Marshal.ReadIntPtr(buffer);
+                    if (!ConvertSidToStringSidW(sidPointer, out var text))
+                    {
+                        return null;
+                    }
+
+                    var sid = Marshal.PtrToStringUni(text);
+                    LocalFree(text);
+                    return sid;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+            finally
+            {
+                CloseHandle(token);
+            }
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(IntPtr token, int infoClass, IntPtr info, uint length, out uint returnLength);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool ConvertSidToStringSidW(IntPtr sid, out IntPtr text);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
 }

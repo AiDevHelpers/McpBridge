@@ -2,14 +2,14 @@ using System.Text.Json;
 
 namespace AiDevHelpers.Host;
 
-/// <summary>The process that asked for a policy write: its image path, the installed tray exe, and the session ids.</summary>
-public sealed record PolicyCaller(string ImagePath, string InstalledTrayPath, uint SessionId, uint ConsoleSessionId);
+/// <summary>The process that asked for a policy write: its image path, the installed tray exe, and whether its session is an active logon.</summary>
+public sealed record PolicyCaller(string ImagePath, string InstalledTrayPath, bool SessionIsActive);
 
 /// <summary>The outcome of a write: Ok, a message for the tray, and the policy as stored (null when refused).</summary>
 public sealed record PolicyWriteResult(bool Ok, string Message, IReadOnlyDictionary<string, string>? Stored);
 
 /// <summary>
-/// Writes policy.json for the LocalSystem Host. Only the installed tray, in the console session, may write. Changes are checked
+/// Writes policy.json for the LocalSystem Host. Only the installed tray, in an active logon session, may write. Changes are checked
 /// before anything is written: one bad pair refuses the whole change and leaves the file as it was.
 /// </summary>
 public static class PolicyWriter
@@ -27,7 +27,7 @@ public static class PolicyWriter
     {
         if (!IsTrayCaller(caller))
         {
-            return Refused("refused: only the installed tray in the console session may change the policy.");
+            return Refused("refused: only the installed tray in an active logon session may change the policy.");
         }
 
         var wanted = new List<(string Category, string Mode)>();
@@ -100,7 +100,7 @@ public static class PolicyWriter
     }
 
     private static bool IsTrayCaller(PolicyCaller caller) =>
-        caller.SessionId == caller.ConsoleSessionId
+        caller.SessionIsActive
         && string.Equals(caller.ImagePath, caller.InstalledTrayPath, StringComparison.OrdinalIgnoreCase);
 
     private static PolicyWriteResult Refused(string message) => new(false, message, null);

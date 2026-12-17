@@ -18,9 +18,9 @@ public sealed class PolicyWriterTests : IDisposable
 
     private string PolicyPath => Path.Combine(_folder, "policy.json");
 
-    private static PolicyCaller Tray(uint session = 2, uint console = 2) => new(TrayExe, TrayExe, session, console);
+    private static PolicyCaller Tray(bool active = true) => new(TrayExe, TrayExe, active);
 
-    private static PolicyCaller Other(string image = @"C:\Users\someone\AppData\Local\Temp\client.exe") => new(image, TrayExe, 2, 2);
+    private static PolicyCaller Other(string image = @"C:\Users\someone\AppData\Local\Temp\client.exe") => new(image, TrayExe, true);
 
     private void SeedPolicy(string json)
     {
@@ -29,7 +29,7 @@ public sealed class PolicyWriterTests : IDisposable
     }
 
     [Fact]
-    public void InstalledTrayInTheConsoleSessionWritesTheChanges()
+    public void InstalledTrayInAnActiveSessionWritesTheChanges()
     {
         var result = PolicyWriter.Write(_folder, "files=deny;git=request", Tray());
 
@@ -60,7 +60,7 @@ public sealed class PolicyWriterTests : IDisposable
     [Fact]
     public void ImagePathIsComparedWithoutRegardToCase()
     {
-        var result = PolicyWriter.Write(_folder, "files=deny", new PolicyCaller(TrayExe.ToUpperInvariant(), TrayExe, 2, 2));
+        var result = PolicyWriter.Write(_folder, "files=deny", new PolicyCaller(TrayExe.ToUpperInvariant(), TrayExe, true));
 
         Assert.True(result.Ok);
     }
@@ -79,11 +79,11 @@ public sealed class PolicyWriterTests : IDisposable
     }
 
     [Fact]
-    public void TheTrayOutsideTheConsoleSessionIsRefused()
+    public void TheTrayInAnInactiveSessionIsRefused()
     {
         SeedPolicy("""{"categories":{"git":"deny"}}""");
 
-        var result = PolicyWriter.Write(_folder, "files=deny", Tray(session: 3, console: 2));
+        var result = PolicyWriter.Write(_folder, "files=deny", Tray(active: false));
 
         Assert.False(result.Ok);
         Assert.Equal("""{"categories":{"git":"deny"}}""", File.ReadAllText(PolicyPath));
