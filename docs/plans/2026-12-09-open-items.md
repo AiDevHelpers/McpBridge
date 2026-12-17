@@ -84,7 +84,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client is not listed in the tray's Clients tab (checked 2026-12-13 10:01; rows: codex-mcp-client, vscode-agent-host, Claude Code). No revoke was needed.
 - Done when: each check recorded.
 
-## Unit 12: Services page 8.6 — PARTLY DONE (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. Still open: elevated manual checks; reinstall scope answered 2026-12-10)
+## Unit 12: Services page 8.6 — DONE 2026-12-16 (step 1: no user-visible English literals in ServicePage.cs, ServicesViewModel.cs, ServiceActions.cs; the only literals are resource keys and sc.exe arguments, so no failing test applies. On-screen check 2026-12-16: the MCP Service row shows the Reinstall action as "Repair", enabled, with version 0.1.0-dev after the install; reinstall scope answered 2026-12-13 as Everything)
 - Review: `ServiceActions.cs:60-95` already uses `Strings.Format` and `Strings.Get`. The English-string claim may be stale.
 - Step 1: confirm which strings are still hardcoded; record the result.
 - Step 2 (failing test): assert on resx keys for any remaining hardcoded text.
