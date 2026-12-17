@@ -155,6 +155,12 @@ public sealed class IdeEditApplier : IIdeEditApplier
             return new EditResult(false, Strings.Format("IdeEditFailed", Text(failed[0], "error") ?? filePath), filePath);
         }
 
+        // The single-file replaceInFile reply: planned=false with the changed line count and no applied object.
+        if (!result.TryGetProperty("applied", out _) && result.TryGetProperty("planned", out var planned) && planned.ValueKind == JsonValueKind.False)
+        {
+            return new EditResult(true, null, filePath, Number(result, "linesChanged"));
+        }
+
         if (!result.TryGetProperty("applied", out var applied) || applied.ValueKind != JsonValueKind.Object)
         {
             return new EditResult(false, Strings.Get("IdeEditNoReply"), filePath);

@@ -42,6 +42,18 @@ public sealed class IdeEditApplierTests
     }
 
     [Fact]
+    public void A_single_file_reply_from_replaceInFile_is_applied_with_its_changed_lines()
+    {
+        // The bridge's single-file replaceInFile reply: planned=false with the file and the changed line count, no applied object.
+        var reply = """{"ok":true,"result":{"planned":false,"file":"Program.cs","linesChanged":3,"backupPath":"F:\\x\\.aidevhelpers\\backups\\b"}}""";
+
+        var r = IdeEditApplier.Interpret(reply, File);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(3, r.LinesChanged);
+    }
+
+    [Fact]
     public void A_failed_write_is_refused()
     {
         var reply = """{"ok":true,"result":{"planned":false,"applied":{"files":[],"skipped":[]},"failed":[{"file":"F:\\x\\Program.cs","error":"locked"}]}}""";
