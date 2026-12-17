@@ -152,16 +152,26 @@ public sealed class BridgeHost : IDisposable
     private void OnDocumentClosing(Document document) => _events.Publish("documentClosing", new { file = document.FullName });
 #pragma warning restore VSTHRD010
 
-    // Set by "quiesce". Once set, new actions are refused so the server can stop or restart without this instance changing under it.
-    private volatile bool _quiesced;
+    // Set by "quiesce" and cleared by "resume". While set, new actions are refused so the server can stop or restart without this
+    // instance changing under it.
+    private readonly QuiesceGate _quiesce = new QuiesceGate();
 
     // The MCP server asks each instance to stop taking actions before it stops or restarts. Requests are served one at a time, so this
     // reply comes after the action that is running has finished: that is the "finish the step, then report back" step.
     private object Quiesce()
     {
-        _quiesced = true;
+        _quiesce.Quiesce();
         _events.Publish("serverStopping", new { pid = _pid });
         return new { quiesced = true, pid = _pid };
+    }
+
+    // The MCP server sends "resume" when it takes the instance over again. Without it a quiesced instance refuses every action until
+    // Visual Studio restarts, because no other path clears the flag.
+    private object Resume()
+    {
+        _quiesce.Resume();
+        _events.Publish("serverResumed", new { pid = _pid });
+        return new { resumed = true, pid = _pid };
     }
 
     // The MCP server sends its global dialog settings here. Only values that differ are applied, and a change is published as settingsChanged.
@@ -244,9 +254,11 @@ public sealed class BridgeHost : IDisposable
                 ? Task.FromResult<object>(Configure(actions, args))
                 : action == "quiesce"
                     ? Task.FromResult<object>(Quiesce())
-                    : _quiesced
-                        ? Task.FromException<object>(new InvalidOperationException(Strings.Get("QuiesceRefused")))
-                        : _runOnMainThread(() => actions.Invoke(action, args)),
+                    : action == "resume"
+                        ? Task.FromResult<object>(Resume())
+                        : _quiesce.IsQuiesced
+                            ? Task.FromException<object>(new InvalidOperationException(Strings.Get("QuiesceRefused")))
+                            : _runOnMainThread(() => actions.Invoke(action, args)),
 #pragma warning restore VSTHRD010
             () => _solutionPath,
             new DebugBridgeLogger());

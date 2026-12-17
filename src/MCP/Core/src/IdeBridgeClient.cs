@@ -42,6 +42,7 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SendLimit = TimeSpan.FromSeconds(10);
     private readonly Dictionary<int, string> _sent = [];
+    private readonly HashSet<int> _resumed = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -63,6 +64,14 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
                 {
                     using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                     limit.CancelAfter(SendLimit);
+                    if (!_resumed.Contains(instance.Pid))
+                    {
+                        // First contact with this instance in this server process: clear a quiesce an earlier server left behind.
+                        await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
+                            "resume", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
+                        _resumed.Add(instance.Pid);
+                    }
+
                     await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
                         "configure",
                         new { autoDismissDialogs = autoDismiss, actionTimeoutSeconds = seconds },
