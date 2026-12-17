@@ -159,8 +159,8 @@ public static class TimerEventsRoute
             return;
         }
 
-        var heartbeat = options.Heartbeat;
-        var maxAge = options.MaxStream;
+        var heartbeat = StreamHeartbeat(p, options.Heartbeat);
+        var maxAge = StreamMaxAge(p, options.MaxStream);
         var subscription = JsonSerializer.SerializeToNode(request.Id);
         var position = cursor ?? registry.Head(owner);
         var lastSent = DateTimeOffset.UtcNow;
@@ -208,6 +208,16 @@ public static class TimerEventsRoute
             Result = JsonSerializer.SerializeToNode(new Dictionary<string, object?> { ["resultType"] = "complete", ["_meta"] = new Dictionary<string, object?> { [SubscriptionKey] = subscription } }),
         }).ConfigureAwait(false);
     }
+
+    /// <summary>The client's heartbeatMs when it sent one (never below 10 ms); otherwise the server's heartbeat.</summary>
+    private static TimeSpan StreamHeartbeat(JsonNode? parameters, TimeSpan fallback) =>
+        IntParam(parameters, "heartbeatMs") is int ms ? TimeSpan.FromMilliseconds(Math.Max(10, ms)) : fallback;
+
+    /// <summary>The client's maxAgeMs when it sent one, capped at the server's limit (never below 1 ms); otherwise the limit.</summary>
+    private static TimeSpan StreamMaxAge(JsonNode? parameters, TimeSpan limit) =>
+        IntParam(parameters, "maxAgeMs") is int ms
+            ? TimeSpan.FromMilliseconds(Math.Clamp(ms, 1, (int)Math.Min(int.MaxValue, limit.TotalMilliseconds)))
+            : limit;
 
     private static object Occurrence(TimerEvent evt) => new
     {
