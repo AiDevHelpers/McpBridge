@@ -72,7 +72,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Needs a logoff and logon, which need a yes.
 - Done when: each item recorded; if the service-based path fails, record it and stop that path.
 
-## Unit 11: Unit 11a and 11b remaining checks — PARTLY DONE (2026-12-13)
+## Unit 11: Unit 11a and 11b remaining checks — DONE 2026-12-17 (all checks recorded below; the policy-through-service redesign in the DECIDED line is follow-up work that needs a plan first)
 - Depends on Unit 17.
 - DONE: `.elevated.json` now lists `scripts/set-tool-policy.ps1` (pin `scripts/set-tool-policy.sha256`); approved for wip (user yes in chat); elevated apply `files=request` exit 0; reverted to `files=allow` exit 0 (`policy.json` now `{"categories": {}}`).
 - DECIDED 2026-12-13 (user): the tool policy is written by the service/tray on the user's click, not by an elevated script per change. Clients can read the policy but never write it. No repo-root policy file (a client with repo write access could loosen its own policy). Needs a plan change before code: the tray writes `ProgramData\AiDevHelpers\mcp-http\policy\policy.json` through the service; `set-tool-policy.ps1` and its `.elevated.json` entry are retired once that lands.
@@ -154,6 +154,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 23: Git state — PARTLY DONE
 - Updated 2026-12-16: plan commit `3708ffc` is on origin `wip`, which is at `9f32159e`. Nothing is unpushed.
+- Updated 2026-12-17: 6 local `wip` commits are not on origin: `550c5111`, `6930ef05`, `8fcceca4`, `b02212c4`, and the merge `1dd80dd1` with `1ef2cb7d` (`fix/ide-unknown-outcome`). Not pushed; push only on explicit instruction.
 - Remote push only on explicit instruction.
 - The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
 
