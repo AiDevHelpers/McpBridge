@@ -35,6 +35,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 3b: Rebuild and reinstall package — DONE 2026-12-12. Wip merged with feat/open-items-plan; package 1.0.12 built; installed via scripthelper.exe run (MCP server was disconnected). Tray About shows 1.0.12 for Tray, Service host, MCP HTTP server, MCP stdio shim, Script helper (VS and VS Code extensions not found, not in scope). Shim run: log line on stderr, stdout 0 bytes.
 - Depends on: Units 1, 2, 3a.
+- Update 2026-12-17: the installed service is now the 17dc3e44 build (pipe identity fix and active-session rule), installed through scripthelper; the Host DLL matches the package. The 1.0.12 About check above is the 2026-12-12 record.
 - Needs a yes before running `build-package` and the installer (system change).
 - Done when: installed build shows About 1.0.12; shim stderr appears in the log.
 
@@ -80,6 +81,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - DONE 2026-12-13: service uninstalled (folder and leftover processes removed); service reinstalled from artifacts\package to run the shim; stdio check passed (initialize and tools/list over stdio; shim relays to 127.0.0.1:5058).
 - DONE 2026-12-13: tray Policy tab shows the files row; policy set to files=request by the user in the tray, verified in policy.json.
 - RESULT 2026-12-13: with files=request a stdio client still lists the 3 files tools (ide_list_snippets, ide_add_snippet, file_edit). Hiding happens only for deny, so the "hidden category" check is not met under request; a deny check is still open if wanted. Reverted to files=allow (policy.json is {"categories": {}}).
+- Update 2026-12-17: the "needs a plan change before code" line above is superseded. The redesign is done in `docs/plans/2026-12-17-tray-policy-via-service.md` (units 1–5 done): the Host writes `policy.json` for the tray, the elevated script and its `.elevated.json` entry are removed, and the live check passed (commits `9ffbaee8`, `17dc3e44`, `ae6baba4`).
 - DONE 2026-12-13 (deny check): with files=deny, a stdio client's tools/list omits all 3 files tools (file_edit, ide_list_snippets, ide_add_snippet). Reverted to files=allow (policy.json is {"categories": {}}).
 - Unit 11 status: stdio-only check passed; request/deny/allow verified through the policy file and a stdio client. The stdio-check client is not listed in the tray's Clients tab (checked 2026-12-13 10:01; rows: codex-mcp-client, vscode-agent-host, Claude Code). No revoke was needed.
 - Done when: each check recorded.
@@ -154,7 +156,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 23: Git state — PARTLY DONE
 - Updated 2026-12-16: plan commit `3708ffc` is on origin `wip`, which is at `9f32159e`. Nothing is unpushed.
-- Updated 2026-12-17: 6 local `wip` commits are not on origin: `550c5111`, `6930ef05`, `8fcceca4`, `b02212c4`, and the merge `1dd80dd1` with `1ef2cb7d` (`fix/ide-unknown-outcome`). Not pushed; push only on explicit instruction.
+- Updated 2026-12-17 (later): pushed `wip` to origin, `9ffbaee8..923d0314`. Nothing is unpushed.
+- Updated 2026-12-17: 6 local `wip` commits were not on origin (now pushed): `550c5111`, `6930ef05`, `8fcceca4`, `b02212c4`, and the merge `1dd80dd1` with `1ef2cb7d` (`fix/ide-unknown-outcome`). Not pushed; push only on explicit instruction.
 - Remote push only on explicit instruction.
 - The main checkout (`feat/tray-unit9-logs`) lacks the installer work; merge into `wip` when the user asks.
 
