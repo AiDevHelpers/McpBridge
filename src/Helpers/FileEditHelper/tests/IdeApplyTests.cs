@@ -68,9 +68,8 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router);
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.True(result.Ok, result.Error);
         Assert.Equal(["apply:" + Sln], applier.Calls);
@@ -84,11 +83,7 @@ public sealed class IdeApplyTests : IDisposable
         var applier = new FakeApplier(router);
         var planner = Planner(router, applier);
 
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
-        Assert.NotNull(plan);
-        Assert.Empty(applier.Calls);
-
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.True(result.Ok, result.Error);
         Assert.Equal(["launch:" + Sln, "apply:" + Sln], applier.Calls);
@@ -100,9 +95,8 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.NoInstance, Sln, "none"), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router, launchError: "the IDE did not start");
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.False(result.Ok);
         Assert.Equal(["launch:" + Sln], applier.Calls);
@@ -115,9 +109,8 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router, applyResult: new EditResult(false, "unsaved changes in the IDE", "Program.cs"));
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.False(result.Ok);
         Assert.Equal("class A { }", File.ReadAllText(Path.Combine(_root, "Program.cs")));
@@ -129,10 +122,8 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router);
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(new RenameOperation("Program.cs", "class", "record"), _root);
-        Assert.NotNull(plan);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(new RenameOperation("Program.cs", "class", "record"), _root);
 
         Assert.False(result.Ok);
         Assert.Empty(applier.Calls);
@@ -145,9 +136,8 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router, applyResult: new EditResult(false, "The IDE gave no usable reply to the edit.", "Program.cs"), writeOnApply: "class B { }");
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.False(result.Ok);
         Assert.Contains("unknown", result.Error ?? string.Empty, StringComparison.OrdinalIgnoreCase);
@@ -160,23 +150,10 @@ public sealed class IdeApplyTests : IDisposable
         var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.Ok, Sln, null), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
         var applier = new FakeApplier(router, applyResult: new EditResult(false, "The IDE gave no usable reply to the edit.", "Program.cs"));
         var planner = Planner(router, applier);
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
 
-        var result = await planner.ConfirmAsync(plan!.Token, _root);
+        var result = await planner.ApplyAsync(Replace("Program.cs"), _root);
 
         Assert.False(result.Ok);
         Assert.Equal("The IDE gave no usable reply to the edit.", result.Error);
-    }
-
-    [Fact]
-    public async Task Plan_reports_the_IDE_state_in_its_summary()
-    {
-        var router = new ScriptedRouter(new IdeRoute(IdeRouteStatus.NoInstance, Sln, "none"), new IdeRoute(IdeRouteStatus.Ok, Sln, null));
-        var planner = Planner(router, new FakeApplier(router));
-
-        var plan = await planner.PlanAsync(Replace("Program.cs"), _root);
-
-        Assert.NotNull(plan);
-        Assert.Contains(Sln, plan!.Summary);
     }
 }

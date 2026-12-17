@@ -80,16 +80,12 @@ public sealed class BatchEditTests : IDisposable
     }
 
     [Fact]
-    public async Task A_batch_is_planned_and_confirmed_as_one_write()
+    public async Task A_batch_is_applied_as_one_write()
     {
         File.WriteAllText(P("d.txt"), "x y");
         var planner = new FileEditPlanner(new FileEditEngine());
-        var plan = await planner.PlanAsync(new EditBatchOperation("d.txt", [new ReplaceOperation("d.txt", "x", "X"), new ReplaceOperation("d.txt", "y", "Y")]), _root);
 
-        Assert.NotNull(plan);
-        Assert.Equal("x y", File.ReadAllText(P("d.txt")));
-
-        var r = await planner.ConfirmAsync(plan!.Token, _root);
+        var r = await planner.ApplyAsync(new EditBatchOperation("d.txt", [new ReplaceOperation("d.txt", "x", "X"), new ReplaceOperation("d.txt", "y", "Y")]), _root);
 
         Assert.True(r.Ok, r.Error);
         Assert.Equal("X Y", File.ReadAllText(P("d.txt")));
@@ -101,11 +97,7 @@ public sealed class BatchEditTests : IDisposable
         File.WriteAllText(P("Program.cs"), "class A { }");
         var applier = new RecordingApplier();
         var planner = new FileEditPlanner(new FileEditEngine(), router: new OpenRouter(), applier: applier);
-        var plan = await planner.PlanAsync(new EditBatchOperation("Program.cs", [new ReplaceOperation("Program.cs", "class", "record"), new ReplaceOperation("Program.cs", "A", "B")]), _root);
-
-        Assert.NotNull(plan);
-
-        var r = await planner.ConfirmAsync(plan!.Token, _root);
+        var r = await planner.ApplyAsync(new EditBatchOperation("Program.cs", [new ReplaceOperation("Program.cs", "class", "record"), new ReplaceOperation("Program.cs", "A", "B")]), _root);
 
         Assert.True(r.Ok, r.Error);
         Assert.IsType<EditBatchOperation>(applier.Seen);

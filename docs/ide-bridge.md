@@ -36,7 +36,7 @@ Every MCP tool's schema has an optional `reason` argument. Dangerous tools (`[Da
 
 | Level | Tools | Over HTTP |
 | --- | --- | --- |
-| Low | `file_edit`, `file_edit_confirm`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
+| Low | `file_edit`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
 | High | `run_tests`, `self_test_run_all`, `register_mcp_providers` | Always asks |
 | Critical | `run_elevated_script`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
 
@@ -116,8 +116,7 @@ High and Critical calls need a non-blank `reason`, and the schema lists it as re
 | `model_route` | (MCP only) | Picks the model name for a model type (any name the caller's route table defines) from that table. Returns the name only; does not call the router. |
 | `list_ollama_endpoints` | (MCP only) | Lists the Ollama endpoints from the settings store (repo list replaces global), probes each one now, and returns health, installed models and the selection strategy. |
 | `clean_and_chat` | (MCP only) | Cleans the prompt, sends the 20 most recent history entries and the prompt in one chat call. Refuses prompts over 20,000 characters. Does not use the bridge. |
-| `file_edit` | (MCP only) | Plans a plain-text edit (editAction: apply, insert, delete, rename, rollback) confined to a workspace root. Writes nothing; returns a single-use token and a summary. A .NET file is applied in the IDE on confirm. See `docs/Host-MCP/file-edit-contract.md`. |
-| `file_edit_confirm` | (MCP only; Low: the planner only plans paths inside the workspace root) | Applies a token from `file_edit`. Refused when the token is unknown, used or expired, or the file changed since the plan. A .NET file is applied through the IDE's `replaceInFile`; a closed IDE is launched only here. |
+| `file_edit` | (MCP only) | Validates and applies a plain-text edit (editAction: apply, insert, delete, rename, rollback) confined to a workspace root, in one call. A dry run checks it first; a failed check writes nothing. A .NET file is applied through the IDE's `replaceInFile` in the same call; a closed IDE is launched only then. See `docs/Host-MCP/file-edit-contract.md`. |
 | `container` | (MCP only) | Docker or Podman: status, logs, start, stop, restart, exec. Does not use the bridge. See `docs/Host-MCP/container-contract.md`. |
 | `wsl` | (MCP only) | WSL status, health, bash run, debug-target setup, and `do` (plain-language request planned by the local model through the router's `/api/generate`; the plan is returned first and a system change runs only with `confirm: true`, ported from TokenSaver `wsl_do`). Does not use the bridge. See `docs/Host-MCP/wsl-contract.md`. |
 | `output_channel_set`, `output_write` | `outputWrite` | Writes text to a named output channel: an Output window pane in Visual Studio, an output channel in VS Code. The IDE for each channel is stored per repo. Reading back is not offered. |

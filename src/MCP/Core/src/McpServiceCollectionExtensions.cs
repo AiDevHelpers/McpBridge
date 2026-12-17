@@ -411,7 +411,6 @@ public static class McpServiceCollectionExtensions
             .WithTools<CompletionTools>()
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
-            .WithTools<FileEditConfirmTools>()
             .WithTools<ContainerTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()
