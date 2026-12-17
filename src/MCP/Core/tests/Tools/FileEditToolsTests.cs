@@ -65,6 +65,16 @@ public sealed class FileEditToolsTests : IDisposable
     }
 
     [Fact(Timeout = 60000)]
+    public async Task Missing_editAction_is_reported_not_thrown()
+    {
+        // A call without editAction must come back as a JSON error the caller can read, not an unhandled exception.
+        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(editAction: null, filePath: "sample.txt", root: _root));
+
+        Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Contains("editAction", doc.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task Without_root_falls_back_to_the_repo_of_the_current_folder()
     {
         // The test host runs inside the repo, so a root is found; the edit then fails on a missing file, not on the root.
