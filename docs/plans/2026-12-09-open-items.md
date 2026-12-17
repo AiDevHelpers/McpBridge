@@ -141,7 +141,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Fix: `GateStepRouter` sends `scripts/gate-tpm.ps1` through `scripthelper run`; other steps run as before.
 - Green: MCP.Core tests pass. Branch `fix/gate-run-broker` (`ac0f2f5`) merged into local `wip` (`bf0a3c8`); not pushed.
 - 2026-12-16 lite gate on wip (VS instance pid 27772): build succeeded, 0 errors; lint_check clean; resx_check 159 unused keys, no missing or duplicate keys; test_affected 0 (clean tree); IDE Test Explorer result could not be read ("Could not read the Tests output pane"), so tests ran through `run_tests`: PASS. npm steps not run (no .ts or package.json change).
-- Not verified: live `gate_run` through the broker (not run; it runs the full gate including the elevated Tpm step, needs a yes), and the IDE Test Explorer read-back (logged as a gap).
+- 2026-12-17 live `gate_run` through the broker on the reinstalled wip service: PASS, all steps including the Tpm step (6/6). Earlier refusals were fixed in `6930ef05` (gate-tpm broker call now passes `-Root`; allowlist requires it). Not verified: the IDE Test Explorer read-back (logged as a gap).
 
 ## Unit 21: Outdated-packages 401 from GitHub Packages — DONE (red run recorded: A_401_from_a_package_feed_is_named_as_a_token_failure failed; fix: PackageListAuthFailed names AIDEVHELPERS_NUGET_TOKEN / SPERRYDEV_NUGET_TOKEN; PackageHelper tests 45/45 green)
 - Review: done-state was not checkable. Make it concrete.
