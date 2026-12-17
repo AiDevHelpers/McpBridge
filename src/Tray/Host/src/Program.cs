@@ -171,8 +171,6 @@ public static class SupervisorPolicy
     /// <summary>The argument that makes MCP.Http run as the HTTP server. The service passes it; a program launched any other way does not serve.</summary>
     public const string ServeArguments = "--serve";
 
-    public static (int Failures, TimeSpan Delay) AfterNoSession(int failures) => (failures, NoSessionMaxWait);
-
     /// <summary>The wait before the next look for a logon: 5 s, doubling each time, capped at a minute.</summary>
     public static TimeSpan NoSessionDelay(int waitsSoFar)
     {
