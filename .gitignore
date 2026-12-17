@@ -108,3 +108,4 @@ merged.source.extension.vsixmanifest
 .aidevhelpers/user.json
 .aidevhelpers/backups/
 **/Strings.qps-ploc.resx
+.vscode/
