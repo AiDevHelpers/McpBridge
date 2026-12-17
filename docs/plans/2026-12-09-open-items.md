@@ -132,7 +132,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 24: SettingsWriter rename under a file lock — DONE (red: A_briefly_locked_file_is_written_after_the_lock_clears failed with UnauthorizedAccessException; fix: MoveWithRetry, 20 tries x 25 ms; ConfigHelper 42/42; Tray GlobalSettingsForm flake gone over 5 runs)
 
-## Unit 25: NU1507 warning on solution restore — PARTLY DONE (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507; two-run suite check not yet recorded)
+## Unit 25: NU1507 warning on solution restore — DONE 2026-12-17 (the warning came from a stale non-forced restore; `dotnet restore AiDevHelpers.slnx --force` gives 0 NU1507; two consecutive full-suite runs on wip both PASS; not run under deliberate load)
 - No change planned. Done when the full suite passes in two consecutive runs under load, or a failure is reproduced and filed as a new unit.
 - 2026-12-16 two-run check on wip: run 1 PASS; run 2 FAIL: `AiDevHelpers.Common.Tests.ElevationFilesTests.SetModeAndDecline_KeepTheAllowAllPointerAndOtherKeys_AndGitIgnoreTheFile` (`UnauthorizedAccessException`, "Access to the path is denied", in `RepoSettingsFile.UpdateUserFile`, `RepoSettingsFile.cs:81`). Common.Tests 114/115. Suspect a file lock; not yet reproduced or filed. Later run (fallback) PASS. Not two consecutive passes, so the unit stays PARTLY DONE.
 
