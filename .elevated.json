@@ -7,6 +7,7 @@
     { "path": "scripts/dev-update-stage.ps1", "args": ["-KeyDir", "*", "-PackageDir", "*", "-Version", "*"], "pins": ["scripts/dev-update-stage.sha256"] },
     { "path": "scripts/bootstrap-debug-install.ps1", "args": ["-PackageDir", "*"], "pins": ["scripts/bootstrap-debug-install.sha256"] },
     { "path": "scripts/set-tool-policy.ps1", "args": ["-Changes", "*"], "pins": ["scripts/set-tool-policy.sha256"] },
-    { "path": "scripts/sms-uninstall.ps1", "pins": ["scripts/sms-uninstall.sha256"] }
+    { "path": "scripts/sms-uninstall.ps1", "pins": ["scripts/sms-uninstall.sha256"] },
+    { "path": "scripts/service-reinstall.ps1", "args": ["-SourceFolder", "*"], "pins": ["scripts/service-reinstall.sha256"] }
   ]
 }
