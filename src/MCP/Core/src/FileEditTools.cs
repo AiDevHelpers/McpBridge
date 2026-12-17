@@ -26,7 +26,7 @@ internal sealed class FileEditTools
         "  rollback - copy a backup (backupPath, from an earlier edit) over targetFilePath.\n" +
         "root defaults to the git repo of the server's current folder.")]
     public static async Task<string> FileEdit(
-        [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string editAction,
+        [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string? editAction = null,
         [Description("File to edit, relative to root (all actions except rollback)")] string? filePath = null,
         [Description("apply: exact text to replace")] string? oldText = null,
         [Description("apply: replacement text")] string? newText = null,
@@ -47,6 +47,11 @@ internal sealed class FileEditTools
         [Description("Workspace root folder (default: the git repo of the current folder)")] string? root = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(editAction))
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileEditActionRequired") });
+        }
+
         var effectiveRoot = string.IsNullOrWhiteSpace(root)
             ? RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory())
             : root;

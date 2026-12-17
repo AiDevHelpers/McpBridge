@@ -4,6 +4,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="FileEditActionRequired" xml:space="preserve"><value>editAction is required: apply, insert, delete, rename or rollback.</value></data>
   <data name="UnknownControlState" xml:space="preserve"><value>Unknown state. Use one of: {0}.</value></data>
   <data name="PausedRefusal" xml:space="preserve"><value>aidevtools is paused for an update{0}. Do not call its tools until it resumes.</value></data>
   <data name="ClosingRefusal" xml:space="preserve"><value>aidevtools is closing for an update{0}. Wait for it to resume, then reconnect.</value></data>
