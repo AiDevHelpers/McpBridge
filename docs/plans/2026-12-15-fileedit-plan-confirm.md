@@ -1,5 +1,5 @@
 # FileEditHelper plan-then-confirm with IDE routing (.NET scope)
-State: implementing
+State: done
 Branch: feat/fileedit-plan-confirm
 Worktree: F:\source\McpBridge-wt\fileedit-plan-confirm
 
@@ -59,7 +59,7 @@ PatchEngine has its own write code (CodeWorkHelper/src/Patching/PatchEngine.cs).
 
 ### Unit 9: Update contracts, self-test and tests
 Status: done
-Commit: 2a770aab (PlanExecutor plan/confirm, contract docs)
+Commit: 2a770aab
 
 Later additions on this unit, merged to wip:
 - bd2f170e: PatchEngine routes .NET writes to the IDE through DI (router and applier optional; null means disk, tests only).
