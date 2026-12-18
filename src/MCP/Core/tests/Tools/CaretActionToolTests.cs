@@ -6,7 +6,9 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 
 public sealed class CaretActionToolTests
 {
-    private static IdeTools Tools() => new(Microsoft.Extensions.Options.Options.Create(new IdeToolsOptions()));
+    private static IdeTools Tools() => new(
+        Microsoft.Extensions.Options.Options.Create(new IdeToolsOptions()),
+        new FakeIdeBridge((_, _) => "{\"ok\":false,\"error\":\"No IDE instance has this solution open.\"}"));
 
     [Fact(Timeout = 60000)]
     public async Task GoToDefinition_NoInstance_ReportsError()
