@@ -16,6 +16,15 @@ public sealed record EditionChoice(string? Edition, EditionSource Source, string
 /// <summary>Resolves the Visual Studio edition: the repo value, then the global value, then Normal. Values are case-insensitive.</summary>
 public static class EditionResolver
 {
+    /// <summary>The edition for a solution: its repo's override (found from the solution's folder), then the global value in <paramref name="globalPath"/>, then Normal.</summary>
+    public static EditionChoice ResolveForSolution(string solutionPath, string globalPath)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(solutionPath));
+        var repo = RepoSettingsFile.FindRepoRootFromFolder(folder);
+        var repoValue = repo is null ? null : RepoOverrides.ReadEdition(repo);
+        return Resolve(repoValue, GlobalEdition.Read(globalPath));
+    }
+
     public static EditionChoice Resolve(string? repoValue, string? globalValue)
     {
         if (repoValue is not null)

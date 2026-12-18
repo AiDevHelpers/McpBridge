@@ -3,6 +3,52 @@ using Xunit;
 
 namespace AiDevHelpers.Common.Tests;
 
+public sealed class SolutionEditionTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "AiDevHelpers.Tests", Guid.NewGuid().ToString("N"));
+    private readonly string _global;
+
+    public SolutionEditionTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "repo", ".git"));
+        Directory.CreateDirectory(Path.Combine(_root, "repo", "src"));
+        _global = Path.Combine(_root, "global", "settings.json");
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string Solution => Path.Combine(_root, "repo", "src", "App.slnx");
+
+    [Fact]
+    public void TheRepoOverrideOfASolutionWins()
+    {
+        RepoOverrides.WriteEdition(Path.Combine(_root, "repo"), "Insiders");
+        GlobalEdition.Write(_global, "Normal");
+
+        var choice = EditionResolver.ResolveForSolution(Solution, _global);
+
+        Assert.Equal("Insiders", choice.Edition);
+        Assert.Equal(EditionSource.Repo, choice.Source);
+    }
+
+    [Fact]
+    public void ASolutionWithNoOverrideUsesTheGlobalValue()
+    {
+        GlobalEdition.Write(_global, "Insiders");
+
+        Assert.Equal("Insiders", EditionResolver.ResolveForSolution(Solution, _global).Edition);
+    }
+
+    [Fact]
+    public void ASolutionOutsideAnyRepoUsesTheGlobalValue()
+    {
+        GlobalEdition.Write(_global, "Insiders");
+        var loose = Path.Combine(_root, "loose", "App.slnx");
+
+        Assert.Equal("Insiders", EditionResolver.ResolveForSolution(loose, _global).Edition);
+    }
+}
+
 public sealed class GlobalEditionTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "AiDevHelpers.Tests", Guid.NewGuid().ToString("N"));

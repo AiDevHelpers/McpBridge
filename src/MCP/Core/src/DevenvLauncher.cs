@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 
 namespace AiDevHelpers.MCP.Core.Services;
@@ -105,7 +106,9 @@ internal static class DevenvLauncher
     public static string? Open(string solutionPath, out int? pid)
     {
         pid = null;
-        var devenv = Find();
+        // The edition is the solution's repo override, then the global value (see EditionResolver).
+        var edition = EditionResolver.ResolveForSolution(solutionPath, GlobalEdition.DefaultPath).Edition;
+        var devenv = Find(edition);
         if (devenv is null)
         {
             return Strings.Get("DevenvNotFound");
