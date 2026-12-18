@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.OpenSolution;
@@ -20,7 +21,7 @@ internal static class Program
 
         if (!File.Exists(parsed.Solution))
         {
-            Console.Error.WriteLine("solution file does not exist");
+            Console.Error.WriteLine(Strings.Get("OpenSolutionFileMissing"));
             return 1;
         }
 
@@ -28,7 +29,7 @@ internal static class Program
         var devenv = DevenvLauncher.Find(parsed.Edition == "Normal" ? null : parsed.Edition);
         if (devenv is null)
         {
-            Console.Error.WriteLine($"Visual Studio {parsed.Edition} is not installed");
+            Console.Error.WriteLine(Strings.Format("OpenSolutionNotInstalled", parsed.Edition));
             return 2;
         }
 
@@ -37,7 +38,7 @@ internal static class Program
         using var process = Process.Start(psi);
         if (process is null)
         {
-            Console.Error.WriteLine("devenv did not start");
+            Console.Error.WriteLine(Strings.Get("OpenSolutionNotStarted"));
             return 2;
         }
 

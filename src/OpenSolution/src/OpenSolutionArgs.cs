@@ -8,7 +8,7 @@ public sealed record OpenSolutionArgs(bool Ok, string Solution, string Edition, 
     {
         if (args.Count != 2)
         {
-            return new OpenSolutionArgs(false, string.Empty, string.Empty, "usage: AiDevHelpers.OpenSolution <solution> <Normal|Insiders>");
+            return new OpenSolutionArgs(false, string.Empty, string.Empty, AiDevHelpers.MCP.Core.Strings.Get("OpenSolutionUsage"));
         }
 
         var edition = args[1].Trim();
@@ -22,7 +22,7 @@ public sealed record OpenSolutionArgs(bool Ok, string Solution, string Edition, 
         }
         else
         {
-            return new OpenSolutionArgs(false, string.Empty, string.Empty, "edition must be Normal or Insiders");
+            return new OpenSolutionArgs(false, string.Empty, string.Empty, AiDevHelpers.MCP.Core.Strings.Get("OpenSolutionEditionInvalid"));
         }
 
         return new OpenSolutionArgs(true, Path.GetFullPath(args[0]), edition, string.Empty);
