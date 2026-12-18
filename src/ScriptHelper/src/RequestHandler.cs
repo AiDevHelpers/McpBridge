@@ -13,6 +13,15 @@ public sealed record BrokerRequest(string ProjectRoot, string Script, IReadOnlyL
 
     /// <summary>Runs the script in a visible console window. The same checks as a run apply first.</summary>
     public const string InteractiveKind = "interactive";
+
+    /// <summary>Opens a solution in an edition: Args are the solution path and the edition (Normal or Insiders).</summary>
+    public const string OpenKind = "open";
+}
+
+/// <summary>Starts a Visual Studio solution in an edition, through the installed AiDevHelpers.OpenSolution.exe. Only the broker calls it.</summary>
+public interface IOpenSolutionRunner
+{
+    ScriptRunResult Open(string solutionPath, string edition);
 }
 
 public sealed record BrokerResponse(bool Ok, string Reason, int? ExitCode, string Stdout, string Stderr);
@@ -39,6 +48,7 @@ public sealed class RequestHandler
     private readonly string _stagingRoot;
     private readonly Action<string> _audit;
     private readonly IVisibleScriptRunner? _visible;
+    private readonly IOpenSolutionRunner? _openRunner;
 
     public RequestHandler(
         ProjectRegistry registry,
@@ -50,9 +60,11 @@ public sealed class RequestHandler
         IScriptRunner runner,
         string stagingRoot,
         Action<string> audit,
-        IVisibleScriptRunner? visible = null)
+        IVisibleScriptRunner? visible = null,
+        IOpenSolutionRunner? openRunner = null)
     {
         _visible = visible;
+        _openRunner = openRunner;
         _registry = registry;
         _signer = signer;
         _versions = versions;
@@ -69,6 +81,9 @@ public sealed class RequestHandler
         if (request.Kind == BrokerRequest.VerifyKind)
             return Verify(request);
 
+        if (request.Kind == BrokerRequest.OpenKind)
+            return Open(request);
+
         if (request.Kind != BrokerRequest.RunKind && request.Kind != BrokerRequest.InteractiveKind)
             return Deny(request, "unknown request kind");
 
@@ -83,6 +98,45 @@ public sealed class RequestHandler
         }
 
         return response;
+    }
+
+    // Opens a solution of a registered repo, owned by the requester, in Normal or Insiders. No repo approval is needed: the runner is the product's.
+    private BrokerResponse Open(BrokerRequest request)
+    {
+        var project = _registry.Find(request.ProjectRoot);
+        if (project is null)
+            return Deny(request, "project is not registered");
+
+        if (string.IsNullOrWhiteSpace(request.RequesterSid)
+            || !string.Equals(project.OwnerSid, request.RequesterSid, StringComparison.OrdinalIgnoreCase))
+        {
+            return Deny(request, "requester is not the project owner");
+        }
+
+        if (request.Args.Count != 2)
+            return Deny(request, "open takes a solution path and an edition");
+
+        var solution = Path.GetFullPath(request.Args[0]);
+        var root = Path.GetFullPath(project.Root).TrimEnd('\\') + "\\";
+        if (!solution.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            return Deny(request, "solution is outside the registered project");
+
+        if (!File.Exists(solution))
+            return Deny(request, "solution file does not exist");
+
+        var edition = request.Args[1];
+        if (!string.Equals(edition, "Normal", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(edition, "Insiders", StringComparison.OrdinalIgnoreCase))
+        {
+            return Deny(request, "edition must be Normal or Insiders");
+        }
+
+        if (_openRunner is null)
+            return Deny(request, "opening solutions is not available in this broker");
+
+        var result = _openRunner.Open(solution, edition);
+        _audit($"open {solution} {edition} exit={result.ExitCode}");
+        return new BrokerResponse(result.ExitCode == 0, result.ExitCode == 0 ? "opened" : "open failed", result.ExitCode, result.Stdout, result.Stderr);
     }
 
     // Read-only: reports the approval status of every allowlisted file and runs nothing. Exit code 0 means all are approved.
