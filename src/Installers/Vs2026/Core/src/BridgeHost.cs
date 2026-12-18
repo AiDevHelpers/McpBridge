@@ -34,6 +34,9 @@ public sealed class BridgeHost : IDisposable
     private DebuggerEvents? _debuggerEvents;
     private DocumentEvents? _documentEvents;
     private readonly EventHub _events = new();
+
+    /// <summary>Raised for every event published to the event pipe, on the thread that published it (the UI thread).</summary>
+    public event Action<string, object?>? Published;
     private EventServer? _eventServer;
     private System.Threading.Timer? _watchdog;
     private volatile string? _solutionPath;
@@ -108,48 +111,54 @@ public sealed class BridgeHost : IDisposable
         _server?.Dispose();
     }
 
+    private void Publish(string name, object? data)
+    {
+        _events.Publish(name, data);
+        Published?.Invoke(name, data);
+    }
+
     // Named so Dispose can unhook them. Lambdas could not be removed.
     private void OnSolutionOpened()
     {
         Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
         UpdateSolutionPath(_dte.Solution?.FullName);
-        _events.Publish("solutionOpened", new { solution = _solutionPath });
+        Publish("solutionOpened", new { solution = _solutionPath });
     }
 
     private void OnSolutionAfterClosing()
     {
         UpdateSolutionPath(null);
-        _events.Publish("solutionClosing", null);
+        Publish("solutionClosing", null);
     }
 
     private void OnBuildBegin(vsBuildScope scope, vsBuildAction action) =>
-        _events.Publish("buildBegin", new { scope = scope.ToString(), action = action.ToString() });
+        Publish("buildBegin", new { scope = scope.ToString(), action = action.ToString() });
 
     private void OnBuildDone(vsBuildScope scope, vsBuildAction action) =>
-        _events.Publish("buildDone", new { scope = scope.ToString(), action = action.ToString() });
+        Publish("buildDone", new { scope = scope.ToString(), action = action.ToString() });
 
     // Per-project events. Named, not lambdas, so Dispose can unhook them.
     private void OnProjectBuildBegin(string project, string projectConfig, string platform, string solutionConfig) =>
-        _events.Publish("projectBuildBegin", BuildEventPayloads.Begin(project, projectConfig, platform));
+        Publish("projectBuildBegin", BuildEventPayloads.Begin(project, projectConfig, platform));
 
     private void OnProjectBuildDone(string project, string projectConfig, string platform, string solutionConfig, bool success) =>
-        _events.Publish("projectBuildDone", BuildEventPayloads.Done(project, projectConfig, platform, success));
+        Publish("projectBuildDone", BuildEventPayloads.Done(project, projectConfig, platform, success));
 
     private void OnEnterBreakMode(dbgEventReason reason, ref dbgExecutionAction executionAction) =>
-        _events.Publish("enterBreakMode", new { reason = reason.ToString() });
+        Publish("enterBreakMode", new { reason = reason.ToString() });
 
     private void OnEnterRunMode(dbgEventReason reason) =>
-        _events.Publish("enterRunMode", new { reason = reason.ToString() });
+        Publish("enterRunMode", new { reason = reason.ToString() });
 
     private void OnContextChanged(EnvDTE.Process newProcess, EnvDTE.Program newProgram, EnvDTE.Thread newThread, EnvDTE.StackFrame newStackFrame) =>
-        _events.Publish("contextChanged", new { process = newProcess?.Name, function = newStackFrame?.FunctionName });
+        Publish("contextChanged", new { process = newProcess?.Name, function = newStackFrame?.FunctionName });
 
 #pragma warning disable VSTHRD010 // DTE document events are raised on the UI thread.
-    private void OnDocumentSaved(Document document) => _events.Publish("documentSaved", new { file = document.FullName });
+    private void OnDocumentSaved(Document document) => Publish("documentSaved", new { file = document.FullName });
 
-    private void OnDocumentOpened(Document document) => _events.Publish("documentOpened", new { file = document.FullName });
+    private void OnDocumentOpened(Document document) => Publish("documentOpened", new { file = document.FullName });
 
-    private void OnDocumentClosing(Document document) => _events.Publish("documentClosing", new { file = document.FullName });
+    private void OnDocumentClosing(Document document) => Publish("documentClosing", new { file = document.FullName });
 #pragma warning restore VSTHRD010
 
     // Set by "quiesce" and cleared by "resume". While set, new actions are refused so the server can stop or restart without this
@@ -161,7 +170,7 @@ public sealed class BridgeHost : IDisposable
     private object Quiesce()
     {
         _quiesce.Quiesce();
-        _events.Publish("serverStopping", new { pid = _pid });
+        Publish("serverStopping", new { pid = _pid });
         return new { quiesced = true, pid = _pid };
     }
 
@@ -170,7 +179,7 @@ public sealed class BridgeHost : IDisposable
     private object Resume()
     {
         _quiesce.Resume();
-        _events.Publish("serverResumed", new { pid = _pid });
+        Publish("serverResumed", new { pid = _pid });
         return new { resumed = true, pid = _pid };
     }
 
@@ -200,7 +209,7 @@ public sealed class BridgeHost : IDisposable
 
         if (changed.Count > 0)
         {
-            _events.Publish("settingsChanged", new { changed });
+            Publish("settingsChanged", new { changed });
         }
 
         return new { applied = true, changed };
@@ -264,7 +273,7 @@ public sealed class BridgeHost : IDisposable
             new DebugBridgeLogger());
         _server.UiResponsive = () => _uiResponsive;
         // An action that never answers usually means a dialog is open on the UI thread. Name the dialogs so the client can act.
-        _server.ActionTimedOut = action => _events.Publish("dialogBlocking", new { action, dialogs = DialogWindows.OpenTitles(_pid) });
+        _server.ActionTimedOut = action => Publish("dialogBlocking", new { action, dialogs = DialogWindows.OpenTitles(_pid) });
         BridgeControl.Attach(_server, _pid, pipeName, () => _solutionPath);
         BridgeControl.Start();
 
