@@ -4,10 +4,12 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using AiDevHelpers.IdeHelpers.Engines;
+using AiDevHelpers.Installers.Vs2026.Core;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 
 namespace AiDevHelpers.Installers.Vs2026.Installer;
@@ -27,11 +29,28 @@ public sealed class BridgePackage : AsyncPackage
     public const string PackageGuidString = "774B5915-DC74-4FB8-AE6F-A8EF4A7187F7";
 
     private BridgeHost? _host;
+    private FeedSession? _feed;
+    private FeedHubBridge? _feedBridge;
+    private UIContext? _fullyLoaded;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         await base.InitializeAsync(cancellationToken, progress);
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+
+        // The feed starts first, so its "Extension started" line is the first thing the status bar shows.
+        var statusbar = await GetServiceAsync(typeof(SVsStatusbar)) as IVsStatusbar;
+        if (statusbar is not null)
+        {
+            _feed = FeedBootstrap.Start(new StatusFeed(), new StatusbarTextSink(statusbar), () => DateTimeOffset.Now);
+            _feedBridge = new FeedHubBridge(_feed.Recorder);
+            _fullyLoaded = KnownUIContexts.SolutionExistsAndFullyLoadedContext;
+            _fullyLoaded.UIContextChanged += OnFullyLoadedChanged;
+            if (_fullyLoaded.IsActive)
+            {
+                _feed.Recorder.SolutionFullyLoaded();
+            }
+        }
 
         int pid;
         using (var process = System.Diagnostics.Process.GetCurrentProcess())
@@ -43,14 +62,38 @@ public sealed class BridgePackage : AsyncPackage
             ?? throw new InvalidOperationException(AiDevHelpers.IdeHelpers.Engines.Strings.Get("DteUnavailable"));
 
         _host = BridgeHost.Start(dte, pid, async run => { await JoinableTaskFactory.SwitchToMainThreadAsync(); return run(); });
+        if (_feedBridge is not null)
+        {
+            _host.Published += _feedBridge.OnPublished;
+        }
+
         await BridgeStatusCommand.InitializeAsync(this);
+    }
+
+    private void OnFullyLoadedChanged(object? sender, EventArgs e)
+    {
+        if (_feed is not null && sender is UIContext { IsActive: true })
+        {
+            _feed.Recorder.SolutionFullyLoaded();
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            if (_fullyLoaded is not null)
+            {
+                _fullyLoaded.UIContextChanged -= OnFullyLoadedChanged;
+            }
+
+            if (_host is not null && _feedBridge is not null)
+            {
+                _host.Published -= _feedBridge.OnPublished;
+            }
+
             _host?.Dispose();
+            _feed?.Dispose();
         }
 
         base.Dispose(disposing);
