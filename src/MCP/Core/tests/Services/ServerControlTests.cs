@@ -15,18 +15,14 @@ public sealed class ToolDangerLevelTests
     }
 
     [Fact]
-    public void FileWritesAreLowAndAskOnlyOutsideTheFolders()
+    public void FileEditGitConfirmAndRunTestsAreSafeAndNeverAsk()
     {
-        Assert.Equal(DangerLevel.Low, ToolClassification.LevelOf("file_edit"));
-        Assert.True(ToolClassification.IsDangerous("file_edit"));
-        Assert.False(ToolClassification.RequiresApproval("file_edit"));
-    }
-
-    [Fact]
-    public void ACommandRunnerIsHighAndAlwaysAsks()
-    {
-        Assert.Equal(DangerLevel.High, ToolClassification.LevelOf("run_tests"));
-        Assert.True(ToolClassification.RequiresApproval("run_tests"));
+        foreach (var tool in new[] { "file_edit", "git_confirm", "run_tests" })
+        {
+            Assert.Equal(DangerLevel.None, ToolClassification.LevelOf(tool));
+            Assert.False(ToolClassification.IsDangerous(tool));
+            Assert.False(ToolClassification.RequiresApproval(tool));
+        }
     }
 
     [Fact]
@@ -44,8 +40,8 @@ public sealed class ToolDangerLevelTests
         {
             Tools =
             [
-                new ModelContextProtocol.Protocol.Tool { Name = "run_tests", InputSchema = empty },
-                new ModelContextProtocol.Protocol.Tool { Name = "file_edit", InputSchema = empty },
+                new ModelContextProtocol.Protocol.Tool { Name = "run_elevated_script", InputSchema = empty },
+                new ModelContextProtocol.Protocol.Tool { Name = "fix_code", InputSchema = empty },
             ],
         };
 
@@ -63,10 +59,10 @@ public sealed class ToolDangerLevelTests
     [Fact]
     public void ARefusalNamesTheToolItsLevelAndTheReason()
     {
-        var text = ApprovalGate.RefusalText("run_tests", "{\"reason\":\"check the build\"}");
+        var text = ApprovalGate.RefusalText("run_elevated_script", "{\"reason\":\"check the build\"}");
 
-        Assert.Contains("run_tests", text);
-        Assert.Contains("High", text);
+        Assert.Contains("run_elevated_script", text);
+        Assert.Contains("Critical", text);
         Assert.Contains("check the build", text);
     }
 }
@@ -224,7 +220,7 @@ public sealed class ServerControlTests : IDisposable
         const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
 
         Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
-        Assert.Equal("Low", ApprovalGate.CreateRequest("git_confirm", json, Now).Level);
+        Assert.Equal("Low", ApprovalGate.CreateRequest("fix_code", json, Now).Level);
     }
 
     [Fact]
@@ -247,12 +243,12 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
-    public void ConfirmIsLowNotSafe()
+    public void GitConfirmIsSafe()
     {
         var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;
 
-        Assert.Equal(AiDevHelpers.MCP.Core.DangerLevel.Low, method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false)!.Level);
-        Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
+        Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false));
+        Assert.NotNull(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
     }
 
     [Fact]
