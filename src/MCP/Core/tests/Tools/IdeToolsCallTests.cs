@@ -17,13 +17,39 @@ public sealed class IdeToolsCallTests
 {
     private const string MissingSolution = @"C:\__tokensaver_no_such_dir__\Missing.sln";
 
-    private static readonly IdeTools Tools = new(Options.Create(new IdeToolsOptions()));
+    private static readonly FakeIdeBridge Bridge = new((_, _) => "{\"ok\":false,\"error\":\"No IDE instance has this solution open.\"}");
+
+    private static readonly IdeTools Tools = new(Options.Create(new IdeToolsOptions()), Bridge);
 
     [Fact]
     public void IdeListInstances_ReturnsJson()
     {
         using var doc = JsonDocument.Parse(Tools.IdeListInstances());
         Assert.Equal(JsonValueKind.Object, doc.RootElement.ValueKind);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task IdeSetStartupProject_GoesThroughTheBridgeWithTheTarget()
+    {
+        FakeIdeBridge bridge = new();
+        var tools = new IdeTools(Options.Create(new IdeToolsOptions()), bridge);
+
+        await tools.IdeSetStartupProject("App", MissingSolution, "VsCode", 4242);
+
+        FakeBridgeCall call = Assert.Single(bridge.Calls);
+        Assert.Equal(("setStartupProject", "VsCode", MissingSolution, 4242), (call.Action, call.Ide, call.SolutionPath, call.Pid));
+        Assert.Contains("\"project\":\"App\"", call.Args, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void IdeListInstances_ReadsTheBridgesInstanceListing()
+    {
+        FakeIdeBridge bridge = new() { InstancesJson = "{\"ok\":true,\"instances\":[{\"pid\":7}]}" };
+        var tools = new IdeTools(Options.Create(new IdeToolsOptions()), bridge);
+
+        using var doc = JsonDocument.Parse(tools.IdeListInstances());
+
+        Assert.Equal(7, doc.RootElement.GetProperty("instances")[0].GetProperty("pid").GetInt32());
     }
 
     [Fact(Timeout = 60000)]
@@ -59,7 +85,7 @@ public sealed class IdeToolsCallTests
     [Fact(Timeout = 60000)]
     public async Task IdeGetTestResults_DotnetTestMode_MissingSolution_ReportsError()
     {
-        var tools = new IdeTools(Options.Create(new IdeToolsOptions { IdeTestRunMode = IdeTestRunService.DotnetTestMode }));
+        var tools = new IdeTools(Options.Create(new IdeToolsOptions { IdeTestRunMode = IdeTestRunService.DotnetTestMode }), Bridge);
         AssertNotOk(await tools.IdeGetTestResults(MissingSolution));
     }
 

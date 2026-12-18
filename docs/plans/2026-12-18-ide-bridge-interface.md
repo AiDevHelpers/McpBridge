@@ -23,7 +23,7 @@ Commit: pending-commit
 The router already breaks a tie by RepoConfig.PreferredIde(solutionPath) when solutionPath is set, ide is empty, several instances match and no pid is given (tests in external/IdeHelpers RepoConfigTests.cs:140-220). The gap: with a null solutionPath the preference is never read. Failing tests first in MCP.Core tests: IdeInstanceBridge with a null solutionPath derives the current repo root, reads .claude/aidevhelpers.json and passes a concrete ide (VisualStudio or VsCode only; ignore other values such as dotnet) to the router; explicit ide wins; explicit instancePid wins; no preference leaves the router default. No submodule change. Hard-coded ide callers (IdeEditApplier, VsBridgeKeySource, the two solution backends) stay as they are: the user asked why the preference should not override them and has not yet decided. Fix IdeEditApplier.cs:18 so a preferred VsCode is not reported unsupported.
 
 ### Unit 3: Migrate IdeTools
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Sonnet review 2026-12-18, folded into the revised unit. IdeTools is a primary-constructor class registered with WithTools, so DI injection works. Use CallRawAsync (Task<string>). Three registry uses at lines 27-31, 43, 1870; ResolveSolution becomes an instance method. Three test files construct IdeTools directly. No default new IdeInstanceBridge() in production.
 
