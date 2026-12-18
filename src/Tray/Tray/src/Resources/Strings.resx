@@ -15,6 +15,8 @@
   <data name="ServiceStoppedNotice"><value>AiDevHelpers service stopped</value></data>
   <data name="OpenStatus"><value>Open status</value></data>
   <data name="ExitTray"><value>Exit tray</value></data>
+  <data name="EditionRepoLabel"><value>Visual Studio edition, for this repo:</value></data>
+  <data name="EditionFollow"><value>Follow the global setting</value></data>
   <data name="EditionLabel"><value>Visual Studio edition, for all repos:</value></data>
   <data name="EditionNormal"><value>Normal (newest stable)</value></data>
   <data name="EditionInsiders"><value>Insiders (prerelease)</value></data>

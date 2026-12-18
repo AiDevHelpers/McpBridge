@@ -2,6 +2,33 @@ using Xunit;
 
 namespace AiDevHelpers.Tray.Tests;
 
+public sealed class RepoEditionChoiceTests
+{
+    [Fact]
+    public void FollowGlobalSavesNoOverride()
+    {
+        Assert.Null(RepoEditionChoice.ToSaved("Follow"));
+    }
+
+    [Fact]
+    public void InsidersSavesTheOverride()
+    {
+        Assert.Equal("Insiders", RepoEditionChoice.ToSaved("Insiders"));
+    }
+
+    [Fact]
+    public void NoSavedOverrideShowsFollowGlobal()
+    {
+        Assert.Equal("Follow", RepoEditionChoice.FromSaved(null));
+    }
+
+    [Fact]
+    public void A_saved_override_shows_itself()
+    {
+        Assert.Equal("Normal", RepoEditionChoice.FromSaved("Normal"));
+    }
+}
+
 public sealed class GlobalEditionReplyTests
 {
     [Fact]

@@ -3,6 +3,18 @@ using System.Text.Json;
 
 namespace AiDevHelpers.Tray;
 
+/// <summary>Maps the repo edition box to the saved override: "Follow" (no override), "Normal" or "Insiders".</summary>
+public static class RepoEditionChoice
+{
+    public const string Follow = "Follow";
+
+    /// <summary>The override to save for a box choice; null removes the override so the global value applies.</summary>
+    public static string? ToSaved(string choice) => choice == Follow ? null : choice;
+
+    /// <summary>The box choice for a saved override; no override shows Follow.</summary>
+    public static string FromSaved(string? saved) => saved ?? Follow;
+}
+
 /// <summary>The Host's answer to a setedition line: ok, or a refusal with its message.</summary>
 public sealed record GlobalEditionReply(bool Ok, string Message)
 {
