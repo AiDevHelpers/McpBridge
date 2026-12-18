@@ -39,6 +39,20 @@ internal sealed class FakeOpenRunner : IOpenSolutionRunner
     }
 }
 
+public sealed class OpenSolutionProcessRunnerTests
+{
+    [Fact]
+    public void A_missing_command_is_reported_as_not_installed()
+    {
+        var runner = new OpenSolutionProcessRunner(Path.Combine(Path.GetTempPath(), "no-such-" + Guid.NewGuid() + ".exe"), TimeSpan.FromSeconds(5));
+
+        var result = runner.Open(@"C:\repo\App.sln", "Normal");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("not installed", result.Stderr);
+    }
+}
+
 public sealed class OpenSolutionRequestTests : IDisposable
 {
     private const string Owner = "S-1-5-21-1111111111-2222222222-3333333333-1001";

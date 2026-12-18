@@ -24,6 +24,47 @@ public interface IOpenSolutionRunner
     ScriptRunResult Open(string solutionPath, string edition);
 }
 
+/// <summary>
+/// Runs the installed AiDevHelpers.OpenSolution.exe with the solution and the edition as separate arguments (no shell).
+/// The command is the one installed beside the broker; the install step checks its SHA-256 pin.
+/// </summary>
+public sealed class OpenSolutionProcessRunner(string commandPath, TimeSpan timeout) : IOpenSolutionRunner
+{
+    public ScriptRunResult Open(string solutionPath, string edition)
+    {
+        if (!File.Exists(commandPath))
+        {
+            return new ScriptRunResult(-1, string.Empty, "AiDevHelpers.OpenSolution is not installed beside the broker.", false);
+        }
+
+        var psi = new System.Diagnostics.ProcessStartInfo(commandPath)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        psi.ArgumentList.Add(solutionPath);
+        psi.ArgumentList.Add(edition);
+
+        using var process = System.Diagnostics.Process.Start(psi);
+        if (process is null)
+        {
+            return new ScriptRunResult(-1, string.Empty, "AiDevHelpers.OpenSolution did not start.", false);
+        }
+
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeout))
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            return new ScriptRunResult(-1, stdout.Result, stderr.Result, true);
+        }
+
+        return new ScriptRunResult(process.ExitCode, stdout.Result, stderr.Result, false);
+    }
+}
+
 public sealed record BrokerResponse(bool Ok, string Reason, int? ExitCode, string Stdout, string Stderr);
 
 /// <summary>

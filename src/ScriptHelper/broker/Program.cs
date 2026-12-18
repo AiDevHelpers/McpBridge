@@ -55,7 +55,8 @@ var handler = new RequestHandler(
     new ProcessScriptRunner(),
     config.StagingDirectory,
     Audit,
-    new ProcessVisibleRunner());
+    new ProcessVisibleRunner(),
+    new OpenSolutionProcessRunner(Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.OpenSolution.exe"), TimeSpan.FromMinutes(1)));
 var loop = new BrokerLoop(queue, handler.Handle, ex => Audit($"request failed inside the broker: {ex}"));
 
 Audit($"broker started (pid {Environment.ProcessId}, mode {mode.Value})");
