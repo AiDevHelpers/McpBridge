@@ -58,7 +58,9 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Extension install from the Services page: Visual Studio and VS Code both report success (person's check). Two build fixes in `scripts/build-package.ps1`: the VS installer at the package root with its VSIX under `extensions\` (`06ef466`), and the VS Code VSIX under `extensions\` (`a2a2b88`).
 - Not verified: the VS Code Insiders extension button (not in scope of this check).
 
-## Unit 8: HTTP client checks (Spike B) — HELD
+## Unit 8: HTTP client checks (Spike B) — PARTLY DONE 2026-12-18 (Claude Code: needs authentication; VS Code Copilot: waiting on the person to add the server; Cursor: not installed; Visual Studio: not checked)
+- 2026-12-18: http://127.0.0.1:5058/healthz returns 200. Claude Code: added HTTP server `aidev-http` (http://127.0.0.1:5058/mcp) to F:\source\McpBridge in ~/.claude.json; status "Needs authentication" (OAuth must be done by the person via /mcp). The stdio shim entry `AiDevHelpers` stays connected. VS Code: the MCP config is outside the repo and the hook blocks edits, so the person adds `aidev-http` (HTTP, same URL) with "MCP: Add Server"; then check Copilot. Cursor: not installed. Visual Studio: not checked.
+- Original text: Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
 - Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
 - Done when: each client connects or a failure is recorded. HTTP stays opt-in until verified.
 
