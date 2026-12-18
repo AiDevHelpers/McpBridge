@@ -141,15 +141,37 @@ public sealed class OAuthEndpointsTests : IDisposable
     }
 
     [Fact]
-    public async Task ASecondRegistrationOfANameIsRefused()
+    public async Task ASecondRegistrationOfANameReplacesTheFirst()
     {
         var (endpoints, _) = Build(approve: true);
 
-        Assert.Equal(201, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect))).Status);
+        var first = await RegisterClientAsync(endpoints);
         var again = await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect));
 
-        Assert.Equal(409, again.Status);
-        Assert.Contains("duplicate_client_name", again.Body);
+        Assert.Equal(201, again.Status);
+        var second = JsonDocument.Parse(again.Body!).RootElement.GetProperty("client_id").GetString();
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task TheClaudeAppCallbackIsAccepted()
+    {
+        var (endpoints, _) = Build(approve: true);
+
+        var result = await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("claude://claude.ai/mcp-auth-callback/sdk"));
+
+        Assert.Equal(201, result.Status);
+    }
+
+    [Theory]
+    [InlineData("claude://evil.example/mcp-auth-callback/sdk")]
+    [InlineData("claude://claude.ai/other")]
+    [InlineData("myapp://claude.ai/mcp-auth-callback/sdk")]
+    public async Task OtherCustomSchemesAreRefused(string redirect)
+    {
+        var (endpoints, _) = Build(approve: true);
+
+        Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(redirect))).Status);
     }
 
     [Fact]
