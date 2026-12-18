@@ -70,7 +70,7 @@ User decision (2026-12-16): the code index stays in the core. CodeIndexHelper, S
 ### Unit 13: Unit 13: Remaining extras (only what plugin authors needed)
 Status: pending
 
-Anything real author feedback from plans B, F and G asks for (the dotnet new template is built in plan E unit 6). Config sections, logging, instruction injection, filters, dogfood, diagnostics, the dev loop and the test host are already built. Do only what is needed; skip the rest.
+Anything real author feedback from plans B, F and G asks for (the dotnet new template is built in plan E unit 7). Config sections, logging, instruction injection, filters, dogfood, diagnostics, the dev loop and the test host are already built. Do only what is needed; skip the rest.
 
 ### Unit 14: Unit 14: Stabilize the shared repo
 Status: pending
