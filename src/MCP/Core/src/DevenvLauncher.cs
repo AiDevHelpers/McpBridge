@@ -29,6 +29,22 @@ internal static class DevenvLauncher
         return installs.FirstOrDefault(i => !i.Prerelease && System.IO.Path.GetFileName(i.Path).Equals(edition, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The install chosen, and whether it is not the one asked for (the other edition was used).</summary>
+    public sealed record SelectResult(VsInstall? Install, bool FellBack);
+
+    /// <summary>Like <see cref="Select"/>, but when the asked-for edition is missing it falls back to the newest stable install and says so.</summary>
+    public static SelectResult SelectWithFallback(IReadOnlyList<VsInstall> installs, string? edition)
+    {
+        var chosen = Select(installs, edition);
+        if (chosen is not null || edition is null)
+        {
+            return new SelectResult(chosen, false);
+        }
+
+        var fallback = Select(installs, null);
+        return new SelectResult(fallback, fallback is not null);
+    }
+
     /// <summary>Finds devenv.exe of a Visual Studio 18 install (see <see cref="Select"/>), or null.</summary>
     public static string? Find(string? edition = null)
     {

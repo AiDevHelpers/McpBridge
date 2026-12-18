@@ -35,6 +35,41 @@ public sealed class TraySettingsTests : IDisposable
     }
 
     [Fact]
+    public void SavingTheModeKeepsOtherKeys()
+    {
+        File.WriteAllText(Path_(), """{"startup":"open","visualStudioEdition":"Insiders"}""");
+
+        TraySettings.Write(Path_(), StartupMode.Tray);
+
+        Assert.Contains("\"visualStudioEdition\":\"Insiders\"", File.ReadAllText(Path_()));
+        Assert.Equal(StartupMode.Tray, TraySettings.Read(Path_()).Startup);
+    }
+
+    [Fact]
+    public void TheEditionIsSavedAndRead()
+    {
+        TraySettings.WriteEdition(Path_(), "Insiders");
+
+        Assert.Equal("Insiders", TraySettings.ReadEdition(Path_()));
+    }
+
+    [Fact]
+    public void SavingTheEditionKeepsTheStartupMode()
+    {
+        TraySettings.Write(Path_(), StartupMode.Minimized);
+
+        TraySettings.WriteEdition(Path_(), "Insiders");
+
+        Assert.Equal(StartupMode.Minimized, TraySettings.Read(Path_()).Startup);
+    }
+
+    [Fact]
+    public void NoEditionSavedReadsAsNull()
+    {
+        Assert.Null(TraySettings.ReadEdition(Path_()));
+    }
+
+    [Fact]
     public void AnUnreadableFileFallsBackToOpen()
     {
         File.WriteAllText(Path_(), "not json");

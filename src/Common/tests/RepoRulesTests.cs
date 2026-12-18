@@ -3,6 +3,88 @@ using Xunit;
 
 namespace AiDevHelpers.Common.Tests;
 
+public sealed class GlobalEditionTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "AiDevHelpers.Tests", Guid.NewGuid().ToString("N"));
+
+    public GlobalEditionTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string Path_() => Path.Combine(_dir, "settings.json");
+
+    [Fact]
+    public void AMissingGlobalFileHasNoEdition()
+    {
+        Assert.Null(GlobalEdition.Read(Path_()));
+    }
+
+    [Fact]
+    public void TheGlobalEditionIsSavedAndRead()
+    {
+        GlobalEdition.Write(Path_(), "Insiders");
+
+        Assert.Equal("Insiders", GlobalEdition.Read(Path_()));
+    }
+
+    [Fact]
+    public void SavingTheGlobalEditionKeepsOtherKeys()
+    {
+        File.WriteAllText(Path_(), """{"somethingElse":true}""");
+
+        GlobalEdition.Write(Path_(), "Insiders");
+
+        var json = JsonNode.Parse(File.ReadAllText(Path_()))!;
+        Assert.True(json["somethingElse"]!.GetValue<bool>());
+    }
+}
+
+public sealed class RepoOverridesTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "AiDevHelpers.Tests", Guid.NewGuid().ToString("N"));
+
+    public RepoOverridesTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void AMissingFileHasNoEdition()
+    {
+        Assert.Null(RepoOverrides.ReadEdition(_root));
+    }
+
+    [Fact]
+    public void TheEditionIsSavedInTheRepoFileAndRead()
+    {
+        RepoOverrides.WriteEdition(_root, "Insiders");
+
+        Assert.Equal("Insiders", RepoOverrides.ReadEdition(_root));
+        Assert.True(File.Exists(Path.Combine(_root, ".aidevhelpers", "settings.json")));
+    }
+
+    [Fact]
+    public void SavingTheEditionKeepsOtherKeys()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
+        File.WriteAllText(Path.Combine(_root, ".aidevhelpers", "settings.json"), """{"preferredIde":"VsCode"}""");
+
+        RepoOverrides.WriteEdition(_root, "Insiders");
+
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(_root, ".aidevhelpers", "settings.json")))!;
+        Assert.Equal("VsCode", json["preferredIde"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_null_edition_removes_the_override()
+    {
+        RepoOverrides.WriteEdition(_root, "Insiders");
+
+        RepoOverrides.WriteEdition(_root, null);
+
+        Assert.Null(RepoOverrides.ReadEdition(_root));
+    }
+}
+
 public sealed class RepoRulesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "repo-rules-" + Guid.NewGuid().ToString("N"));

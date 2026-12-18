@@ -1,8 +1,65 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.MCP.Core.Services;
 
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests;
+
+public sealed class EditionResolverTests
+{
+    [Fact]
+    public void Repo_value_beats_global_value()
+    {
+        var choice = EditionResolver.Resolve(repoValue: "Insiders", globalValue: "Normal");
+
+        Assert.Equal("Insiders", choice.Edition);
+        Assert.Equal(EditionSource.Repo, choice.Source);
+    }
+
+    [Fact]
+    public void Global_value_is_used_when_the_repo_has_none()
+    {
+        var choice = EditionResolver.Resolve(repoValue: null, globalValue: "Insiders");
+
+        Assert.Equal("Insiders", choice.Edition);
+        Assert.Equal(EditionSource.Global, choice.Source);
+    }
+
+    [Fact]
+    public void Normal_is_the_default_when_neither_is_set()
+    {
+        var choice = EditionResolver.Resolve(repoValue: null, globalValue: null);
+
+        Assert.Null(choice.Edition);
+        Assert.Equal(EditionSource.Default, choice.Source);
+    }
+
+    [Fact]
+    public void Values_are_case_insensitive()
+    {
+        var choice = EditionResolver.Resolve(repoValue: null, globalValue: "insiders");
+
+        Assert.Equal("Insiders", choice.Edition);
+    }
+
+    [Fact]
+    public void A_number_falls_back_to_normal_with_a_warning()
+    {
+        var choice = EditionResolver.Resolve(repoValue: null, globalValue: "5");
+
+        Assert.Null(choice.Edition);
+        Assert.NotNull(choice.Warning);
+    }
+
+    [Fact]
+    public void An_unknown_name_falls_back_to_normal_with_a_warning()
+    {
+        var choice = EditionResolver.Resolve(repoValue: "Foo", globalValue: null);
+
+        Assert.Null(choice.Edition);
+        Assert.NotNull(choice.Warning);
+    }
+}
 
 public sealed class DevenvLauncherTests
 {
@@ -31,6 +88,24 @@ public sealed class DevenvLauncherTests
         var chosen = DevenvLauncher.Select([Community, Insiders], "Community");
 
         Assert.Equal(Community.Path, chosen?.Path);
+    }
+
+    [Fact]
+    public void Missing_insiders_falls_back_to_the_stable_install_and_says_so()
+    {
+        var result = DevenvLauncher.SelectWithFallback([Community], "Insiders");
+
+        Assert.Equal(Community.Path, result.Install?.Path);
+        Assert.True(result.FellBack);
+    }
+
+    [Fact]
+    public void Installed_edition_does_not_fall_back()
+    {
+        var result = DevenvLauncher.SelectWithFallback([Community, Insiders], "Insiders");
+
+        Assert.Equal(Insiders.Path, result.Install?.Path);
+        Assert.False(result.FellBack);
     }
 
     [Fact]
