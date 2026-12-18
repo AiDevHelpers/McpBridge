@@ -177,7 +177,18 @@ app.MapPost("/token", async (HttpContext c, CancellationToken ct) =>
 app.MapPost("/register", async (HttpContext c, CancellationToken ct) =>
 {
     var body = await OAuthEndpoints.ReadLimitedAsync(c.Request.Body, OAuthEndpoints.MaxBodyBytes, ct);
-    return body is null ? HttpAdapter.TooLarge() : HttpAdapter.ToResult(c, await oauth.RegisterAsync(c.Request.ContentType, body));
+    if (body is null)
+    {
+        return HttpAdapter.TooLarge();
+    }
+
+    var result = await oauth.RegisterAsync(c.Request.ContentType, body);
+    if (result.Status >= 400)
+    {
+        EndpointTrace.WriteRegistrationRejected(mcpFolder, result.Status, body);
+    }
+
+    return HttpAdapter.ToResult(c, result);
 });
 app.MapMcp("/mcp");
 try
