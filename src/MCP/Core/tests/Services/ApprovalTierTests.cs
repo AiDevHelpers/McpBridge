@@ -17,9 +17,9 @@ public sealed class ApprovalTierTests
     }
 
     [Fact]
-    public void ALowPlanToolDoesNotAsk()
+    public void ASafePlanToolDoesNotAsk()
     {
-        Assert.Equal(DangerLevel.Low, ToolClassification.LevelOf("plan"));
+        Assert.Equal(DangerLevel.None, ToolClassification.LevelOf("plan"));
         Assert.False(ApprovalGate.ShouldAsk("plan", "{\"root\":\"F:\\\\source\\\\McpBridge\",\"action\":\"review\"}"));
     }
 
