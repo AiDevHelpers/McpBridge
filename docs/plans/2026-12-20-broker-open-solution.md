@@ -25,6 +25,6 @@ Status: pending
 IdeSolutionOpener.TryBrokerLaunchAsync sends kind 'open' with the solution and the resolved edition instead of running .aidevhelpers/open-solution.ps1; the OpenScript constant goes. IdeSolutionOpenerTests fakes updated. Green.
 
 ### Unit 5: Pin at install and live check (needs you)
-Status: pending
+Status: partly done. The exe is published beside the broker, the pin is written (scripts/open-solution.sha256, from build-package.ps1 -WriteOpenSolutionPin) and script-helper-install.ps1 checks it before the admin check (verified: pin passes, then refuses for no elevation). Still pending: the elevated install (UAC, yours) and the live check.
 
 The install step writes and checks the exe's SHA-256 pin (scripts/*.sha256, -WritePin, like gate-tpm). Install is elevated: you run it (UAC). Live check: ide_open_solution on an elevated solution with allow-all approved; no UAC prompt expected from the brokered path; the edition follows the repo override.
