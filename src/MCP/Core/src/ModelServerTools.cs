@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// </summary>
 [ToolCategory("models")]
 [McpServerToolType]
-internal sealed class ModelServerTools(IOptions<ModelServerOptions> options)
+internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, string? globalSettingsPath = null)
 {
     private static readonly Lazy<ModelServerClient> Shared = new(() => ModelServerClient.CreateDefault());
 
@@ -176,7 +176,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options)
         try
         {
             var repoRoot = ConfigTools.RepoRootOf(solutionPath, projectPath);
-            var resolver = new SettingsResolver(SettingsLocations.Global(), repoRoot is null ? null : SettingsLocations.Repo(repoRoot));
+            var resolver = new SettingsResolver(globalSettingsPath ?? SettingsLocations.Global(), repoRoot is null ? null : SettingsLocations.Repo(repoRoot));
             var strategyText = resolver.OllamaStrategy();
             if (!Enum.TryParse<OllamaSelectStrategy>(strategyText, ignoreCase: true, out var strategy) || !Enum.IsDefined(strategy))
             {

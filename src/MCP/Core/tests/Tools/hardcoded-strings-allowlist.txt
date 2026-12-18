@@ -38,6 +38,20 @@ WslHelper|command -v node >/dev/null 2>&1 && echo READY || echo MISSING
 # Step labels for the gate. They name the command that runs, so they stay in code with it.
 GateHelper|dotnet outdated
 GateHelper|dotnet clean
+# PwshLocator exception text and the default install folder: developer-facing, not UI text.
+TerminalControl|C:\\Program Files
+TerminalControl|{Exe} was not found in PATH or in: {string.Join(
+# VS status feed texts from the Vs2026 bridge. Still in code; move them to a Strings.resx in IdeHelpers.Engines (submodule) to localize.
+Vs2026.Core|Extension started
+Vs2026.Core|Solution opening
+Vs2026.Core|Restoring NuGet packages
+Vs2026.Core|NuGet restore failed
+Vs2026.Core|NuGet restore finished
+Vs2026.Core|Build started
+Vs2026.Core|Build failed: {failedProjects} project(s)
+Vs2026.Core|Build succeeded
+Vs2026.Core|Solution loaded, restoring NuGet packages
+Vs2026.Core|The feed must keep at least one event.
 GateHelper|dotnet build
 GateHelper|dotnet test
 GateHelper|npm ci
