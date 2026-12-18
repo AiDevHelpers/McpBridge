@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Http;
 /// <summary>What an endpoint answers: a status, a JSON body, or a redirect Location. NoStore marks token responses.</summary>
 public sealed record EndpointResult(int Status, string? Body = null, string? Location = null, bool NoStore = false);
 
-/// <summary>Redirect URIs a client may register: http on 127.0.0.1 or localhost, with a path, and no query or fragment.</summary>
+/// <summary>Redirect URIs a client may register: http on 127.0.0.1 or localhost, with or without a path, and no query or fragment.</summary>
 public static class RedirectRules
 {
     public static bool IsAllowed(string uri)
@@ -19,7 +19,6 @@ public static class RedirectRules
 
         return parsed.Scheme == "http"
             && (parsed.Host is "127.0.0.1" or "localhost")
-            && parsed.AbsolutePath.Length > 1
             && parsed.Query.Length == 0
             && parsed.Fragment.Length == 0
             && parsed.UserInfo.Length == 0;

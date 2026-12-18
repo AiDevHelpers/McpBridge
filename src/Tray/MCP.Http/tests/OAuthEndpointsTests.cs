@@ -29,9 +29,9 @@ public sealed class OAuthEndpointsTests : IDisposable
         }
     }
 
-    private (OAuthEndpoints Endpoints, ClientTokenStore Tokens) Build(bool approve)
+    private (OAuthEndpoints Endpoints, ClientTokenStore Tokens) Build(bool approve, string registryFile = "registry.json")
     {
-        var registry = new ClientRegistry(Path.Combine(_folder, "registry.json"), new PassThroughProtector(), () => _now);
+        var registry = new ClientRegistry(Path.Combine(_folder, registryFile), new PassThroughProtector(), () => _now);
         var tokens = new ClientTokenStore(Path.Combine(_folder, "tokens.json"), new PassThroughProtector(), () => new DateTimeOffset(_now));
         var codes = new AuthCodeStore(() => new DateTimeOffset(_now));
         var approver = new ClientConnectApprover(new ReplyingChannel(approve), () => _now);
@@ -134,7 +134,10 @@ public sealed class OAuthEndpointsTests : IDisposable
         Assert.Equal(201, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect))).Status);
         Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("https://evil.com/cb"))).Status);
         Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://127.0.0.1/cb?x=1"))).Status);
-        Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118/"))).Status);
+        var (rootEndpoints, _) = Build(approve: true, registryFile: "root-registry.json");
+        Assert.Equal(201, (await rootEndpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118/"))).Status);
+        var (bareEndpoints, _) = Build(approve: true, registryFile: "bare-registry.json");
+        Assert.Equal(201, (await bareEndpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118"))).Status);
     }
 
     [Fact]
