@@ -49,6 +49,10 @@ public sealed class ScriptClient
     public Task<ClientResult> VerifyAsync(string projectRoot, TimeSpan timeout) =>
         SubmitAsync(new BrokerRequestFile(projectRoot, string.Empty, Array.Empty<string>(), BrokerRequest.VerifyKind), timeout);
 
+    /// <summary>Asks the broker to open a solution of a registered repo in Normal or Insiders, through the installed OpenSolution command.</summary>
+    public Task<ClientResult> OpenAsync(string projectRoot, string solutionPath, string edition, TimeSpan timeout) =>
+        SubmitAsync(new BrokerRequestFile(projectRoot, string.Empty, [solutionPath, edition], BrokerRequest.OpenKind), timeout);
+
     private async Task<ClientResult> SubmitAsync(BrokerRequestFile request, TimeSpan timeout)
     {
         switch (_ping.Check(PingTimeout))

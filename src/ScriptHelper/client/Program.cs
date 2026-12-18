@@ -19,6 +19,8 @@ var confirm = new Option<string[]>("--confirm");
 var all = new Option<bool>("--all");
 var ruleId = new Argument<string>("id");
 var folderGlob = new Argument<string>("glob");
+var solutionArg = new Argument<string>("solution");
+var editionArg = new Argument<string>("edition");
 
 var root = new RootCommand("Script Helper client: runs approved scripts and does the elevated setup steps.");
 root.Add(allowNoTpm);
@@ -45,6 +47,21 @@ var verify = Verb("verify", "Print the approval status of the repo's allowlisted
     return verified.ExitCode ?? 2;
 });
 verify.Add(repo);
+var openSolution = Verb("open", "Open a solution of a registered repo in Normal or Insiders, through the broker's open kind.", async (pr, ct) =>
+{
+    var opened = await Broker.Link().Client.OpenAsync(pr.GetRequiredValue(repo), pr.GetRequiredValue(solutionArg), pr.GetRequiredValue(editionArg), TimeSpan.FromMinutes(2));
+    if (!opened.Ok)
+    {
+        Console.Error.WriteLine($"refused: {opened.Reason}");
+        return 2;
+    }
+
+    Console.Out.WriteLine(opened.Stdout);
+    return opened.ExitCode ?? 0;
+});
+openSolution.Add(repo);
+openSolution.Add(solutionArg);
+openSolution.Add(editionArg);
 
 var installTool = Verb("install-tool", "Install an allowed tool through the broker.", async (pr, ct) =>
 {

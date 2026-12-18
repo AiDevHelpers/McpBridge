@@ -23,8 +23,6 @@ internal interface ISolutionLauncher
 /// <summary>The real launcher: devenv, or the broker's run channel for a repo whose allow-all is approved.</summary>
 internal sealed class DevenvSolutionLauncher(IElevRunner? elevRunner) : ISolutionLauncher
 {
-    // Repo-relative script that starts devenv. It runs through the broker, so it is covered by the repo's allow-all approval.
-    private const string OpenScript = ".aidevhelpers/open-solution.ps1";
 
     public string? LaunchDevenv(string solutionPath, out int? pid) => DevenvLauncher.Open(solutionPath, out pid);
 
@@ -45,7 +43,13 @@ internal sealed class DevenvSolutionLauncher(IElevRunner? elevRunner) : ISolutio
             return (false, null);
         }
 
-        var result = await elevRunner.RunAsync(repo, OpenScript, [full], ct);
+        if (elevRunner is not IElevOpener opener)
+        {
+            return (false, null);
+        }
+
+        var edition = AiDevHelpers.Common.EditionResolver.ResolveForSolution(full, AiDevHelpers.Common.GlobalEdition.DefaultPath).Edition ?? "Normal";
+        var result = await opener.OpenSolutionAsync(repo, full, edition, ct);
         return result.ExitCode == 0
             ? (true, null)
             : (true, Strings.Format("ElevatedOpenFailed", result.ExitCode, result.Output));
