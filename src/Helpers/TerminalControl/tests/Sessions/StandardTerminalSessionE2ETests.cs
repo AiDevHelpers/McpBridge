@@ -155,7 +155,7 @@ public sealed class StandardTerminalSessionE2ETests : IDisposable
             var pwshArgs = WrapperArg.Replace(args[(pwshAt + 5)..], $"-File \"{_wrapperPath}\"", 1);
             var process = Process.Start(new ProcessStartInfo
             {
-                FileName = "pwsh",
+                FileName = PwshLocator.Find(),
                 Arguments = pwshArgs,
                 UseShellExecute = false,
                 CreateNoWindow = true,
