@@ -66,6 +66,7 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 
 ## Unit 9: Tray context menu and Explorer restart (Spike C) — PARTLY DONE 2026-12-17 (Explorer restart and tray recovery checked; context menu not checked, see the 2026-12-17 line)
 - 2026-12-17: before the restart, AiDevHelpers.Tray pid 31760 running, 4 explorer.exe processes. Stopped all explorer.exe and started it again: 1 explorer.exe after. Taskbar and the AiDevHelpers icon are back; the tray process kept pid 31760 (no restart needed). Context menu items NOT recorded: File Explorer is granted at click tier only, so right-click on the taskbar icon is blocked.
+- 2026-12-18: Exit tray clicked by the person (the tray was gone), then restarted from `C:\Program Files\AiDevHelpers\AiDevHelpers.Tray.exe`; new pid 27388. Exit tray's effect on the server was not separately checked.
 - 2026-12-17 (user screenshot, menu opened by the person): tray context menu has three items: Open status; Clear always-allowed tools; Exit tray. Not clicked. Remaining: a check that each item does what its name says.
 - Review: no test is possible; use an evidence checklist.
 - Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
