@@ -2,6 +2,33 @@ using Xunit;
 
 namespace AiDevHelpers.Tray.Tests;
 
+public sealed class GlobalEditionReplyTests
+{
+    [Fact]
+    public void OkIsSuccess()
+    {
+        var result = GlobalEditionReply.Parse("ok");
+
+        Assert.True(result.Ok);
+        Assert.Equal(string.Empty, result.Message);
+    }
+
+    [Fact]
+    public void A_refusal_gives_the_service_message()
+    {
+        var result = GlobalEditionReply.Parse("refused edition must be Normal or Insiders.");
+
+        Assert.False(result.Ok);
+        Assert.Equal("edition must be Normal or Insiders.", result.Message);
+    }
+
+    [Fact]
+    public void AnUnexpectedReplyIsAFailure()
+    {
+        Assert.False(GlobalEditionReply.Parse("what").Ok);
+    }
+}
+
 public sealed class TraySettingsTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "AiDevHelpers.Tests", Guid.NewGuid().ToString("N"));

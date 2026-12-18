@@ -3,6 +3,18 @@ using System.Text.Json;
 
 namespace AiDevHelpers.Tray;
 
+/// <summary>The Host's answer to a setedition line: ok, or a refusal with its message.</summary>
+public sealed record GlobalEditionReply(bool Ok, string Message)
+{
+    /// <summary>Reads the reply line: "ok", or "refused &lt;message&gt;". Anything else is a failure.</summary>
+    public static GlobalEditionReply Parse(string reply) =>
+        reply == "ok"
+            ? new GlobalEditionReply(true, string.Empty)
+            : reply.StartsWith("refused ", StringComparison.Ordinal)
+                ? new GlobalEditionReply(false, reply["refused ".Length..])
+                : new GlobalEditionReply(false, "The service did not answer as expected.");
+}
+
 /// <summary>What the tray does at start: show the window, start it minimized on the taskbar, or start hidden in the tray.</summary>
 public enum StartupMode
 {

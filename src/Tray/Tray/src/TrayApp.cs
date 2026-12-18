@@ -173,6 +173,8 @@ public sealed class TrayApp : IDisposable
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
+        _window.EditionChanged += edition => _ = SaveEditionAsync(edition);
         StartClientsPolling();
         _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
         _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
@@ -312,6 +314,17 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshPolicyAsync();
         timer.Start();
         _ = RefreshPolicyAsync();
+    }
+
+    /// <summary>Sends the chosen global edition to the Host. A refusal is shown and the box goes back to the saved value.</summary>
+    private async Task SaveEditionAsync(string edition)
+    {
+        var reply = await GlobalEditionClient.SetAsync(edition, CancellationToken.None);
+        if (!reply.Ok)
+        {
+            _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
+            MessageBox.Show(reply.Message, "AiDevHelpers", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async Task RefreshPolicyAsync()

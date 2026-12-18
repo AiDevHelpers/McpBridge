@@ -15,9 +15,10 @@ Second Sonnet review (read-only). Common works for both projects (MCP.Core and T
 Write the failing tests first and record the red run. EditionResolver in src/Common (add to the existing src/Common/tests). Order: repo value in <repo root>\.aidevhelpers\settings.json (key visualStudioEdition), then the global value in %ProgramData%\AiDevHelpers\settings.json, then Normal. Values: Normal (newest stable install) or Insiders (prerelease install), case-insensitive. Normal maps to null in DevenvLauncher.Select, which is unchanged. Unknown or non-string values fall back to Normal with a warning. Tests: repo over global over default; each value; lowercase; a number; two Insiders installs (highest version wins); chosen edition missing falls back to the other install and reports that it fell back (Find returns a result record with a FellBack flag, not a bare string). Files: src/MCP/Core/tests/Services/DevenvLauncherTests.cs.
 
 ### Unit 2: Store the global and repo values
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Second Sonnet review. RepoSettingsFile.FindRepoRootFromFolder already walks up to .git (worktrees covered); RepoSettings.FindRepoRoot and IdeSolutionOpener.TryBrokerLaunchAsync duplicate it. Repo file is committed: each tray write changes its hash and the allow-all approval (AllowAllStore.cs:85-101) — accepted by user. TraySettings.Write drops unknown keys today; must read-modify-write. Global ProgramData write must go through the service pipe (user cannot write ProgramData). Service runs as LocalSystem.
+Commit: 592120cf
 
 Repo: move preferredIde and eventFilter, and add visualStudioEdition, to <repo root>\.aidevhelpers\settings.json through RepoConfig (keep unknown keys). Reuse RepoSettingsFile.FindRepoRootFromFolder for the repo root; remove the duplicates in RepoSettings.FindRepoRoot and IdeSolutionOpener.TryBrokerLaunchAsync. Existing .claude\aidevhelpers.json values are read as a fallback once, then the new file is written. Global: %ProgramData%\AiDevHelpers\settings.json, read by EditionResolver. The tray writes it through the service pipe (as policy.json is written), not directly, because the user cannot write ProgramData. TraySettings.Write must keep unknown keys (today it writes only startup). Green on unit 1 tests.
 

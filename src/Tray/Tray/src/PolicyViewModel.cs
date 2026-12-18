@@ -99,6 +99,32 @@ public sealed record PolicyApplyResult(bool Ok, string Message);
 /// The tray's side of the policy write: sends "setpolicy" over the tray pipe to the Host, which checks the caller and writes the file.
 /// No elevation prompt. No answer, or a broken one, is a refusal.
 /// </summary>
+/// <summary>Saves the machine-wide Visual Studio edition through the Host pipe (setedition). The Host does the write.</summary>
+public static class GlobalEditionClient
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+
+    public static async Task<GlobalEditionReply> SetAsync(string edition, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Limit);
+        try
+        {
+            await using var pipe = new NamedPipeClientStream(".", TrayMessage.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(limit.Token);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
+            await writer.WriteLineAsync(TrayEditionWire.Format(edition));
+            var reply = await reader.ReadLineAsync(limit.Token);
+            return reply is null ? new GlobalEditionReply(false, "The service did not answer.") : GlobalEditionReply.Parse(reply);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return new GlobalEditionReply(false, "The service did not answer.");
+        }
+    }
+}
+
 public static class TrayPolicyClient
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);

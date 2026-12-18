@@ -15,6 +15,9 @@
   <data name="ServiceStoppedNotice"><value>AiDevHelpers service stopped</value></data>
   <data name="OpenStatus"><value>Open status</value></data>
   <data name="ExitTray"><value>Exit tray</value></data>
+  <data name="EditionLabel"><value>Visual Studio edition, for all repos:</value></data>
+  <data name="EditionNormal"><value>Normal (newest stable)</value></data>
+  <data name="EditionInsiders"><value>Insiders (prerelease)</value></data>
   <data name="StartupLabel"><value>When the tray starts:</value></data>
   <data name="StartOpen"><value>Open this window</value></data>
   <data name="StartMinimized"><value>Minimized to the taskbar</value></data>
