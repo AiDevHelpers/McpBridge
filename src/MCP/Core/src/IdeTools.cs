@@ -100,7 +100,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        DebugElevationGuard.Check(solutionPath, ide, instancePid) is { } refusal
+        DebugElevationGuard.Check(bridge, solutionPath, ide, instancePid) is { } refusal
             ? Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new { ok = false, error = refusal }))
             : bridge.CallRawAsync("startDebugging", new { }, solutionPath, ct, ide, instancePid);
 
@@ -544,7 +544,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Only after the user agreed: when the solution needs administrator rights and its open instance is not elevated, save and close that instance and start it elevated (one UAC prompt)")] bool relaunchElevated = false,
         [Description("Optional Visual Studio edition to start: Insiders (prerelease) or Community. Omit for the newest stable install.")] string? edition = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated, edition);
+        IdeInstanceLifecycle.LaunchAsync(bridge, solutionPath, ct, relaunchElevated, edition);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -554,7 +554,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
+        IdeInstanceLifecycle.KillAsync(bridge, solutionPath, ct, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]

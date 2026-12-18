@@ -10,14 +10,14 @@ namespace AiDevHelpers.MCP.Core.Services;
 /// The "repo opened in the IDE" trigger for the allowlist check: every few seconds it looks at the open IDE solutions and, for a
 /// newly opened repo, asks the broker which allowlisted files this user has not approved and tells the client.
 /// </summary>
-internal sealed class RepoOpenService(IElevVerifier verifier, IElevScanner scanner) : BackgroundService
+internal sealed class RepoOpenService(IElevVerifier verifier, IElevScanner scanner, IIdeBridge bridge) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         IReadOnlyList<string> OpenSolutions() =>
-            VsInstanceRegistry.ListRunning().Select(i => i.SolutionPath).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!).ToList();
+            bridge.ListRunning().Select(i => i.SolutionPath).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!).ToList();
 
         var checker = new RepoOpenChecker(
             OpenSolutions,

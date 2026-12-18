@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Helpers.ProjectHelper;
+using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -8,7 +9,7 @@ namespace AiDevHelpers.MCP.Core;
 /// Creates the solution inside one running Visual Studio instance (the one with no solution open), through its bridge action
 /// <c>newSolution</c>. DTE makes and saves the file; the result is checked against the file on disk.
 /// </summary>
-internal sealed class VsSolutionBackend(int pid) : ISolutionBackend
+internal sealed class VsSolutionBackend(IIdeBridge bridge, int pid) : ISolutionBackend
 {
     public string Name => "vs";
 
@@ -16,7 +17,7 @@ internal sealed class VsSolutionBackend(int pid) : ISolutionBackend
     {
         var ext = string.Equals(create.Format, "sln", StringComparison.OrdinalIgnoreCase) ? "sln" : "slnx";
         var path = Path.Combine(create.FolderFull, create.Name + "." + ext);
-        var json = await IdeInstanceRouter.CallAsync("newSolution", new { solutionPath = path }, solutionPath: null, ct, ide: "VisualStudio", instancePid: pid);
+        var json = await bridge.CallRawAsync("newSolution", new { solutionPath = path }, solutionPath: null, ct, ide: "VisualStudio", instancePid: pid);
 
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;

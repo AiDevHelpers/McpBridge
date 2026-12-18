@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// </summary>
 [ToolCategory("code-index")]
 [McpServerToolType]
-internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
+internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOptions> options)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -22,7 +22,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
     };
 
     /// <summary>Where unsaved editor text comes from; tests replace it.</summary>
-    internal IBufferSource BufferSource { get; set; } = new VsBridgeBufferSource();
+    internal IBufferSource BufferSource { get; set; } = new VsBridgeBufferSource(bridge);
 
     [McpServerTool]
     [SafeTool]
@@ -103,7 +103,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
 
         using var index = OpenIndexed(solution);
         var changed = set.Files.Select(f => Path.GetFullPath(f.FullPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var run = index.RefreshFromBase(solution, changed, options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
+        var run = index.RefreshFromBase(solution, changed, options.Value.UseBridgeKeys ? new VsBridgeKeySource(bridge) : null);
         var buffers = SyncEditorBuffers(index, solution);
         return Json(new { ok = true, set.BaseRef, changedFiles = changed.Count, parsed = run.FilesParsed, reused = run.FilesReused, buffers, completeness = index.Query(solution, string.Empty, 0).Completeness });
     }
@@ -116,7 +116,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
 
         try
         {
-            return index.SyncBuffers(solution, BufferSource.GetDirty(solution), options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
+            return index.SyncBuffers(solution, BufferSource.GetDirty(solution), options.Value.UseBridgeKeys ? new VsBridgeKeySource(bridge) : null);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -144,7 +144,7 @@ internal sealed class CodeIndexTools(IOptions<CodeIndexOptions> options)
     {
         var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()), options.Value.Triage());
         if (index.Query(solution, string.Empty, 0).Completeness.Layer != IndexLayer.L2)
-            index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles), keySource: options.Value.UseBridgeKeys ? new VsBridgeKeySource() : null);
+            index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles), keySource: options.Value.UseBridgeKeys ? new VsBridgeKeySource(bridge) : null);
 
         return index;
     }

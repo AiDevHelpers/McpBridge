@@ -9,14 +9,12 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Visual Studio bookmarks through the IDE bridge (D5, D8). Until the VS bookmark route is confirmed, the VS side refuses these actions.</summary>
 [ToolCategory("diagnostics")]
 [McpServerToolType]
-internal sealed class BookmarkTools
+internal sealed class BookmarkTools(IIdeBridge bridge)
 {
-    private static readonly IIdeBridge Bridge = new IdeInstanceBridge();
-
     [McpServerTool]
     [SafeTool]
     [Description("List Visual Studio bookmarks. Visual Studio only in v1.")]
-    public static async Task<string> BookmarkList(CancellationToken ct = default)
+    public async Task<string> BookmarkList(CancellationToken ct = default)
     {
         try
         {
@@ -32,7 +30,7 @@ internal sealed class BookmarkTools
     [McpServerTool]
     [SafeTool]
     [Description("Get one Visual Studio bookmark by id.")]
-    public static async Task<string> BookmarkGet([Description("Bookmark id")] string id, CancellationToken ct = default)
+    public async Task<string> BookmarkGet([Description("Bookmark id")] string id, CancellationToken ct = default)
     {
         try
         {
@@ -50,7 +48,7 @@ internal sealed class BookmarkTools
     [McpServerTool]
     [SafeTool]
     [Description("Set a Visual Studio bookmark at a line. file must be a full path; line is 1-based; name is optional.")]
-    public static async Task<string> BookmarkSet(
+    public async Task<string> BookmarkSet(
         [Description("Full path of the file")] string file,
         [Description("1-based line number")] int line,
         [Description("Optional name, up to 200 characters")] string? name = null,
@@ -70,7 +68,7 @@ internal sealed class BookmarkTools
     [McpServerTool]
     [SafeTool]
     [Description("Remove a Visual Studio bookmark by id.")]
-    public static async Task<string> BookmarkRemove([Description("Bookmark id")] string id, CancellationToken ct = default)
+    public async Task<string> BookmarkRemove([Description("Bookmark id")] string id, CancellationToken ct = default)
     {
         try
         {
@@ -83,7 +81,7 @@ internal sealed class BookmarkTools
         }
     }
 
-    private static BookmarkService Service() => new(new IdeBookmarkBridge(Bridge));
+    private BookmarkService Service() => new(new IdeBookmarkBridge(bridge));
 
     private static object Project(Bookmark b) => new { id = b.Id, file = b.File, line = b.Line, name = b.Name };
 

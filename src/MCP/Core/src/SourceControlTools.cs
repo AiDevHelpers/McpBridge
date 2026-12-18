@@ -24,7 +24,7 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
         }
 
         var values = new Dictionary<string, object?>(arguments) { ["repoPath"] = full };
-        var reply = await IdeInstanceRouter.CallAsync(vsCodeAction, values, full, ct, ide: "VsCode");
+        var reply = await SourceControlTools.Bridge.CallRawAsync(vsCodeAction, values, full, ct, ide: "VsCode");
 
         using var doc = JsonDocument.Parse(reply);
         var root = doc.RootElement;
@@ -44,6 +44,16 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
 [McpServerToolType]
 internal sealed class SourceControlTools
 {
+    private static IIdeBridge? s_bridge;
+
+    /// <summary>
+    /// The IDE bridge the VS Code git paths use. These tools are static and share one git service, so the bridge is bound once at the
+    /// composition root instead of being injected per call.
+    /// </summary>
+    internal static void BindBridge(IIdeBridge bridge) => s_bridge = bridge;
+
+    internal static IIdeBridge Bridge => s_bridge ?? throw new InvalidOperationException(Strings.Get("IdeBridgeNotBound"));
+
     private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot);
 
     /// <summary>The session that planned each git token. A token confirms only in the session that planned it; tokens are in memory, so a restart refuses them as unknown.</summary>
@@ -111,11 +121,11 @@ internal sealed class SourceControlTools
             return null;
         }
 
-        return await IdeInstanceRouter.CallAsync("gitStatus", new { repoPath = full }, full, ct, ide: "VsCode");
+        return await Bridge.CallRawAsync("gitStatus", new { repoPath = full }, full, ct, ide: "VsCode");
     }
 
     // True when a running VS Code window has this folder open.
-    internal static bool IsVsCodeOpen(string fullPath) => VsInstanceRegistry.ListRunning().Any(i =>
+    internal static bool IsVsCodeOpen(string fullPath) => Bridge.ListRunning().Any(i =>
         string.Equals(i.Ide, "VsCode", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrEmpty(i.SolutionPath)
         && string.Equals(Path.GetFullPath(i.SolutionPath), fullPath, StringComparison.OrdinalIgnoreCase));

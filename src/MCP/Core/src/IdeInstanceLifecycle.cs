@@ -22,7 +22,7 @@ internal static class IdeInstanceLifecycle
     /// <summary>The devenv arguments that open <paramref name="solutionPath"/> in a new instance.</summary>
     internal static IReadOnlyList<string> LaunchArguments(string solutionPath) => [solutionPath];
 
-    public static async Task<string> LaunchAsync(string solutionPath, CancellationToken ct, bool relaunchElevated = false, string? edition = null)
+    public static async Task<string> LaunchAsync(IIdeBridge bridge, string solutionPath, CancellationToken ct, bool relaunchElevated = false, string? edition = null)
     {
         if (!File.Exists(solutionPath))
         {
@@ -31,7 +31,7 @@ internal static class IdeInstanceLifecycle
 
         var decision = AiDevHelpers.Common.ElevationPolicy.Decide(solutionPath);
         var devenv = IDELauncherService.FindVisualStudioPath(edition);
-        var existing = Find(solutionPath);
+        var existing = Find(bridge, solutionPath);
         if (existing is not null && devenv is not null && !IsReusable(ExecutablePathOf(existing.Pid), devenv))
         {
             existing = null;
@@ -56,7 +56,7 @@ internal static class IdeInstanceLifecycle
                     message = Strings.Format("IdeNeedsElevatedRelaunch", decision.Reason, existing.Pid),
                 });
             case LaunchAction.RelaunchElevated:
-                var closed = await KillAsync(solutionPath, ct);
+                var closed = await KillAsync(bridge, solutionPath, ct);
                 if (!closed.Contains("\"killed\":true", StringComparison.Ordinal))
                 {
                     return closed;
@@ -106,7 +106,7 @@ internal static class IdeInstanceLifecycle
         while (DateTime.UtcNow < deadline)
         {
             ct.ThrowIfCancellationRequested();
-            var found = Find(solutionPath);
+            var found = Find(bridge, solutionPath);
 
             // After a relaunch the closed instance's manifest can linger for a moment; only the new instance counts.
             if (found is not null && found.Pid != closedPid)
@@ -140,9 +140,9 @@ internal static class IdeInstanceLifecycle
     /// Saves all documents in the target instance, then kills it. Refuses, and kills nothing, if any document is
     /// still unsaved. The process must be devenv, so the kill can't reach an unrelated process.
     /// </summary>
-    public static async Task<string> KillAsync(string? solutionPath, CancellationToken ct, int? instancePid = null)
+    public static async Task<string> KillAsync(IIdeBridge bridge, string? solutionPath, CancellationToken ct, int? instancePid = null)
     {
-        var reply = await IdeInstanceRouter.CallAsync("prepareKill", new { }, solutionPath, ct, null, instancePid);
+        var reply = await bridge.CallRawAsync("prepareKill", new { }, solutionPath, ct, null, instancePid);
         using var doc = JsonDocument.Parse(reply);
         var root = doc.RootElement;
 
@@ -179,8 +179,8 @@ internal static class IdeInstanceLifecycle
         return Ok(new { killed = true, instance_pid = pid });
     }
 
-    private static VsInstance? Find(string solutionPath) =>
-        VsInstanceRegistry.ListRunning().FirstOrDefault(i =>
+    private static VsInstance? Find(IIdeBridge bridge, string solutionPath) =>
+        bridge.ListRunning().FirstOrDefault(i =>
             !string.IsNullOrEmpty(i.SolutionPath) &&
             string.Equals(Path.GetFullPath(i.SolutionPath), Path.GetFullPath(solutionPath), StringComparison.OrdinalIgnoreCase));
 

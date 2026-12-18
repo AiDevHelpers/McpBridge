@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Services;
 /// Applies a .NET edit through the bridge's replaceInFile action and launches the preferred Visual Studio when none is open.
 /// A file with unsaved changes in the IDE is refused by the bridge and reported here, never written.
 /// </summary>
-public sealed class IdeEditApplier : IIdeEditApplier
+public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
 {
     public async Task<string?> LaunchAsync(string solutionPath, CancellationToken ct)
     {
@@ -20,7 +20,7 @@ public sealed class IdeEditApplier : IIdeEditApplier
             return Strings.Get("IdeVsCodeLaunchUnsupported");
         }
 
-        var reply = await IdeInstanceLifecycle.LaunchAsync(solutionPath, ct);
+        var reply = await IdeInstanceLifecycle.LaunchAsync(bridge, solutionPath, ct);
         using var doc = JsonDocument.Parse(reply);
         if (Flag(doc.RootElement, "ok"))
         {
@@ -52,7 +52,7 @@ public sealed class IdeEditApplier : IIdeEditApplier
             ["confirm"] = true,
         };
 
-        var reply = await IdeInstanceRouter.CallAsync("replaceInFile", args, solutionPath, ct, "VisualStudio");
+        var reply = await bridge.CallRawAsync("replaceInFile", args, solutionPath, ct, "VisualStudio");
         var result = Interpret(reply, target.FullPath);
         if (!result.Ok || !target.FullPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
         {
@@ -91,9 +91,9 @@ public sealed class IdeEditApplier : IIdeEditApplier
     };
 
     /// <summary>Builds the IDE's build and error list after a .cs edit. A build that does not finish is reported, not raised.</summary>
-    private static async Task<string> CompileReportAsync(string solutionPath, CancellationToken ct)
+    private async Task<string> CompileReportAsync(string solutionPath, CancellationToken ct)
     {
-        var build = await IdeInstanceRouter.CallAsync("build", new Dictionary<string, object?>(), solutionPath, ct, "VisualStudio");
+        var build = await bridge.CallRawAsync("build", new Dictionary<string, object?>(), solutionPath, ct, "VisualStudio");
         using (var buildDoc = JsonDocument.Parse(build))
         {
             if (!Flag(buildDoc.RootElement, "ok"))
@@ -102,7 +102,7 @@ public sealed class IdeEditApplier : IIdeEditApplier
             }
         }
 
-        var diagnostics = await IdeInstanceRouter.CallAsync("getBuildDiagnostics", new Dictionary<string, object?> { ["severity"] = "error" }, solutionPath, ct, "VisualStudio");
+        var diagnostics = await bridge.CallRawAsync("getBuildDiagnostics", new Dictionary<string, object?> { ["severity"] = "error" }, solutionPath, ct, "VisualStudio");
         return CompileSummary(diagnostics);
     }
 

@@ -9,10 +9,8 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Plain-text file edits confined to a workspace root, with a backup before every write.</summary>
 [ToolCategory("files")]
 [McpServerToolType]
-internal sealed class FileEditTools
+internal sealed class FileEditTools(FileEditService service)
 {
-    internal static readonly FileEditService Service = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
-
     /// <summary>Applies one edit in a single call. A dry run validates it first, so a failed check writes nothing.</summary>
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
@@ -25,7 +23,7 @@ internal sealed class FileEditTools
         "  rename   - replace identifier oldName with newName (wholeWordOnly, replaceInComments).\n" +
         "  rollback - copy a backup (backupPath, from an earlier edit) over targetFilePath.\n" +
         "root defaults to the git repo of the server's current folder.")]
-    public static async Task<string> FileEdit(
+    public async Task<string> FileEdit(
         [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string? editAction = null,
         [Description("File to edit, relative to root (all actions except rollback)")] string? filePath = null,
         [Description("apply: exact text to replace")] string? oldText = null,
@@ -58,7 +56,7 @@ internal sealed class FileEditTools
 
         var request = new FileEditRequest(editAction, filePath, oldText, newText, occurrence, anchor, content, position, pattern, isRegex,
             oldName, newName, wholeWordOnly, replaceInComments, description, dryRun, backupPath, targetFilePath);
-        var r = await Service.ExecuteAsync(request, effectiveRoot, ct);
+        var r = await service.ExecuteAsync(request, effectiveRoot, ct);
 
         return r.Ok
             ? JsonSerializer.Serialize(new { ok = true, filePath = r.FilePath, linesChanged = r.LinesChanged, backupPath = r.BackupPath, dryRun = r.DryRun, description = r.Description })

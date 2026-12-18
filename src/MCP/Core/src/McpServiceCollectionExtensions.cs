@@ -144,11 +144,18 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter, AiDevHelpers.MCP.Core.Services.IdeEditRouter>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier, AiDevHelpers.MCP.Core.Services.IdeEditApplier>();
+        services.AddSingleton(sp => new AiDevHelpers.Helpers.FileEditHelper.FileEditService(
+            new AiDevHelpers.Helpers.FileEditHelper.FileEditEngine(),
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter>(),
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier>()));
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
         services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
-        services.AddSingleton<IIdeBridge, IdeInstanceBridge>();
+        // The one production bridge. The static git tools cannot take constructor injection, so the same instance is bound to them here.
+        var ideBridge = new IdeInstanceBridge();
+        SourceControlTools.BindBridge(ideBridge);
+        services.AddSingleton<IIdeBridge>(ideBridge);
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevScanner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevInstaller>(sp => sp.GetRequiredService<ProcessElevRunner>());
