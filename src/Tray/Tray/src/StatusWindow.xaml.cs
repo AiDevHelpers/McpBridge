@@ -140,7 +140,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AboutInfo about, Func<string> diagnostics, Func<IReadOnlyList<string>> recentRepos)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AlwaysAllowViewModel allowed, AboutInfo about, Func<string> diagnostics, Func<IReadOnlyList<string>> recentRepos)
     {
         _recentRepos = recentRepos;
         InitializeComponent();
@@ -228,6 +228,7 @@ public partial class StatusWindow : Window
         InitializeConfigForm();
         InitializeLogsTab(logs);
         InitializePolicyTab(policy);
+        InitializeAllowedTab(allowed);
         InitializeAboutTab(about, diagnostics);
         InitializeModelsTab();
         InitializeSimpleModelServer();

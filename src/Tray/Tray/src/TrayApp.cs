@@ -144,6 +144,7 @@ public sealed class TrayApp : IDisposable
             new WindowsEventLogSource(),
             () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
         _policyPage = new PolicyViewModel(TrayPolicyClient.SetAsync);
+        var allowedPage = new AlwaysAllowViewModel(_alwaysAllow);
         var about = AboutInfo.Read(packageFolder);
         _window = new StatusWindow(
             _status,
@@ -153,6 +154,7 @@ public sealed class TrayApp : IDisposable
             _indexerPage,
             logsPage,
             _policyPage,
+            allowedPage,
             about,
             () => AboutDiagnostics.Build(
                 about,

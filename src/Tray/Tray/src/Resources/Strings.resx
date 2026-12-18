@@ -228,6 +228,12 @@
   <data name="PolicyServerPending"><value>Changes are not applied yet.</value></data>
   <data name="PolicyServerProblem"><value>The server could not read the policy file: {0}</value></data>
   <data name="PolicyServerStrict"><value>The server could not read the policy file and is asking before every dangerous tool: {0}</value></data>
+  <data name="AllowedTab"><value>Always allowed</value></data>
+  <data name="AllowedIntro"><value>These tools run without asking. Reset approval makes a tool ask again on its next call.</value></data>
+  <data name="AllowedColTool"><value>Tool</value></data>
+  <data name="AllowedReset"><value>Reset approval</value></data>
+  <data name="AllowedEmpty"><value>No tools are always allowed.</value></data>
+  <data name="AllowedResetDone"><value>Approval reset for {0}. It asks again on the next call.</value></data>
   <data name="ClientsRevokeTitle"><value>Revoke this program?</value></data>
   <data name="ClientsRevokeText"><value>{0} will have to sign in again before it can use the server.</value></data>
   <data name="SecretPromptNoUser"><value>The secret prompt pipe needs the current user's SID, and Windows did not give one.</value></data>

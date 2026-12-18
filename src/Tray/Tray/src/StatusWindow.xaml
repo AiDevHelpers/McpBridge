@@ -226,6 +226,32 @@
         </StackPanel>
       </Grid>
     </TabItem>
+    <TabItem x:Name="AllowedTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="AllowedIntroText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Grid Grid.Row="1">
+          <DataGrid x:Name="AllowedGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="200" MinWidth="360">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:Name="AllowedToolColumn" Binding="{Binding Name}"/>
+              <DataGridTemplateColumn x:Name="AllowedResetColumn">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding ResetText}" Click="AllowedReset_Click" Padding="8,2"/>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock x:Name="AllowedEmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </Grid>
+        <TextBlock Grid.Row="2" x:Name="AllowedMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="IndexerTab">
       <Grid Margin="8">
         <Grid.RowDefinitions>
