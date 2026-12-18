@@ -1,5 +1,5 @@
 # Route all IDE calls through IIdeBridge with preferred-IDE resolution
-State: implementing
+State: archived
 Change: Review findings: router lives in external/IdeHelpers submodule; IDE calls return raw JSON so BridgeReply alone loses data; IIdeBridge must be public (user decision); preferred IDE is ignored when solutionPath is null, fix in the bridge (user decision); guard forbids direct new IdeInstanceBridge( outside composition roots (user decision); caller list and line numbers corrected.
 Branch: feat/ide-bridge-interface
 Worktree: F:\source\McpBridge-wt\ide-bridge-interface
@@ -37,14 +37,14 @@ Sonnet review 2026-12-18, folded into the revised unit. Caller list was incomple
 Take IIdeBridge in: CodeWorkTools (update CodeWorkExecuteTests.cs:65, CodeWorkMethodsTests.cs:47, CodeWorkToolsTests.cs:85), CompletionTools, FixCodeTools, OutputTools, SourceControlTools, ProjectTools, IdeResetTools, IdeEditApplier (lines 55, 96, 105), IdeEditRouter (line 18), VsSolutionBackend, VsCodeSolutionBackend, ServerControlRuntime (quiesce, lines 460/466; check how it is constructed), BridgeSettingsService (IdeBridgeClient.cs:56-80), EventAutoSubscribeService, RepoOpenService, BookmarkTools (replace new IdeInstanceBridge()). Static classes DebugElevationGuard and IdeInstanceLifecycle become instances or take the bridge as a parameter; VsBridgeKeySource and VsBridgeBufferSource get bridge delegates for their existing func seams and keep the sync wrapper. IdeLogBridge becomes a thin adapter over IIdeBridge.CallRawAsync; keep IIdeLogBridge (log-source tests use it). The McpServiceCollectionExtensions:275 item is dropped (unrelated line).
 
 ### Unit 5: Tray callers
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Sonnet review 2026-12-18, folded into the revised unit. Line numbers were wrong (82 and 249). Tray already references MCP.Core; public interface needs no shared project. ValidInstances is static and timer-driven: use sync ListRunning. Calls are pid-explicit: no preference routing. Tray tests should not change.
 
 TrayApp.cs line 82 (InstanceActions lambda) and line 249 (ValidInstances, sync ListRunning on a timer) use IIdeBridge. Tray already references MCP.Core and the interface is public, so no shared project and no InternalsVisibleTo. Tray composes its own IdeInstanceBridge at its composition root (the one allowed direct new there). Calls are pid-explicit, so no preference routing. InstanceActionsTests and InstancesTests should not change.
 
 ### Unit 6: Guard test, gate, merge
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Sonnet review 2026-12-18, folded into the revised unit. Allow external/ and IdeBridgeClient.cs; match code tokens, not comments or cref. Put the guard in MCP.Core tests next to HardCodedStringTests.cs. Forbid new IdeInstanceBridge( outside composition roots (user decision).
 
