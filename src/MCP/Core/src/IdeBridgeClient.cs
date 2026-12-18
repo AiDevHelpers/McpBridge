@@ -63,17 +63,40 @@ public interface IIdeBridge
         BridgeReply.FromJson(await CallRawAsync(action, args, null, ct, ide));
 }
 
-/// <summary>Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe.</summary>
-public sealed class IdeInstanceBridge : IIdeBridge
+/// <summary>One call to the IDE router: the shape of <see cref="IdeInstanceRouter.CallAsync" />.</summary>
+public delegate Task<string> IdeRouterCall(string action, object args, string? solutionPath, CancellationToken ct, string? ide, int? instancePid);
+
+/// <summary>
+/// Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe. When no ide, instancePid or solutionPath is given and
+/// both IDEs are running, the repo's preferred IDE (.claude/aidevhelpers.json) is the one called.
+/// </summary>
+public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null) : IIdeBridge
 {
-    public Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null) =>
-        IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, instancePid);
+    private readonly Func<IReadOnlyList<VsInstance>> _running = running ?? (() => VsInstanceRegistry.ListRunning());
+    private readonly Func<string?> _preferredIde = preferredIde ?? RepoPreferredIde;
+    private readonly IdeRouterCall _router = router ?? ((action, args, solutionPath, ct, ide, pid) => IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, pid));
+
+    public Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
+    {
+        if (string.IsNullOrWhiteSpace(ide) && instancePid is null && string.IsNullOrWhiteSpace(solutionPath))
+        {
+            ide = IdePreference.Resolve(ide, instancePid, solutionPath, _running(), _preferredIde());
+        }
+
+        return _router(action, args, solutionPath, ct, ide, instancePid);
+    }
 
     public string ListInstancesJson() => IdeInstanceRouter.ListInstances();
 
-    public IReadOnlyList<VsInstance> ListRunning() => VsInstanceRegistry.ListRunning();
+    public IReadOnlyList<VsInstance> ListRunning() => _running();
 
     public VsInstance? FindBySolution(string solutionPath) => VsInstanceRegistry.FindBySolution(solutionPath);
+
+    private static string? RepoPreferredIde()
+    {
+        string? root = RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory());
+        return root is null ? null : PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
+    }
 }
 
 /// <summary>
