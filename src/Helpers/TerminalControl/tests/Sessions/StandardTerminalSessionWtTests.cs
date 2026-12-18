@@ -64,7 +64,7 @@ public sealed class StandardTerminalSessionWtTests : IDisposable
         await session.CreateTabAsync("headless");
 
         var tabLaunch = Assert.Single(launcher.Started);
-        Assert.Equal("pwsh", tabLaunch.FileName);
+        Assert.Equal(PwshLocator.Find(), tabLaunch.FileName);
         Assert.DoesNotContain("new-tab", tabLaunch.Arguments, StringComparison.Ordinal);
         Assert.Contains(Path.Combine("Scripts", "terminal-tab.ps1"), tabLaunch.Arguments, StringComparison.Ordinal);
     }

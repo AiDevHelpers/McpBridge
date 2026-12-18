@@ -199,7 +199,7 @@ public class StandardTerminalSession : ITerminalSession, IDisposable
         {
             _launcher.Start(new ProcessStartInfo
             {
-                FileName = _headless ? "pwsh" : "wt.exe",
+                FileName = _headless ? PwshLocator.Find() : "wt.exe",
                 Arguments = _headless
                     ? $"-NoProfile -File \"{WrapperPath}\" -StdoutPipe \"{stdoutPipe.PipeName}\" -CommandPipe \"{commandPipeName}\""
                     : $"-w {WindowName} new-tab --title \"{tabName}\" pwsh -NoProfile -File \"{WrapperPath}\" " +

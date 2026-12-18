@@ -1,5 +1,7 @@
 namespace AiDevHelpers.Helpers.TerminalControl.Tests;
 
+using AiDevHelpers.Helpers.TerminalControl.Core;
+
 using Xunit;
 
 public sealed class PwshLocatorTests
