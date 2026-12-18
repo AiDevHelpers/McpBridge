@@ -15,9 +15,10 @@ Commit: 7eb12cad
 Tests first. In src/MCP/Core/src/IdeBridgeClient.cs make IIdeBridge, BridgeReply and IdeInstanceBridge public. Add to IIdeBridge: Task<string> CallRawAsync(action, args, solutionPath, ct, ide, instancePid) as the primary method (router JSON passes through unchanged: solution_path, busy, hint, instances); string ListInstancesJson(); IReadOnlyList<VsInstance> ListRunning(); VsInstance? FindBySolution(path). Keep the existing CallAsync(ide, action, args, ct) so DebuggerControlService and its tests compile; build BridgeReply on CallRawAsync and test an empty or non-JSON reply. Add one shared FakeIdeBridge in tests/Services and fold DebuggerControlServiceTests.FakeBridge into it. Register IIdeBridge as a singleton in McpServiceCollectionExtensions (not registered today). Router and registry live in the external/IdeHelpers submodule (AiDevHelpers.IdeHelpers.Core).
 
 ### Unit 2: Preferred-IDE resolution in the bridge
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Sonnet review 2026-12-18, folded into the revised unit. Router already breaks ties by preferred IDE only when solutionPath is set; gap is the null-solutionPath path, fixed in the bridge (user decision). Apply only VisualStudio/VsCode preference values. Hard-coded ide callers stay (open user question). IdeEditApplier.cs:18 bug to fix.
+Commit: pending-commit
 
 The router already breaks a tie by RepoConfig.PreferredIde(solutionPath) when solutionPath is set, ide is empty, several instances match and no pid is given (tests in external/IdeHelpers RepoConfigTests.cs:140-220). The gap: with a null solutionPath the preference is never read. Failing tests first in MCP.Core tests: IdeInstanceBridge with a null solutionPath derives the current repo root, reads .claude/aidevhelpers.json and passes a concrete ide (VisualStudio or VsCode only; ignore other values such as dotnet) to the router; explicit ide wins; explicit instancePid wins; no preference leaves the router default. No submodule change. Hard-coded ide callers (IdeEditApplier, VsBridgeKeySource, the two solution backends) stay as they are: the user asked why the preference should not override them and has not yet decided. Fix IdeEditApplier.cs:18 so a preferred VsCode is not reported unsupported.
 
