@@ -56,6 +56,7 @@ public partial class StatusWindow
         };
 
         ShowBackendSection(_modelModel.Backend);
+        InitializeSmsSettings();
     }
 
     private void ShowEndpoints(IReadOnlyList<OllamaEndpointSetting> endpoints)
