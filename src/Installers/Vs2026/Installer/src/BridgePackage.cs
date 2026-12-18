@@ -8,8 +8,11 @@ using AiDevHelpers.Installers.Vs2026.Core;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using NuGet.SolutionRestoreManager;
+using NuGet.VisualStudio;
 using Task = System.Threading.Tasks.Task;
 
 namespace AiDevHelpers.Installers.Vs2026.Installer;
@@ -32,6 +35,7 @@ public sealed class BridgePackage : AsyncPackage
     private FeedSession? _feed;
     private FeedHubBridge? _feedBridge;
     private UIContext? _fullyLoaded;
+    private RestoreEventsBridge? _restore;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -49,6 +53,14 @@ public sealed class BridgePackage : AsyncPackage
             if (_fullyLoaded.IsActive)
             {
                 _feed.Recorder.SolutionFullyLoaded();
+            }
+
+            // NuGet's restore events come from MEF; without them the feed simply shows no restore lines.
+            var model = await GetServiceAsync(typeof(SComponentModel)) as IComponentModel;
+            var restoreEvents = model?.DefaultExportProvider.GetExportedValueOrDefault<IVsNuGetProjectUpdateEvents>() as VsRestoreProgressEvents;
+            if (restoreEvents is not null)
+            {
+                _restore = new RestoreEventsBridge(restoreEvents, OnRestoreStarted, OnRestoreFinished);
             }
         }
 
@@ -78,10 +90,29 @@ public sealed class BridgePackage : AsyncPackage
         }
     }
 
+    // NuGet raises restore events on its own threads; the feed is UI-thread only.
+    private void OnRestoreStarted() => RunOnUiThread(recorder => recorder.RestoreStarted());
+
+    private void OnRestoreFinished() => RunOnUiThread(recorder => recorder.RestoreFinished(succeeded: true));
+
+    private void RunOnUiThread(Action<FeedRecorder> record)
+    {
+        _ = JoinableTaskFactory.RunAsync(async () =>
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (_feed is not null)
+            {
+                record(_feed.Recorder);
+            }
+        });
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            _restore?.Dispose();
+
             if (_fullyLoaded is not null)
             {
                 _fullyLoaded.UIContextChanged -= OnFullyLoadedChanged;
