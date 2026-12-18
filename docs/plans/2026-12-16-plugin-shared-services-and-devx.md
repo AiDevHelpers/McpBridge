@@ -47,7 +47,7 @@ Status: pending
 ### Unit 8: Unit 8: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
-plugins dev <csproj>: build, generate the manifest, validate, load the plugin into the in-memory test host, list its tools, run the plugin's smoke tests (tests marked [PluginSmokeTest], which call tools through the test host with a recording approval gate that denies dangerous calls), and print one structured JSON summary with pass/fail and error codes; exit non-zero on any failure. No tray, no approvals, no trust record, seconds not minutes. A second mode, plugins dev --host, also loads the plugin from a dev folder into the real Host (plan A unit 7) and reports its status. TDD: failing build, invalid manifest, missing contract, throwing Setup, tool throws, dangerous call denied, all-green run.
+plugins dev <csproj>: build, generate the manifest, validate, load the plugin into the in-memory test host, list its tools, run the plugin's smoke tests (tests marked [PluginSmokeTest], which call tools through the test host with a recording approval gate that denies dangerous calls), and print one structured JSON summary with pass/fail and error codes; exit non-zero on any failure. No tray, no approvals, no trust record, seconds not minutes. A second mode, plugins dev --host, also loads the plugin from a dev folder into the real Host (plan A unit 7) and reports its status. TDD: failing build, invalid manifest, missing contract, throwing Setup, tool throws, dangerous call denied, all-green run. The dev loop runs the skill evals (plan A item 28h) for the plugin's SKILL files against the local model and reports pass rate per variant.
 
 ### Unit 9: Unit 9: AI author trial and verification
 Status: pending
