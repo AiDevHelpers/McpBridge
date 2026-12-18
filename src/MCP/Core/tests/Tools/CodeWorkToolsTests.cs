@@ -82,7 +82,7 @@ public sealed class CodeWorkToolsTests : IDisposable
         ms.ModelTypes["code"] = new ModelTypeSetting { Target = "router", Model = "qwen-coder" };
         ms.ModelTypes["big"] = new ModelTypeSetting { Target = "router", Model = "big-model" };
         ms.ModelTypes["hard"] = new ModelTypeSetting { Target = "chat", Model = "sonnet" };
-        return new CodeWorkTools(Options.Create(cw), Options.Create(ms));
+        return new CodeWorkTools(Options.Create(cw), Options.Create(ms), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde(), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.Service(AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde()));
     }
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);

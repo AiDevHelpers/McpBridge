@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Common;
 using AiDevHelpers.Helpers.FileEditHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -14,7 +15,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// </summary>
 [ToolCategory("code-work")]
 [McpServerToolType]
-internal sealed class FixCodeTools
+internal sealed class FixCodeTools(IIdeBridge bridge, FileEditService edits)
 {
     internal const string BlockBegin = "# BEGIN AiDevHelpers managed analysis";
     internal const string BlockEnd = "# END AiDevHelpers managed analysis";
@@ -26,8 +27,6 @@ internal sealed class FixCodeTools
         Regex.Escape(BlockBegin) + ".*?" + Regex.Escape(BlockEnd) + "\\r?\\n?",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
-    private static readonly FileEditService Edits = new(new FileEditEngine(), new AiDevHelpers.MCP.Core.Services.IdeEditRouter(), new AiDevHelpers.MCP.Core.Services.IdeEditApplier());
-
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>Test seam: replaces the bridge call (action, arguments, token) → reply JSON.</summary>
@@ -36,7 +35,7 @@ internal sealed class FixCodeTools
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
     [Description("Apply an automated fix in the repo. operation: enable-analysis (writes the managed IDE0005 block into the repo's .editorconfig; needs an existing .editorconfig; plan unless confirm), or format (formats one file through the open Visual Studio instance, which formats the document it has active; needs path and confirm). fix-syntax, fix-imports and fix-namespace are not built here: they name the existing tool to use.")]
-    public static async Task<string> FixCode(
+    public async Task<string> FixCode(
         [Description("enable-analysis, or format")] string operation,
         [Description("Repo folder")] string root,
         [Description("For format: the file, inside the repo")] string? path = null,
@@ -65,7 +64,7 @@ internal sealed class FixCodeTools
         }
     }
 
-    private static async Task<string> EnableAnalysisAsync(string root, bool confirm, CancellationToken ct)
+    private async Task<string> EnableAnalysisAsync(string root, bool confirm, CancellationToken ct)
     {
         var config = Path.Combine(root, ".editorconfig");
         if (!File.Exists(config))
@@ -82,12 +81,12 @@ internal sealed class FixCodeTools
         if (!confirm)
             return Json(new { ok = true, written = false, path = config, block = Block });
 
-        var result = await Edits.ExecuteAsync(
+        var result = await edits.ExecuteAsync(
             new FileEditRequest("apply", FilePath: ".editorconfig", OldText: current, NewText: updated), root, ct);
         return Json(new { ok = result.Ok, written = result.Ok, path = config, error = result.Error, backupPath = result.BackupPath });
     }
 
-    private static async Task<string> FormatAsync(string root, string? path, bool confirm, CancellationToken ct)
+    private async Task<string> FormatAsync(string root, string? path, bool confirm, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(path))
             return Refuse(Strings.Get("FixCodeFileRequired"));
@@ -101,7 +100,7 @@ internal sealed class FixCodeTools
 
         var reply = IdeCall is not null
             ? await IdeCall("formatDocument", new { file = target.FullPath }, ct)
-            : await IdeInstanceRouter.CallAsync("formatDocument", new { file = target.FullPath }, null, ct);
+            : await bridge.CallRawAsync("formatDocument", new { file = target.FullPath }, null, ct);
         using var doc = JsonDocument.Parse(reply);
         var ok = doc.RootElement.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.True;
         return Json(new { ok, written = ok, file = target.FullPath, reply = JsonSerializer.Deserialize<JsonElement>(reply, JsonOptions) });

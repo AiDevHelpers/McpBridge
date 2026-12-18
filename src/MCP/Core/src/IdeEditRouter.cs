@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Services;
 /// <summary>
 /// Routes a workspace root to the one running IDE instance that has its solution open. Ambiguity and absence are refusals, never a silent choice.
 /// </summary>
-public sealed class IdeEditRouter : IIdeEditRouter
+public sealed class IdeEditRouter(IIdeBridge bridge) : IIdeEditRouter
 {
     public IdeRoute Resolve(string root)
     {
@@ -15,7 +15,7 @@ public sealed class IdeEditRouter : IIdeEditRouter
             var solutions = Directory.Exists(root)
                 ? Directory.EnumerateFiles(root, "*.sln").Concat(Directory.EnumerateFiles(root, "*.slnx")).ToList()
                 : [];
-            return Decide(solutions, VsInstanceRegistry.ListRunning());
+            return Decide(solutions, bridge.ListRunning());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

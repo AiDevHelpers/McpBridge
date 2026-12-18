@@ -103,7 +103,7 @@ public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running =
 /// Sends the global dialog settings (IdeTools) to each running IDE instance the first time the server sees it, and again when a value
 /// changes. The bridge applies them with its configure action and reports a change as settingsChanged.
 /// </summary>
-internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) : BackgroundService
+internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options, IIdeBridge bridge) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SendLimit = TimeSpan.FromSeconds(10);
@@ -119,7 +119,7 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
             var seconds = options.Value.ActionTimeoutSeconds;
             var current = $"{autoDismiss}|{seconds}";
 
-            foreach (var instance in AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning())
+            foreach (var instance in bridge.ListRunning())
             {
                 if (_sent.TryGetValue(instance.Pid, out var last) && last == current)
                 {
@@ -133,12 +133,12 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
                     if (!_resumed.Contains(instance.Pid))
                     {
                         // First contact with this instance in this server process: clear a quiesce an earlier server left behind.
-                        await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
+                        await bridge.CallRawAsync(
                             "resume", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
                         _resumed.Add(instance.Pid);
                     }
 
-                    await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
+                    await bridge.CallRawAsync(
                         "configure",
                         new { autoDismissDialogs = autoDismiss, actionTimeoutSeconds = seconds },
                         solutionPath: null,

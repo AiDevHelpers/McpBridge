@@ -399,7 +399,7 @@ public static class ApprovalPipeServer
 /// <c>closing</c> it stops the process after a short pause so the update can replace its files. A server that starts while
 /// the state is already paused or closing refuses calls but keeps running.
 /// </summary>
-internal sealed class ServerControlService(IHostApplicationLifetime lifetime) : BackgroundService
+internal sealed class ServerControlService(IHostApplicationLifetime lifetime, IIdeBridge bridge) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ClosingGrace = TimeSpan.FromSeconds(3);
@@ -427,7 +427,7 @@ internal sealed class ServerControlService(IHostApplicationLifetime lifetime) : 
                 var stop = false;
                 while (ServerControl.Read().State == ServerControl.Closing)
                 {
-                    if (await QuiesceInstancesAsync(stoppingToken))
+                    if (await QuiesceInstancesAsync(bridge, stoppingToken))
                     {
                         stop = true;
                         break;
@@ -454,16 +454,16 @@ internal sealed class ServerControlService(IHostApplicationLifetime lifetime) : 
     /// Asks every running IDE instance to finish its step and stop taking actions (its <c>quiesce</c> action). True only when each one
     /// confirmed. An instance that cannot be reached counts as not confirmed, so the server keeps running and the closing state stays.
     /// </summary>
-    internal static async Task<bool> QuiesceInstancesAsync(CancellationToken ct)
+    internal static async Task<bool> QuiesceInstancesAsync(IIdeBridge bridge, CancellationToken ct)
     {
         var confirmed = true;
-        foreach (var instance in AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning())
+        foreach (var instance in bridge.ListRunning())
         {
             try
             {
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 limit.CancelAfter(QuiesceLimit);
-                var json = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync("quiesce", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
+                var json = await bridge.CallRawAsync("quiesce", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
                 using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var ok = doc.RootElement.TryGetProperty("ok", out var okProp) && okProp.ValueKind == System.Text.Json.JsonValueKind.True;
                 confirmed &= ok;

@@ -30,7 +30,7 @@ Sonnet review 2026-12-18, folded into the revised unit. IdeTools is a primary-co
 IdeTools (primary constructor, not static, registered with WithTools<IdeTools>) takes IIdeBridge. Replace the 110 IdeInstanceRouter.CallAsync( calls with bridge.CallRawAsync( (Task<string>), IdeInstanceRouter.ListInstances() at line 60 with ListInstancesJson(), and the three VsInstanceRegistry uses (lines 27-31 opener seam, 43 ResolveSolution made an instance method, 1870 ide_of_pid) with the interface. Update IdeToolsCallTests.cs:62, OpenDocumentToolTests.cs:12 and OpenSolutionToolTests.cs:13 to pass FakeIdeBridge; no default new IdeInstanceBridge() in production code. Check IdeSolutionOpener.PipeAnswers.
 
 ### Unit 4: Migrate remaining MCP.Core callers
-Status: pending
+Status: done
 Review: model=sonnet prompt=0f3784d367c5
 Sonnet review 2026-12-18, folded into the revised unit. Caller list was incomplete (IdeEditApplier, IdeEditRouter, BridgeSettingsService added). McpServiceCollectionExtensions:275 is unrelated. DebugElevationGuard and IdeInstanceLifecycle are static: instance or parameter. Key/Buffer sources keep the sync wrapper. IdeLogBridge becomes an adapter; keep IIdeLogBridge. CodeWorkTools has three test files constructing it.
 

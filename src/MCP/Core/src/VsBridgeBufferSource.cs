@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiDevHelpers.Bridge;
+using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -22,8 +23,8 @@ internal sealed class VsBridgeBufferSource : IBufferSource
     private readonly Func<IReadOnlyList<VsInstance>> _instances;
     private readonly Func<string, string, string> _send;
 
-    public VsBridgeBufferSource()
-        : this(VsInstanceRegistry.ListRunning, SendThroughRouter)
+    public VsBridgeBufferSource(IIdeBridge bridge)
+        : this(bridge.ListRunning, (solutionPath, ide) => SendThroughBridge(bridge, solutionPath, ide))
     {
     }
 
@@ -72,9 +73,9 @@ internal sealed class VsBridgeBufferSource : IBufferSource
         return result.Select(p => (p.Key, p.Value)).ToList();
     }
 
-    private static string SendThroughRouter(string solutionPath, string ide)
+    private static string SendThroughBridge(IIdeBridge bridge, string solutionPath, string ide)
     {
         using var timeout = new CancellationTokenSource(CallTimeout);
-        return IdeInstanceRouter.CallAsync("dirtyDocuments", new { }, solutionPath, timeout.Token, ide).GetAwaiter().GetResult();
+        return bridge.CallRawAsync("dirtyDocuments", new { }, solutionPath, timeout.Token, ide).GetAwaiter().GetResult();
     }
 }

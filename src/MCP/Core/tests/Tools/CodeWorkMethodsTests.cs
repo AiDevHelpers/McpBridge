@@ -44,7 +44,7 @@ public sealed class CodeWorkMethodsTests : IDisposable
     private static CodeWorkTools Tools()
     {
         var cw = new CodeWorkOptions { Enabled = true };
-        return new CodeWorkTools(Options.Create(cw), Options.Create(new ModelServerOptions()));
+        return new CodeWorkTools(Options.Create(cw), Options.Create(new ModelServerOptions()), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde(), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.Service(AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde()));
     }
 
     private string WriteClass(string text)

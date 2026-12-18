@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiDevHelpers.MCP.Core.Tools;
+using AiDevHelpers.MCP.Core.Tests.Services;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class CodeIndexToolsTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "vf", "Invoice.cs"), "namespace Forensics { public class Invoice { } }");
         _solution = Path.Combine(_root, "VideoForensics.sln");
         File.WriteAllText(_solution, "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"VideoForensics\", \"vf\\VideoForensics.csproj\", \"{" + Guid.NewGuid() + "}\"\nEndProject\n");
-        _tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index") }));
+        _tools = new CodeIndexTools(new FakeIdeBridge(), Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index") }));
     }
 
     public void Dispose()
@@ -117,7 +118,7 @@ public sealed class CodeIndexToolsTests : IDisposable
         Git("branch", "-M", "basebranch");
         Git("checkout", "-qb", "work");
         File.WriteAllText(Path.Combine(_root, "vf", "Fresh.cs"), "namespace Forensics { public class FreshThing { } }");
-        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" }));
+        var tools = new CodeIndexTools(new FakeIdeBridge(), Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" }));
 
         using var doc = JsonDocument.Parse(tools.CodeChanges(_solution));
 
@@ -140,7 +141,7 @@ public sealed class CodeIndexToolsTests : IDisposable
         var buffers = new FakeBuffers((file, "namespace Forensics { public class Receipt { } }"))
         {
         };
-        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index") })) { BufferSource = buffers };
+        var tools = new CodeIndexTools(new FakeIdeBridge(), Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index") })) { BufferSource = buffers };
 
         Assert.Contains("Receipt", tools.CodeContext(_solution, "receipt"));
 
@@ -153,7 +154,7 @@ public sealed class CodeIndexToolsTests : IDisposable
     public void EditorBuffersAreIgnoredWhenTurnedOff()
     {
         var file = Path.Combine(_root, "vf", "Invoice.cs");
-        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), UseEditorBuffers = false }))
+        var tools = new CodeIndexTools(new FakeIdeBridge(), Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), UseEditorBuffers = false }))
         {
             BufferSource = new FakeBuffers((file, "namespace Forensics { public class Receipt { } }")),
         };
@@ -173,7 +174,7 @@ public sealed class CodeIndexToolsTests : IDisposable
         Git("commit", "-qm", "base");
         Git("branch", "-M", "basebranch");
         Git("checkout", "-qb", "work");
-        var tools = new CodeIndexTools(Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" })) { BufferSource = new FakeBuffers() };
+        var tools = new CodeIndexTools(new FakeIdeBridge(), Options.Create(new CodeIndexOptions { IndexDirectory = Path.Combine(_root, "index"), BaseRef = "basebranch" })) { BufferSource = new FakeBuffers() };
         tools.CodeContext(_solution, "invoice");
 
         File.WriteAllText(Path.Combine(_root, "vf", "Invoice.cs"), "namespace Forensics { public class Statement { } }");

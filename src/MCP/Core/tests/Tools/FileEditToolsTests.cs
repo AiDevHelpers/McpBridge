@@ -16,12 +16,14 @@ public sealed class FileEditToolsTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
+    private static readonly AiDevHelpers.MCP.Core.Tools.FileEditTools Tools = new(AiDevHelpers.MCP.Core.Tests.Services.TestEdits.Service(AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde()));
+
     private string Text => File.ReadAllText(Path.Combine(_root, "sample.txt"));
 
     [Fact(Timeout = 60000)]
     public async Task DryRun_reports_and_changes_nothing()
     {
-        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(
             "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", dryRun: true, root: _root));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
@@ -32,14 +34,14 @@ public sealed class FileEditToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task Apply_then_rollback_round_trips()
     {
-        using var edit = JsonDocument.Parse(await FileEditTools.FileEdit(
+        using var edit = JsonDocument.Parse(await Tools.FileEdit(
             "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", reason: "test", root: _root));
         Assert.True(edit.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal("alpha gamma alpha", Text);
         var backup = edit.RootElement.GetProperty("backupPath").GetString();
         Assert.True(File.Exists(backup));
 
-        using var back = JsonDocument.Parse(await FileEditTools.FileEdit(
+        using var back = JsonDocument.Parse(await Tools.FileEdit(
             "rollback", backupPath: backup, targetFilePath: "sample.txt", reason: "test", root: _root));
         Assert.True(back.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal("alpha beta alpha", Text);
@@ -48,7 +50,7 @@ public sealed class FileEditToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task Path_outside_root_is_refused()
     {
-        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(
             "apply", filePath: "../outside.txt", oldText: "a", newText: "b", reason: "test", root: _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
@@ -58,7 +60,7 @@ public sealed class FileEditToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task Missing_parameter_is_reported()
     {
-        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit("apply", filePath: "sample.txt", root: _root));
+        using var doc = JsonDocument.Parse(await Tools.FileEdit("apply", filePath: "sample.txt", root: _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Contains("required", doc.RootElement.GetProperty("error").GetString());
@@ -68,7 +70,7 @@ public sealed class FileEditToolsTests : IDisposable
     public async Task Missing_editAction_is_reported_not_thrown()
     {
         // A call without editAction must come back as a JSON error the caller can read, not an unhandled exception.
-        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(editAction: null, filePath: "sample.txt", root: _root));
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(editAction: null, filePath: "sample.txt", root: _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Contains("editAction", doc.RootElement.GetProperty("error").GetString());
@@ -78,7 +80,7 @@ public sealed class FileEditToolsTests : IDisposable
     public async Task Without_root_falls_back_to_the_repo_of_the_current_folder()
     {
         // The test host runs inside the repo, so a root is found; the edit then fails on a missing file, not on the root.
-        using var doc = JsonDocument.Parse(await FileEditTools.FileEdit(
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(
             "apply", filePath: "definitely-not-here-" + Guid.NewGuid().ToString("N") + ".txt", oldText: "a", newText: "b"));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());

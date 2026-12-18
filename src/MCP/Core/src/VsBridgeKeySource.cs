@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Helpers.CodeIndexHelper;
+using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -16,8 +17,8 @@ internal sealed class VsBridgeKeySource : ISymbolKeySource
     private readonly Func<IReadOnlyList<VsInstance>> _instances;
     private readonly Func<string, string, string> _send;
 
-    public VsBridgeKeySource()
-        : this(VsInstanceRegistry.ListRunning, SendThroughRouter)
+    public VsBridgeKeySource(IIdeBridge bridge)
+        : this(bridge.ListRunning, (solutionPath, file) => SendThroughBridge(bridge, solutionPath, file))
     {
     }
 
@@ -63,9 +64,9 @@ internal sealed class VsBridgeKeySource : ISymbolKeySource
         return null;
     }
 
-    private static string SendThroughRouter(string solutionPath, string file)
+    private static string SendThroughBridge(IIdeBridge bridge, string solutionPath, string file)
     {
         using var timeout = new CancellationTokenSource(CallTimeout);
-        return IdeInstanceRouter.CallAsync("symbolKeys", new { files = new[] { file } }, solutionPath, timeout.Token, "VisualStudio").GetAwaiter().GetResult();
+        return bridge.CallRawAsync("symbolKeys", new { files = new[] { file } }, solutionPath, timeout.Token, "VisualStudio").GetAwaiter().GetResult();
     }
 }

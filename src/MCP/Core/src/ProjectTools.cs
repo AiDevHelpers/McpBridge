@@ -3,6 +3,7 @@ using System.Text.Json;
 using AiDevHelpers.Common;
 using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.ProjectHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -10,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Project templates, project audit, and the add and fix tools for .NET projects. Writes are two-step and need approval.</summary>
 [ToolCategory("other")]
 [McpServerToolType]
-internal sealed class ProjectTools
+internal sealed class ProjectTools(IIdeBridge bridge)
 {
     // Backend per solution_new token, set at plan time and used once at confirm: the backend name and, for vs, the instance pid.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Backend, int? Pid)> PendingBackends = new();
@@ -215,7 +216,7 @@ internal sealed class ProjectTools
     [McpServerTool]
     [SafeTool]
     [Description("Plan a new solution with dotnet new. template is sln (a bare solution file, the default) or a short name from project_types_list with type solution. format (slnx default, or sln) applies to the sln template. folder is repo-relative: the repo root by default for sln, the solution name for other templates. Refuses an existing file, a non-empty template folder and a folder outside the repo. Writes nothing; returns a token for solution_new_confirm. Projects can be added to an .slnx afterwards with project_add_plan; an .sln is not supported there.")]
-    public static async Task<string> SolutionNewPlan(
+    public async Task<string> SolutionNewPlan(
         [Description("Repo root the solution is created in")] string root,
         [Description("Solution name, e.g. Foo.Bar")] string name,
         [Description("Repo-relative folder; see the tool description for the default")] string? folder = null,
@@ -252,7 +253,7 @@ internal sealed class ProjectTools
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var empty = AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
+            var empty = bridge.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
             if (empty.Count == 0)
             {
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("NoEmptyVsInstance") }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -268,7 +269,7 @@ internal sealed class ProjectTools
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsCodeBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var pick = AiDevHelpers.IdeHelpers.Core.VsCodeTarget.Pick(AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning());
+            var pick = AiDevHelpers.IdeHelpers.Core.VsCodeTarget.Pick(bridge.ListRunning());
             if (pick.Error is not null)
             {
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pick.Error }, notes = Array.Empty<string>(), backend = (string?)null });
@@ -294,7 +295,7 @@ internal sealed class ProjectTools
     [McpServerTool]
     [SafeTool]
     [Description("Apply a plan from solution_new_plan: runs dotnet new sln --format slnx. A failure removes any folder it created. Tokens are single use and expire after 15 minutes. Add projects afterwards with project_add_plan.")]
-    public static async Task<string> SolutionNewConfirm(
+    public async Task<string> SolutionNewConfirm(
         [Description("Repo root the plan was made for")] string root,
         [Description("Token returned by solution_new_plan")] string token,
         CancellationToken ct = default)
@@ -303,8 +304,8 @@ internal sealed class ProjectTools
         var customForConfirm = PendingCustom.TryRemove(token, out var customEntry) ? customEntry : null;
         ISolutionBackend backend = customForConfirm is not null ? new CustomSolutionBackend(customForConfirm) : backendName switch
         {
-            "vs" when vsPid is int vsId => new VsSolutionBackend(vsId),
-            "vscode" when vsPid is int codeId => new VsCodeSolutionBackend(codeId, new DotnetSolutionBackend(CommandSeam.Default)),
+            "vs" when vsPid is int vsId => new VsSolutionBackend(bridge, vsId),
+            "vscode" when vsPid is int codeId => new VsCodeSolutionBackend(bridge, codeId, new DotnetSolutionBackend(CommandSeam.Default)),
             _ => new DotnetSolutionBackend(CommandSeam.Default),
         };
         var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);

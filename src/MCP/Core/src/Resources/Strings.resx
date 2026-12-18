@@ -519,4 +519,5 @@ Please implement this directly.</value></data>
   <data name="BridgeReplyEmpty" xml:space="preserve"><value>The IDE bridge returned an empty reply.</value></data>
   <data name="BridgeReplyNotObject" xml:space="preserve"><value>The IDE bridge returned a reply that is not a JSON object.</value></data>
   <data name="BridgeReplyNotJson" xml:space="preserve"><value>The IDE bridge returned a reply that is not JSON.</value></data>
+  <data name="IdeBridgeNotBound" xml:space="preserve"><value>The IDE bridge was not set up for the git tools. Compose the server through AddAiDevHelpersMcp, or bind a bridge first.</value></data>
 </root>
