@@ -5,7 +5,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Services;
 
 public sealed class ApprovalTierTests
 {
-    private const string LowTool = "file_edit";
+    private const string LowTool = "fix_code";
     private const string HighTool = "run_elevated_script";
     private const string OutsidePath = "{\"path\":\"C:\\\\Windows\\\\x.txt\"}";
 

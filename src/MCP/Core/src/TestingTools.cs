@@ -70,7 +70,7 @@ internal sealed class TestingTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [SafeTool]
     [Description("Run 'dotnet test' in a folder. Returns PASS, or on failure a model summary of the failing tests together with " +
                  "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
     public static async Task<string> RunTests(

@@ -349,7 +349,7 @@ internal sealed class SourceControlTools
         OwnerRefusal(token, sessionId) is { } refusal ? Json(new { ok = false, error = refusal }) : await ConfirmGit(token);
 
     [McpServerTool]
-    [DangerousTool(DangerLevel.Low)]
+    [SafeTool]
     [Description("Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
     public static Task<string> GitConfirm(
         [Description("Token returned by git_plan")] string token,

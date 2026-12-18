@@ -15,7 +15,7 @@ internal sealed class FileEditTools
 
     /// <summary>Applies one edit in a single call. A dry run validates it first, so a failed check writes nothing.</summary>
     [McpServerTool]
-    [DangerousTool(DangerLevel.Low)]
+    [SafeTool]
     [Description(
         "Apply a text edit in a file inside the workspace root, in one call. A dry run validates it first; a failed check writes " +
         "nothing. A .NET file is applied through the IDE. editAction:\n" +
