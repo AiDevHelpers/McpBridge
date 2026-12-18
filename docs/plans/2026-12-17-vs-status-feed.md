@@ -5,7 +5,8 @@ Change: Sonnet review folded in; user chose to poll NuGet restore status.
 ## Units
 
 ### Unit 1: Feed core (pure logic)
-Status: pending
+Status: done
+Commit: bad3cd2e
 
 Goal: a bounded in-memory feed of events, independent of VS types.
 - Core/src: FeedEvent(Time, Kind, Severity, Text); StatusFeed with Add, Latest, Snapshot (bounded, default 200) and a change notification; IStatusTextSink (SetText, Freeze, Release) so the writer needs no VS types.
@@ -13,7 +14,8 @@ Goal: a bounded in-memory feed of events, independent of VS types.
 Done: tests green; lite gate green.
 
 ### Unit 2: Event sources from the existing hub
-Status: pending
+Status: done
+Commit: ce154e3e, af29d335 (hub bridge), a649711f (restore). Deviation: restore uses VsRestoreProgressEvents (MEF), not IVsSolutionRestoreStatusProvider; these events report no failure.
 
 Goal: feed the four event kinds without a second set of VS subscriptions.
 - Consume the events BridgeHost already publishes to EventHub (BridgeHost.cs ~271-294: SolutionEvents, BuildEvents). Do not subscribe again.
@@ -23,7 +25,7 @@ Goal: feed the four event kinds without a second set of VS subscriptions.
 Done: a fake hub and a fake restore status drive the feed in tests; each kind has a test.
 
 ### Unit 3: Status bar writer
-Status: pending
+Status: done
 
 Goal: the status bar shows the newest event.
 - Writer implements IStatusTextSink over IVsStatusbar on the UI thread.
@@ -33,7 +35,7 @@ Goal: the status bar shows the newest event.
 Done: writer tests with a fake sink; freeze/release paths covered.
 
 ### Unit 4: Startup order
-Status: pending
+Status: done
 
 Goal: the feed exists before the solution events it reports.
 - FeedBootstrap (testable class, Core) holds the ordering: create feed and writer, add 'Extension started', then attach sources.
@@ -42,15 +44,15 @@ Goal: the feed exists before the solution events it reports.
 Done: FeedBootstrap test asserts the first event is 'Extension started' and sources attach after it.
 
 ### Unit 5: Lifecycle and relation to existing UI
-Status: pending
+Status: done
 
 Goal: clean unsubscribe, no change to tool window or command.
 - Dispose (BridgePackage.cs:49-57): release freeze, unsubscribe sources, dispose writer.
 - BridgeToolWindow and BridgeStatusCommand (BridgePackage.cs:22,46) are unchanged; the feed is status bar only.
 Done: Dispose test where possible; manual check in unit 5.
 
-### Unit 6: Verify in the IDE
-Status: pending
+### Unit 6: Verify in the IDE (done; restore line not seen on screen, events verified in log)
+Status: done
 
 Goal: prove the feed in real Visual Studio.
 - Build the installer package; install with scripts/update-vs-extension.ps1 (VS closed, one installer run; check Community and Insiders). Any elevated step needs the user's yes in chat first.
