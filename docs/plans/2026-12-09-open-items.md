@@ -62,7 +62,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Clients: Claude Code, VS Code Copilot, Cursor, Visual Studio. Server side passed 2026-11-29.
 - Done when: each client connects or a failure is recorded. HTTP stays opt-in until verified.
 
-## Unit 9: Tray context menu and Explorer restart (Spike C) — TODO
+## Unit 9: Tray context menu and Explorer restart (Spike C) — PARTLY DONE 2026-12-17 (Explorer restart and tray recovery checked; context menu not checked, see the 2026-12-17 line)
+- 2026-12-17: before the restart, AiDevHelpers.Tray pid 31760 running, 4 explorer.exe processes. Stopped all explorer.exe and started it again: 1 explorer.exe after. Taskbar and the AiDevHelpers icon are back; the tray process kept pid 31760 (no restart needed). Context menu items NOT recorded: File Explorer is granted at click tier only, so right-click on the taskbar icon is blocked.
 - Review: no test is possible; use an evidence checklist.
 - Done when: menu items, Explorer restart and tray recovery each recorded with date and result.
 
