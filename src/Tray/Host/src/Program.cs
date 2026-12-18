@@ -25,8 +25,10 @@ builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
 // The update holds MCP.Http and the tray (unit 9); the watchdog stands down while the tray is held.
 builder.Services.AddSingleton<TrayHold>();
+builder.Services.AddSingleton(sp => new TrayUpdateControl(
+    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), (ITrayKiller)sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<TrayHold>()));
 builder.Services.AddSingleton<IMcpProcessControl>(sp => new UpdateHold(
-    new McpProcessControl(sp.GetRequiredService<McpHold>()), sp.GetRequiredService<TrayHold>()));
+    new McpProcessControl(sp.GetRequiredService<McpHold>()), sp.GetRequiredService<TrayUpdateControl>()));
 
 // Updates (unit 10b). The install folder holds program files only; the updates folder is in ProgramData and admin-writable (UpdatesFolderAcl).
 // Packages are accepted only with a valid signature from the release key (ReleaseSigningKeys).
