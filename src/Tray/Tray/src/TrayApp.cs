@@ -36,6 +36,9 @@ public sealed class TrayApp : IDisposable
     private readonly InstanceActions _actions;
     private readonly StatusWindow _window;
 
+    /// <summary>The tray is its own composition root: it talks to the IDEs through the same bridge type the server uses.</summary>
+    private readonly IIdeBridge _ide = new IdeInstanceBridge();
+
     /// <summary>The Clients tab's data. The tray updates it; the window draws from it.</summary>
     private readonly ClientsViewModel _clients = new();
     private readonly ServicesViewModel _services;
@@ -79,7 +82,7 @@ public sealed class TrayApp : IDisposable
             .CombineLatest(_openFiles.Snapshots, (instanceRows, files) => InstanceRowFiles.WithFiles(instanceRows, files));
         _instances = new InstancesViewModel(rows, ui);
         _actions = new InstanceActions(
-            (action, args, pid, ct) => IdeInstanceRouter.CallAsync(action, args, null, ct, instancePid: pid),
+            (action, args, pid, ct) => _ide.CallRawAsync(action, args, null, ct, instancePid: pid),
             instance => Application.Current.Dispatcher.InvokeAsync(() => ConfirmDialog.Ask(
                 Strings.Get("ConfirmCloseTitle"),
                 Strings.Format("ConfirmClosePrompt", instance.Ide, Path.GetFileName(instance.SolutionPath ?? string.Empty), instance.Pid))).Task.Unwrap());
@@ -245,8 +248,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
-        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
+    private IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        _ide.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);

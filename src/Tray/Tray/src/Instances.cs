@@ -6,7 +6,7 @@ using AiDevHelpers.Bridge;
 namespace AiDevHelpers.Tray;
 
 /// <summary>
-/// The running IDE instances, read on a schedule from the manifests the Bridge already reads (<see cref="VsInstanceRegistry"/>). Emits
+/// The running IDE instances, read on a schedule from the manifests the Bridge already reads (<see cref="AiDevHelpers.MCP.Core.Services.IIdeBridge"/>). Emits
 /// only when the list changes, and replays the latest list to a new subscriber.
 /// </summary>
 public static class InstanceFeed
