@@ -43,7 +43,8 @@ Status legend: TODO, IN PROGRESS, DONE, HELD, WATCH.
 - Manual: icon, menu, windows, theme, 150% DPI.
 - Done when: checklist recorded with screenshots or notes. Needs a person at the screen.
 
-## Unit 5: Live IDE checklist (source "Unit 6") — TODO
+## Unit 5: Live IDE checklist (source "Unit 6") — PARTLY DONE 2026-12-17 (VS row checked; VS Code row not seen; branch switch and tray close not run; see the 2026-12-17 line)
+- 2026-12-17: launched VS on `F:\scratch\wip-merge\AiDevHelpers.slnx` (pid 23908). Tray IDE instances tab showed the row (VisualStudio, repo wip-merge, branch wip, worktree F:\scratch\wip-merge). Close on the row, confirmed, removed the row ("No IDE instances are running"). VS Code opened on the same worktree; the `aidevhelpers.aidevhelpers-vscode` extension is installed, but no VS Code row appeared in the tray within the check. Cause not found. Branch switch not run. Tray close not run.
 - Manual with a running IDE: rows appear within 5 s, branch switch updates, close removes the row, tray close.
 - Done when: each row checked with evidence. Start a VS and VS Code instance first.
 
