@@ -63,6 +63,8 @@ public sealed class BridgePackage : AsyncPackage
             ?? throw new InvalidOperationException(AiDevHelpers.IdeHelpers.Engines.Strings.Get("DteUnavailable"));
 
         _host = BridgeHost.Start(dte, pid, async run => { await JoinableTaskFactory.SwitchToMainThreadAsync(); return run(); });
+        _host.CallerSeen += OnCallerSeen;
+
         if (_feedBridge is not null)
         {
             _host.Published += _feedBridge.OnPublished;
@@ -79,7 +81,21 @@ public sealed class BridgePackage : AsyncPackage
         }
     }
 
+    // The bridge answers calls on a pipe thread; the status bar is UI-thread only. The feed decides whether the caller shows.
+    private void OnCallerSeen(AiDevHelpers.IdeHelpers.Core.ChatCaller caller)
+    {
+        var shortId = caller.Id.Length > 8 ? caller.Id.Substring(0, 8) : caller.Id;
+        var label = caller.Title ?? shortId;
+        var text = caller.Branch is { Length: > 0 } branch ? label + " [" + branch + "]" : label;
+        _ = JoinableTaskFactory.RunAsync(async () =>
+        {
+            await JoinableTaskFactory.SwitchToMainThreadAsync();
+            _feed?.ShowCaller(text);
+        });
+    }
+
     // NuGet raises restore events on its own threads; the feed is UI-thread only.
+
     private void OnRestoreStarted() => RunOnUiThread(recorder => recorder.RestoreStarted());
 
     private void OnRestoreFinished() => RunOnUiThread(recorder => recorder.RestoreFinished(succeeded: true));

@@ -111,7 +111,11 @@ public sealed class BridgeHost : IDisposable
         _server?.Dispose();
     }
 
+    /// <summary>Raised on the pipe thread when a call names its caller. The bridge package shows it on the status bar.</summary>
+    public event Action<ChatCaller>? CallerSeen;
+
     private void Publish(string name, object? data)
+
     {
         _events.Publish(name, data);
         Published?.Invoke(name, data);
@@ -274,7 +278,12 @@ public sealed class BridgeHost : IDisposable
         _server.UiResponsive = () => _uiResponsive;
         // An action that never answers usually means a dialog is open on the UI thread. Name the dialogs so the client can act.
         _server.ActionTimedOut = action => Publish("dialogBlocking", new { action, dialogs = DialogWindows.OpenTitles(_pid) });
-        _server.CallerSeen = caller => InstanceRegistry.Write(_pid, _solutionPath, caller);
+        _server.CallerSeen = caller =>
+        {
+            InstanceRegistry.Write(_pid, _solutionPath, caller);
+            CallerSeen?.Invoke(caller);
+        };
+
         BridgeControl.Attach(_server, _pid, pipeName, () => _solutionPath);
         BridgeControl.Start();
 

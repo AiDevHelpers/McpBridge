@@ -243,7 +243,7 @@ public sealed class BridgeServer : IDisposable
         }
 
         var id = caller["id"]?.ToString();
-        if (string.IsNullOrEmpty(id))
+        if (id is null or "")
         {
             return;
         }

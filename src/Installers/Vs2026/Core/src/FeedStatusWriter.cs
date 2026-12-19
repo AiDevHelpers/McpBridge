@@ -41,7 +41,19 @@ public sealed class FeedStatusWriter : IDisposable
         }
     }
 
+    /// <summary>Shows the caller's chat on an idle bar. A frozen bar (a failure) keeps its text, so the caller is not shown then.</summary>
+    public void ShowCaller(string text)
+    {
+        if (_disposed || _frozen)
+        {
+            return;
+        }
+
+        _sink.SetText(text);
+    }
+
     public void Dispose()
+
     {
         if (_disposed)
         {
