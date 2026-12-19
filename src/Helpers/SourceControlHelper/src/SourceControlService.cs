@@ -45,6 +45,9 @@ public sealed record PendingWrite(
     /// <summary>Set at plan time when the write changes the branch of the repo's base folder. Confirm asks at High for it.</summary>
     public bool RequiresHigh { get; init; }
 
+    /// <summary>Steps that run after this one under the same token: the superproject pointer stage and commit for a submodule commit or merge.</summary>
+    public IReadOnlyList<PendingWrite> Followers { get; init; } = [];
+
     /// <summary>The folder a worktree_add creates, full path. Null for other actions. Confirm reads it, not the argument list, since a start ref can follow it.</summary>
     public string? WorktreePath { get; init; }
 }
@@ -259,6 +262,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             }
         }
 
+        if (action is "commit" or "merge" && await SuperprojectOfAsync(repoPath, ct) is { } superRoot)
+        {
+            built = await WithPointerFollowersAsync(built, repoPath, superRoot, message, ct);
+        }
+
         return Register(built);
     }
 
@@ -290,6 +298,36 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         return target;
+    }
+
+    // The superproject that records repoPath as a submodule, or null when repoPath is not a submodule.
+    private async Task<string?> SuperprojectOfAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await git.RunAsync(repoPath, ["rev-parse", "--show-superproject-working-tree"], ct);
+        var root = result.Output.Trim();
+        return result.Ok && root.Length > 0 && Directory.Exists(root) ? root : null;
+    }
+
+    // A commit or merge inside a submodule also records the superproject pointer: stage the submodule path and commit it in the
+    // superproject, as followers under the same token. The superproject index must be empty, so only the pointer is committed.
+    private async Task<PendingWrite> WithPointerFollowersAsync(PendingWrite main, string subFolder, string superRoot, string? message, CancellationToken ct)
+    {
+        var staged = await git.RunAsync(superRoot, ["diff", "--cached", "--quiet"], ct);
+        if (!staged.Ok)
+        {
+            throw new ArgumentException(Strings.Get("SubmoduleSuperIndexStaged"), nameof(superRoot));
+        }
+
+        var relative = Path.GetRelativePath(Path.GetFullPath(superRoot), Path.GetFullPath(subFolder)).Replace('\\', '/');
+        var overridden = await CheckRulesAsync(superRoot, "commit", null, ct);
+        var stage = BuildPending(superRoot, "stage", [relative], null, null, overridden: false) with { PlannedState = await ReadStateAsync(superRoot, ct) };
+        var commit = BuildPending(superRoot, "commit", null, message ?? $"Update {relative} pointer", null, overridden);
+        var followers = new List<PendingWrite> { stage, commit };
+        return main with
+        {
+            Followers = followers,
+            Description = string.Join(" && ", new[] { main.Description }.Concat(followers.Select(f => f.Description))),
+        };
     }
 
     // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
@@ -918,6 +956,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         {
             return new GitResult(false, -1, Strings.Get("UnknownToken"));
         }
+        // A submodule commit or merge with a pointer follower runs its steps as one sequence, so every per-step check applies.
+        if (pending.Followers.Count > 0)
+        {
+            var steps = new List<PendingWrite> { pending with { Followers = [] } };
+            steps.AddRange(pending.Followers);
+            return await RunSequenceAsync(new PendingSequence(token, steps, pending.Description), ct);
+        }
 
         if (await RefusalAsync(pending, ct) is { } refusal)
         {
@@ -961,7 +1006,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             return sequence.Steps.Any(IsDestructiveStep);
         }
 
-        return _pending.TryGetValue(token, out var pending) && IsDestructiveStep(pending);
+        return _pending.TryGetValue(token, out var pending) && (IsDestructiveStep(pending) || pending.Followers.Any(IsDestructiveStep));
     }
 
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>

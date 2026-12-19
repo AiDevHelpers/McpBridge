@@ -101,6 +101,22 @@ public sealed class SubmoduleSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Single_submodule_commit_also_records_the_superproject_pointer()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/pointer");
+        Git(repos.Sub, "checkout", "-b", "feat/pointer");
+        var service = new SourceControlService(new ProcessGitRunner());
+
+        File.WriteAllText(Path.Combine(repos.Sub, "a.txt"), "two");
+        await ConfirmOk(service, (await service.PlanAsync(repos.Sub, "stage", ["a.txt"])).Token);
+        await ConfirmOk(service, (await service.PlanAsync(repos.Sub, "commit", message: "sub change")).Token);
+
+        Assert.Equal(Git(repos.Sub, "rev-parse", "HEAD"), Git(repos.Super, "rev-parse", "HEAD:external/Sub"));
+        Assert.Equal("", Git(repos.Super, "status", "--porcelain"));
+    }
+
+    [Fact]
     public async Task Pin_commit_and_push_move_the_submodule_and_the_superproject_together()
     {
         var repos = Setup();

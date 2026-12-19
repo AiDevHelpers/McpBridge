@@ -34,6 +34,7 @@
   <data name="SequenceMergeNeedsMergeRef" xml:space="preserve"><value>A merge step needs mergeRef, the ref to merge in. branch is the target and is not used for the merge.</value></data>
   <data name="SubmoduleNoHead" xml:space="preserve"><value>The submodule has no checked-out commit to record in the superproject.</value></data>
   <data name="SubmoduleNotOnOrigin" xml:space="preserve"><value>Submodule commit {0} is not on origin/{1}, so the pointer is not committed. Push the submodule branch first.</value></data>
+  <data name="SubmoduleSuperIndexStaged" xml:space="preserve"><value>The superproject has staged changes. Commit or unstage them first, so the pointer commit holds only the submodule pointer.</value></data>
   <data name="SubmoduleCouldNotVerify" xml:space="preserve"><value>Could not verify the submodule commit is on origin (fetch or ancestor check failed), so the pointer is not committed.</value></data>
   <data name="TagNameRefused" xml:space="preserve"><value>Tag name "{0}" is refused: a release tag must be vX.Y.Z.</value></data>
   <data name="TagNeedsMessage" xml:space="preserve"><value>An annotated tag needs a message.</value></data>
