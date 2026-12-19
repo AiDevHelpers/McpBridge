@@ -5,7 +5,7 @@ const path = require('path');
 
 const CONTEXT = 'Worktree rule. This chat is in a repo\'s main checkout, which other chats share. Before any edit, commit or build, ' +
   'create this chat\'s own worktree: mcp__AiDevHelpers__git_plan with tool git, action worktree_add, path <repo folder>-wt\\<feature>, ' +
-  'branch <feature-branch>, from wip, then git_confirm. Do all work in that worktree. Leave the main checkout alone. ' +
+  'branch <feature-branch>, from the repo\'s base branch (the one its CLAUDE.md names), then git_confirm. Do all work in that worktree. Leave the main checkout alone. ' +
   'Exception: merging a finished branch into local wip, when the user asks, is the one write allowed in the main checkout.';
 
 function git(cwd, args) {

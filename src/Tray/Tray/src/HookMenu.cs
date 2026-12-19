@@ -4,20 +4,21 @@ using System.Text.Json;
 
 namespace AiDevHelpers.Tray;
 
-/// <summary>One hook of a repo, as the repo's scripts/install-hooks.js reports it.</summary>
+/// <summary>One hook, as the shared installer reports it.</summary>
 public sealed record RepoHook(string Name, string Event, bool Installed);
 
 /// <summary>
-/// Shows, installs or removes a repo's hooks by running its scripts/install-hooks.js with node. The script edits the user's settings.json,
-/// and an entry is matched by path, so the last repo installed replaces the others' entries.
+/// Shows, installs or removes the hooks by running the shared installer (~/.claude/hooks/install-hooks.js) with node. The installer
+/// edits the user's settings.json. Nothing here depends on a repo: the installer is copied to the shared folder on first install.
 /// </summary>
 public static class HookMenu
 {
-    public const string ScriptRelativePath = "scripts/install-hooks.js";
+    /// <summary>The shared installer under a user's home folder.</summary>
+    public static string InstallerPath(string homeDir) => Path.Combine(homeDir, ".claude", "hooks", "install-hooks.js");
 
-    /// <summary>The roots that ship the installer.</summary>
-    public static IReadOnlyList<string> ReposWithInstaller(IEnumerable<string> roots) =>
-        roots.Where(root => File.Exists(Path.Combine(root, "scripts", "install-hooks.js"))).ToList();
+    public static bool IsInstalled() => IsInstalled(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    public static bool IsInstalled(string homeDir) => File.Exists(InstallerPath(homeDir));
 
     /// <summary>Reads the installer's JSON. An error report from the installer throws with its message.</summary>
     public static IReadOnlyList<RepoHook> Parse(string json)
@@ -36,13 +37,13 @@ public static class HookMenu
             .ToList();
     }
 
-    public static async Task<IReadOnlyList<RepoHook>> StatusAsync(string repo, CancellationToken ct) =>
-        Parse(await RunAsync(repo, "status", ct).ConfigureAwait(false));
+    public static async Task<IReadOnlyList<RepoHook>> StatusAsync(CancellationToken ct) =>
+        Parse(await RunAsync("status", ct).ConfigureAwait(false));
 
-    public static async Task<IReadOnlyList<RepoHook>> SetAsync(string repo, bool install, CancellationToken ct) =>
-        Parse(await RunAsync(repo, install ? "install" : "remove", ct).ConfigureAwait(false));
+    public static async Task<IReadOnlyList<RepoHook>> SetAsync(bool install, CancellationToken ct) =>
+        Parse(await RunAsync(install ? "install" : "remove", ct).ConfigureAwait(false));
 
-    private static async Task<string> RunAsync(string repo, string action, CancellationToken ct)
+    private static async Task<string> RunAsync(string action, CancellationToken ct)
     {
         var start = new ProcessStartInfo("node")
         {
@@ -51,7 +52,7 @@ public static class HookMenu
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        start.ArgumentList.Add(Path.Combine(repo, ScriptRelativePath));
+        start.ArgumentList.Add(InstallerPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         start.ArgumentList.Add(action);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("node did not start");
         var output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);

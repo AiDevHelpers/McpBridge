@@ -1,23 +1,26 @@
-// Shows, installs or removes this repo's Claude Code hooks in a settings file (default: the user's ~/.claude/settings.json).
-// Usage: node scripts/install-hooks.js <status|install|remove> [--settings <file>]
-// Prints one JSON object: { settings, hooks: [{ name, event, installed }] }. Writes a .bak copy before it changes the file.
+// Installs this repo's Claude Code hooks into a shared folder (default ~/.claude/hooks) and registers them in the user's settings.json.
+// Usage: node scripts/install-hooks.js <status|install|remove> [--settings <file>] [--hooks-dir <dir>]
+// Runs from any clone, and from the shared copy it installs (which can then manage itself). Hooks are matched by file name, not by the
+// clone's path, so no clone replaces another's entry. remove unregisters the hooks and keeps the copies.
+// Prints one JSON object: { settings, hooks: [{ name, event, installed }] } (install adds "copied"), or { error }. Writes a .bak copy first.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const repoRoot = path.resolve(__dirname, '..');
-
 const HOOKS = [
-  { name: 'worktree-check', event: 'UserPromptSubmit', file: '.claude/hooks/worktree-check.js' },
+  { name: 'worktree-check', event: 'UserPromptSubmit', file: 'worktree-check.js' },
 ];
 
-function commandFor(root, file) {
-  return `node "${path.join(root, file).replace(/\\/g, '/')}"`;
+// The shared copy holds the hooks plus this installer.
+const SHARED_FILES = [...HOOKS.map((hook) => hook.file), 'install-hooks.js'];
+
+function commandFor(hooksDir, hook) {
+  return `node "${path.join(hooksDir, hook.file).replace(/\\/g, '/')}"`;
 }
 
-// An entry belongs to a hook when its command points at the hook's repo-relative file, whatever the clone's absolute path.
+// An entry belongs to a hook when its command runs that file name from some hooks folder.
 function isOwned(command, file) {
-  return typeof command === 'string' && command.replace(/\\/g, '/').includes(file);
+  return typeof command === 'string' && command.replace(/\\/g, '/').replace(/"/g, '').endsWith(`/${file}`);
 }
 
 function installed(settings, hook) {
@@ -40,12 +43,12 @@ function removeOwned(groups, file) {
   return kept;
 }
 
-// Pure: returns new settings with this clone's hook in place. Re-running is a no-op; a moved clone replaces its own entry.
-function withHook(settings, root, hook) {
+// Pure: returns new settings with this hook registered at command. Re-running is a no-op; an entry from another folder is replaced.
+function withHook(settings, command, hook) {
   const next = structuredClone(settings);
   next.hooks ??= {};
   const groups = removeOwned(next.hooks[hook.event] ?? [], hook.file);
-  groups.push({ hooks: [{ type: 'command', command: commandFor(root, hook.file) }] });
+  groups.push({ hooks: [{ type: 'command', command }] });
   next.hooks[hook.event] = groups;
   return next;
 }
@@ -68,6 +71,29 @@ function withoutHook(settings, hook) {
   return next;
 }
 
+// Copies each file from the first source folder that has it. Returns the names whose content changed; a file already in place is left alone.
+function copyHooks(sourceDirs, targetDir, files) {
+  const changed = [];
+  fs.mkdirSync(targetDir, { recursive: true });
+  for (const file of files) {
+    const source = sourceDirs.map((dir) => path.join(dir, file)).find((p) => fs.existsSync(p));
+    if (!source) {
+      continue;
+    }
+    const target = path.join(targetDir, file);
+    if (path.resolve(source) === path.resolve(target)) {
+      continue;
+    }
+    const content = fs.readFileSync(source);
+    if (fs.existsSync(target) && fs.readFileSync(target).equals(content)) {
+      continue;
+    }
+    fs.writeFileSync(target, content);
+    changed.push(file);
+  }
+  return changed;
+}
+
 function readSettings(file) {
   if (!fs.existsSync(file)) {
     return {};
@@ -81,28 +107,44 @@ function status(settings, file) {
 
 function main(argv) {
   const [action = 'status', ...rest] = argv;
-  const flag = rest.indexOf('--settings');
-  const file = flag >= 0 ? rest[flag + 1] : path.join(os.homedir(), '.claude', 'settings.json');
-  const current = readSettings(file);
   if (action !== 'status' && action !== 'install' && action !== 'remove') {
     throw new Error(`unknown action: ${action}`);
   }
-  if (action !== 'status') {
-    const apply = action === 'install' ? (s, hook) => withHook(s, repoRoot, hook) : withoutHook;
-    const next = HOOKS.reduce((s, hook) => apply(s, hook), current);
-    if (JSON.stringify(next) !== JSON.stringify(current)) {
-      if (fs.existsSync(file)) {
-        fs.copyFileSync(file, `${file}.bak`);
-      }
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
-    }
-    return status(next, file);
+  const option = (name, fallback) => {
+    const at = rest.indexOf(name);
+    return at >= 0 ? rest[at + 1] : fallback;
+  };
+  const home = path.join(os.homedir(), '.claude');
+  const file = option('--settings', path.join(home, 'settings.json'));
+  const hooksDir = option('--hooks-dir', path.join(home, 'hooks'));
+  const current = readSettings(file);
+  if (action === 'status') {
+    return status(current, file);
   }
-  return status(current, file);
+
+  let copied = [];
+  if (action === 'install') {
+    copied = copyHooks([__dirname, path.join(__dirname, '..', '.claude', 'hooks')], hooksDir, SHARED_FILES);
+    for (const hook of HOOKS) {
+      if (!fs.existsSync(path.join(hooksDir, hook.file))) {
+        throw new Error(`hook file missing: ${path.join(hooksDir, hook.file)}`);
+      }
+    }
+  }
+  const next = action === 'install'
+    ? HOOKS.reduce((s, hook) => withHook(s, commandFor(hooksDir, hook), hook), current)
+    : HOOKS.reduce((s, hook) => withoutHook(s, hook), current);
+  if (JSON.stringify(next) !== JSON.stringify(current)) {
+    if (fs.existsSync(file)) {
+      fs.copyFileSync(file, `${file}.bak`);
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+  }
+  return { ...status(next, file), ...(action === 'install' ? { copied } : {}) };
 }
 
-module.exports = { HOOKS, commandFor, installed, withHook, withoutHook };
+module.exports = { HOOKS, SHARED_FILES, commandFor, installed, withHook, withoutHook, copyHooks };
 
 if (require.main === module) {
   try {
