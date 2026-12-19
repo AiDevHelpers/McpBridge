@@ -164,7 +164,7 @@ public sealed class SubmoduleSyncTests : IDisposable
     }
 
     [Fact]
-    public async Task Merge_creates_the_missing_branch_in_a_submodule_and_leaves_it_on_the_base()
+    public async Task Merge_does_not_branch_a_submodule_whose_pointer_is_unchanged()
     {
         var repos = Setup();
         Git(repos.Super, "checkout", "-b", "feat/sync");
@@ -172,11 +172,12 @@ public sealed class SubmoduleSyncTests : IDisposable
         Git(repos.Super, "checkout", "feat/sync");
         var service = new SourceControlService(new ProcessGitRunner());
         await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
-        var pinned = Git(repos.Sub, "rev-parse", "HEAD");
 
-        await ConfirmOk(service, (await service.PlanSyncMergeAsync(repos.Super, "feat/other")).Token);
+        var plan = await service.PlanSyncMergeAsync(repos.Super, "feat/other");
 
-        Assert.Equal(pinned, Git(repos.Sub, "rev-parse", "refs/heads/feat/other"));
+        Assert.DoesNotContain(plan.Steps, s => s.Action == "create_branch");
+        await ConfirmOk(service, plan.Token);
+        Assert.Throws<InvalidOperationException>(() => Git(repos.Sub, "rev-parse", "--verify", "-q", "refs/heads/feat/other"));
         Assert.Equal("feat/sync", Git(repos.Sub, "rev-parse", "--abbrev-ref", "HEAD"));
     }
 
