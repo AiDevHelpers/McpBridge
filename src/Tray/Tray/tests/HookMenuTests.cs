@@ -4,13 +4,13 @@ namespace AiDevHelpers.Tray.Tests;
 
 public sealed class HookMenuTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "hookmenu-" + Guid.NewGuid().ToString("N"));
+    private readonly string _home = Path.Combine(Path.GetTempPath(), "hookmenu-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        if (Directory.Exists(_home))
         {
-            Directory.Delete(_root, recursive: true);
+            Directory.Delete(_home, recursive: true);
         }
     }
 
@@ -36,16 +36,19 @@ public sealed class HookMenuTests : IDisposable
     }
 
     [Fact]
-    public void OnlyReposThatShipTheInstallerAreListed()
+    public void TheInstallerIsTheSharedCopyInTheUsersClaudeFolder()
     {
-        var withInstaller = Path.Combine(_root, "with");
-        var without = Path.Combine(_root, "without");
-        Directory.CreateDirectory(Path.Combine(withInstaller, "scripts"));
-        File.WriteAllText(Path.Combine(withInstaller, "scripts", "install-hooks.js"), "// installer");
-        Directory.CreateDirectory(without);
+        Assert.Equal(Path.Combine(_home, ".claude", "hooks", "install-hooks.js"), HookMenu.InstallerPath(_home));
+    }
 
-        var repos = HookMenu.ReposWithInstaller([withInstaller, without, Path.Combine(_root, "missing")]);
+    [Fact]
+    public void HooksAreNotInstalledUntilTheSharedCopyExists()
+    {
+        Assert.False(HookMenu.IsInstalled(_home));
 
-        Assert.Equal([withInstaller], repos);
+        Directory.CreateDirectory(Path.Combine(_home, ".claude", "hooks"));
+        File.WriteAllText(HookMenu.InstallerPath(_home), "// installer");
+
+        Assert.True(HookMenu.IsInstalled(_home));
     }
 }

@@ -499,54 +499,47 @@ public sealed class TrayApp : IDisposable
         return menu;
     }
 
-    /// <summary>Rebuilds the Hooks submenu from the indexed repos that ship the installer, with each hook's current state.</summary>
+    /// <summary>Rebuilds the Hooks submenu from the shared installer: one checkable item per hook, with its current state.</summary>
     private async Task RefreshHooksAsync(MenuItem hooks)
     {
         hooks.Items.Clear();
-        var repos = HookMenu.ReposWithInstaller(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots);
-        if (repos.Count == 0)
+        if (!HookMenu.IsInstalled())
         {
-            hooks.Items.Add(new MenuItem { Header = Strings.Get("NoHookRepos"), IsEnabled = false });
+            hooks.Items.Add(new MenuItem { Header = Strings.Get("HooksNotInstalled"), IsEnabled = false });
             return;
         }
 
-        foreach (var repo in repos)
+        IReadOnlyList<RepoHook> statuses;
+        try
         {
-            var repoItem = new MenuItem { Header = Path.GetFileName(repo) };
-            hooks.Items.Add(repoItem);
-            IReadOnlyList<RepoHook> statuses;
-            try
-            {
-                statuses = await HookMenu.StatusAsync(repo, CancellationToken.None);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
-            {
-                repoItem.Items.Add(new MenuItem { Header = ex.Message, IsEnabled = false });
-                continue;
-            }
+            statuses = await HookMenu.StatusAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+        {
+            hooks.Items.Add(new MenuItem { Header = ex.Message, IsEnabled = false });
+            return;
+        }
 
-            foreach (var hook in statuses)
+        foreach (var hook in statuses)
+        {
+            var item = new MenuItem { Header = hook.Name, IsCheckable = true, IsChecked = hook.Installed };
+            item.Click += async (_, _) =>
             {
-                var item = new MenuItem { Header = hook.Name, IsCheckable = true, IsChecked = hook.Installed };
-                item.Click += async (_, _) =>
+                try
                 {
-                    try
-                    {
-                        // IsChecked already holds the new state: a tick installs the hook, a cleared tick removes it.
-                        await HookMenu.SetAsync(repo, item.IsChecked == true, CancellationToken.None);
-                    }
-                    catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
-                    {
-                        _icon.ShowNotification("AiDevHelpers", Strings.Format("HookFailed", ex.Message));
-                    }
+                    // IsChecked already holds the new state: a tick installs the hook, a cleared tick removes it.
+                    await HookMenu.SetAsync(item.IsChecked == true, CancellationToken.None);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+                {
+                    _icon.ShowNotification("AiDevHelpers", Strings.Format("HookFailed", ex.Message));
+                }
 
-                    await RefreshHooksAsync(hooks);
-                };
-                repoItem.Items.Add(item);
-            }
+                await RefreshHooksAsync(hooks);
+            };
+            hooks.Items.Add(item);
         }
     }
-
     /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>
     private static System.Drawing.Icon MakeIcon(TrayIconState state) =>
         System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
