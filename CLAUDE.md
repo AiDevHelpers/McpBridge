@@ -4,6 +4,8 @@
 
 All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch into local `wip`, with no pull request, unless the user asks for one. Pushing `wip` to the remote only when the user explicitly says to push to the remote. Do not branch from or merge into `main` or `dev` unless the user approves that step.
 
+If the main checkout (the repo's base folder) is on `wip`, the merge into `wip` may be run there, fast-forward preferred; the worktree rule does not block it.
+
 When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into local `wip`, without asking and without a PR. Push the unit's own branch too; do not push `wip` to the remote unless the user explicitly says to.
 
 
