@@ -105,7 +105,7 @@ public sealed class SettingsResolver
     }
 
     /// <summary>The review prompt when neither the repo nor the global file sets one.</summary>
-    public const string DefaultReviewPrompt = "Review for what we should do better, issues, etc.";
+    public const string DefaultReviewPrompt = "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer.";
 
     /// <summary>The review prompt: the repo file's non-empty value, else the global value, else the default.</summary>
     public string ReviewPrompt()
