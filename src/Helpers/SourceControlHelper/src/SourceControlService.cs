@@ -296,6 +296,36 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct) =>
         MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status"], ct));
 
+    // Creates the branch in every submodule of a new worktree, at the commit its pointer records. A branch already there refuses.
+    private async Task<GitResult> CreateSubmoduleBranchesAsync(string worktreePath, string branch, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return listed;
+        }
+
+        foreach (var line in listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // Each line is "<status char><commit> <path> (<describe>)".
+            var relative = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
+            var folder = Path.GetFullPath(Path.Combine(worktreePath, relative));
+            var existing = await git.RunAsync(folder, ["show-ref", "--verify", "--quiet", "refs/heads/" + branch], ct);
+            if (existing.Ok)
+            {
+                return new GitResult(false, 1, Strings.Format("SubmoduleBranchExists", relative, branch));
+            }
+
+            var created = await git.RunAsync(folder, ["switch", "-c", branch], ct);
+            if (!created.Ok)
+            {
+                return created;
+            }
+        }
+
+        return new GitResult(true, 0, string.Empty);
+    }
+
     // Every moved submodule, nested ones included. Nested pointers are recorded by their parent submodule, not the worktree.
     private async Task<IReadOnlyList<string>> MovedAnywhereAsync(string worktreePath, CancellationToken ct) =>
         MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct));
@@ -1016,6 +1046,16 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             if (!submodules.Ok)
             {
                 return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+
+            // The superproject's branch rule needs every submodule on the same branch, so each gets it at its pinned commit.
+            if (!string.IsNullOrWhiteSpace(pending.Branch))
+            {
+                var branches = await CreateSubmoduleBranchesAsync(newPath, pending.Branch, ct);
+                if (!branches.Ok)
+                {
+                    return new GitResult(false, branches.ExitCode, result.Output + branches.Output);
+                }
             }
         }
 

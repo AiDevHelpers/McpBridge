@@ -60,6 +60,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="RuleMergeIntoProtected" xml:space="preserve"><value>Merging into {0} is refused: it is a protected branch. Merge into a feature branch and open a pull request instead.</value></data>
   <data name="RuleMergeUnknownBranch" xml:space="preserve"><value>Merging is refused because the checked-out branch is unknown (detached HEAD or unborn). Check out a branch first.</value></data>
   <data name="WorktreePathNeeded" xml:space="preserve"><value>A worktree action needs its folder, given as the single path.</value></data>
+  <data name="SubmoduleBranchExists" xml:space="preserve"><value>Submodule {0} already has a branch named {1}. Remove it or pick another branch name.</value></data>
   <data name="WorktreeAddNeedsBranch" xml:space="preserve"><value>worktree_add needs the new branch name, given as branch.</value></data>
   <data name="WorktreeSubmoduleNotClean" xml:space="preserve"><value>worktree_remove is refused: submodule {0} has uncommitted or unpushed work. Plan the remove again with a message, which commits and pushes the submodule work first.</value></data>
   <data name="WorktreeNotListed" xml:space="preserve"><value>That folder is not a worktree of this repo (git worktree list does not show it).</value></data>
