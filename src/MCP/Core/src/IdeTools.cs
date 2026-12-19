@@ -93,7 +93,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Start debugging the solution in an IDE instance. Pass solutionPath when several instances are open.")]
     public Task<string> IdeStartDebugging(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
@@ -367,7 +367,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("build-test")]
     [McpServerTool(Name = "build")]
-    [SafeTool]
+    [DangerousTool]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
                  "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
     public async Task<string> IdeBuild(
@@ -511,7 +511,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("build-test")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Publish the startup project of an IDE instance with the IDE's publish command, using the active configuration.")]
     public Task<string> IdePublish(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
@@ -766,7 +766,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeAttachProcess(
         [Description("Process id from ide_list_processes")] int pid,
@@ -806,7 +806,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Replace text in files (solution, project, or open documents). Without confirm it only counts matches per file and writes nothing. Open documents with unsaved changes are skipped. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeReplaceInFiles(
         [Description("Text to find, or a regular expression when useRegex is true")] string pattern,
@@ -1085,7 +1085,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Rename the symbol at a file position everywhere in the solution, using Roslyn. Without confirm it only lists the files that would change. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeRenameSymbol(
         [Description("Full path of the source file")] string file,
@@ -1715,7 +1715,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Delete one C# member (method, property, field, event, constructor, operator, indexer, enum member or interface member) using Roslyn, with checks. Refused while any reference remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the call, use an empty value only where that leaves valid code). Refused when the member overrides or implements another member, when an interface member has implementers, and when tests call it unless their names are given in deleteTests (those tests are not deleted). Removes the member and its doc comment. A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
     public async Task<string> IdeDeleteMember(
         [Description("Full path of the source file")] string file,
@@ -1737,7 +1737,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Delete one C# type (class, struct, interface, record or enum, top-level or nested) using Roslyn, with checks. Refused while any reference outside the type remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the reference). Refused while tests call it unless their names are in deleteTests (those tests are not deleted). With deleteFile true, the file is deleted too when the type was its only declaration (SDK-style projects only). A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
     public async Task<string> IdeDeleteType(
         [Description("Full path of the file that declares the type")] string file,
