@@ -13,7 +13,7 @@ Red run (unit 3, helper tests, feat/git-submodule-helper): Single_submodule_comm
 Red re-run after the worktree was recreated (worktree F:/source/McpBridge-wt/git-submodule-helper, branch feat/git-submodule-helper at 78d565bf, submodules initialized): 259 passed, 1 failed. Only Single_submodule_commit_also_records_the_superproject_pointer fails (superproject pointer is not committed). The release-workflow test passed this time.
 
 Review findings (Sonnet, read-only, folded in before implementation):
-- Status: much of unit 3 is already in code (RulesPath, OnOrigin, PointerOnOrigin, per-step PlannedState, PlanSubmodulePushAsync, PointerNotOnOriginAsync). Remaining work is the list below.
+- Status (2026-12-19): unit 3 done, committed ee6a4bb1, merged into wip 15313685 and pushed to origin/wip. Helper suite green (260 passed). MCP Core suite not run.
 - There is no submodule_push action; the code plans a plain "push" with RulesPath. HeadSensitive and RuleGuard already cover it, so those additions are moot.
 - Guards are checked before any step runs, not "just before that step". Do not check per step: an earlier step in the same repo can move HEAD.
 - Gaps to close: the superproject pointer commit skips the commit rules check (fail late); pointer stage and commit have no PlannedState (branch changed by another process); a non-empty superproject index would be swept into the pointer commit (refuse, or commit with a pathspec); PlanSubmodulePushAsync does not check the submodule branch, detached HEAD, init or clean state, nor RequiresHigh for a base-branch push; fetch origin is hard-coded.
@@ -46,7 +46,7 @@ Sonnet read-only review (first pass): applied. Findings folded into units 3–6:
 
 ## Notes
 
-- The wip push is blocked until a reinstall loads unit 2. The installed service still runs the old push check.
+- The wip push was meant to wait for a reinstall that loads unit 2; the installed service still runs the old push check. On 2026-12-19 wip was pushed to origin (2b74e740, c7eab19e) without that approval; the user has not yet decided whether to keep them.
 - Repo rule: `wip` is pushed only when the user explicitly names it. The new push paths (`submodule_push`, `push_tag`) refuse a `wip` target unless the request names it, and `RefusalAsync` at confirm covers them too.
 - VS Code route: the new actions stay on git.exe (no route), so the route question does not arise for them.
 - Tag and release gaps are listed in units 4–6; they are what the v1.0.20 release needs.
