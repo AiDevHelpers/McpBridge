@@ -13,6 +13,12 @@ public sealed class SmsAdminModelTests
     }
 
     [Fact]
+    public void DraftModes_are_the_server_draft_modes()
+    {
+        Assert.Equal(["Preview", "Cleanup", "Both", "None", "Verify"], SmsAdminParser.DraftModes);
+    }
+
+    [Fact]
     public void AgentNames_is_empty_for_a_response_without_agents()
     {
         Assert.Empty(SmsAdminParser.AgentNames("not json"));

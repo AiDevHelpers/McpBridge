@@ -36,6 +36,9 @@ public sealed record SmsUpdateResult(bool Ok, bool RequiresRestart, string Messa
 /// </summary>
 public static class SmsAdminParser
 {
+    /// <summary>The server's DraftMode values (SimpleModelServer.Config DraftMode enum), in its declaration order.</summary>
+    public static IReadOnlyList<string> DraftModes { get; } = ["Preview", "Cleanup", "Both", "None", "Verify"];
+
     private static readonly HashSet<string> RestartSettings = new(StringComparer.Ordinal)
     {
         "routerPort", "routerHost", "draftModel", "mainModel", "configurationId",

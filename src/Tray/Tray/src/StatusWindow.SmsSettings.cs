@@ -143,7 +143,7 @@ public partial class StatusWindow
             "configurationId" => new NumberBox { Minimum = 1 },
             "contextSize" => new NumberBox { Minimum = 1 },
             "gpuLayers" or "cpuThreads" => new ComboBox { IsEditable = true, ItemsSource = new[] { "auto" } },
-            "draftMode" => new ComboBox { IsEditable = true, ItemsSource = new[] { "None", "Preview" } },
+            "draftMode" => new ComboBox { IsEditable = true, ItemsSource = SmsAdminParser.DraftModes },
             "defaultAgentType" => new ComboBox(),
             _ => new TextBox(),
         };
