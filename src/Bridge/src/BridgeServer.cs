@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using AiDevHelpers.IdeHelpers.Core;
 
 
 
@@ -36,6 +37,8 @@ public sealed class BridgeServer : IDisposable
     private DateTime? _startedUtc;
     private DateTime? _lastRequestUtc;
     private long _requestsHandled;
+    private ChatCaller? _caller;
+    private readonly object _callerLock = new();
 
     /// <summary>Creates a server for one instance's request pipe. <paramref name="invoke"/> runs each action; <paramref name="solutionPath"/> reports the open solution for health.</summary>
     public BridgeServer(
@@ -157,6 +160,9 @@ public sealed class BridgeServer : IDisposable
             var root = JObject.Parse(line ?? string.Empty);
             var action = (string?)root["action"] ?? string.Empty;
 
+            // Recorded before the health reply, so health and every other call both report the caller.
+            RecordCaller(root["caller"]);
+
             if (action == "health")
             {
                 return JsonConvert.SerializeObject(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result = Health() });
@@ -201,6 +207,21 @@ public sealed class BridgeServer : IDisposable
     /// <summary>Called with the action name when an action passes <see cref="ActionLimit"/>. The host uses it to report an open dialog.</summary>
     public Action<string>? ActionTimedOut { get; set; }
 
+    /// <summary>Called on the pipe thread with each call's caller, before the call runs. The host writes it to the registry.</summary>
+    public Action<ChatCaller>? CallerSeen { get; set; }
+
+    /// <summary>The caller of the latest call, or null when no call came within the last 60 seconds.</summary>
+    public ChatCaller? LastCaller
+    {
+        get
+        {
+            lock (_callerLock)
+            {
+                return CallerRecency.Current(_caller, DateTime.UtcNow);
+            }
+        }
+    }
+
     private object Health() => new
     {
         listener_running = IsRunning,
@@ -210,7 +231,38 @@ public sealed class BridgeServer : IDisposable
         requests_handled = Interlocked.Read(ref _requestsHandled),
         solution_path = _solutionPath(),
         pipe_name = _pipeName,
+        caller = LastCaller is { } c ? (object)new { id = c.Id, title = c.Title, worktree = c.Worktree, branch = c.Branch } : null,
     };
+
+    // A call without a caller leaves the last one in place. A failure to report is logged, never thrown to the caller.
+    private void RecordCaller(JToken? token)
+    {
+        if (token is not JObject caller)
+        {
+            return;
+        }
+
+        var id = caller["id"]?.ToString();
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        var seen = new ChatCaller(id, caller["title"]?.ToString(), caller["worktree"]?.ToString(), caller["branch"]?.ToString(), DateTime.UtcNow);
+        lock (_callerLock)
+        {
+            _caller = seen;
+        }
+
+        try
+        {
+            CallerSeen?.Invoke(seen);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogException(ex);
+        }
+    }
 
     private static TimeSpan Min(TimeSpan a, TimeSpan b) => a <= b ? a : b;
 

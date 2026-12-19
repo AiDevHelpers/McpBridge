@@ -274,6 +274,7 @@ public sealed class BridgeHost : IDisposable
         _server.UiResponsive = () => _uiResponsive;
         // An action that never answers usually means a dialog is open on the UI thread. Name the dialogs so the client can act.
         _server.ActionTimedOut = action => Publish("dialogBlocking", new { action, dialogs = DialogWindows.OpenTitles(_pid) });
+        _server.CallerSeen = caller => InstanceRegistry.Write(_pid, _solutionPath, caller);
         BridgeControl.Attach(_server, _pid, pipeName, () => _solutionPath);
         BridgeControl.Start();
 
@@ -325,7 +326,7 @@ public sealed class BridgeHost : IDisposable
 
             _eventServer?.EnsureRunning();
 
-            InstanceRegistry.Write(_pid, _solutionPath);
+            InstanceRegistry.Write(_pid, _solutionPath, _server?.LastCaller);
         }
         catch (Exception ex)
         {
@@ -378,7 +379,7 @@ public sealed class BridgeHost : IDisposable
     private void UpdateSolutionPath(string? solutionPath)
     {
         _solutionPath = NullIfEmpty(solutionPath);
-        InstanceRegistry.Write(_pid, _solutionPath);
+        InstanceRegistry.Write(_pid, _solutionPath, _server?.LastCaller);
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
