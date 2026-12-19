@@ -188,6 +188,26 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void Start_is_refused_when_the_unit_body_changed_after_its_review()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("review", unit: 1, findings: "Checked: fine.");
+        File.WriteAllText(PlanPath(), File.ReadAllText(PlanPath()).Replace("Add the key.", "Add the key and a migration."));
+
+        Assert.False(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Start_is_still_allowed_when_only_another_unit_changed_after_the_review()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("review", unit: 1, findings: "Checked: fine.");
+        File.WriteAllText(PlanPath(), File.ReadAllText(PlanPath()).Replace("Add the store.", "Add the store and a cache."));
+
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
     public void An_unset_difficult_type_is_an_error_and_the_unit_stays_blocked()
     {
         _tools = Tools(string.Empty);

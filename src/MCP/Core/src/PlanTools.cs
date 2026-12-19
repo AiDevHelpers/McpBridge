@@ -91,7 +91,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         }
 
         var reviewPrompt = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewPrompt();
-        var promptHash = PromptHash(reviewPrompt);
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var promptHash = PlanDocument.ReviewHash(reviewPrompt, lines, PlanDocument.UnitIndex(lines, unit));
         var request = Strings.Format("PlanReviewRequest", reviewPrompt, unit, unitTitle, text);
 
         if (route.Target == ModelRouter.ChatTarget)
@@ -118,9 +119,6 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         var error = PlanDocument.WriteReview(path, unit, model, promptHash, findings);
         return error is null ? Json(new { ok = true, unit, model, promptHash, recorded = true }) : PlanDocument.Fail(error);
     }
-
-    private static string PromptHash(string prompt) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prompt)))[..12].ToLowerInvariant();
 
     internal static string Json(object value) => JsonSerializer.Serialize(value);
 }
@@ -228,7 +226,7 @@ internal static class PlanDocument
             return Fail(Strings.Format("PlanUnitMissing", unit));
         }
 
-        if (status == "in progress" && !(index + 2 < lines.Count && lines[index + 2].StartsWith("Review: ", StringComparison.Ordinal)))
+        if (status == "in progress" && !ReviewIsCurrent(root, lines, index))
         {
             return Fail(Strings.Format("PlanReviewMissing", unit));
         }
@@ -722,6 +720,46 @@ internal static class PlanDocument
         }
 
         return null;
+    }
+
+    /// <summary>The line index of a unit's header, or -1.</summary>
+    internal static int UnitIndex(IReadOnlyList<string> lines, int unit)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (UnitHeader.Match(lines[i]) is { Success: true } m && int.Parse(m.Groups[1].Value) == unit)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Hash of the review prompt and the unit's body. A review goes stale when either changes.</summary>
+    internal static string ReviewHash(string prompt, IReadOnlyList<string> lines, int header)
+    {
+        var body = new StringBuilder();
+        for (var i = StatusBlockEnd(lines, header); i < lines.Count && !IsSectionEnd(lines[i]); i++)
+        {
+            body.Append(lines[i].TrimEnd('\r')).Append('\n');
+        }
+
+        var input = prompt + "\0" + body.ToString().Trim();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..12].ToLowerInvariant();
+    }
+
+    /// <summary>True when the unit's Review line was recorded for the current prompt and unit body.</summary>
+    private static bool ReviewIsCurrent(string root, IReadOnlyList<string> lines, int header)
+    {
+        if (header < 0 || header + 2 >= lines.Count || !lines[header + 2].StartsWith("Review: ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var recorded = lines[header + 2].Split(" prompt=", StringSplitOptions.None)[^1];
+        var prompt = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewPrompt();
+        return recorded == ReviewHash(prompt, lines, header);
     }
 
     /// <summary>Writes the unit's Review line and its findings (one line) directly under the Status line; replaces an earlier review.</summary>
