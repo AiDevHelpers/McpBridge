@@ -243,6 +243,24 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
+    public void ReclassifiedToolsAreLowOrHighAsProposed()
+    {
+        foreach (var tool in new[] { "ide_replace_in_files", "ide_delete_member", "ide_delete_type", "ide_rename_symbol", "lint_fix", "localization_sync" })
+        {
+            Assert.Equal(DangerLevel.Low, ToolClassification.LevelOf(tool));
+        }
+
+        foreach (var tool in new[]
+        {
+            "ide_start_debugging", "build", "ide_publish", "ide_attach_process",
+            "live_test_start", "package_restore", "tool_install", "workload_install_confirm", "template_install_confirm",
+        })
+        {
+            Assert.Equal(DangerLevel.High, ToolClassification.LevelOf(tool));
+        }
+    }
+
+    [Fact]
     public void GitConfirmIsSafe()
     {
         var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;

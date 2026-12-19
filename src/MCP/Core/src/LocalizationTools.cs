@@ -67,7 +67,7 @@ internal sealed class LocalizationTools
     }
 
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Bring culture resx files in line with the neutral Strings.resx: add missing keys as stubs (neutral text, comment needs-translation), " +
                  "create a new culture file, and with removeExtra remove keys the neutral file does not have. Two steps: without confirm it returns the changes and a token and writes nothing; " +
                  "call again with confirm set to that token to apply. A file changed since the plan is refused.")]

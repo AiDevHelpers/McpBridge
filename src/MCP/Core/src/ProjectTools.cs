@@ -462,7 +462,8 @@ internal sealed class ProjectTools(IIdeBridge bridge)
     }
 
     [McpServerTool]
-    [SafeTool]
+    [ToolCategory("install-setup")]
+    [DangerousTool]
     [Description("Run a workload install planned by workload_install_plan, through the elevated helper. Single use; expires after 15 minutes.")]
     public static async Task<string> WorkloadInstallConfirm(
         [Description("Token returned by workload_install_plan")] string token,
@@ -491,7 +492,8 @@ internal sealed class ProjectTools(IIdeBridge bridge)
     }
 
     [McpServerTool]
-    [SafeTool]
+    [ToolCategory("install-setup")]
+    [DangerousTool]
     [Description("Run a template install planned by template_install_plan. Runs dotnet new install for the planned source only. Single use; expires after 15 minutes.")]
     public static async Task<string> TemplateInstallConfirm(
         [Description("Token returned by template_install_plan")] string token,

@@ -265,9 +265,12 @@ public static class ToolClassification
                                                    | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
             {
                 var danger = method.GetCustomAttributes(typeof(DangerousToolAttribute), false).OfType<DangerousToolAttribute>().FirstOrDefault();
-                if (danger is not null && method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false).Length > 0)
+                var toolAttribute = method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
+                    .OfType<ModelContextProtocol.Server.McpServerToolAttribute>().FirstOrDefault();
+                if (danger is not null && toolAttribute is not null)
                 {
-                    names[Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant()] = danger.Level;
+                    // The name the client calls: an explicit [McpServerTool(Name = ...)], else the method name in snake_case (as ToolCatalog does).
+                    names[toolAttribute.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant()] = danger.Level;
                 }
             }
         }
