@@ -52,6 +52,12 @@ public static class ToolPolicyFilter
     public static async ValueTask<(CallToolResult? Result, bool Prompted)> CheckAsync(RequestContext<CallToolRequestParams> context, CancellationToken ct)
     {
         var toolName = context.Params?.Name;
+        var hidden = IdeToolVisibility.Refusal(toolName);
+        if (hidden is not null)
+        {
+            return (Error(hidden), false);
+        }
+
         var policy = context.Services?.GetService<ToolPolicyStore>()?.Current() ?? ToolPolicy.Defaults;
         var channel = context.Services?.GetService<IApprovalChannel>();
         var gate = ToolPolicyGate.Evaluate(policy, toolName, channel is not null);

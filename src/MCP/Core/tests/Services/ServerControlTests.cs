@@ -140,13 +140,13 @@ public sealed class ServerControlTests : IDisposable
     [Fact]
     public void RunningAllowsEveryTool()
     {
-        Assert.Null(ServerControlGate.Refusal("ide_build", new ControlState(ServerControl.Running, null, DateTime.UtcNow)));
+        Assert.Null(ServerControlGate.Refusal("build", new ControlState(ServerControl.Running, null, DateTime.UtcNow)));
     }
 
     [Fact]
     public void PausedRefusesToolsAndShowsTheMessage()
     {
-        var refusal = ServerControlGate.Refusal("ide_build", new ControlState(ServerControl.Paused, "restarting", DateTime.UtcNow));
+        var refusal = ServerControlGate.Refusal("build", new ControlState(ServerControl.Paused, "restarting", DateTime.UtcNow));
 
         Assert.NotNull(refusal);
         Assert.Contains("paused", refusal);

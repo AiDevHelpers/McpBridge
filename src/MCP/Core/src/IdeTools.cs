@@ -116,7 +116,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "run_tests")]
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
                  "(default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. " +
@@ -264,7 +264,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
             && result.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.True;
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "go_to_definition")]
     [SafeTool]
     [Description("Go to the definition of the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. Moves the IDE's active document and caret. Returns the IDE state, not the target location. Visual Studio only.")]
     public Task<string> IdeGoToDefinition(
@@ -277,7 +277,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         CancellationToken ct = default) =>
         bridge.CallRawAsync("goToDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
-    [McpServerTool]
+    [McpServerTool(Name = "find_all_references")]
     [SafeTool]
     [Description("Find all references to the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. The results open in the IDE's Find All References window, which this tool does not read.")]
     public Task<string> IdeFindAllReferences(
@@ -291,7 +291,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "get_test_results")]
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
                  "counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, " +
@@ -366,10 +366,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "build")]
     [SafeTool]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
-                 "Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors.")]
+                 "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
     public async Task<string> IdeBuild(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
@@ -418,7 +418,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     }
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "get_build_diagnostics")]
     [SafeTool]
     [Description("Read build errors and warnings from an IDE instance's Error List (the last build's results).")]
     public Task<string> IdeGetBuildDiagnostics(

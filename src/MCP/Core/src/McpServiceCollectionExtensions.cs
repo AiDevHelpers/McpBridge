@@ -196,6 +196,7 @@ public static class McpServiceCollectionExtensions
                 // A denied category's tools are left out of the list. The call-side refusal below is the real control.
                 var result = await next(context, ct);
                 ToolPolicyFilter.HideDenied(result, (context.Services?.GetService<ToolPolicyStore>()?.Current()) ?? ToolPolicy.Defaults);
+                IdeToolVisibility.HideIde(result);
                 ToolPolicyFilter.AddReasonSchema(result);
                 return result;
             }))

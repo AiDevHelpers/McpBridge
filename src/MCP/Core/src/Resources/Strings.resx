@@ -479,6 +479,7 @@ Please implement this directly.</value></data>
   <data name="PolicyDenied" xml:space="preserve"><value>{0} is turned off on this server (category {1}). Turn it on in the tray's Policy tab.</value></data>
   <data name="PolicyNeedsTray" xml:space="preserve"><value>{0} needs the person's yes on the tray, and this connection has no tray. Run it over HTTP, or set its category to allow.</value></data>
   <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
+  <data name="IdeToolHidden" xml:space="preserve"><value>{0} is internal and is not offered to clients. Call the IDE-neutral tool instead: build, run_tests, get_build_diagnostics, get_test_results, go_to_definition or find_all_references.</value></data>
   <data name="PlanUnknownAction" xml:space="preserve"><value>Unknown action '{0}'. Use create, read or set_status.</value></data>
   <data name="PlanNeedsTitle" xml:space="preserve"><value>A plan needs a title.</value></data>
   <data name="PlanExists" xml:space="preserve"><value>A plan named '{0}' already exists. Pick another name or read it.</value></data>

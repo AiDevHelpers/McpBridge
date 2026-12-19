@@ -36,7 +36,7 @@ public sealed class ToolPolicyTests : IDisposable
 
         Assert.Equal(PolicyDecision.Ask, policy.Decide("ide_list_documents"));
         Assert.Equal(PolicyDecision.Ask, policy.Decide("ide_list_projects"));
-        Assert.Equal(PolicyDecision.Allow, policy.Decide("ide_build"));
+        Assert.Equal(PolicyDecision.Allow, policy.Decide("build"));
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public sealed class ToolPolicyTests : IDisposable
     {
         var policy = Parse("""{"categories":{"build-test":"deny"}}""");
 
-        Assert.Equal(PolicyDecision.Refuse, policy.Decide("ide_build"));
-        Assert.True(policy.IsDenied("ide_build"));
+        Assert.Equal(PolicyDecision.Refuse, policy.Decide("build"));
+        Assert.True(policy.IsDenied("build"));
         Assert.False(policy.IsDenied("ide_list_documents"));
     }
 
