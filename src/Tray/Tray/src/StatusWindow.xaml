@@ -315,6 +315,15 @@
         <TextBlock x:Name="ModelsScopeNote" Margin="0,0,0,12" TextWrapping="Wrap" FontStyle="Italic"/>
         <StackPanel x:Name="SimpleModelServerPanel">
           <TextBlock x:Name="ModelsSimpleDescription" TextWrapping="Wrap"/>
+          <TextBlock x:Name="ModelsSmsStatusText" Margin="0,8,0,8" TextWrapping="Wrap"/>
+          <Grid x:Name="SmsSettingsGrid" Margin="0,0,0,8"/>
+          <TextBlock x:Name="SmsProfilesText" Margin="0,0,0,8" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="SmsSaveButton" Padding="12,4" Margin="0,0,8,0"/>
+            <Button x:Name="SmsRefreshButton" Padding="12,4" Margin="0,0,8,0"/>
+            <Button x:Name="SmsReloadButton" Padding="12,4"/>
+          </StackPanel>
+          <TextBlock x:Name="SmsMessageText" Margin="0,8,0,0" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel x:Name="OllamaPanel">
           <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
