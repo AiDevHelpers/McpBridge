@@ -520,4 +520,9 @@ Please implement this directly.</value></data>
   <data name="BridgeReplyNotObject" xml:space="preserve"><value>The IDE bridge returned a reply that is not a JSON object.</value></data>
   <data name="BridgeReplyNotJson" xml:space="preserve"><value>The IDE bridge returned a reply that is not JSON.</value></data>
   <data name="IdeBridgeNotBound" xml:space="preserve"><value>The IDE bridge was not set up for the git tools. Compose the server through AddAiDevHelpersMcp, or bind a bridge first.</value></data>
+  <data name="OpenSolutionUsage"><value>usage: AiDevHelpers.OpenSolution &lt;solution&gt; &lt;Normal|Insiders&gt;</value></data>
+  <data name="OpenSolutionEditionInvalid"><value>edition must be Normal or Insiders</value></data>
+  <data name="OpenSolutionFileMissing"><value>solution file does not exist</value></data>
+  <data name="OpenSolutionNotInstalled"><value>Visual Studio {0} is not installed</value></data>
+  <data name="OpenSolutionNotStarted"><value>devenv did not start</value></data>
 </root>

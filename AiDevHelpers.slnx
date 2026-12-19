@@ -155,6 +155,8 @@
   <Folder Name="/ScriptHelper/">
     <Project Path="src/ScriptHelper/src/AiDevHelpers.ScriptHelper.Core.csproj" />
     <Project Path="src/ScriptHelper/broker/AiDevHelpers.ScriptHelper.Broker.csproj" />
+    <Project Path="src/OpenSolution/src/AiDevHelpers.OpenSolution.csproj" />
+    <Project Path="src/OpenSolution/tests/AiDevHelpers.OpenSolution.Tests.csproj" />
     <Project Path="src/ScriptHelper/client/AiDevHelpers.ScriptHelper.Client.csproj" />
     <Project Path="src/ScriptHelper/tests/AiDevHelpers.ScriptHelper.Core.Tests.csproj" />
   </Folder>

@@ -15,6 +15,12 @@ public interface IElevRunner
     Task<ElevRunResult> RunAsync(string projectRoot, string script, IReadOnlyList<string> args, CancellationToken ct);
 }
 
+/// <summary>Asks the broker to open a solution in an edition through its open kind (no repo script involved).</summary>
+internal interface IElevOpener
+{
+    Task<ElevRunResult> OpenSolutionAsync(string repo, string solution, string edition, CancellationToken ct);
+}
+
 /// <summary>
 /// Asks the broker, through scripthelper.exe, which of a repo's allowlisted files this user has not approved. Read only; exit 0 means all are
 /// approved, 1 some are not (the output is JSON), 2 the broker did not answer.
@@ -58,8 +64,11 @@ public interface IElevInstaller
 }
 
 /// <summary>Starts scripthelper.exe from the MCP server's folder and collects what it prints.</summary>
-internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScanner, IElevInstaller, IElevVisibleRunner
+internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScanner, IElevInstaller, IElevVisibleRunner, IElevOpener
 {
+    public Task<ElevRunResult> OpenSolutionAsync(string repo, string solution, string edition, CancellationToken ct) =>
+        RunElevAsync(["open", repo, solution, edition], ct);
+
     public Task<ElevRunResult> RunVisibleAsync(string projectRoot, string script, IReadOnlyList<string> args, CancellationToken ct) =>
         RunElevAsync(["run", "--visible", projectRoot, script, .. args], ct);
 

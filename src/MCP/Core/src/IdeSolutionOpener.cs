@@ -13,6 +13,9 @@ internal interface ISolutionLauncher
     /// <summary>Starts devenv with the solution (normal path). Returns an error, or null when the launch started.</summary>
     string? LaunchDevenv(string solutionPath, out int? pid);
 
+    /// <summary>The devenv.exe this solution should open in (its resolved edition), or null when it is not known.</summary>
+    string? ExpectedDevenv(string solutionPath) => null;
+
     /// <summary>Launches through the broker when the repo's allow-all and elevation policy allow it. Used is false when it did not apply.</summary>
     Task<(bool Used, string? Error)> TryBrokerLaunchAsync(string solutionPath, CancellationToken ct);
 }
@@ -20,10 +23,11 @@ internal interface ISolutionLauncher
 /// <summary>The real launcher: devenv, or the broker's run channel for a repo whose allow-all is approved.</summary>
 internal sealed class DevenvSolutionLauncher(IElevRunner? elevRunner) : ISolutionLauncher
 {
-    // Repo-relative script that starts devenv. It runs through the broker, so it is covered by the repo's allow-all approval.
-    private const string OpenScript = ".aidevhelpers/open-solution.ps1";
 
     public string? LaunchDevenv(string solutionPath, out int? pid) => DevenvLauncher.Open(solutionPath, out pid);
+
+    public string? ExpectedDevenv(string solutionPath) =>
+        DevenvLauncher.Find(AiDevHelpers.Common.EditionResolver.ResolveForSolution(solutionPath, AiDevHelpers.Common.GlobalEdition.DefaultPath).Edition);
 
     public async Task<(bool Used, string? Error)> TryBrokerLaunchAsync(string solutionPath, CancellationToken ct)
     {
@@ -39,7 +43,13 @@ internal sealed class DevenvSolutionLauncher(IElevRunner? elevRunner) : ISolutio
             return (false, null);
         }
 
-        var result = await elevRunner.RunAsync(repo, OpenScript, [full], ct);
+        if (elevRunner is not IElevOpener opener)
+        {
+            return (false, null);
+        }
+
+        var edition = AiDevHelpers.Common.EditionResolver.ResolveForSolution(full, AiDevHelpers.Common.GlobalEdition.DefaultPath).Edition ?? "Normal";
+        var result = await opener.OpenSolutionAsync(repo, full, edition, ct);
         return result.ExitCode == 0
             ? (true, null)
             : (true, Strings.Format("ElevatedOpenFailed", result.ExitCode, result.Output));
@@ -84,8 +94,28 @@ internal sealed class IdeSolutionOpener(
     Func<VsInstance, bool> bridgeAnswers,
     Func<TimeSpan, CancellationToken, Task> delay,
     Func<DateTime> now,
-    TimeSpan readyTimeout)
+    TimeSpan readyTimeout,
+    Func<int, string?>? exePathOf = null)
 {
+    private readonly Func<int, string?> _exePathOf = exePathOf ?? ProcessExePath;
+
+    // The running instance counts for reuse only when it is the devenv this solution should open in (or its path is unknown).
+    private bool CanReuse(VsInstance instance, string? expectedDevenv) =>
+        expectedDevenv is null || IdeInstanceLifecycle.IsReusable(_exePathOf(instance.Pid), expectedDevenv);
+
+    private static string? ProcessExePath(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.MainModule?.FileName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     public async Task<string> OpenAsync(string solutionPath, CancellationToken ct)
     {
         if (!File.Exists(solutionPath))
@@ -94,8 +124,9 @@ internal sealed class IdeSolutionOpener(
         }
 
         // Reuse an instance that already has this solution open, so a second devenv is not started for it.
+        var expectedDevenv = launcher.ExpectedDevenv(solutionPath);
         var existing = findInstance(solutionPath);
-        if (existing is not null)
+        if (existing is not null && CanReuse(existing, expectedDevenv))
         {
             return Json(new { ok = true, opened = solutionPath, already_running = true, instance_pid = existing.Pid });
         }
@@ -129,7 +160,7 @@ internal sealed class IdeSolutionOpener(
         while (now() < deadline)
         {
             var started = findInstance(solutionPath);
-            if (started is not null && bridgeAnswers(started))
+            if (started is not null && CanReuse(started, expectedDevenv) && bridgeAnswers(started))
             {
                 StartingInstances.Clear(started.Pid);
                 return Json(new { ok = true, opened = solutionPath, already_running = false, instance_pid = started.Pid, bridge_ready = true });

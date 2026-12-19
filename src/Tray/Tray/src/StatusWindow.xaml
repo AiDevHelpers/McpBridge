@@ -349,6 +349,12 @@
             <ComboBox x:Name="StartupBox" Width="260"/>
           </StackPanel>
         </GroupBox>
+        <GroupBox Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal" Margin="4">
+            <TextBlock x:Name="EditionLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="EditionBox" Width="260"/>
+          </StackPanel>
+        </GroupBox>
       </StackPanel>
     </TabItem>
     <TabItem x:Name="ConfigTab">

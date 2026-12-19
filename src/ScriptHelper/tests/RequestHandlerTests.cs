@@ -28,6 +28,106 @@ internal sealed class FakeVisible : IVisibleScriptRunner
     }
 }
 
+internal sealed class FakeOpenRunner : IOpenSolutionRunner
+{
+    public List<(string Solution, string Edition)> Calls { get; } = new();
+
+    public ScriptRunResult Open(string solutionPath, string edition)
+    {
+        Calls.Add((solutionPath, edition));
+        return new ScriptRunResult(0, "opened", "", false);
+    }
+}
+
+public sealed class OpenSolutionProcessRunnerTests
+{
+    [Fact]
+    public void A_missing_command_is_reported_as_not_installed()
+    {
+        var runner = new OpenSolutionProcessRunner(Path.Combine(Path.GetTempPath(), "no-such-" + Guid.NewGuid() + ".exe"), TimeSpan.FromSeconds(5));
+
+        var result = runner.Open(@"C:\repo\App.sln", "Normal");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("not installed", result.Stderr);
+    }
+}
+
+public sealed class OpenSolutionRequestTests : IDisposable
+{
+    private const string Owner = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+
+    private readonly string _base = Path.Combine(Path.GetTempPath(), "sh-open-" + Guid.NewGuid());
+    private readonly string _root;
+    private readonly FakeOpenRunner _open = new();
+    private readonly ScriptHelperConfig _config;
+    private readonly ProjectRegistry _registry;
+
+    public OpenSolutionRequestTests()
+    {
+        _root = Path.Combine(_base, "repo");
+        Directory.CreateDirectory(Path.Combine(_root, "src"));
+        File.WriteAllText(Path.Combine(_root, "src", "App.sln"), string.Empty);
+        var data = Path.Combine(_base, "data");
+        _config = new ScriptHelperConfig(data);
+        _registry = new ProjectRegistry(_config.RegistryPath, new FakeElevation(true), new FakeVolumes(), @"C:\Users\tester", currentUserSid: () => Owner);
+        _registry.Register(_root);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_base)) Directory.Delete(_base, recursive: true);
+    }
+
+    private RequestHandler Handler() => new(
+        _registry, new FakeSigner(), new VersionCounter(_config.VersionsDirectory), _config, new FakeInspector(), new FakeInterpreter(),
+        new FakeRunner(), Path.Combine(_base, "staging"), _ => { }, openRunner: _open);
+
+    private BrokerRequest Open(string solution, string edition) =>
+        new(_root, string.Empty, [solution, edition], Owner, BrokerRequest.OpenKind);
+
+    [Fact]
+    public void A_registered_repos_solution_is_opened_with_its_edition()
+    {
+        var response = Handler().Handle(Open(Path.Combine(_root, "src", "App.sln"), "Insiders"));
+
+        Assert.True(response.Ok);
+        Assert.Single(_open.Calls);
+        Assert.Equal(("Insiders"), _open.Calls[0].Edition);
+    }
+
+    [Fact]
+    public void A_solution_outside_the_registered_repo_is_refused()
+    {
+        var elsewhere = Path.Combine(_base, "elsewhere", "App.sln");
+        Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+        File.WriteAllText(elsewhere, string.Empty);
+
+        var response = Handler().Handle(Open(elsewhere, "Normal"));
+
+        Assert.False(response.Ok);
+        Assert.Empty(_open.Calls);
+    }
+
+    [Fact]
+    public void A_missing_solution_is_refused()
+    {
+        var response = Handler().Handle(Open(Path.Combine(_root, "src", "Missing.sln"), "Normal"));
+
+        Assert.False(response.Ok);
+        Assert.Empty(_open.Calls);
+    }
+
+    [Fact]
+    public void An_unknown_edition_is_refused()
+    {
+        var response = Handler().Handle(Open(Path.Combine(_root, "src", "App.sln"), "Enterprise"));
+
+        Assert.False(response.Ok);
+        Assert.Empty(_open.Calls);
+    }
+}
+
 public sealed class RequestHandlerTests : IDisposable
 {
     private const string Script = "scripts/debug/reset.ps1";

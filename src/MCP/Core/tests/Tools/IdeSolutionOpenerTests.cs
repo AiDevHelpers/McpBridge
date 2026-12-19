@@ -1,9 +1,42 @@
 using System.Text.Json;
 using AiDevHelpers.Bridge;
+using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.MCP.Core.Tools;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Tools;
+
+public sealed class SolutionFinderTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "solfind-" + Guid.NewGuid().ToString("N"));
+
+    public SolutionFinderTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    [Fact]
+    public void ASlnxIsFoundWhenThereIsNoSln()
+    {
+        File.WriteAllText(Path.Combine(_dir, "App.slnx"), string.Empty);
+
+        Assert.Equal(Path.Combine(_dir, "App.slnx"), SolutionFinder.Find(_dir));
+    }
+
+    [Fact]
+    public void ASlnIsPreferredOverASlnx()
+    {
+        File.WriteAllText(Path.Combine(_dir, "App.slnx"), string.Empty);
+        File.WriteAllText(Path.Combine(_dir, "Old.sln"), string.Empty);
+
+        Assert.Equal(Path.Combine(_dir, "Old.sln"), SolutionFinder.Find(_dir));
+    }
+
+    [Fact]
+    public void NoSolutionGivesNull()
+    {
+        Assert.Null(SolutionFinder.Find(_dir));
+    }
+}
 
 public sealed class IdeSolutionOpenerTests : IDisposable
 {
@@ -61,6 +94,60 @@ public sealed class IdeSolutionOpenerTests : IDisposable
     {
         var launcher = new FakeLauncher(broker: false);
         var opener = new IdeSolutionOpener(launcher, _ => Instance(_sln), _ => true, (d, ct) => Task.CompletedTask, () => DateTime.UtcNow, TimeSpan.FromSeconds(1));
+
+        var json = Parse(await opener.OpenAsync(_sln, CancellationToken.None));
+
+        Assert.True(json.GetProperty("already_running").GetBoolean());
+        Assert.Equal(0, launcher.DevenvCalls);
+    }
+
+    private sealed class EditionLauncher(string expected) : ISolutionLauncher
+    {
+        public int DevenvCalls { get; private set; }
+
+        public string? ExpectedDevenv(string solutionPath) => expected;
+
+        public string? LaunchDevenv(string solutionPath, out int? pid)
+        {
+            DevenvCalls++;
+            pid = null;
+            return null;
+        }
+
+        public Task<(bool Used, string? Error)> TryBrokerLaunchAsync(string solutionPath, CancellationToken ct) =>
+            Task.FromResult((false, (string?)null));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task InstanceOfAnotherEdition_IsNotReused()
+    {
+        var launcher = new EditionLauncher(@"C:\VS\Insiders\Common7\IDE\devenv.exe");
+        var opener = new IdeSolutionOpener(
+            launcher,
+            _ => Instance(_sln),
+            _ => true,
+            (d, ct) => Task.CompletedTask,
+            () => DateTime.UtcNow,
+            TimeSpan.FromMilliseconds(200),
+            _ => @"C:\VS\Community\Common7\IDE\devenv.exe");
+
+        await opener.OpenAsync(_sln, CancellationToken.None);
+
+        Assert.Equal(1, launcher.DevenvCalls);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task InstanceOfTheSameEdition_IsStillReused()
+    {
+        var launcher = new EditionLauncher(@"C:\VS\Insiders\Common7\IDE\devenv.exe");
+        var opener = new IdeSolutionOpener(
+            launcher,
+            _ => Instance(_sln),
+            _ => true,
+            (d, ct) => Task.CompletedTask,
+            () => DateTime.UtcNow,
+            TimeSpan.FromSeconds(1),
+            _ => @"C:\VS\Insiders\Common7\IDE\devenv.exe");
 
         var json = Parse(await opener.OpenAsync(_sln, CancellationToken.None));
 
