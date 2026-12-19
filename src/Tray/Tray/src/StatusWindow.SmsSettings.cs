@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using AiDevHelpers.Helpers.ModelServerHelper;
+using NumberBox = Wpf.Ui.Controls.NumberBox;
 
 namespace AiDevHelpers.Tray;
 
@@ -8,7 +9,7 @@ namespace AiDevHelpers.Tray;
 public partial class StatusWindow
 {
     private readonly SmsAdminClient _smsAdminClient = new(new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) });
-    private readonly Dictionary<string, TextBox> _smsBoxes = [];
+    private readonly Dictionary<string, Control> _smsBoxes = [];
     private SmsGlobalSettings? _smsLoaded;
 
     private void InitializeSmsSettings()
@@ -25,7 +26,7 @@ public partial class StatusWindow
             SmsSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var label = new TextBlock { Text = Strings.Get("SmsSetting_" + setting), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2) };
-            var box = new TextBox { Margin = new Thickness(0, 2, 0, 2), MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
+            Control box = CreateSmsControl(setting);
             Grid.SetRow(label, row);
             Grid.SetRow(box, row);
             Grid.SetColumn(box, 1);
@@ -49,7 +50,7 @@ public partial class StatusWindow
         _smsLoaded = settings;
 
         bool reachable = settings is not null;
-        foreach (TextBox box in _smsBoxes.Values)
+        foreach (Control box in _smsBoxes.Values)
         {
             box.IsEnabled = reachable;
         }
@@ -63,9 +64,10 @@ public partial class StatusWindow
             return;
         }
 
+        SetSmsAgents(SmsAdminParser.AgentNames(json ?? string.Empty));
         foreach (string setting in SmsAdminParser.EditableSettings)
         {
-            _smsBoxes[setting].Text = SmsAdminParser.ValueOf(settings, setting);
+            SetSmsValue(_smsBoxes[setting], SmsAdminParser.ValueOf(settings, setting));
         }
 
         ModelsSmsStatusText.Text = Strings.Format("SmsStatusReachable", router.ToString());
@@ -118,17 +120,87 @@ public partial class StatusWindow
 
     private SmsGlobalSettings ReadSmsBoxes(SmsGlobalSettings loaded) => loaded with
     {
-        RouterHost = _smsBoxes["routerHost"].Text.Trim(),
-        RouterPort = _smsBoxes["routerPort"].Text.Trim(),
-        RouterModelName = _smsBoxes["routerModelName"].Text.Trim(),
-        MainModel = _smsBoxes["mainModel"].Text.Trim(),
-        DraftModel = _smsBoxes["draftModel"].Text.Trim(),
-        EmbedModel = _smsBoxes["embedModel"].Text.Trim(),
-        ConfigurationId = _smsBoxes["configurationId"].Text.Trim(),
-        ContextSize = _smsBoxes["contextSize"].Text.Trim(),
-        GpuLayers = _smsBoxes["gpuLayers"].Text.Trim(),
-        CpuThreads = _smsBoxes["cpuThreads"].Text.Trim(),
-        DraftMode = _smsBoxes["draftMode"].Text.Trim(),
-        DefaultAgentType = _smsBoxes["defaultAgentType"].Text.Trim(),
+        RouterHost = SmsText(_smsBoxes["routerHost"]),
+        RouterPort = SmsText(_smsBoxes["routerPort"]),
+        RouterModelName = SmsText(_smsBoxes["routerModelName"]),
+        MainModel = SmsText(_smsBoxes["mainModel"]),
+        DraftModel = SmsText(_smsBoxes["draftModel"]),
+        EmbedModel = SmsText(_smsBoxes["embedModel"]),
+        ConfigurationId = SmsText(_smsBoxes["configurationId"]),
+        ContextSize = SmsText(_smsBoxes["contextSize"]),
+        GpuLayers = SmsText(_smsBoxes["gpuLayers"]),
+        CpuThreads = SmsText(_smsBoxes["cpuThreads"]),
+        DraftMode = SmsText(_smsBoxes["draftMode"]),
+        DefaultAgentType = SmsText(_smsBoxes["defaultAgentType"]),
+    };
+
+    /// <summary>One control per setting: numbers get a NumberBox, fixed choices a ComboBox, the rest a TextBox.</summary>
+    private static Control CreateSmsControl(string setting)
+    {
+        Control control = setting switch
+        {
+            "routerPort" => new NumberBox { Minimum = 1, Maximum = 65535 },
+            "configurationId" => new NumberBox { Minimum = 1 },
+            "contextSize" => new NumberBox { Minimum = 1 },
+            "gpuLayers" or "cpuThreads" => new ComboBox { IsEditable = true, ItemsSource = new[] { "auto" } },
+            "draftMode" => new ComboBox { IsEditable = true, ItemsSource = new[] { "None", "Preview" } },
+            "defaultAgentType" => new ComboBox(),
+            _ => new TextBox(),
+        };
+        control.Margin = new Thickness(0, 2, 0, 2);
+        control.MaxWidth = 320;
+        control.HorizontalAlignment = HorizontalAlignment.Left;
+        return control;
+    }
+
+    /// <summary>Fills the default-agent list with the router's agent types, keeping the current choice selectable.</summary>
+    private void SetSmsAgents(IReadOnlyList<string> names)
+    {
+        if (_smsBoxes["defaultAgentType"] is not ComboBox combo)
+        {
+            return;
+        }
+
+        string current = SmsText(combo);
+        combo.Items.Clear();
+        foreach (string name in names)
+        {
+            combo.Items.Add(name);
+        }
+
+        SetSmsValue(combo, current);
+    }
+
+    private static void SetSmsValue(Control control, string value)
+    {
+        switch (control)
+        {
+            case ComboBox { IsEditable: false } choice:
+                if (!choice.Items.Contains(value))
+                {
+                    choice.Items.Add(value);
+                }
+
+                choice.SelectedItem = value;
+                break;
+            case ComboBox editable:
+                editable.Text = value;
+                break;
+            case NumberBox number:
+                number.Text = value;
+                break;
+            case TextBox text:
+                text.Text = value;
+                break;
+        }
+    }
+
+    private static string SmsText(Control control) => control switch
+    {
+        ComboBox { IsEditable: false } choice => (choice.SelectedItem as string ?? string.Empty).Trim(),
+        ComboBox editable => (editable.Text ?? string.Empty).Trim(),
+        NumberBox number => (number.Text ?? string.Empty).Trim(),
+        TextBox text => text.Text.Trim(),
+        _ => string.Empty,
     };
 }

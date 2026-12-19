@@ -4,6 +4,20 @@ namespace AiDevHelpers.Tray.Tests;
 
 public sealed class SmsAdminModelTests
 {
+    [Fact]
+    public void AgentNames_lists_the_agent_keys_in_order()
+    {
+        const string json = """{"global":{},"agents":{"code":{},"debug":{},"planning":{}}}""";
+
+        Assert.Equal(["code", "debug", "planning"], SmsAdminParser.AgentNames(json));
+    }
+
+    [Fact]
+    public void AgentNames_is_empty_for_a_response_without_agents()
+    {
+        Assert.Empty(SmsAdminParser.AgentNames("not json"));
+    }
+
     private const string ConfigJson = """
         {
           "global": {
