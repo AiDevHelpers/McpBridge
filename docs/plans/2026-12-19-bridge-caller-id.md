@@ -16,26 +16,26 @@ Planned shape: record AgentSessionInfo(string SessionId, string? Title) in Core/
 Add one AiDevHelpers method that returns {sessionId, title} for the calling agent. Claude implementation: find the session folder under <claude projects>\<project> (newest transcript, or the id the helper is given) and read customTitle from its custom-title.json (host-written). Test first: the method returns the id and title for a known session folder. Stop and ask if the Claude id cannot be matched to the caller.
 
 ### Unit 2: Research the other agents (Sonnet, read-only)
-Status: pending
+Status: pending (not started; no run recorded)
 
 Spawn one read-only Sonnet subagent (approved by the user for this research) to find how each other agent (Codex, Cursor, Copilot, etc.) exposes its session id and title. Report the method per agent. Edit nothing. Each agent that has a method gets its own unit later; the Claude unit does not wait for this.
 
 ### Unit 3: Per-session chat id and caller fields in the MCP client
-Status: pending
+Status: pending (owned by session bcid-units3-6, local_91078332-9ede-4b1f-89e8-f4385e21f64d; not worked in this session)
 
 Generate a random chat id per MCP session, not per process: the tray serves several clients (docs/plans/2026-11-27-tray-consolidated.md). Title and session id come from the agent helper method (unit 1). Add caller {id, title, worktree, branch} to the envelope built in external/IdeHelpers/.../IdeInstanceRouter.cs:177 and IdeBridgeClient.cs:79-87. Scope: VS only. Test first: a VS request carries all four fields.
 
 ### Unit 4: Record the caller in the bridge and instance record
-Status: pending
+Status: pending (owned by session bcid-units3-6; not worked in this session)
 
 Record the caller in BridgeServer.ReplyAsync before the health early return (src/Bridge/src/BridgeServer.cs:157-167, 204-213), so health and calls both record it. Store it on VsInstance and write it through InstanceRegistry.Write (InstanceRegistry.cs:28) on each call from the pipe thread. Return it from Health() and from ide_list_instances (IdeInstanceRouter.cs:137-144 reads registry files). Clear it after 60 s with no call. Test first: two calls from different sessions leave the second session's caller in both the health reply and the registry record.
 
 ### Unit 5: Show the caller in the status bar
-Status: pending
+Status: pending (owned by session bcid-units3-6; not worked in this session)
 
 Add a CallerSeen event on BridgeHost (BridgeHost.cs:114-118 publishes only feed events), wired in BridgePackage.cs:66-69. Marshal the write to the UI thread following RunOnUiThread (BridgePackage.cs:87-97); StatusbarTextSink.SetText (StatusbarTextSink.cs:18-21) throws off the UI thread. Do not overwrite a frozen error or a build failure (FeedStatusWriter.cs:23-41): show the caller only when the feed is idle, or in a separate slot. Test first: a CallerSeen event on an idle feed writes caller text; on a frozen feed it does not.
 
 ### Unit 6: Verify in the real IDEs
-Status: pending
+Status: pending (owned by session bcid-units3-6; not worked in this session)
 
 Run two chats against one Insiders instance. Check that ide_list_instances and the status bar name the chat that made the last call, and that the caller clears after the chat stops. Record the result in the plan.
