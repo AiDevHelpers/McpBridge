@@ -37,14 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="NuGet.SolutionRestoreManager">
-      <HintPath>$(NuGetVsInstallDir)Common7\IDE\CommonExtensions\Microsoft\NuGet\NuGet.SolutionRestoreManager.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="NuGet.VisualStudio">
-      <HintPath>$(NuGetVsInstallDir)Common7\IDE\CommonExtensions\Microsoft\NuGet\NuGet.VisualStudio.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <Compile Remove="RestoreEventsBridge.cs" />
   </ItemGroup>
 
   <ItemGroup>
