@@ -492,8 +492,59 @@ public sealed class TrayApp : IDisposable
         };
         menu.Items.Add(open);
         menu.Items.Add(clearAlways);
+        var hooks = new MenuItem { Header = Strings.Get("HooksMenu") };
+        menu.Opened += async (_, _) => await RefreshHooksAsync(hooks);
+        menu.Items.Add(hooks);
         menu.Items.Add(exit);
         return menu;
+    }
+
+    /// <summary>Rebuilds the Hooks submenu from the indexed repos that ship the installer, with each hook's current state.</summary>
+    private async Task RefreshHooksAsync(MenuItem hooks)
+    {
+        hooks.Items.Clear();
+        var repos = HookMenu.ReposWithInstaller(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots);
+        if (repos.Count == 0)
+        {
+            hooks.Items.Add(new MenuItem { Header = Strings.Get("NoHookRepos"), IsEnabled = false });
+            return;
+        }
+
+        foreach (var repo in repos)
+        {
+            var repoItem = new MenuItem { Header = Path.GetFileName(repo) };
+            hooks.Items.Add(repoItem);
+            IReadOnlyList<RepoHook> statuses;
+            try
+            {
+                statuses = await HookMenu.StatusAsync(repo, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+            {
+                repoItem.Items.Add(new MenuItem { Header = ex.Message, IsEnabled = false });
+                continue;
+            }
+
+            foreach (var hook in statuses)
+            {
+                var item = new MenuItem { Header = hook.Name, IsCheckable = true, IsChecked = hook.Installed };
+                item.Click += async (_, _) =>
+                {
+                    try
+                    {
+                        // IsChecked already holds the new state: a tick installs the hook, a cleared tick removes it.
+                        await HookMenu.SetAsync(repo, item.IsChecked == true, CancellationToken.None);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+                    {
+                        _icon.ShowNotification("AiDevHelpers", Strings.Format("HookFailed", ex.Message));
+                    }
+
+                    await RefreshHooksAsync(hooks);
+                };
+                repoItem.Items.Add(item);
+            }
+        }
     }
 
     /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>

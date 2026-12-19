@@ -61,6 +61,9 @@
   <data name="AlwaysAllow"><value>Always allow</value></data>
   <data name="ClearAlwaysAllow"><value>Reset tool approval</value></data>
   <data name="AlwaysAllowCleared"><value>Tool approval was reset. Each tool asks again.</value></data>
+  <data name="HooksMenu"><value>Hooks</value></data>
+  <data name="NoHookRepos"><value>No indexed repo has scripts/install-hooks.js</value></data>
+  <data name="HookFailed"><value>Hook change failed: {0}</value></data>
   <data name="EndpointLine"><value>Endpoint: {0}</value></data>
   <data name="SessionsLine"><value>Active Sessions: {0}</value></data>
   <data name="ServiceLine"><value>Service: {0}</value></data>
