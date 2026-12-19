@@ -70,7 +70,7 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
+public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
 {
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();

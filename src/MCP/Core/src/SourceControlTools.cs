@@ -194,7 +194,7 @@ internal sealed class SourceControlTools
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
-                 "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them.")]
+                 "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
     public static async Task<string> PlanGit(
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
@@ -237,6 +237,21 @@ internal sealed class SourceControlTools
             {
                 var batch = await Service.PlanRemoteDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
                 return Json(new { ok = true, token = batch.Token, sequence = branches, command = batch.Description });
+            }
+
+            // With initialized submodules, commit, push and merge cover them too, each on the superproject's branch (see
+            // SourceControlService.Sync). pin_submodules puts each submodule on the superproject's branch.
+            if (!hasSequence && pushRef is null && action is "commit" or "push" or "merge" or "pin_submodules"
+                && (action == "pin_submodules" || await Service.HasSyncedSubmodulesAsync(repoPath, ct)))
+            {
+                var synced = action switch
+                {
+                    "commit" => await Service.PlanSyncCommitAsync(repoPath, message ?? string.Empty, ct),
+                    "push" => await Service.PlanSyncPushAsync(repoPath, branch, ct),
+                    "merge" => await Service.PlanSyncMergeAsync(repoPath, branch ?? mergeRef ?? string.Empty, ct),
+                    _ => await Service.PlanSyncPinAsync(repoPath, branch, ct),
+                };
+                return Json(new { ok = true, token = synced.Token, sequence = synced.Steps.Select(s => s.Action).ToArray(), command = synced.Description });
             }
 
             if (hasSequence)

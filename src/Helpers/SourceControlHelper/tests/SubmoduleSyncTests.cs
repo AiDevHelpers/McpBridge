@@ -1,0 +1,180 @@
+using System.Diagnostics;
+using AiDevHelpers.Common.Processes;
+using Xunit;
+
+namespace AiDevHelpers.Helpers.SourceControlHelper.Tests;
+
+/// <summary>
+/// Real git: a superproject with one submodule, each with a bare origin. Covers pin, commit, push, merge and the refusals
+/// that keep the submodules on the superproject's branch.
+/// </summary>
+public sealed class SubmoduleSyncTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "sync-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (!Directory.Exists(_root))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private sealed record Repos(string Super, string SuperOrigin, string Sub, string SubOrigin);
+
+    private static string Git(string dir, params string[] args)
+    {
+        var psi = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = dir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var arg in args)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+
+        psi.Environment["GIT_AUTHOR_NAME"] = "test";
+        psi.Environment["GIT_AUTHOR_EMAIL"] = "test@example.com";
+        psi.Environment["GIT_COMMITTER_NAME"] = "test";
+        psi.Environment["GIT_COMMITTER_EMAIL"] = "test@example.com";
+        using var process = Process.Start(psi)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        var output = stdout.Result.Trim();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"git {string.Join(' ', args)} failed: {stderr.Result}{output}");
+        }
+
+        return output;
+    }
+
+    private static string Url(string path) => Path.GetFullPath(path).Replace('\\', '/');
+
+    /// <summary>A superproject on main with submodule external/Sub on main, detached, and both origins holding main.</summary>
+    private Repos Setup()
+    {
+        Directory.CreateDirectory(_root);
+        var subOrigin = Path.Combine(_root, "sub.git");
+        var superOrigin = Path.Combine(_root, "super.git");
+        var sub = Path.Combine(_root, "sub");
+        var super = Path.Combine(_root, "super");
+
+        Git(_root, "init", "--bare", "-b", "main", subOrigin);
+        Git(_root, "init", "--bare", "-b", "main", superOrigin);
+
+        Git(_root, "init", "-b", "main", sub);
+        File.WriteAllText(Path.Combine(sub, "a.txt"), "one");
+        Git(sub, "add", "a.txt");
+        Git(sub, "commit", "-m", "sub base");
+        Git(sub, "remote", "add", "origin", Url(subOrigin));
+        Git(sub, "push", "-u", "origin", "main");
+
+        Git(_root, "init", "-b", "main", super);
+        File.WriteAllText(Path.Combine(super, "root.txt"), "root");
+        Git(super, "add", "root.txt");
+        Git(super, "-c", "protocol.file.allow=always", "submodule", "add", Url(subOrigin), "external/Sub");
+        Git(super, "commit", "-m", "super base");
+        Git(super, "remote", "add", "origin", Url(superOrigin));
+        Git(super, "push", "-u", "origin", "main");
+        Git(super, "submodule", "update", "--init", "--recursive");
+
+        return new Repos(super, superOrigin, Path.Combine(super, "external", "Sub"), subOrigin);
+    }
+
+    private static async Task<GitResult> ConfirmOk(SourceControlService service, string token)
+    {
+        var result = await service.ConfirmAsync(token);
+        Assert.True(result.Ok, result.Output);
+        return result;
+    }
+
+    [Fact]
+    public async Task Pin_commit_and_push_move_the_submodule_and_the_superproject_together()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        var service = new SourceControlService(new ProcessGitRunner());
+
+        await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+        Assert.Equal("feat/sync", Git(repos.Sub, "rev-parse", "--abbrev-ref", "HEAD"));
+
+        File.WriteAllText(Path.Combine(repos.Sub, "a.txt"), "two");
+        await ConfirmOk(service, (await service.PlanSyncCommitAsync(repos.Super, "sync change")).Token);
+
+        var subHead = Git(repos.Sub, "rev-parse", "HEAD");
+        Assert.Equal(subHead, Git(repos.Super, "rev-parse", "HEAD:external/Sub"));
+        Assert.Equal("sync change", Git(repos.Super, "log", "-1", "--format=%s"));
+        Assert.Equal("", Git(repos.Super, "status", "--porcelain"));
+
+        await ConfirmOk(service, (await service.PlanSyncPushAsync(repos.Super, null)).Token);
+        Assert.Equal(subHead, Git(repos.SubOrigin, "rev-parse", "refs/heads/feat/sync"));
+        Assert.Equal(Git(repos.Super, "rev-parse", "HEAD"), Git(repos.SuperOrigin, "rev-parse", "refs/heads/feat/sync"));
+    }
+
+    [Fact]
+    public async Task Commit_refuses_a_submodule_that_is_not_on_the_superproject_branch()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        var service = new SourceControlService(new ProcessGitRunner());
+        File.WriteAllText(Path.Combine(repos.Sub, "a.txt"), "two");
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanSyncCommitAsync(repos.Super, "nope"));
+
+        Assert.Contains("must be on branch feat/sync", error.Message);
+    }
+
+    [Fact]
+    public async Task Merge_merges_every_submodule_and_the_pointer_commit_keeps_them_in_sync()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        var service = new SourceControlService(new ProcessGitRunner());
+        await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+
+        Git(repos.Sub, "checkout", "-b", "feat/other");
+        File.WriteAllText(Path.Combine(repos.Sub, "b.txt"), "other");
+        Git(repos.Sub, "add", "b.txt");
+        Git(repos.Sub, "commit", "-m", "sub other");
+        Git(repos.Sub, "checkout", "feat/sync");
+
+        Git(repos.Super, "checkout", "-b", "feat/other", "main");
+        File.WriteAllText(Path.Combine(repos.Super, "other.txt"), "other");
+        Git(repos.Super, "add", "other.txt");
+        Git(repos.Super, "commit", "-m", "root other");
+        Git(repos.Super, "checkout", "feat/sync");
+
+        await ConfirmOk(service, (await service.PlanSyncMergeAsync(repos.Super, "feat/other")).Token);
+        Assert.Equal(2, Git(repos.Sub, "rev-list", "--parents", "-n1", "HEAD").Split(' ').Length - 1);
+
+        await ConfirmOk(service, (await service.PlanSyncCommitAsync(repos.Super, "sync after merge")).Token);
+        Assert.Equal(Git(repos.Sub, "rev-parse", "HEAD"), Git(repos.Super, "rev-parse", "HEAD:external/Sub"));
+    }
+
+    [Fact]
+    public async Task Merge_refuses_when_a_submodule_lacks_the_branch()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        Git(repos.Super, "checkout", "-b", "feat/other", "main");
+        Git(repos.Super, "checkout", "feat/sync");
+        var service = new SourceControlService(new ProcessGitRunner());
+        await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanSyncMergeAsync(repos.Super, "feat/other"));
+
+        Assert.Contains("has no local branch feat/other", error.Message);
+    }
+}

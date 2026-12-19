@@ -1,0 +1,197 @@
+namespace AiDevHelpers.Helpers.SourceControlHelper;
+
+/// <summary>
+/// Submodule sync. The superproject and every initialized submodule move together: each submodule is pinned to the
+/// superproject's branch, so a commit, push or merge on the superproject does the same to each submodule first, deepest
+/// first. Every plan here is one sequence under one token.
+/// </summary>
+public sealed partial class SourceControlService
+{
+    /// <summary>True when the repo has an initialized submodule, so the sync planners apply to it.</summary>
+    public async Task<bool> HasSyncedSubmodulesAsync(string repoPath, CancellationToken ct = default) =>
+        (await SubmoduleStatusAsync(repoPath, ct)).Any(s => s.Branch is not null);
+
+    /// <summary>The initialized submodules, deepest first. Throws unless every one of them is on branch.</summary>
+    private async Task<IReadOnlyList<SubmoduleInfo>> RequireSubmodulesOnBranchAsync(string repoPath, string branch, CancellationToken ct)
+    {
+        var initialized = (await SubmoduleStatusAsync(repoPath, ct))
+            .Where(s => s.Branch is not null)
+            .OrderByDescending(s => s.Path.Count(c => c == '/'))
+            .ToList();
+        var off = initialized.Where(s => s.Branch != branch).Select(s => $"{s.Path} ({s.Branch})").ToList();
+        if (off.Count > 0)
+        {
+            throw new ArgumentException(Strings.Format("SyncSubmoduleNotOnBranch", branch, string.Join(", ", off)), nameof(branch));
+        }
+
+        return initialized;
+    }
+
+    private async Task<string> RequireRootBranchAsync(string repoPath, string? branch, CancellationToken ct)
+    {
+        var current = await CurrentBranchAsync(repoPath, ct) ?? throw new ArgumentException(Strings.Get("SyncNeedsBranch"), nameof(repoPath));
+        if (branch is not null && branch != current)
+        {
+            throw new ArgumentException(Strings.Format("SyncRootBranchMismatch", current, branch), nameof(branch));
+        }
+
+        return current;
+    }
+
+    /// <summary>
+    /// Commit everything at once: each submodule with changes, or whose child moved, is staged and committed with message,
+    /// deepest first. Then the superproject stages the moved submodule pointers and commits with the same message.
+    /// </summary>
+    public async Task<PendingSequence> PlanSyncCommitAsync(string repoPath, string message, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException(Strings.Get("CommitNeedsMessage"), nameof(message));
+        }
+
+        var branch = await RequireRootBranchAsync(repoPath, null, ct);
+        var subs = await RequireSubmodulesOnBranchAsync(repoPath, branch, ct);
+        var moved = (await MovedAnywhereAsync(repoPath, ct)).ToHashSet(StringComparer.Ordinal);
+
+        var willCommit = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var sub in subs)
+        {
+            var childMoves = DirectChildren(sub, subs).Any(c => willCommit.GetValueOrDefault(c.Path) || moved.Contains(c.Path));
+            willCommit[sub.Path] = sub.Dirty || childMoves;
+        }
+
+        var steps = new List<PendingWrite>();
+        var committed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sub in subs.Where(s => willCommit[s.Path]))
+        {
+            var folder = Path.Combine(repoPath, sub.Path);
+            var state = await ReadStateAsync(folder, ct);
+            var overridden = await CheckRulesAsync(folder, "commit", null, ct);
+            steps.Add(BuildPending(folder, "stage", ["."], null, null, overridden: false) with { PlannedState = state });
+            steps.Add(BuildPending(folder, "commit", null, message, null, overridden));
+            committed.Add(sub.Path);
+        }
+
+        var topLevel = subs.Where(s => !subs.Any(m => s.Path.StartsWith(m.Path + "/", StringComparison.Ordinal))).ToList();
+        var pointers = topLevel.Where(s => committed.Contains(s.Path) || moved.Contains(s.Path)).Select(s => s.Path).ToList();
+        if (pointers.Count > 0)
+        {
+            steps.Add(BuildPending(repoPath, "stage", pointers, null, null, overridden: false));
+        }
+
+        steps.Add(BuildPending(repoPath, "commit", null, message, null, await CheckRulesAsync(repoPath, "commit", null, ct)));
+        return Store(steps);
+    }
+
+    /// <summary>
+    /// Push the branch everywhere: each submodule pushes to the same-named branch on origin, deepest first, then the superproject
+    /// pushes. Every submodule must already be on branch, and the superproject must be on it too.
+    /// </summary>
+    public async Task<PendingSequence> PlanSyncPushAsync(string repoPath, string? branch, CancellationToken ct = default)
+    {
+        var target = await RequireRootBranchAsync(repoPath, branch, ct);
+        if (!RefName.IsValid(target))
+        {
+            throw new ArgumentException(Strings.Get("SyncNeedsBranch"), nameof(branch));
+        }
+
+        var subs = await RequireSubmodulesOnBranchAsync(repoPath, target, ct);
+        var high = await _base.NeedsHighAsync(repoPath, "push", target, ct);
+        var steps = new List<PendingWrite>();
+        foreach (var sub in subs)
+        {
+            var overridden = await CheckRulesAsync(repoPath, "push", target, ct);
+            steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "push", null, null, target, overridden) with { RulesPath = repoPath, RequiresHigh = high });
+        }
+
+        var rootOverridden = await CheckRulesAsync(repoPath, "push", target, ct);
+        steps.Add(BuildPending(repoPath, "push", null, null, target, rootOverridden) with { RequiresHigh = high });
+        return Store(steps);
+    }
+
+    /// <summary>
+    /// Merge mergeRef into the current branch everywhere: each submodule merges its own mergeRef first, deepest first, then the
+    /// superproject merges. Every submodule must have a local mergeRef and be on the superproject's branch. Afterwards the moved
+    /// pointers are committed by a commit plan (PlanSyncCommitAsync), which records each submodule's merge commit.
+    /// </summary>
+    public async Task<PendingSequence> PlanSyncMergeAsync(string repoPath, string mergeRef, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(mergeRef) || !RefName.IsValid(mergeRef))
+        {
+            throw new ArgumentException(Strings.Get("MergeNeedsSource"), nameof(mergeRef));
+        }
+
+        var branch = await RequireRootBranchAsync(repoPath, null, ct);
+        var subs = await RequireSubmodulesOnBranchAsync(repoPath, branch, ct);
+        foreach (var sub in subs)
+        {
+            var has = await git.RunAsync(Path.Combine(repoPath, sub.Path), ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct);
+            if (!has.Ok)
+            {
+                throw new ArgumentException(Strings.Format("SyncSubmoduleNoRef", sub.Path, mergeRef), nameof(mergeRef));
+            }
+        }
+
+        var high = await _base.NeedsHighAsync(repoPath, "merge", branch, ct);
+        var steps = new List<PendingWrite>();
+        foreach (var sub in subs)
+        {
+            var overridden = await CheckRulesAsync(repoPath, "merge", mergeRef, ct);
+            steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "merge", null, null, mergeRef, overridden));
+        }
+
+        steps.Add(BuildPending(repoPath, "merge", null, null, mergeRef, await CheckRulesAsync(repoPath, "merge", mergeRef, ct)) with { RequiresHigh = high });
+        return Store(steps);
+    }
+
+    /// <summary>
+    /// Pin every submodule to branch: switch it to the local branch when that is at the submodule's commit, or create the branch
+    /// at its commit when it does not exist. A submodule with uncommitted changes, or a local branch at another commit, refuses.
+    /// </summary>
+    public async Task<PendingSequence> PlanSyncPinAsync(string repoPath, string? branch, CancellationToken ct = default)
+    {
+        var target = await RequireRootBranchAsync(repoPath, branch, ct);
+        var steps = new List<PendingWrite>();
+        foreach (var sub in (await SubmoduleStatusAsync(repoPath, ct)).Where(s => s.Branch is not null && s.Branch != target))
+        {
+            if (sub.Dirty)
+            {
+                throw new ArgumentException(Strings.Format("SyncSubmoduleDirty", sub.Path), nameof(branch));
+            }
+
+            var folder = Path.Combine(repoPath, sub.Path);
+            var local = await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{target}"], ct);
+            if (local.Ok)
+            {
+                var head = (await git.RunAsync(folder, ["rev-parse", "HEAD"], ct)).Output.Trim();
+                if (!string.Equals(head, local.Output.Trim(), StringComparison.Ordinal))
+                {
+                    throw new ArgumentException(Strings.Format("SyncBranchDiffers", sub.Path, target), nameof(branch));
+                }
+
+                steps.Add(BuildPending(folder, "switch", null, null, target, overridden: false));
+            }
+            else
+            {
+                steps.Add(BuildPending(folder, "create_branch", null, null, target, overridden: false));
+            }
+        }
+
+        if (steps.Count == 0)
+        {
+            throw new ArgumentException(Strings.Get("SyncAlreadyPinned"), nameof(branch));
+        }
+
+        return Store(steps);
+    }
+
+    private PendingSequence Store(List<PendingWrite> steps)
+    {
+        var sequence = new PendingSequence(
+            Token: Guid.NewGuid().ToString("N"),
+            Steps: steps,
+            Description: string.Join(" && ", steps.Select(s => s.Description)));
+        _sequences[sequence.Token] = sequence;
+        return sequence;
+    }
+}

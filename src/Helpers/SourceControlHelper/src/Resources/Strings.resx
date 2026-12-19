@@ -72,6 +72,13 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="SequenceNeedsSteps" xml:space="preserve"><value>A sequence needs at least one action.</value></data>
   <data name="StageNeedsPath" xml:space="preserve"><value>stage needs at least one path.</value></data>
   <data name="CommitNeedsMessage" xml:space="preserve"><value>commit needs a message.</value></data>
+  <data name="SyncSubmoduleNotOnBranch" xml:space="preserve"><value>Every submodule must be on branch {0} first. Not on it: {1}. Pin them with pin_submodules.</value></data>
+  <data name="SyncNeedsBranch" xml:space="preserve"><value>The superproject is detached. Check out a branch first.</value></data>
+  <data name="SyncRootBranchMismatch" xml:space="preserve"><value>The superproject is on {0}, not {1}. Check out {1} first.</value></data>
+  <data name="SyncSubmoduleNoRef" xml:space="preserve"><value>Submodule {0} has no local branch {1}. Create it there first.</value></data>
+  <data name="SyncSubmoduleDirty" xml:space="preserve"><value>Submodule {0} has uncommitted changes. Commit them before pinning.</value></data>
+  <data name="SyncBranchDiffers" xml:space="preserve"><value>Submodule {0} has a local branch {1} at another commit than its HEAD. Reset or merge it first.</value></data>
+  <data name="SyncAlreadyPinned" xml:space="preserve"><value>Every submodule is already on this branch.</value></data>
   <data name="CreateBranchNeedsName" xml:space="preserve"><value>create_branch needs a branch name.</value></data>
   <data name="DeleteBranchNeedsName" xml:space="preserve"><value>delete_branch needs a branch name.</value></data>
   <data name="SwitchNeedsName" xml:space="preserve"><value>switch needs a branch name.</value></data>
