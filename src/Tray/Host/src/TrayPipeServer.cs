@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using AiDevHelpers.Common;
 using AiDevHelpers.Tray.Contracts;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -81,6 +82,15 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
             return;
         }
 
+        if (TrayEditionWire.TryParse(text, out var edition))
+        {
+            var reply = AnswerEdition(pipe, edition, session);
+            var bytes = Encoding.UTF8.GetBytes(reply + "\n");
+            await pipe.WriteAsync(bytes, stoppingToken);
+            await pipe.FlushAsync(stoppingToken);
+            return;
+        }
+
         TrayPipeHandler.Handle(store, text, sid, session);
     }
 
@@ -91,6 +101,25 @@ public sealed class TrayPipeServer(TrayQuitStore store, ILogger<TrayPipeServer> 
         var caller = new PolicyCaller(image ?? string.Empty, InstalledTrayPath, IsActiveSession(session));
         var result = PolicyWriter.Write(PolicyFolder, changes, caller);
         return result.Ok ? "ok" : "refused " + result.Message;
+    }
+
+    /// <summary>Saves the machine-wide edition in ProgramData. Only the installed tray in an active logon session may write it.</summary>
+    private static string AnswerEdition(NamedPipeServerStream pipe, string edition, uint session)
+    {
+        var image = ClientImagePath(pipe);
+        var caller = new PolicyCaller(image ?? string.Empty, InstalledTrayPath, IsActiveSession(session));
+        if (caller.ImagePath.Length == 0 || !string.Equals(caller.ImagePath, caller.InstalledTrayPath, StringComparison.OrdinalIgnoreCase) || !caller.SessionIsActive)
+        {
+            return "refused: only the installed tray in an active logon session may change the edition.";
+        }
+
+        if (!string.Equals(edition, "Normal", StringComparison.OrdinalIgnoreCase) && !string.Equals(edition, "Insiders", StringComparison.OrdinalIgnoreCase))
+        {
+            return "refused: edition must be Normal or Insiders.";
+        }
+
+        GlobalEdition.Write(GlobalEdition.DefaultPath, edition);
+        return "ok";
     }
 
     /// <summary>The tray is installed beside the Host, so its exe is found from the Host's own folder.</summary>

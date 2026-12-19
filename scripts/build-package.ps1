@@ -4,7 +4,9 @@
 # Debug packages are for local testing: the Debug Host also accepts packages signed with the dev key. Release (default) is what CI ships.
 param(
     [string]$Version,
-    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
+    # Writes scripts/open-solution.sha256 from the built AiDevHelpers.OpenSolution.exe. Review the exe first; the installer checks it.
+    [switch]$WriteOpenSolutionPin
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,6 +33,17 @@ $broker = Join-Path $out 'broker'
 dotnet publish (Join-Path $repo 'src\ScriptHelper\broker\AiDevHelpers.ScriptHelper.Broker.csproj') -c $Configuration -o $broker "-p:Version=$Version"
 if ($LASTEXITCODE -ne 0) { throw 'publish failed: broker' }
 if (-not (Test-Path -LiteralPath (Join-Path $broker 'scripthelper-broker.exe'))) { throw 'missing scripthelper-broker.exe in the package' }
+
+# The broker's open kind runs AiDevHelpers.OpenSolution.exe from the same folder, so it is published beside the broker.
+dotnet publish (Join-Path $repo 'src\OpenSolution\src\AiDevHelpers.OpenSolution.csproj') -c $Configuration -o $broker "-p:Version=$Version"
+if ($LASTEXITCODE -ne 0) { throw 'publish failed: OpenSolution' }
+$openSolutionExe = Join-Path $broker 'AiDevHelpers.OpenSolution.exe'
+if (-not (Test-Path -LiteralPath $openSolutionExe)) { throw 'missing AiDevHelpers.OpenSolution.exe in the broker folder' }
+if ($WriteOpenSolutionPin) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $openSolutionExe).Hash
+    Set-Content -LiteralPath (Join-Path $repo 'scripts\open-solution.sha256') -Value $hash -Encoding ascii
+    Write-Output "pinned AiDevHelpers.OpenSolution.exe $hash"
+}
 
 # The tray runs install-vs-extension.ps1 from the package root (its folder is the tray's package folder), as the signed-in user.
 # The script finds its VSIX beside it, under extensions\.

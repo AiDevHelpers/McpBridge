@@ -32,6 +32,16 @@ $brokerSource = Join-Path $Target 'broker'
 if (-not (Test-Path -LiteralPath $scripthelper)) { Write-Error "refused: $scripthelper not found. Run service-install.ps1 first."; exit 2 }
 if (-not (Test-Path -LiteralPath $brokerSource)) { Write-Error "refused: $brokerSource not found."; exit 2 }
 
+# The broker's open kind runs AiDevHelpers.OpenSolution.exe beside it. Its SHA-256 is checked here, at install, against open-solution.sha256
+# (shipped beside this script). The open request itself does not check the hash again.
+$openSolutionExe = Join-Path $brokerSource 'AiDevHelpers.OpenSolution.exe'
+$openSolutionPinFile = Join-Path $PSScriptRoot 'open-solution.sha256'
+if (-not (Test-Path -LiteralPath $openSolutionExe)) { Write-Error "refused: $openSolutionExe not found. Rebuild the package."; exit 2 }
+if (-not (Test-Path -LiteralPath $openSolutionPinFile)) { Write-Error 'refused: no open-solution.sha256 pin beside the script.'; exit 4 }
+$openSolutionPinned = (Get-Content -LiteralPath $openSolutionPinFile -Raw).Trim()
+$openSolutionActual = (Get-FileHash -Algorithm SHA256 -LiteralPath $openSolutionExe).Hash
+if ($openSolutionPinned -ne $openSolutionActual) { Write-Error "AiDevHelpers.OpenSolution.exe hash $openSolutionActual does not match the pin $openSolutionPinned."; exit 4 }
+
 # Every step is an scripthelper verb and stops the setup on refusal, so the installer log shows the reason. --allow-no-tpm is not passed:
 # on a machine without a TPM the registration refuses, and the tray's Install then reports that the scripts are not approved.
 & $scripthelper register $Target --approved-in-chat

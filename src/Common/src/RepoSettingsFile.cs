@@ -7,6 +7,155 @@ namespace AiDevHelpers.Common;
 /// The repo's <c>.aidevhelpers</c> files, shared by the MCP server (reads them) and Script Helper (binds an approval to them),
 /// so both compute the same hash for the same file.
 /// </summary>
+/// <summary>Where a Visual Studio edition value came from.</summary>
+public enum EditionSource { Repo, Global, Default }
+
+/// <summary>The resolved edition: null means Normal (the newest stable install); "Insiders" means the prerelease install.</summary>
+public sealed record EditionChoice(string? Edition, EditionSource Source, string? Warning);
+
+/// <summary>Resolves the Visual Studio edition: the repo value, then the global value, then Normal. Values are case-insensitive.</summary>
+public static class EditionResolver
+{
+    /// <summary>The edition for a solution: its repo's override (found from the solution's folder), then the global value in <paramref name="globalPath"/>, then Normal.</summary>
+    public static EditionChoice ResolveForSolution(string solutionPath, string globalPath)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(solutionPath));
+        var repo = RepoSettingsFile.FindRepoRootFromFolder(folder);
+        var repoValue = repo is null ? null : RepoOverrides.ReadEdition(repo);
+        return Resolve(repoValue, GlobalEdition.Read(globalPath));
+    }
+
+    public static EditionChoice Resolve(string? repoValue, string? globalValue)
+    {
+        if (repoValue is not null)
+        {
+            return Parse(repoValue, EditionSource.Repo);
+        }
+
+        if (globalValue is not null)
+        {
+            return Parse(globalValue, EditionSource.Global);
+        }
+
+        return new EditionChoice(null, EditionSource.Default, null);
+    }
+
+    private static EditionChoice Parse(string value, EditionSource source)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.Equals("Normal", StringComparison.OrdinalIgnoreCase))
+        {
+            return new EditionChoice(null, source, null);
+        }
+
+        if (trimmed.Equals("Insiders", StringComparison.OrdinalIgnoreCase))
+        {
+            return new EditionChoice("Insiders", source, null);
+        }
+
+        return new EditionChoice(null, EditionSource.Default, $"Visual Studio edition '{value}' is not Normal or Insiders; Normal used.");
+    }
+}
+
+/// <summary>
+/// The machine-wide Visual Studio edition in <c>%ProgramData%\AiDevHelpers\settings.json</c>. The tray writes it through the
+/// service pipe (the user cannot write ProgramData); the MCP server and the service read it. Writes keep other keys.
+/// </summary>
+public static class GlobalEdition
+{
+    private const string EditionKey = "visualStudioEdition";
+
+    public static string DefaultPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "settings.json");
+
+    /// <summary>The saved global edition, or null when none is saved.</summary>
+    public static string? Read(string path)
+    {
+        try
+        {
+            if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject root
+                && root[EditionKey] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var edition))
+            {
+                return edition;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // Unusable: no global edition.
+        }
+
+        return null;
+    }
+
+    /// <summary>Saves the global edition, keeping other keys.</summary>
+    public static void Write(string path, string edition)
+    {
+        System.Text.Json.Nodes.JsonObject root = new();
+        if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject existing)
+        {
+            root = existing;
+        }
+
+        root[EditionKey] = edition;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, root.ToJsonString());
+    }
+}
+
+/// <summary>
+/// Per-repo overrides in <c>&lt;repo root&gt;\.aidevhelpers\settings.json</c>. The file is committed with the repo; writes keep keys
+/// this code does not know about.
+/// </summary>
+public static class RepoOverrides
+{
+    private const string EditionKey = "visualStudioEdition";
+
+    public static string PathFor(string repoRoot) => Path.Combine(repoRoot, ".aidevhelpers", "settings.json");
+
+    /// <summary>The saved Visual Studio edition for the repo, or null when none is saved.</summary>
+    public static string? ReadEdition(string repoRoot)
+    {
+        var path = PathFor(repoRoot);
+        try
+        {
+            if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject root
+                && root[EditionKey] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var edition))
+            {
+                return edition;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // Unusable: no override.
+        }
+
+        return null;
+    }
+
+    /// <summary>Saves the edition for the repo, keeping other keys. A null edition removes the override.</summary>
+    public static void WriteEdition(string repoRoot, string? edition)
+    {
+        var path = PathFor(repoRoot);
+        System.Text.Json.Nodes.JsonObject root = new();
+        if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject existing)
+        {
+            root = existing;
+        }
+
+        if (edition is null)
+        {
+            root.Remove(EditionKey);
+        }
+        else
+        {
+            root[EditionKey] = edition;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, root.ToJsonString());
+    }
+}
+
 public static class RepoSettingsFile
 {
     public const string FolderName = ".aidevhelpers";

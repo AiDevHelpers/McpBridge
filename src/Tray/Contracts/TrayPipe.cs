@@ -87,6 +87,28 @@ public static class TrayPolicyWire
     }
 }
 
+/// <summary>The pipe line that saves the machine-wide Visual Studio edition: <c>setedition Insiders</c>. The Host writes it to ProgramData.</summary>
+public static class TrayEditionWire
+{
+    public const string Verb = "setedition";
+
+    public static string Format(string edition) => $"{Verb} {edition}";
+
+    /// <summary>True when the line is an edition write; edition receives the value (one word).</summary>
+    public static bool TryParse(string line, out string edition)
+    {
+        var text = line.Trim();
+        if (text.StartsWith(Verb + " ", StringComparison.Ordinal))
+        {
+            edition = text[(Verb.Length + 1)..];
+            return edition.Length > 0 && !edition.Contains(' ');
+        }
+
+        edition = string.Empty;
+        return false;
+    }
+}
+
 public enum TrayVerb
 {
     Quit,

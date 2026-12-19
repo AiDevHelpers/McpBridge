@@ -1,7 +1,30 @@
+using AiDevHelpers.Tray.Contracts;
 using System.Text.Json;
 using Xunit;
 
 namespace AiDevHelpers.Host.Tests;
+
+public sealed class EditionWireTests
+{
+    [Fact]
+    public void ASetEditionLineIsParsed()
+    {
+        Assert.True(TrayEditionWire.TryParse("setedition Insiders", out var edition));
+        Assert.Equal("Insiders", edition);
+    }
+
+    [Fact]
+    public void AnotherVerbIsNotAnEditionLine()
+    {
+        Assert.False(TrayEditionWire.TryParse("setpolicy ide-read=allow", out _));
+    }
+
+    [Fact]
+    public void AnEditionWithSpacesIsRefused()
+    {
+        Assert.False(TrayEditionWire.TryParse("setedition Insiders extra", out _));
+    }
+}
 
 public sealed class PolicyWriterTests : IDisposable
 {
