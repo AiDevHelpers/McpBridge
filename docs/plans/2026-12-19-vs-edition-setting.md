@@ -2,17 +2,12 @@
 State: implementing
 Change: Review findings and the user's answers: fall back to the other installed edition when the chosen one is missing; global value in the tray's config (outside ~/.claude); repo overrides in <repo root>\.aidevhelpers; the tray has no open-solution path, so the sentence about it is removed.
 Change: Second review and the user's answers: repo overrides, including preferredIde and eventFilter, move to <repo root>\.aidevhelpers\settings.json (committed; a tray write changes that file's hash, so the repo's allow-all approval must be re-granted, and this is accepted); global value in %ProgramData%\AiDevHelpers, written through the service pipe so the LocalSystem service sees it; brokered launch receives the resolved edition as an argument.
+Change: Apply the answers to the open questions and the review findings: RecentRepos only for the repo picker; warn before saving a per-repo edition that allow-all must be re-granted; open-solution.ps1 takes -Edition Normal or Insiders; when the other edition already has the solution open, reuse that instance. Unit 4 split; TDD tests added; unit 5 gets concrete pass criteria and setup steps.
+Change: User requires .sln and .slnx support in every solution path; .slnx moves from out of scope into the open-solution unit and the live check.
 Branch: feat/vs-edition-setting
 Worktree: F:\source\McpBridge-wt\vs-edition-setting
 
 ## Units
-
-### Unit 1: Failing tests for edition resolution
-Status: in progress
-Review: model=sonnet prompt=0f3784d367c5
-Second Sonnet review (read-only). Common works for both projects (MCP.Core and Tray reference it). src/Common/tests exists: "add to", not new. Select maps Normal to null correctly. Fallback needs a result record with FellBack; Find returns a string today. Two Insiders installs: highest version wins (already true).
-
-Write the failing tests first and record the red run. EditionResolver in src/Common (add to the existing src/Common/tests). Order: repo value in <repo root>\.aidevhelpers\settings.json (key visualStudioEdition), then the global value in %ProgramData%\AiDevHelpers\settings.json, then Normal. Values: Normal (newest stable install) or Insiders (prerelease install), case-insensitive. Normal maps to null in DevenvLauncher.Select, which is unchanged. Unknown or non-string values fall back to Normal with a warning. Tests: repo over global over default; each value; lowercase; a number; two Insiders installs (highest version wins); chosen edition missing falls back to the other install and reports that it fell back (Find returns a result record with a FellBack flag, not a bare string). Files: src/MCP/Core/tests/Services/DevenvLauncherTests.cs.
 
 ### Unit 2: Store the global and repo values
 Status: done
@@ -22,23 +17,32 @@ Commit: 592120cf
 
 Repo: move preferredIde and eventFilter, and add visualStudioEdition, to <repo root>\.aidevhelpers\settings.json through RepoConfig (keep unknown keys). Reuse RepoSettingsFile.FindRepoRootFromFolder for the repo root; remove the duplicates in RepoSettings.FindRepoRoot and IdeSolutionOpener.TryBrokerLaunchAsync. Existing .claude\aidevhelpers.json values are read as a fallback once, then the new file is written. Global: %ProgramData%\AiDevHelpers\settings.json, read by EditionResolver. The tray writes it through the service pipe (as policy.json is written), not directly, because the user cannot write ProgramData. TraySettings.Write must keep unknown keys (today it writes only startup). Green on unit 1 tests.
 
-### Unit 3: Tray UI control
+### Unit 3: Failing tests for edition resolution
 Status: pending
-Review: model=sonnet prompt=6b71ee099f53
-Sonnet review. Global write needs a named service-pipe message and handler; the plan only says "as policy.json is written". Per-repo writes change the committed settings.json hash and invalidate the repo's allow-all approval: warn before saving. Show the effective value under Follow global, and whether the chosen edition is installed. Say what happens when RecentRepos is empty or a repo is missing. Test the write path, not only the view model. Needs answers: should the repo picker accept any folder or only RecentRepos; is the approval-invalidation warning wanted?
 
-Global: a Visual Studio edition control in the tray Settings window (Normal or Insiders), written through the service pipe. Per repo: an edition control for a repo chosen from RecentRepos (All and Add exist), with a Follow global choice; written to that repo's .aidevhelpers\settings.json. Strings in src/Tray/Tray/src/Resources/Strings.resx. Test the view model logic; check the window opens. The startup write handler (TrayApp.cs:175) keeps the edition key.
+Write the failing tests first and record the red run. EditionResolver in src/Common (add to the existing src/Common/tests). Order: repo value in <repo root>\.aidevhelpers\settings.json (key visualStudioEdition), then the global value in %ProgramData%\AiDevHelpers\settings.json, then Normal. Values: Normal (newest stable install) or Insiders (prerelease install), case-insensitive. Normal maps to null in DevenvLauncher.Select, which is unchanged. Unknown or non-string values fall back to Normal with a warning. Tests: repo over global over default; each value; lowercase; a number; an unknown string; a non-string type; two Insiders installs (highest version wins); chosen edition missing falls back to the other install and reports that it fell back (Find returns a result record with a FellBack flag, not a bare string). Files: src/MCP/Core/tests/Services/DevenvLauncherTests.cs.
 
-### Unit 4: Launchers use the resolved edition
+### Unit 4: Tray UI control
 Status: pending
-Review: model=sonnet prompt=79db2f64cfa7
-Sonnet review. Too big for one unit: split the brokered path (blocked on the open-solution.ps1 contract) into its own unit. No tests are written first, which breaks the TDD rule: add failing tests for the wait-loop edition filter and for the OpenAsync no-reuse case. Filter on the edition Find returned, not the setting, since fallback can launch a different edition. .slnx support is scope creep unless justified here. Needs answers: the open-solution.ps1 contract (argument name and format); for a user-chosen edition whose other-edition instance already has the solution open, reuse it or open another.
 
-DevenvLauncher.Open and Find take the resolved edition; ISolutionLauncher.LaunchDevenv and its fakes in IdeSolutionOpenerTests change too. IdeInstanceLifecycle.LaunchAsync uses the resolved edition when the tool gives none, and its reuse check uses it. The wait loops (IdeInstanceLifecycle :109-112, IdeSolutionOpener :131) must not return an instance of the other edition as started: filter by exe path, using ExecutablePathOf (now private in IdeInstanceLifecycle :231) moved to a shared place. IdeSolutionOpener.OpenAsync (:97-101) does not reuse an instance of another edition. IDELauncherService.LaunchVisualStudio (:208-211) uses the resolved edition and accepts .slnx (FindSolutionFile :281 is *.sln only); its reuse check (:46) also checks the edition. Brokered path: TryBrokerLaunchAsync (IdeSolutionOpener :28-46) passes the resolved edition as an extra argument to the repo's .aidevhelpers\open-solution.ps1. That script is not in this repo; add it only after the user confirms the script's contract. Full MCP Core and IdeHelpers test projects green.
+Global: a Visual Studio edition control in the tray Settings window (Normal or Insiders), written through the service pipe. The service needs a named pipe message and handler for a global edition write; name it in this unit. Per repo: an edition control for a repo chosen from RecentRepos only (not any folder), with a Follow global choice. Show the effective value when Follow global is chosen, and whether the chosen edition is installed. When RecentRepos is empty, show a hint to add a repo instead of an empty picker. Before saving a per-repo edition, warn that the repo's allow-all approval must be re-granted, since the committed settings.json hash changes; the user must confirm. Written to that repo's .aidevhelpers\settings.json. The startup write handler (TrayApp.cs:175) keeps the edition key. Strings in src/Tray/Tray/src/Resources/Strings.resx. Tests: view model logic, and the write path (global through the pipe, per-repo file write), not only the view model. Check the window opens.
 
-### Unit 5: Live check (needs you)
+### Unit 5: Resolver plumbing and wait-loop edition filter
 Status: pending
-Review: model=sonnet prompt=cc023e27e15a
-Sonnet review. Reasonable, but needs concrete pass criteria per case, not only a list. Name what the user must do: install both editions; approve allow-all through UAC. Put the steps in a script so the run repeats. Add cases: repo file with an invalid or unknown-type value; global value written through the service pipe by a non-admin tray (riskiest piece). Move the allow-all re-grant from cases to setup. Needs answers: are both editions installed on the test machine; is the elevated case run in this session.
 
-Both editions installed. Paths: ide_open_solution (IdeSolutionOpener), ide_launch_instance (IdeInstanceLifecycle), and the brokered path with an approved allow-all script. Cases: none open; the other edition already has the solution open; a repo override beats the global value; a missing edition falls back and says so; the repo's allow-all approval needs re-granting after the settings.json change.
+TDD: add failing tests first, then make them green. Tests: the wait loops in IdeInstanceLifecycle (around :109-112) and IdeSolutionOpener (around :131) do not count an instance of another edition as started; the filter uses the edition Find returned (after fallback), not the raw setting. DevenvLauncher.Open and Find take the resolved edition; ISolutionLauncher.LaunchDevenv and its fakes in IdeSolutionOpenerTests change too. IdeInstanceLifecycle.LaunchAsync uses the resolved edition when the tool gives none. ExecutablePathOf (private at IdeInstanceLifecycle :231) moves to a shared place so both wait loops can use it. Full MCP Core and IdeHelpers test projects green.
+
+### Unit 6: Open-solution edition behavior and .sln/.slnx discovery
+Status: pending
+
+TDD: add failing tests first. Solution discovery accepts both .sln and .slnx everywhere a solution file is searched: FindSolutionFile (IDELauncherService around :281, currently *.sln only) and any other place that searches for a solution, found by grep before the change. Tests cover a folder with only .slnx, only .sln, and both (reported as ambiguous, not silently picked). IdeSolutionOpener.OpenAsync (around :97-101): when the other edition already has the solution open, reuse that instance (per the user's answer), and say which edition was used. When no instance of the chosen edition has the solution open, open with the chosen edition. IDELauncherService.LaunchVisualStudio (around :208-211) uses the resolved edition; its reuse check (around :46) also checks the edition. Full MCP Core and IdeHelpers test projects green.
+
+### Unit 7: Brokered launch passes the edition to open-solution.ps1
+Status: pending
+
+Blocked until the script contract is confirmed. Answered: the repo's .aidevhelpers\open-solution.ps1 takes a named parameter -Edition with the value Normal or Insiders. TryBrokerLaunchAsync (IdeSolutionOpener around :28-46) passes the resolved edition as -Edition. The script is not in this repo; its change is made in the repo that owns it, and this unit only changes the caller. Tests: the argument is passed with the resolved value. Full MCP Core and IdeHelpers test projects green.
+
+### Unit 8: Live check (needs you)
+Status: pending
+
+Setup (before cases): both Visual Studio editions installed on the test machine (confirmed); the repo's allow-all approval re-granted after the settings.json change (a precondition, not a case); run the elevated case in this session, with the UAC prompt approved by the user. Put the steps in a script so the run repeats. Pass criteria per case: (1) none open: ide_open_solution opens the chosen edition and reports it. (2) other edition already has the solution open: reuses that instance and reports which edition. (3) repo override beats the global value: the repo file's visualStudioEdition is used. (4) chosen edition missing: falls back to the other install and reports that it fell back. (5) repo file with an invalid or unknown-type value: falls back to Normal and logs a warning. (6) global value written through the service pipe by a non-admin tray: the service accepts it and the next launch uses it. (7) brokered path with an approved allow-all script: -Edition is passed and the launch uses the resolved edition. (8) a .slnx-only folder and a .sln-only folder each open in the chosen edition. Each case records the result in the run log.
