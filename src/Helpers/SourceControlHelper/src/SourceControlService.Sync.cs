@@ -126,6 +126,7 @@ public sealed partial class SourceControlService
         var branch = await RequireRootBranchAsync(repoPath, null, ct);
         var prep = await PrepareSubmodulesForMergeAsync(repoPath, branch, mergeRef, ct);
         var subs = await RequireSubmodulesOnBranchAsync(repoPath, branch, ct, prep.Paths);
+        var moving = new HashSet<string>();
         foreach (var sub in subs)
         {
             if (prep.Paths.Contains(sub.Path))
@@ -134,6 +135,12 @@ public sealed partial class SourceControlService
             }
 
             var has = await git.RunAsync(Path.Combine(repoPath, sub.Path), ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct);
+            if (!has.Ok && !await PointerChangesAsync(repoPath, branch, mergeRef, sub.Path, ct))
+            {
+                continue;
+            }
+
+            moving.Add(sub.Path);
             if (!has.Ok)
             {
                 throw new ArgumentException(Strings.Format("SyncSubmoduleNoRef", sub.Path, mergeRef), nameof(mergeRef));
@@ -142,7 +149,7 @@ public sealed partial class SourceControlService
 
         var high = await _base.NeedsHighAsync(repoPath, "merge", branch, ct);
         var steps = new List<PendingWrite>(prep.Steps);
-        foreach (var sub in subs)
+        foreach (var sub in subs.Where(s => moving.Contains(s.Path)))
         {
             var overridden = await CheckRulesAsync(repoPath, "merge", mergeRef, ct);
             steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "merge", null, null, mergeRef, overridden));
@@ -150,6 +157,14 @@ public sealed partial class SourceControlService
 
         steps.Add(BuildPending(repoPath, "merge", null, null, mergeRef, await CheckRulesAsync(repoPath, "merge", mergeRef, ct)) with { RequiresHigh = high });
         return Store(steps);
+    }
+
+    /// <summary>True when the submodule pointer differs between branch and mergeRef; a missing pointer counts as a change.</summary>
+    private async Task<bool> PointerChangesAsync(string repoPath, string branch, string mergeRef, string subPath, CancellationToken ct)
+    {
+        var from = await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", $"{branch}:{subPath}"], ct);
+        var to = await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", $"{mergeRef}:{subPath}"], ct);
+        return !from.Ok || !to.Ok || from.Output.Trim() != to.Output.Trim();
     }
 
     /// <summary>
@@ -167,6 +182,12 @@ public sealed partial class SourceControlService
         foreach (var sub in subs)
         {
             var folder = Path.Combine(repoPath, sub.Path);
+            if (!await PointerChangesAsync(repoPath, branch, mergeRef, sub.Path, ct)
+                && !(await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct)).Ok)
+            {
+                continue;
+            }
+
             var head = (await git.RunAsync(folder, ["rev-parse", "HEAD"], ct)).Output.Trim();
             var hasMerge = (await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct)).Ok;
             var baseAtHead = (await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{branch}"], ct)) is { Ok: true } baseRef
