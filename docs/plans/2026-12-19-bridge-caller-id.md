@@ -36,6 +36,6 @@ Status: partly done (green: Vs2026 Core tests incl. ShowCaller_OnAnIdleFeed and 
 Add a CallerSeen event on BridgeHost (BridgeHost.cs:114-118 publishes only feed events), wired in BridgePackage.cs:66-69. Marshal the write to the UI thread following RunOnUiThread (BridgePackage.cs:87-97); StatusbarTextSink.SetText (StatusbarTextSink.cs:18-21) throws off the UI thread. Do not overwrite a frozen error or a build failure (FeedStatusWriter.cs:23-41): show the caller only when the feed is idle, or in a separate slot. Test first: a CallerSeen event on an idle feed writes caller text; on a frozen feed it does not.
 
 ### Unit 6: Verify in the real IDEs
-Status: pending
+Status: not run: blocked on the user. The check needs the bridge build installed into a running VS instance (an install that changes the system, so it needs the user's yes), and two Claude chats driven by hand. The running VS instance for this worktree (pid 39152) did not answer the bridge during units 3 to 5, so it runs no bridge build from this branch.
 
 Run two chats against one Insiders instance. Check that ide_list_instances and the status bar name the chat that made the last call, and that the caller clears after the chat stops. Record the result in the plan.
