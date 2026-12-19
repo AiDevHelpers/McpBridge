@@ -54,6 +54,9 @@ public static class TimerNotifications
     public static TimerNotify? For(string owner, ITimerOwners? owners)
     {
         var server = ControlSession.FindForOwner(owner, sessionId => TimerOwner.Of(sessionId, owners));
+        // The MCP logging feature is deprecated as of spec 2026-07-28 (SEP-2577) with no replacement yet. Clients that ignore it
+        // still read the events with timer_list. Revisit when the SDK offers a replacement.
+#pragma warning disable MCP9005
         return server is null ? null : (events, _) => server.SendNotificationAsync(
             NotificationMethods.LoggingMessageNotification,
             new LoggingMessageNotificationParams
@@ -62,6 +65,7 @@ public static class TimerNotifications
                 Logger = "AiDevHelpers.Timers",
                 Data = Payload(events),
             });
+#pragma warning restore MCP9005
     }
 
     /// <summary>The data sent with the notification: the fired timer ids. Messages stay in the queue for timer_list.</summary>
