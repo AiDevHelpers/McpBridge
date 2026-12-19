@@ -188,6 +188,28 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void A_review_request_carries_only_the_unit_being_reviewed()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review", unit: 1);
+
+        var prompt = review.GetProperty("prompt").GetString();
+        Assert.Contains("Add the key.", prompt);
+        Assert.DoesNotContain("Add the store.", prompt);
+    }
+
+    [Fact]
+    public void A_review_request_asks_for_structured_findings()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review", unit: 1);
+
+        Assert.Contains("[high|medium|low]", review.GetProperty("prompt").GetString());
+    }
+
+    [Fact]
     public void Start_is_refused_when_the_unit_body_changed_after_its_review()
     {
         Call("create", title: "Repo management", units: Units);

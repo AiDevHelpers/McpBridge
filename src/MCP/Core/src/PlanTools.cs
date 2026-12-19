@@ -93,7 +93,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         var reviewPrompt = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewPrompt();
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var promptHash = PlanDocument.ReviewHash(reviewPrompt, lines, PlanDocument.UnitIndex(lines, unit));
-        var request = Strings.Format("PlanReviewRequest", reviewPrompt, unit, unitTitle, text);
+        var unitBody = PlanDocument.UnitBody(lines, PlanDocument.UnitIndex(lines, unit));
+        var request = Strings.Format("PlanReviewRequest", reviewPrompt, unit, unitTitle, unitBody);
 
         if (route.Target == ModelRouter.ChatTarget)
         {
@@ -739,14 +740,20 @@ internal static class PlanDocument
     /// <summary>Hash of the review prompt and the unit's body. A review goes stale when either changes.</summary>
     internal static string ReviewHash(string prompt, IReadOnlyList<string> lines, int header)
     {
+        var input = prompt + "\0" + UnitBody(lines, header);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..12].ToLowerInvariant();
+    }
+
+    /// <summary>The unit's body: the lines after its status block up to the next unit or section.</summary>
+    internal static string UnitBody(IReadOnlyList<string> lines, int header)
+    {
         var body = new StringBuilder();
         for (var i = StatusBlockEnd(lines, header); i < lines.Count && !IsSectionEnd(lines[i]); i++)
         {
             body.Append(lines[i].TrimEnd('\r')).Append('\n');
         }
 
-        var input = prompt + "\0" + body.ToString().Trim();
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..12].ToLowerInvariant();
+        return body.ToString().Trim();
     }
 
     /// <summary>True when the unit's Review line was recorded for the current prompt and unit body.</summary>

@@ -22,7 +22,7 @@ RoslynHelper|No .NET 10 SDK found. Install the .NET 10 SDK to load solutions.
 RoslynHelper|Project did not load and MSBuild reported no diagnostic.
 ConfigHelper|Remote Debugger
 # Default review prompt sent to the review model when review.prompt is blank; a setting value, not UI text.
-ConfigHelper|Review for what we should do better, issues, etc.
+ConfigHelper|Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer.
 ExtensionsHelper|Microsoft Visual Studio
 
 # WSL health probe: a bash script run inside the distro, not UI text.

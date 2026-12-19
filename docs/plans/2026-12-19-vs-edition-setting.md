@@ -24,21 +24,21 @@ Repo: move preferredIde and eventFilter, and add visualStudioEdition, to <repo r
 
 ### Unit 3: Tray UI control
 Status: pending
-Review: model=sonnet prompt=0f3784d367c5
-Second Sonnet review. RecentRepos exposes All and Add, so a repo picker is feasible. The TrayApp.cs:175 write handler must keep the edition key.
+Review: model=sonnet prompt=6b71ee099f53
+Sonnet review. Global write needs a named service-pipe message and handler; the plan only says "as policy.json is written". Per-repo writes change the committed settings.json hash and invalidate the repo's allow-all approval: warn before saving. Show the effective value under Follow global, and whether the chosen edition is installed. Say what happens when RecentRepos is empty or a repo is missing. Test the write path, not only the view model. Needs answers: should the repo picker accept any folder or only RecentRepos; is the approval-invalidation warning wanted?
 
 Global: a Visual Studio edition control in the tray Settings window (Normal or Insiders), written through the service pipe. Per repo: an edition control for a repo chosen from RecentRepos (All and Add exist), with a Follow global choice; written to that repo's .aidevhelpers\settings.json. Strings in src/Tray/Tray/src/Resources/Strings.resx. Test the view model logic; check the window opens. The startup write handler (TrayApp.cs:175) keeps the edition key.
 
 ### Unit 4: Launchers use the resolved edition
 Status: pending
-Review: model=sonnet prompt=0f3784d367c5
-Second Sonnet review. Wait loops (IdeInstanceLifecycle :109-112, IdeSolutionOpener :131) return any instance for the solution path: other-edition instance would count as started; need exe-path filter (ExecutablePathOf is private at IdeInstanceLifecycle :231). IdeSolutionOpener.OpenAsync reuses any instance (:97-101) without edition check. LaunchVisualStudio (:208-211) has no edition and only *.sln (:281); reuse check at :46 ignores edition. Brokered path: open-solution.ps1 is not in this repo; the edition is passed as an argument, and the script's contract must be confirmed first.
+Review: model=sonnet prompt=79db2f64cfa7
+Sonnet review. Too big for one unit: split the brokered path (blocked on the open-solution.ps1 contract) into its own unit. No tests are written first, which breaks the TDD rule: add failing tests for the wait-loop edition filter and for the OpenAsync no-reuse case. Filter on the edition Find returned, not the setting, since fallback can launch a different edition. .slnx support is scope creep unless justified here. Needs answers: the open-solution.ps1 contract (argument name and format); for a user-chosen edition whose other-edition instance already has the solution open, reuse it or open another.
 
 DevenvLauncher.Open and Find take the resolved edition; ISolutionLauncher.LaunchDevenv and its fakes in IdeSolutionOpenerTests change too. IdeInstanceLifecycle.LaunchAsync uses the resolved edition when the tool gives none, and its reuse check uses it. The wait loops (IdeInstanceLifecycle :109-112, IdeSolutionOpener :131) must not return an instance of the other edition as started: filter by exe path, using ExecutablePathOf (now private in IdeInstanceLifecycle :231) moved to a shared place. IdeSolutionOpener.OpenAsync (:97-101) does not reuse an instance of another edition. IDELauncherService.LaunchVisualStudio (:208-211) uses the resolved edition and accepts .slnx (FindSolutionFile :281 is *.sln only); its reuse check (:46) also checks the edition. Brokered path: TryBrokerLaunchAsync (IdeSolutionOpener :28-46) passes the resolved edition as an extra argument to the repo's .aidevhelpers\open-solution.ps1. That script is not in this repo; add it only after the user confirms the script's contract. Full MCP Core and IdeHelpers test projects green.
 
 ### Unit 5: Live check (needs you)
 Status: pending
-Review: model=sonnet prompt=0f3784d367c5
-Second Sonnet review. Cases are right. Add: elevated solution with approved allow-all (brokered path). Repo allow-all approval needs re-granting after the settings.json change.
+Review: model=sonnet prompt=cc023e27e15a
+Sonnet review. Reasonable, but needs concrete pass criteria per case, not only a list. Name what the user must do: install both editions; approve allow-all through UAC. Put the steps in a script so the run repeats. Add cases: repo file with an invalid or unknown-type value; global value written through the service pipe by a non-admin tray (riskiest piece). Move the allow-all re-grant from cases to setup. Needs answers: are both editions installed on the test machine; is the elevated case run in this session.
 
 Both editions installed. Paths: ide_open_solution (IdeSolutionOpener), ide_launch_instance (IdeInstanceLifecycle), and the brokered path with an approved allow-all script. Cases: none open; the other edition already has the solution open; a repo override beats the global value; a missing edition falls back and says so; the repo's allow-all approval needs re-granting after the settings.json change.
