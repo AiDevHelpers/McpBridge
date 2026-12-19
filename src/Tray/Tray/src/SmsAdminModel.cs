@@ -149,6 +149,19 @@ public static class SmsAdminParser
     /// <summary>The text of one editable setting.</summary>
     public static string ValueOf(SmsGlobalSettings settings, string setting) => Value(settings, setting);
 
+    /// <summary>The agent type names from the config's agents section, in order. Empty when the text has none.</summary>
+    public static IReadOnlyList<string> AgentNames(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(json)?["agents"] is JsonObject agents ? agents.Select(a => a.Key).ToList() : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
     private static string Value(SmsGlobalSettings settings, string setting) => setting switch
     {
         "routerHost" => settings.RouterHost,
