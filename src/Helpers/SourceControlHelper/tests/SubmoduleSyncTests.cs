@@ -164,7 +164,7 @@ public sealed class SubmoduleSyncTests : IDisposable
     }
 
     [Fact]
-    public async Task Merge_refuses_when_a_submodule_lacks_the_branch()
+    public async Task Merge_creates_the_missing_branch_in_a_submodule_and_leaves_it_on_the_base()
     {
         var repos = Setup();
         Git(repos.Super, "checkout", "-b", "feat/sync");
@@ -172,9 +172,29 @@ public sealed class SubmoduleSyncTests : IDisposable
         Git(repos.Super, "checkout", "feat/sync");
         var service = new SourceControlService(new ProcessGitRunner());
         await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+        var pinned = Git(repos.Sub, "rev-parse", "HEAD");
+
+        await ConfirmOk(service, (await service.PlanSyncMergeAsync(repos.Super, "feat/other")).Token);
+
+        Assert.Equal(pinned, Git(repos.Sub, "rev-parse", "refs/heads/feat/other"));
+        Assert.Equal("feat/sync", Git(repos.Sub, "rev-parse", "--abbrev-ref", "HEAD"));
+    }
+
+    [Fact]
+    public async Task Merge_refuses_a_submodule_whose_base_branch_is_at_another_commit()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        Git(repos.Super, "checkout", "-b", "feat/other", "main");
+        Git(repos.Super, "checkout", "feat/sync");
+        var service = new SourceControlService(new ProcessGitRunner());
+        await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+        var pinned = Git(repos.Sub, "rev-parse", "HEAD");
+        Git(repos.Sub, "commit", "--allow-empty", "-m", "moves feat/sync past the pin");
+        Git(repos.Sub, "checkout", "--detach", pinned);
 
         var error = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanSyncMergeAsync(repos.Super, "feat/other"));
 
-        Assert.Contains("has no local branch feat/other", error.Message);
+        Assert.Contains("feat/sync", error.Message);
     }
 }
