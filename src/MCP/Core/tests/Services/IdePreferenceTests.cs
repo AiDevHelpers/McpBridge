@@ -76,7 +76,7 @@ public sealed class IdePreferenceTests
     public async Task Bridge_AppliesThePreferenceBeforeCallingTheRouter()
     {
         List<string?> sentIde = [];
-        IdeInstanceBridge bridge = new(() => BothIdes, () => "VsCode", (_, _, _, _, ide, _) =>
+        IdeInstanceBridge bridge = new(() => BothIdes, () => "VsCode", (_, _, _, _, ide, _, _) =>
         {
             sentIde.Add(ide);
             return Task.FromResult("{\"ok\":true}");
