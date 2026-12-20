@@ -325,8 +325,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 
 ## Live checks
 
-1. Stop the installed `AiDevHelpers` service and start the dev server:
-   `pwsh -File scripts/run-dev-server.ps1` (needs UAC).
+1. Stop the installed `AiDevHelpers` service so the build under test can run.
 2. VS Code: open a folder with a `.sln` or `.csproj`. The manifest appears in `vs-instances` once the
    extension activates. Send `{"action":"health"}` to its pipe and check `listener_running`.
 3. Send `clean`, `searchOutput`, `killProcess` (with an untracked pid, which must be refused), and
