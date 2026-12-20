@@ -5,7 +5,7 @@ namespace AiDevHelpers.Helpers.FileEditHelper.Tests;
 /// <summary>The IDE seam: .NET files need an IDE route at plan time; other files are not routed. Written before the seam exists.</summary>
 public sealed class IdeRoutingTests : IDisposable
 {
-    private readonly string _root = Path.Combine(@"F:\scratch", "fe-ide-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Directory.Exists(@"F:\") ? @"F:\scratch" : Path.GetTempPath(), "fe-ide-" + Guid.NewGuid().ToString("N"));
 
     public IdeRoutingTests()
     {

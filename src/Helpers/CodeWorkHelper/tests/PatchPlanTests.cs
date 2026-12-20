@@ -29,7 +29,7 @@ public sealed class PatchPlanTests : IDisposable
     [Fact]
     public async Task A_dotnet_patch_is_applied_through_the_ide_applier()
     {
-        var dir = Path.Combine(@"F:\scratch", "patch-ide-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(Directory.Exists(@"F:\") ? @"F:\scratch" : Path.GetTempPath(), "patch-ide-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, "Program.cs");
         File.WriteAllText(file, "class A { }");

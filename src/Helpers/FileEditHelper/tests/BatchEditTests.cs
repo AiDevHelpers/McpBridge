@@ -6,7 +6,7 @@ namespace AiDevHelpers.Helpers.FileEditHelper.Tests;
 /// <summary>Multi-edit batches: applied in order, written once, newlines follow the file, and planned like any other edit.</summary>
 public sealed class BatchEditTests : IDisposable
 {
-    private readonly string _root = Path.Combine(@"F:\scratch", "fe-batch-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Directory.Exists(@"F:\") ? @"F:\scratch" : Path.GetTempPath(), "fe-batch-" + Guid.NewGuid().ToString("N"));
 
     public BatchEditTests()
     {

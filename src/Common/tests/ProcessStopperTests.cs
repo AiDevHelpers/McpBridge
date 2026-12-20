@@ -7,7 +7,7 @@ public sealed class ProcessStopperTests : IDisposable
 {
     private readonly string _log = Path.Combine(ScratchRoot, "process-stops-" + Guid.NewGuid().ToString("N") + ".log");
 
-    private static string ScratchRoot => Directory.CreateDirectory(@"F:\scratch\process-stopper-tests").FullName;
+    private static string ScratchRoot => Directory.CreateDirectory(Path.Combine(Directory.Exists(@"F:\") ? @"F:\scratch" : Path.GetTempPath(), "process-stopper-tests")).FullName;
 
     public ProcessStopperTests() => ProcessStopper.LogPath = _log;
 

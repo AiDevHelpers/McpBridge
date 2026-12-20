@@ -5,7 +5,7 @@ namespace AiDevHelpers.Helpers.FileEditHelper.Tests;
 /// <summary>Confirm routes .NET edits to the IDE applier: launches the IDE only at confirm, never writes the disk itself.</summary>
 public sealed class IdeApplyTests : IDisposable
 {
-    private readonly string _root = Path.Combine(@"F:\scratch", "fe-apply-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Directory.Exists(@"F:\") ? @"F:\scratch" : Path.GetTempPath(), "fe-apply-" + Guid.NewGuid().ToString("N"));
     private const string Sln = @"F:\x\app.sln";
 
     public IdeApplyTests()
