@@ -19,6 +19,14 @@ public sealed class SmsAdminModelTests
     }
 
     [Fact]
+    public void NumberFor_reads_a_setting_text_as_a_number_and_blank_as_none()
+    {
+        Assert.Equal(11435.0, SmsAdminParser.NumberFor("11435"));
+        Assert.Null(SmsAdminParser.NumberFor(""));
+        Assert.Null(SmsAdminParser.NumberFor("auto"));
+    }
+
+    [Fact]
     public void AgentNames_is_empty_for_a_response_without_agents()
     {
         Assert.Empty(SmsAdminParser.AgentNames("not json"));
