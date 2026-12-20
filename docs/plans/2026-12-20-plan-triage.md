@@ -4,7 +4,7 @@ State: draft
 ## Units
 
 ### Unit 1: Triage 2026-11-20-script-helper
-Status: pending
+Status: done (triaged 2026-12-20). Findings on wip: the broker host, heartbeat, stop, idle timeout, audit log, admin-only directory ACL (AdminOnlyDirectory.cs) and the hidden RunAs start (BrokerSession.cs) are in code, so the Phase 5 "partial" note is stale. Still open: the manual hidden-window check and a live non-admin ACL check, both needing UAC on this machine. Phase 6 is superseded by 2026-11-24-single-helper-exe. Phase 7 docs: README.md exists and was updated in 7b3b748c. Outcome: remaining = the two manual checks (fold into 2026-11-24-single-helper-exe unit 5) and the Phase 7 confirm; then close this plan as done.
 
 Status line: Phases 1-4 done; Phase 5 broker partial (hidden-window and non-admin ACL checks open); Phase 6 superseded by 2026-11-24-single-helper-exe; Phase 7 docs to confirm. Check: the Phase 5 checks in code and tests on wip. Outcome: mark Phase 6 superseded; either finish Phase 5 and Phase 7 (remaining) or close the plan as done with those items moved to a new plan. Done when the plan has one of those two outcomes recorded.
 
