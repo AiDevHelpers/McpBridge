@@ -169,7 +169,7 @@ Not blocked:
 
 ## Self test
 
-`tests/e2e/Run-EndToEnd.ps1` builds the two executables, runs the setup commands, starts the broker hidden,
+`src/ScriptHelper/tests/e2e/Run-EndToEnd.ps1` builds the two executables, runs the setup commands, starts the broker hidden,
 runs `scripthelper run` on an approved script and an unlisted one, stops the broker, and checks the audit log.
 It points `ProgramData` at a temp folder, so real Script Helper data is untouched. Run it from an
 elevated PowerShell 7 shell.

@@ -6,11 +6,11 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
 ## How it works
 
 - Each IDE window runs a bridge on a named pipe, one pipe per window process:
-  - Visual Studio: `InstanceRegistry.PipeNameFor(pid)` in the `AiDevHelpers.Bridge` package (source: AiDevHelpers/McpBridge). The VS extension hosts it.
+  - Visual Studio: `InstanceRegistry.PipeNameFor(pid)` in the `AiDevHelpers.IdeHelpers.Core` package (source: the `external/IdeHelpers` submodule). The VS extension hosts it.
   - VS Code: `\\.\pipe\AiDevHelpers.VSCode.<pid>` (`src/Installers/VsCode/Installer/AiDevTools.VsCode/src/ideBridge.ts`).
 - Each window writes a manifest to `%ProgramData%\AiDevHelpers\vs-instances\<pid>.json`:
   `{ pid, pipeName, solutionPath, updatedUtc, ide }`. `ide` is `VisualStudio` or `VsCode`.
-- The MCP server reads the manifests (`VsInstanceRegistry`, in the package) and routes each call (`IdeInstanceRouter`, in the package) to the window whose
+- The MCP server reads the manifests (`VsInstanceRegistry`, in `AiDevHelpers.IdeHelpers.Core`) and routes each call (`IdeInstanceRouter`, in the same package) to the window whose
   `solutionPath` matches. With one instance open, the solution is inferred.
 - Routing arguments on every `ide_` tool: `ide` (`VisualStudio` or `VsCode`) and `instancePid` (the process id).
   When the same solution is open in two Visual Studio instances (for example Community and Insiders), a call
@@ -325,7 +325,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 
 ## Live checks
 
-1. Stop the installed `TokenSaverMCP` service and start the dev server:
+1. Stop the installed `AiDevHelpers` service and start the dev server:
    `pwsh -File scripts/run-dev-server.ps1` (needs UAC).
 2. VS Code: open a folder with a `.sln` or `.csproj`. The manifest appears in `vs-instances` once the
    extension activates. Send `{"action":"health"}` to its pipe and check `listener_running`.
