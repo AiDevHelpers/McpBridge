@@ -14,6 +14,7 @@ public partial class StatusWindow
     private TextBox? _configDraftModel;
     private TextBox? _configDifficultModel;
     private TextBox? _configReviewPrompt;
+    private TextBox? _configRequestTemplate;
     private TextBlock? _configFormStatus;
     private GlobalSettingsForm? _globalForm;
 
@@ -42,7 +43,8 @@ public partial class StatusWindow
             (ModelStrategies.Explicit, Strings.Get("ModelsStrategyExplicit")));
         _configDraftModel = TextField(Strings.Get("ConfigFormDraftModelType"));
         _configDifficultModel = TextField(Strings.Get("ConfigFormDifficultModelType"));
-        _configReviewPrompt = TextField(Strings.Get("ConfigFormReviewPrompt"));
+        _configReviewPrompt = TextArea(Strings.Get("ConfigFormReviewPrompt"));
+        _configRequestTemplate = TextArea(Strings.Get("ConfigFormRequestTemplate"));
 
         var save = new Button { Content = Strings.Get("ConfigFormSave"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(12, 2, 12, 2) };
         save.Click += (_, _) => SaveConfigForm();
@@ -72,6 +74,7 @@ public partial class StatusWindow
         _configDraftModel!.Text = draft.DraftModelType;
         _configDifficultModel!.Text = draft.DifficultModelType;
         _configReviewPrompt!.Text = draft.ReviewPrompt;
+        _configRequestTemplate!.Text = draft.RequestTemplate;
     }
 
     private void SaveConfigForm()
@@ -88,7 +91,8 @@ public partial class StatusWindow
             ChoiceValue(_configStrategy!),
             _configDraftModel!.Text,
             _configDifficultModel!.Text,
-            _configReviewPrompt!.Text);
+            _configReviewPrompt!.Text,
+            _configRequestTemplate!.Text);
 
         try
         {
@@ -122,6 +126,24 @@ public partial class StatusWindow
     private TextBox TextField(string label)
     {
         var box = new TextBox { Margin = new Thickness(0, 2, 0, 0), MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        AddRow(label, box);
+        return box;
+    }
+
+    // A multiline box that wraps, with spell check on; WPF has spelling only, no grammar check.
+    private TextBox TextArea(string label)
+    {
+        var box = new TextBox
+        {
+            Margin = new Thickness(0, 2, 0, 0),
+            MinWidth = 360,
+            MinHeight = 96,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        SpellCheck.SetIsEnabled(box, true);
         AddRow(label, box);
         return box;
     }

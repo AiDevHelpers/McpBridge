@@ -9,7 +9,8 @@ public sealed record GlobalSettingsDraft(
     string Strategy,
     string DraftModelType,
     string DifficultModelType,
-    string ReviewPrompt);
+    string ReviewPrompt,
+    string RequestTemplate);
 
 /// <summary>
 /// The global settings form on the Config page: every toggle, the model backend and endpoint strategy, and the two code_work model
@@ -27,6 +28,7 @@ public sealed class GlobalSettingsForm
         SettingKeys.CodeWorkDraftModelType,
         SettingKeys.CodeWorkDifficultModelType,
         SettingKeys.ReviewPrompt,
+        SettingKeys.ReviewRequestTemplate,
     ];
 
     /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit, and text values edited elsewhere (worktree root).</summary>
@@ -50,12 +52,18 @@ public sealed class GlobalSettingsForm
             SettingsFile.LoadText(_path, SettingKeys.OllamaStrategy) ?? ModelStrategies.Failover,
             SettingsFile.LoadText(_path, SettingKeys.CodeWorkDraftModelType) ?? string.Empty,
             SettingsFile.LoadText(_path, SettingKeys.CodeWorkDifficultModelType) ?? string.Empty,
-            SettingsFile.LoadText(_path, SettingKeys.ReviewPrompt) ?? string.Empty);
+            SettingsFile.LoadText(_path, SettingKeys.ReviewPrompt) ?? SettingsResolver.DefaultReviewPrompt,
+            SettingsFile.LoadText(_path, SettingKeys.ReviewRequestTemplate) ?? SettingsResolver.DefaultPlanReviewRequest);
     }
 
     /// <summary>Writes the draft. Refuses a backend or strategy outside its list before it writes anything.</summary>
     public void Save(GlobalSettingsDraft draft)
     {
+        if (!string.IsNullOrWhiteSpace(draft.RequestTemplate) && !SettingsResolver.IsValidRequestTemplate(draft.RequestTemplate.Trim()))
+        {
+            throw new ArgumentException("The request template must contain {0}, {1}, {2} and {3}.", nameof(draft));
+        }
+
         if (!ModelBackends.All.Contains(draft.Backend))
         {
             throw new ArgumentException($"Unknown model backend '{draft.Backend}'.", nameof(draft));
@@ -75,7 +83,22 @@ public sealed class GlobalSettingsForm
         SettingsWriter.SetText(_path, SettingKeys.OllamaStrategy, draft.Strategy);
         WriteModelType(SettingKeys.CodeWorkDraftModelType, draft.DraftModelType);
         WriteModelType(SettingKeys.CodeWorkDifficultModelType, draft.DifficultModelType);
-        WriteModelType(SettingKeys.ReviewPrompt, draft.ReviewPrompt);
+        WriteDefaultable(SettingKeys.ReviewPrompt, draft.ReviewPrompt, SettingsResolver.DefaultReviewPrompt);
+        WriteDefaultable(SettingKeys.ReviewRequestTemplate, draft.RequestTemplate, SettingsResolver.DefaultPlanReviewRequest);
+    }
+
+    // A blank or unchanged default removes the key, so the default stays live and follows later updates.
+    private void WriteDefaultable(string key, string value, string defaultValue)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.Length == 0 || trimmed == defaultValue)
+        {
+            SettingsWriter.Clear(_path, key);
+        }
+        else
+        {
+            SettingsWriter.SetText(_path, key, trimmed);
+        }
     }
 
     // A blank model type removes the key, so the default applies.

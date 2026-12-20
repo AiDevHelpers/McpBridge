@@ -67,7 +67,8 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `config_resolve` and `config_read`: real paths for launch, app and solution settings, with secrets redacted.
 - Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step); workspace setup for C# Dev Kit.
 - Layered settings: global, repo `.aidevhelpers/config.json`, per-user `user.json`.
-- Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for what we should do better, issues, etc." The plan review runs on `codeWork.difficultModelType` (default `calling-ai`). A review is recorded with a hash of the prompt and the unit's body; start is refused until the unit is reviewed again if either changes.
+- Plan review request template (`review.requestTemplate`), global only: the text the review model receives. It takes four placeholders, `{0}` the review prompt, `{1}` the unit number, `{2}` the unit title and `{3}` the unit body; all four are required, and the Config page refuses a template without them. Blank or unchanged uses the default, which is shown on the page.
+- Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer." The Config page shows the default when the value is unset and saves nothing when it is left unchanged. The plan review runs on `codeWork.difficultModelType` (default `calling-ai`). A review is recorded with a hash of the prompt and the unit's body; start is refused until the unit is reviewed again if either changes.
 
 ## Server operations
 

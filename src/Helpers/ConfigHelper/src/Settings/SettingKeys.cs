@@ -45,7 +45,10 @@ public static class SettingKeys
     /// <summary>Text value, global or per repo: the prompt the plan review sends. A repo value overrides the global one; an empty repo value is ignored.</summary>
     public const string ReviewPrompt = "review.prompt";
 
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes, WorktreeRoot, ReviewPrompt };
+    /// <summary>Text value, global only: the template the plan review request is built from. Placeholders {0} prompt, {1} unit, {2} unit title, {3} unit body; all four are required.</summary>
+    public const string ReviewRequestTemplate = "review.requestTemplate";
+
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, ModelServerModelTypes, WorktreeRoot, ReviewPrompt, ReviewRequestTemplate };
 
     /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
     public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };
