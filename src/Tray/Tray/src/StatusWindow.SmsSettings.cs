@@ -25,7 +25,7 @@ public partial class StatusWindow
             string setting = SmsAdminParser.EditableSettings[row];
             SmsSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var label = new TextBlock { Text = Strings.Get("SmsSetting_" + setting), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2) };
+            var label = new TextBlock { Text = Strings.Get($"SmsSetting_{setting}"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2) };
             Control box = CreateSmsControl(setting);
             Grid.SetRow(label, row);
             Grid.SetRow(box, row);
