@@ -103,7 +103,8 @@ scripthelper run C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
 - It registers the repo (administrator step).
 - It starts the broker (one UAC prompt).
 - If the script is not in the repo's `.elevated.json` and allow-all is off, it asks "add it to your allowed scripts?". On yes it records a
-  user allow (see User allows). The repo is not changed.
+  user allow (see User allows). The repo is not changed. The yes is typed by the person in the elevated console; an assistant or chat
+  session must not answer it, and must not start the elevated step without the person's yes first.
 - A script listed in `.elevated.json` but not yet approved is approved, with the console showing what is approved.
 
 The first run of a session starts the broker for you: `scripthelper` checks the heartbeat, and if the broker is silent it starts the installed
