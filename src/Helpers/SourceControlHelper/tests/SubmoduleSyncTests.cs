@@ -90,6 +90,13 @@ public sealed class SubmoduleSyncTests : IDisposable
         Git(super, "push", "-u", "origin", "main");
         Git(super, "submodule", "update", "--init", "--recursive");
 
+        // The code under test commits and merges inside these repos, so give each one a local identity: CI runners have none.
+        foreach (var repo in new[] { sub, super, Path.Combine(super, "external", "Sub") })
+        {
+            Git(repo, "config", "user.name", "test");
+            Git(repo, "config", "user.email", "test@example.com");
+        }
+
         return new Repos(super, superOrigin, Path.Combine(super, "external", "Sub"), subOrigin);
     }
 
