@@ -39,6 +39,10 @@ public static class SmsAdminParser
     /// <summary>The server's DraftMode values (SimpleModelServer.Config DraftMode enum), in its declaration order.</summary>
     public static IReadOnlyList<string> DraftModes { get; } = ["Preview", "Cleanup", "Both", "None", "Verify"];
 
+    /// <summary>The number a setting's text holds, for a NumberBox's Value. Null when the text is blank or not a number.</summary>
+    public static double? NumberFor(string text) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+
     private static readonly HashSet<string> RestartSettings = new(StringComparer.Ordinal)
     {
         "routerPort", "routerHost", "draftModel", "mainModel", "configurationId",

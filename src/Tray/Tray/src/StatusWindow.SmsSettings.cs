@@ -187,7 +187,7 @@ public partial class StatusWindow
                 editable.Text = value;
                 break;
             case NumberBox number:
-                number.Text = value;
+                number.Value = SmsAdminParser.NumberFor(value);
                 break;
             case TextBox text:
                 text.Text = value;
