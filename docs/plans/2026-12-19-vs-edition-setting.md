@@ -6,6 +6,7 @@ Change: Apply the answers to the open questions and the review findings: RecentR
 Change: User requires .sln and .slnx support in every solution path; .slnx moves from out of scope into the open-solution unit and the live check.
 Change: User decisions on the open questions: (1) an explicit per-call edition argument on ide_open_solution and ide_launch_instance overrides the repo and global settings, including reusing an open instance of the other edition; (2) a folder with both .sln and .slnx prefers .slnx; (3) the tray's per-repo write goes through the service pipe; (4) when Normal is chosen but only Preview/Insiders is installed, fall back and warn, without asking first.
 Change: User decision on unit 7: when an approved repo's open-solution.ps1 has no -Edition parameter, the broker launches with the default edition (Normal). No compatibility code is added.
+Change: User answers: (a) EditionResolver tests live in src/Common/tests; DevenvLauncherTests covers only Find and FellBack. (b) Unit 8 case 6 (non-admin tray write through the service pipe) runs under the current user's account with the tray run unelevated.
 Branch: feat/vs-edition-setting
 Worktree: F:\source\McpBridge-wt\vs-edition-setting
 
