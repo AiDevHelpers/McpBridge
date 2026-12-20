@@ -5,6 +5,7 @@ Change: Second review and the user's answers: repo overrides, including preferre
 Change: Apply the answers to the open questions and the review findings: RecentRepos only for the repo picker; warn before saving a per-repo edition that allow-all must be re-granted; open-solution.ps1 takes -Edition Normal or Insiders; when the other edition already has the solution open, reuse that instance. Unit 4 split; TDD tests added; unit 5 gets concrete pass criteria and setup steps.
 Change: User requires .sln and .slnx support in every solution path; .slnx moves from out of scope into the open-solution unit and the live check.
 Change: User decisions on the open questions: (1) an explicit per-call edition argument on ide_open_solution and ide_launch_instance overrides the repo and global settings, including reusing an open instance of the other edition; (2) a folder with both .sln and .slnx prefers .slnx; (3) the tray's per-repo write goes through the service pipe; (4) when Normal is chosen but only Preview/Insiders is installed, fall back and warn, without asking first.
+Change: User decision on unit 7: when an approved repo's open-solution.ps1 has no -Edition parameter, the broker launches with the default edition (Normal). No compatibility code is added.
 Branch: feat/vs-edition-setting
 Worktree: F:\source\McpBridge-wt\vs-edition-setting
 
