@@ -94,7 +94,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var promptHash = PlanDocument.ReviewHash(reviewPrompt, lines, PlanDocument.UnitIndex(lines, unit));
         var unitBody = PlanDocument.UnitBody(lines, PlanDocument.UnitIndex(lines, unit));
-        var request = Strings.Format("PlanReviewRequest", reviewPrompt, unit, unitTitle, unitBody);
+        var requestTemplate = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRequestTemplate();
+        var request = string.Format(requestTemplate, reviewPrompt, unit, unitTitle, unitBody);
 
         if (route.Target == ModelRouter.ChatTarget)
         {

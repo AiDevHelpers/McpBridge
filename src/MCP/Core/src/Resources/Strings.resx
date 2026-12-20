@@ -503,7 +503,6 @@ Please implement this directly.</value></data>
   <data name="PlanStepImplement" xml:space="preserve"><value>- [ ] Implement until the test passes.</value></data>
   <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Verify: run the lite gate for the touched projects.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
-  <data name="PlanReviewRequest" xml:space="preserve"><value>{0} Review unit {1} ({2}) of this plan. Reply with one finding per line as "[high|medium|low] issue -- fix", then one line per question as "QUESTION: ...". Unit body: {3}</value></data>
   <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>

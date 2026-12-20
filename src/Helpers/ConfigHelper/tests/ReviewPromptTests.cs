@@ -75,4 +75,28 @@ public sealed class ReviewPromptTests : IDisposable
 
         Assert.DoesNotContain(snapshot.Problems, p => p.Contains("review.prompt", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Request_template_defaults_when_unset()
+    {
+        var global = Write("g5.json", "{}");
+
+        Assert.Equal(SettingsResolver.DefaultPlanReviewRequest, new SettingsResolver(global, null).ReviewRequestTemplate());
+    }
+
+    [Fact]
+    public void Request_template_global_value_is_used()
+    {
+        var global = Write("g6.json", "{\"review.requestTemplate\":\"{0} / {1} / {2} / {3}\"}");
+
+        Assert.Equal("{0} / {1} / {2} / {3}", new SettingsResolver(global, null).ReviewRequestTemplate());
+    }
+
+    [Fact]
+    public void Request_template_missing_a_placeholder_falls_back_to_the_default()
+    {
+        var global = Write("g7.json", "{\"review.requestTemplate\":\"Review {0} {1} {2}.\"}");
+
+        Assert.Equal(SettingsResolver.DefaultPlanReviewRequest, new SettingsResolver(global, null).ReviewRequestTemplate());
+    }
 }
