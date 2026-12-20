@@ -51,7 +51,7 @@ In an existing checkout or worktree, run the last line.
 - [Protocol conformance](conformance/protocol.md)
 - [Terminal session tool contract](docs/terminal-session-contract.md)
 - [Bridge self-test checklist](docs/self_test.md)
-- [Remaining work plan](docs/plans/remaining-work-2026-11-19.md)
+- [Remaining work plan](docs/plans/archived/remaining-work-2026-11-19.md)
 - [Windows Terminal standard session plan](docs/plans/wt-standard-session.md)
 
 The bridge follows the shared [protocol fixtures](conformance/fixtures.json). See `docs/ide-bridge.md` for extension installation and live IDE setup.

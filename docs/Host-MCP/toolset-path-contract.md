@@ -36,4 +36,4 @@ On `VisualStudio` and `VsCode`, `file_edit` validates and applies the edit in on
 
 `RepoSettings.Resolve` reads the repo file when the lock is taken. A repo file change takes effect at the next lock (a new session, or a call that names a different repo).
 
-See also: [file-edit-contract.md](file-edit-contract.md), [model-server-contract.md](model-server-contract.md), and `docs/plans/2026-11-28-toolset-path.md`.
+See also: [file-edit-contract.md](file-edit-contract.md), [model-server-contract.md](model-server-contract.md), and `docs/plans/archived/2026-11-28-toolset-path.md`.

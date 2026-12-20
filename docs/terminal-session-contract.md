@@ -1,6 +1,6 @@
 # Terminal session tool contract
 
-MCP tool: `TerminalSession` (`src/AiDevHelpers.MCP/TerminalSessionTools.cs`).
+MCP tool: `TerminalSession` (`src/MCP/Core/src/TerminalSessionTools.cs`).
 
 ## Parameters
 

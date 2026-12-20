@@ -20,8 +20,8 @@ Record each result as PASS, FAIL, or NOT RUN with the exact tool arguments and a
 
 ## Terminal session checks
 
-- Run `dotnet test tests/AiDevHelpers.Helpers.TerminalControl.Tests/AiDevHelpers.Helpers.TerminalControl.Tests.csproj` for terminal session, pipe, and wrapper coverage.
-- Run `dotnet test tests/AiDevHelpers.Bridge.Tests/AiDevHelpers.Bridge.Tests.csproj --filter FullyQualifiedName~TerminalSessionToolsTests` for MCP input validation.
+- Run `dotnet test src/Helpers/TerminalControl/tests/AiDevHelpers.Helpers.TerminalControl.Tests.csproj` for terminal session, pipe, and wrapper coverage.
+- Run `dotnet test src/MCP/Core/tests/AiDevHelpers.MCP.Core.Tests.csproj --filter FullyQualifiedName~TerminalSessionToolsTests` for MCP input validation.
 - The real Windows Terminal smoke tests open windows; run them only when an operator intends that action. The LocalSystem interactive path requires the bridge service running as SYSTEM and remains an explicit live check.
 
 Record each result as PASS, FAIL, or NOT RUN and include the exact command and counts.
@@ -95,4 +95,4 @@ Run these on a scratch git repo, not on a user's active work. None of them insta
 5. `script_run` on a `.py` or `.sh` with its interpreter missing. Expect an install hint, a `tool_install` offer, and nothing installed.
 6. `terminal_session` with `action: types`, and `scripthelper terminals scan`. Expect the same types; run `scripthelper terminals setup` and answer yes to one type, then check the Windows Terminal `settings.json` keeps its comments and has a `.bak`.
 7. `tool_install` with `action: plan` for `node`. Expect the exact winget command and a token, and nothing installed. Do not confirm unless installing Node is intended and `scripthelper tools` (elevated) was run.
-8. Elevated launch (needs a UAC answer): with the repo's `elevation.json` listing a project of a scratch solution, call `IdeLaunchInstance` for it. Expect a UAC prompt, `elevated: true`, and the bridge answering `IdeBridgeHealth`. Then open the same solution non-elevated, call `IdeStartDebugging`, and expect the refusal naming the project. Record whether the elevated instance reads as elevated; this confirms the token check in `ProcessElevation`.
+8. Elevated launch (needs a UAC answer): with the repo's `.aidevhelpers/elevation.json` listing a project of a scratch solution, call `IdeLaunchInstance` for it. Expect a UAC prompt, `elevated: true`, and the bridge answering `IdeBridgeHealth`. Then open the same solution non-elevated, call `IdeStartDebugging`, and expect the refusal naming the project. Record whether the elevated instance reads as elevated; this confirms the token check in `ProcessElevation`.
