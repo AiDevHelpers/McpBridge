@@ -30,7 +30,6 @@ public sealed class TrayApp : IDisposable
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly AlwaysAllowStore _alwaysAllow = new(AlwaysAllowStore.DefaultPath());
-    private readonly Dictionary<TrayIconState, System.Drawing.Icon> _icons;
     private readonly InstancesViewModel _instances;
     private readonly OpenFileWatcher _openFiles;
     private readonly InstanceActions _actions;
@@ -47,8 +46,6 @@ public sealed class TrayApp : IDisposable
 
     public TrayApp()
     {
-        _icons = Enum.GetValues<TrayIconState>().ToDictionary(state => state, MakeIcon);
-
         var handler = new SocketsHttpHandler();
         var healthz = new Uri($"http://127.0.0.1:{Port}/healthz");
         var statusFile = Path.Combine(
@@ -100,7 +97,7 @@ public sealed class TrayApp : IDisposable
         _icon = new TaskbarIcon
         {
             ToolTipText = "AiDevHelpers",
-            Icon = _icons[TrayIconState.Disconnected],
+            Icon = MakeIcon(TrayIconState.Disconnected),
         };
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
 
@@ -235,10 +232,6 @@ public sealed class TrayApp : IDisposable
         _openFiles.Dispose();
         _icon.Dispose();
         _menuOwner.Dispatcher.BeginInvoke(_menuOwner.Close);
-        foreach (var icon in _icons.Values)
-        {
-            icon.Dispose();
-        }
     }
 
     /// <summary>Closes the instance on a row, after the person's yes, and tells the outcome.</summary>
@@ -453,7 +446,8 @@ public sealed class TrayApp : IDisposable
     private void OnIconChanged()
     {
         var current = _status.Icon;
-        _icon.Icon = _icons[current];
+        // A new Icon per change: the tray icon disposes the one it replaces, so a cached one cannot be shown again.
+        _icon.Icon = MakeIcon(current);
         var text = TrayNotifications.For(_previous, current);
         if (text is not null)
         {
