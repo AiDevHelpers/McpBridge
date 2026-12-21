@@ -8,12 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
-using AiDevHelpers.AgentHelpers.Anthropic;
-using AiDevHelpers.AgentHelpers.Core.Extensions;
-using AiDevHelpers.AgentHelpers.Core.Services;
-using AiDevHelpers.AgentHelpers.DeepSeek;
-using AiDevHelpers.AgentHelpers.OpenSource;
-using AiDevHelpers.AgentHelpers.Qwen;
+using TokenSaver.AgentHelpers.Anthropic;
+using TokenSaver.AgentHelpers.Core.Extensions;
+using TokenSaver.AgentHelpers.Core.Services;
+using TokenSaver.AgentHelpers.DeepSeek;
+using TokenSaver.AgentHelpers.OpenSource;
+using TokenSaver.AgentHelpers.Qwen;
 
 namespace AiDevHelpers.MCP.Core;
 
