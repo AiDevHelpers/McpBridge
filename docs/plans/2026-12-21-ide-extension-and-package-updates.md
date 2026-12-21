@@ -7,9 +7,10 @@ Worktree: F:/source/McpBridge-wt/ide-packages
 ## Units
 
 ### Unit 1: Spike: prove the VS APIs, references and timings
-Status: in progress
+Status: done
 Review: model=sonnet prompt=efdccee59839
 Sonnet review, folded into the unit: [high] APIs need code inside devenv; use a throwaway VSIX in the Exp hive with cleanup. [high] Time against the 60 s bridge limits. [medium] Version-specific install is IVsPackageInstaller; references must build in CI; VSIXInstaller result unknown; more CPM cases. [low] Partial failure holds the unit.
+Commit: ee0732d1
 
 Person's decisions for the whole plan: any VS extension installs or updates through the bridge; NuGet updates apply through VS, plan then confirm; no VS open means open it (extension add with no solution starts VS empty); VS Code uses the standalone CLI path; if only VSIXInstaller works, report 'pending until VS closes'; update plans include everything with a package filter and a no-new-major option; with several VS instances the caller picks one. Default: helpers reference only Common and get an IDE seam that MCP.Core implements over IIdeBridge.
 
@@ -20,7 +21,7 @@ Files: docs/ide-bridge.md (findings section), F:\scratch only otherwise.
 Done: findings name the APIs and the call shape (one item per call or job id with polling). If CPM or net48 alone fails, or no extension path works, set the unit held and ask.
 
 ### Unit 2: IdeHelpers: packageUpdate action off the UI thread
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=fc1bb16a5738
 Sonnet review, folded: [high] Do not block the UI thread (BridgeHost.cs:274); 60 s timeout would spend the token mid-install. [medium] ExcludeAssets=runtime; docs test lives in the superproject so bump the pointer here; test through a pure batch seam; define restore wait and project matching.
 

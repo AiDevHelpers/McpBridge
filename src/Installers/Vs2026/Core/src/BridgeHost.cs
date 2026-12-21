@@ -271,7 +271,7 @@ public sealed class BridgeHost : IDisposable
                         ? Task.FromResult<object>(Resume())
                         : _quiesce.IsQuiesced
                             ? Task.FromException<object>(new InvalidOperationException(Strings.Get("QuiesceRefused")))
-                            : _runOnMainThread(() => actions.Invoke(action, args)),
+                            : actions.TryInvokeAsync(action, args) ?? _runOnMainThread(() => actions.Invoke(action, args)),
 #pragma warning restore VSTHRD010
             () => _solutionPath,
             new DebugBridgeLogger());

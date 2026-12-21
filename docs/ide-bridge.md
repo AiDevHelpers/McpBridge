@@ -253,6 +253,10 @@ Extension install, `SVsExtensionManager` (`IVsExtensionManager.CreateInstallable
 
 Call shape: one package per bridge call, so a slow restore cannot exceed the 60 s limit for a whole run.
 
+### `packageUpdate` (bridge action, Visual Studio only)
+
+`{items:[{project, package, version}]}` moves packages to the given versions in the open solution and replies `{results:[{project, package, version, ok, error}]}`. `project` is the full path of the project file. It runs off the UI thread, saves each project it changes, retries while a project is still loading, and a failed item does not stop the rest. Send one item per call.
+
 ## Settings
 
 - **Layers.** Global (the MCP `appsettings.json`), then the repo's committed `.aidevhelpers/settings.json` (repo root is the nearest folder with a
