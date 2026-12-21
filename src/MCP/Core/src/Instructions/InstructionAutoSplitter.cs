@@ -11,10 +11,10 @@ namespace AiDevHelpers.MCP.Core.Instructions;
 ///     written from here, only the string content already loaded by
 ///     <see cref="InstructionCacheService" /> is transformed. Gated behind
 ///     <c>repoHelper.autoSplitOversizedInstructions</c> (on by default). Extracted sections flow
-///     into the same <c>.tokensaver/context/instructions/subdocs/</c> cache and per-client sync
+///     into the same <c>.aidevhelpers/context/instructions/subdocs/</c> cache and per-client sync
 ///     targets (AGENTS.md, <c>.cursor/rules/*.mdc</c>, etc.) as any backtick-referenced sub-doc —
 ///     those are already derived artifacts, never the user's own file. This only affects what
-///     TokenSaver builds and sends to a connecting AI client; the user's hand-authored
+///     AiDevHelpers builds and sends to a connecting AI client; the user's hand-authored
 ///     <c>CLAUDE.md</c> (and the real project's own <c>.claude/rules/</c> directory) are never
 ///     touched.
 ///     <para>

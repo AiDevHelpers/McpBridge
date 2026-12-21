@@ -72,7 +72,7 @@ Each phase lists acceptance criteria, and each phase that adds an MCP tool ends 
 - API: `GetErrors`, `GetWarnings`, `GetNotices`, `GetChanges(snapshotId)`, `TakeSnapshot()` (records state, returns only the id), filter by `code` and `source`, and `Suppress` config for codes and sources.
 - Sources in v1 (D3): MSBuild/compiler output, Roslyn analyzer diagnostics, NuGet restore output.
 - Severity and snapshot types are ErrorHelper-owned. Relation to `LogSeverity` in LogHelper is open: reuse it, or duplicate. Decide before coding.
-- Snapshot retention: decide in-memory per process or persisted under `.tokensaver` state (open).
+- Snapshot retention: decide in-memory per process or persisted under `.aidevhelpers` state (open).
 - Project: `src/Helpers/ErrorHelper/src` and `src/Helpers/ErrorHelper/tests`. MCP tools wired in this phase.
 - Acceptance: parser fixtures per source; `GetChanges` after `TakeSnapshot` returns only new diagnostics; suppression removes listed codes and sources.
 

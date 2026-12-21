@@ -1,6 +1,6 @@
 namespace AiDevHelpers.MCP.Core.Instructions;
 
-/// <summary>Per-workspace switches for the instruction store. Defaults match TokenSaver's shipped defaults.</summary>
+/// <summary>Per-workspace switches for the instruction store. Defaults match AiDevHelpers's shipped defaults.</summary>
 public sealed record InstructionOptions(
     bool OptimizeInstructions = true,
     bool AutoSplitOversized = true,

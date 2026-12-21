@@ -274,9 +274,9 @@ The full test procedure is available as `docs://ide-bridge/mcp-self-test`.
 
 The bridge's own diagnostics are written to the Visual Studio Output pane named `AiDevHelpers IDE Bridge`. The MCP log tools expose that pane as the `vsout:AiDevHelpers IDE Bridge` channel while the IDE instance is connected; use `LogChannels` to confirm availability before querying it.
 
-## Ported from TokenSaver (unit 2b)
+## Ported from AiDevHelpers (unit 2b)
 
-These tools moved from TokenSaver. Names and arguments follow the code; a `skills.*` toggle hides the group at startup where one exists.
+These tools moved from AiDevHelpers. Names and arguments follow the code; a `skills.*` toggle hides the group at startup where one exists.
 
 | Tool | Purpose |
 | --- | --- |

@@ -72,7 +72,7 @@ internal static class IdeTestRunService
     public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null)
     {
         var solutionDir = SolutionDirectory(solutionPath);
-        var runDir = Path.Combine(solutionDir, ResultsFolder, $"tokensaver-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
+        var runDir = Path.Combine(solutionDir, ResultsFolder, $"aidevhelpers-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
         // A project file runs only that project; otherwise the whole solution runs.
         var target = project is null ? solutionPath : Path.GetFullPath(Path.Combine(solutionDir, project));
 

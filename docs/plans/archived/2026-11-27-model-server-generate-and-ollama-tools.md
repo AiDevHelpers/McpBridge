@@ -2,11 +2,11 @@
 
 Branch: `feat/modelserver-file-edit` (same branch, user choice). Worktree: `F:\aidevhelpers\wip-worktree`.
 Follow-up to `docs/plans/2026-11-27-wsl-and-container-tools.md` (its "Follow-ups" section) and to `docs/plans/archived/2026-11-27-modelserver-and-file-edit.md` (U3 scope was status and capacity only).
-Source of behavior: TokenSaver repo `F:\aidevhelpers\TokenSaver` (read only). Status: draft, awaiting review.
+Source of behavior: AiDevHelpers repo `F:\aidevhelpers\AiDevHelpers` (read only). Status: draft, awaiting review.
 
-## Source files (TokenSaver, read only)
-- Generate and chat: `TokenSaver.Core/TokenSaver.OllamaIntegration/Services/OllamaService.cs` (`CallModelAsync` overloads at :61-:100, `CallModelOnEndpointAsync`, `EmbedAsync` :123, `WaitForReadyAsync` :232).
-- Endpoint registry: `TokenSaver.Core/TokenSaver.OllamaIntegration/Services/OllamaEndpointRegistry.cs` (373 lines; selection strategy, named endpoints).
+## Source files (AiDevHelpers, read only)
+- Generate and chat: `AiDevHelpers.Core/AiDevHelpers.OllamaIntegration/Services/OllamaService.cs` (`CallModelAsync` overloads at :61-:100, `CallModelOnEndpointAsync`, `EmbedAsync` :123, `WaitForReadyAsync` :232).
+- Endpoint registry: `AiDevHelpers.Core/AiDevHelpers.OllamaIntegration/Services/OllamaEndpointRegistry.cs` (373 lines; selection strategy, named endpoints).
 - Tools: `LocalModelHelperTools.cs` (`CleanAndChat` :97, `ListOllamaEndpoints` :463), `TokenEconomyTools.cs` (`ModelRoute` :64, routing keys code, chat, summarize, embed, rerank),
   `DevLoopTools.cs` (`DiffSummarize`, already noted in the WSL plan's source list), `AutoWorkflowTools.cs` (`CodeWork` :52, start and continue),
   `LanguageHelperTools.cs` (`FixCode` :100, operations enable-analysis, fix-syntax, fix-imports, fix-namespace, format), `CodeHelperTools.cs` (`ExecuteStep`, from `ManagePlan`).
@@ -15,24 +15,24 @@ Source of behavior: TokenSaver repo `F:\aidevhelpers\TokenSaver` (read only). St
 - Scope of the first unit set: generate/chat and endpoint listing, then `model_route`, `diff_summarize` and `clean_and_chat`. The Ollama-driven editing tools
   (`code_work`, `fix_code`, `execute_step`) come last, because they write files and need the `file_edit` engine and the path guard.
 - Ollama only, over HTTP, same as `ModelServerHelper`: the router at the discovered address (`ModelServerAddress`, loopback only). Endpoint names come from the router config,
-  not from TokenSaver's `AgentConfigService`.
+  not from AiDevHelpers's `AgentConfigService`.
 - Output limits: generated text capped at 20,000 characters with a `capped` flag. Prompts are not logged. Timeout 120 s for generate, configurable 1-600.
 - `diff_summarize` takes a git diff from `git` through `CommandRunner` (no hand-rolled process), uses the repo path guard, and returns the summary as JSON. It does not call a
   model until U3 exists.
 - Wiring per helper, as in earlier plans (csproj, resx for every user-facing string, SelfTest.md, slnx, ci.yml pack step, `WithTools<>`, `SelfTestTools`,
   `SelfTestCoverageTests`, `mcp-tools.md`, `docs/ide-bridge.md`, README).
 - Editing tools (U8-U10) must keep the workspace guard and backups from `FileEditHelper` (cross-helper reference: decide in U8 whether to move the guard into Common,
-  as TokenSaver's `WorkspacePathGuard` lives in its Utilities; the wsl review flagged the same cross-helper question).
+  as AiDevHelpers's `WorkspacePathGuard` lives in its Utilities; the wsl review flagged the same cross-helper question).
 
 ## Units
 - [x] U1. (done: contract written and checked against OllamaService.cs and the router contract; every overload mapped or dropped; chat uses `/v1/chat/completions` because the router contract names it, `architecture.md` says `/api/chat`; endpoint pinning dropped because the router has no endpoint selection) Contract `docs/Host-MCP/model-generate-contract.md`: request and response for generate and chat, endpoint names, selection rules, timeout, capped output,
-  error text, and what TokenSaver's `CallModelAsync` overloads map to. Done: every overload either mapped or listed as dropped.
+  error text, and what AiDevHelpers's `CallModelAsync` overloads map to. Done: every overload either mapped or listed as dropped.
 - [x] U2. `ModelServerHelper` generate and chat. (done: red run was a missing-type compile error; green 40/40 in ModelServerHelper tests; class is `ModelServerGenerator`) Failing tests first with the existing fake `HttpMessageHandler` pattern: request body shape (`/api/generate`, `/api/chat`
-  as the router documents them; check the router's contract doc in `F:\aidevhelpers\TokenSaver\TokenSaver.SimpleModelServer` before writing), non-2xx, timeout, cancellation,
+  as the router documents them; check the router's contract doc in `F:\aidevhelpers\AiDevHelpers\AiDevHelpers.SimpleModelServer` before writing), non-2xx, timeout, cancellation,
   cap. Done: red then green.
 - [x] U3. Endpoint listing: DROPPED (2026-11-28). The router documents no endpoint list (its GET routes are `/health`, `/health/ready`, `/api/capacity`; `docs/Server/router-contract.md`). Models and loaded models are already reported by `model_server_status`, so `model_endpoints` is not added in U4.
 - [x] U4. `model_generate` and `model_chat` tools (U2) in MCP.Core, tool tests (refusals and JSON shape), self-test entries, docs wiring. `model_endpoints` is not added (U3 dropped). (done: MCP.Core 459/459; ModelGenerateToolsTests 5 new)
-  Note: `list_ollama_endpoints` is the TokenSaver name; the retire list maps it to `model_server_status`.
+  Note: `list_ollama_endpoints` is the AiDevHelpers name; the retire list maps it to `model_server_status`.
 - [x] U5. (done 2026-11-28, decision: the route table is supplied by the caller, mapping keys to model names; no router endpoint selection. Tests: 4 helper, 2 MCP; `RouteChoice` record, `model_route` tool.) `model_route` in `ModelServerHelper`: routing keys code, chat, summarize, embed, rerank mapped to a named endpoint or the default; unknown key refused.
   Tests for each key and unknown key. Tool in MCP.Core with tests.
 - [x] U6. (done 2026-11-28: decided in `SourceControlHelper`, which already owns `git diff`; `DiffStatParser` and `SummarizeDiffAsync` with a path guard; 9 helper tests; `diff_summarize` in `DiffSummarizeTools` with 9 MCP tests. Summary step reuses the model type selection; no model means stats only.) `diff_summarize` in `SourceControlHelper` (decided in U6 by checking that project's existing scope). Diff through `CommandRunner`
@@ -75,4 +75,4 @@ Source of behavior: TokenSaver repo `F:\aidevhelpers\TokenSaver` (read only). St
 
 ## Rules
 - Each unit: failing test, implement, build, test, commit, push branch. No PR unless the user asks.
-- New files are created with Write; existing files edited with TokenSaver `edit_file`.
+- New files are created with Write; existing files edited with AiDevHelpers `edit_file`.

@@ -1,6 +1,6 @@
 # container contract
 
-Ported from TokenSaver `DevLoopTools` (`ContainerLogs`, `ContainerStart`, `ContainerStop`, `ContainerRestart`, `ContainerExec`, `DockerPreflightAsync`).
+Ported from AiDevHelpers `DevLoopTools` (`ContainerLogs`, `ContainerStart`, `ContainerStop`, `ContainerRestart`, `ContainerExec`, `DockerPreflightAsync`).
 Differences by design: JSON results, Docker and Podman, no model distillation, `CommandRunner` for processes. Docker or Podman must be on PATH.
 
 ## Tool
@@ -45,5 +45,5 @@ Result: `{ok, runtime, container, state, health, exitCode, finishedAt}`. `health
 Refusals and failures are `{ok:false, error}`. A launch failure of the runtime is reported with its message, not thrown.
 
 ## Not ported
-- TokenSaver's `RawWriter` (full log file) and `DistillAsync` (model summary).
+- AiDevHelpers's `RawWriter` (full log file) and `DistillAsync` (model summary).
 - `ManagedProcessRegistry` tracking: not reachable from helpers; not needed for these actions.

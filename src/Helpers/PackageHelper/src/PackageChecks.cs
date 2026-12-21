@@ -12,7 +12,7 @@ public sealed record PackageFinding(string Ecosystem, string Severity, string Pa
 /// </summary>
 public static partial class PackageChecks
 {
-    private static readonly string[] SkipFolders = ["bin", "obj", "node_modules", "dist", ".git", ".tokensaver"];
+    private static readonly string[] SkipFolders = ["bin", "obj", "node_modules", "dist", ".git", ".aidevhelpers"];
 
     public static IReadOnlyList<PackageFinding> Analyze(string root)
     {

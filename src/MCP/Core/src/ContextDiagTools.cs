@@ -8,7 +8,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core;
 
 /// <summary>
-/// Context tools ported from TokenSaver: per-agent context preferences now, with the cache hygiene, context builder and
+/// Context tools ported from AiDevHelpers: per-agent context preferences now, with the cache hygiene, context builder and
 /// diagnostics tools to follow.
 /// </summary>
 [ToolCategory("diagnostics")]

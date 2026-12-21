@@ -15,7 +15,7 @@ internal interface IPromptCleaner
 
 /// <summary>
 /// Cleans the prompt of build_adaptive_context before the tool runs, when intercepts.contextClean is on. This is step 1 of
-/// TokenSaver's ContextInterceptMiddleware: context cleaning, then the task-type instruction doc. The advisory draft-model
+/// AiDevHelpers's ContextInterceptMiddleware: context cleaning, then the task-type instruction doc. The advisory draft-model
 /// step is unit 3d and is not here. Any failure passes the call through unchanged.
 /// </summary>
 internal static class ContextCleanFilter
@@ -69,7 +69,7 @@ internal static class ContextCleanFilter
             cleaned = result.Text;
             if (result.TaskType is { } taskType && injectDoc(taskType) is { Length: > 0 } doc)
             {
-                cleaned = $"<!-- tokensaver:injected-instructions ({taskType}) -->\n{doc.Trim()}\n<!-- /tokensaver:injected-instructions -->\n\n{cleaned}";
+                cleaned = $"<!-- aidevhelpers:injected-instructions ({taskType}) -->\n{doc.Trim()}\n<!-- /aidevhelpers:injected-instructions -->\n\n{cleaned}";
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

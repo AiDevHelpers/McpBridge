@@ -20,7 +20,7 @@ public class PipelineContext
 
     /// <summary>
     ///     Set when <see cref="Query" /> is actually the content of an explicitly-requested file
-    ///     (<c>TokenSaver.CodeHelper.Indexing.ContextPipelineService.GetFileContentAsync</c> runs a
+    ///     (<c>AiDevHelpers.CodeHelper.Indexing.ContextPipelineService.GetFileContentAsync</c> runs a
     ///     file's content through the pipeline this way rather than as a real query). Holds the
     ///     file's workspace-relative path. <see cref="Stages.ChunkingStage" /> tags the resulting
     ///     chunk <see cref="ContentKind.File" /> + <see cref="ContextChunk.PreserveVerbatim" /> instead

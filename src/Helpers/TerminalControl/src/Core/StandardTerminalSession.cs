@@ -29,7 +29,7 @@ public class StandardTerminalSession : ITerminalSession, IDisposable
     private TerminalConfiguration _terminalConfig = null!;
 
     public string SessionId { get; } = $"standard_{Guid.NewGuid():N}".Substring(0, 20);
-    private string WindowName => $"tokensaver-{SessionId}";
+    private string WindowName => $"aidevhelpers-{SessionId}";
     // The wrapper is copied under Scripts\ in the output folder (see TerminalControl.csproj).
     private static string WrapperPath => Path.Combine(AppContext.BaseDirectory, "Scripts", "terminal-tab.ps1");
     public bool IsElevated { get; }

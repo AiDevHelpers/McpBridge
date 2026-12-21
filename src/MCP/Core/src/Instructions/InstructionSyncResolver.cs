@@ -50,7 +50,7 @@ internal static class InstructionSyncResolver
     ///     Short, tool-specific "how this client actually uses instructions" tips, prepended by
     ///     callers that want to hint at best practices for the client an instruction file is being
     ///     synced to. Mirrors the researched-quirks style already used in
-    ///     <c>TokenSaver.AgentHelpers.OpenSource.CursorClientAdapter</c>'s doc comments (a
+    ///     <c>AiDevHelpers.AgentHelpers.OpenSource.CursorClientAdapter</c>'s doc comments (a
     ///     different concern — that class formats <em>context</em>, not instruction files — hence
     ///     this lives here rather than folding instruction-writing guidance into
     ///     <c>IAgentAdapter</c>). Returns <see langword="null" /> for unrecognized clients.
@@ -124,7 +124,7 @@ internal static class InstructionSyncResolver
         {
             return new InstructionSyncTarget(
                 ShouldSync: true,
-                RelativeFilePath: Path.Combine(".cursor", "rules", "tokensaver-global.mdc"),
+                RelativeFilePath: Path.Combine(".cursor", "rules", "aidevhelpers-global.mdc"),
                 FrontMatter: "---\nalwaysApply: true\n---\n\n",
                 Reason: Strings.Get("SyncReasonCursor"));
         }
@@ -133,7 +133,7 @@ internal static class InstructionSyncResolver
         {
             return new InstructionSyncTarget(
                 ShouldSync: true,
-                RelativeFilePath: Path.Combine(".github", "instructions", "tokensaver-global.instructions.md"),
+                RelativeFilePath: Path.Combine(".github", "instructions", "aidevhelpers-global.instructions.md"),
                 FrontMatter: "---\napplyTo: \"**\"\n---\n\n",
                 Reason: Strings.Get("SyncReasonCopilot"));
         }
@@ -142,7 +142,7 @@ internal static class InstructionSyncResolver
         {
             return new InstructionSyncTarget(
                 ShouldSync: true,
-                RelativeFilePath: Path.Combine(".continue", "rules", "tokensaver-global.md"),
+                RelativeFilePath: Path.Combine(".continue", "rules", "aidevhelpers-global.md"),
                 FrontMatter: "---\nglobs: \"**/*\"\n---\n\n",
                 Reason: "Continue.dev: .continue/rules/*.md (globs-scoped)");
         }
@@ -176,7 +176,7 @@ internal static class InstructionSyncResolver
                 ? $"---\nglobs:\n{YamlList(pathGlobs)}\nalwaysApply: false\n---\n\n"
                 : "---\nalwaysApply: false\n---\n\n";
             return new InstructionSyncTarget(
-                true, Path.Combine(dir!, $"tokensaver-{slug}.mdc"), frontMatter,
+                true, Path.Combine(dir!, $"aidevhelpers-{slug}.mdc"), frontMatter,
                 Strings.Format("SyncReasonCursorSlug", slug));
         }
 
@@ -184,7 +184,7 @@ internal static class InstructionSyncResolver
         {
             string applyTo = pathGlobs.Count > 0 ? string.Join(",", pathGlobs) : "**";
             return new InstructionSyncTarget(
-                true, Path.Combine(dir!, $"tokensaver-{slug}.instructions.md"), $"---\napplyTo: \"{applyTo}\"\n---\n\n",
+                true, Path.Combine(dir!, $"aidevhelpers-{slug}.instructions.md"), $"---\napplyTo: \"{applyTo}\"\n---\n\n",
                 Strings.Format("SyncReasonCopilotSlug", slug));
         }
 
@@ -194,7 +194,7 @@ internal static class InstructionSyncResolver
                 ? $"[{string.Join(", ", pathGlobs.Select(g => $"\"{g}\""))}]"
                 : "\"**/*\"";
             return new InstructionSyncTarget(
-                true, Path.Combine(dir!, $"tokensaver-{slug}.md"), $"---\nglobs: {globs}\n---\n\n",
+                true, Path.Combine(dir!, $"aidevhelpers-{slug}.md"), $"---\nglobs: {globs}\n---\n\n",
                 $"Continue.dev: .continue/rules/{slug}.md (globs-scoped)");
         }
 

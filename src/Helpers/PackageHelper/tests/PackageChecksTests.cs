@@ -44,7 +44,7 @@ public sealed class PackageChecksTests : IDisposable
     [Fact]
     public void ToolFolderBackupsAreNotChecked()
     {
-        Write(".tokensaver/backups/T.csproj", "<Project><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup></Project>");
+        Write(".aidevhelpers/backups/T.csproj", "<Project><ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup></Project>");
 
         Assert.DoesNotContain(PackageChecks.Analyze(_root), f => f.Message.Contains("xunit.analyzers"));
     }

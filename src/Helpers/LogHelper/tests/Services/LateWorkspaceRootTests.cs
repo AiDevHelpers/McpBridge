@@ -46,7 +46,7 @@ public sealed class LateWorkspaceRootTests : IDisposable
         _current = _root;
 
         Assert.Equal(new[] { _root }, options.AllowedRoots);
-        Assert.Equal(Path.Combine(_root, ".tokensaver", "logs"), options.StateDirectory);
+        Assert.Equal(Path.Combine(_root, ".aidevhelpers", "logs"), options.StateDirectory);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ Toggles that turn the migrated intercepts and skills on or off, globally or per 
 | `intercepts.draftGuidance` | off | Draft-model guidance prefix |
 | `intercepts.debuggerTelemetry` | on | Per-tool-call timing into the debugger capture pipeline |
 | `skills.instructionStore` | on | Instruction store tools |
-| `skills.adaptiveContext` | on | `build_adaptive_context` (ported from TokenSaver without the segment index) |
+| `skills.adaptiveContext` | on | `build_adaptive_context` (ported from AiDevHelpers without the segment index) |
 | `skills.processTools` | on | `process_list` and `process_kill` |
 | `skills.wslTools` | on | `wsl` tool |
 
@@ -43,6 +43,6 @@ No other keys are valid. An unknown key or a non-boolean value is reported as a 
 - Read by `SettingsResolver.OllamaEndpoints()`. It is not in the tray tab yet.
 
 ## Limits
-- Scope and agent detection are not visible across servers. The settings reach AiDevHelpers only; TokenSaver reads nothing from here.
+- Scope and agent detection are not visible across servers. The settings reach AiDevHelpers only; AiDevHelpers reads nothing from here.
 - The `skills.*` toggles are read when tools are registered, from the global file only: registration runs at startup with no repo, so a repo file cannot turn a skill off. The settings view still shows repo values. Turning one off or on needs a restart and no hot registration is built. Decided 2026-11-29: MCP clients do not reliably re-fetch tool lists on `notifications/tools/list_changed` (Claude Code support is recent and disputed; Cursor support is partial; Cowork and VS Code are unverified).
 

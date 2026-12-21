@@ -5,7 +5,7 @@ namespace AiDevHelpers.MCP.Core.Debugger;
 
 /// <summary>
 /// Records one ToolExecution event per tool call, timed around the call, and an Exception event when the call throws
-/// (the exception is rethrown). This replaces TokenSaver's per-HTTP-request metric, so events now mean one tool call.
+/// (the exception is rethrown). This replaces AiDevHelpers's per-HTTP-request metric, so events now mean one tool call.
 /// Gated by intercepts.debuggerTelemetry.
 /// </summary>
 internal static class DebuggerCallTelemetry

@@ -1,6 +1,6 @@
 > Historical: paths in this document predate the 2026-11-20 reorg (AiDevHelpers.McpBridge).
 
-> **Historical contract:** This page describes the former combined TokenSaver MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
+> **Historical contract:** This page describes the former combined AiDevHelpers MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
 # Debug Output Capture Contract
 
 **Status**: Public MCP tool surface  
@@ -125,7 +125,7 @@ Clear captured output buffer to free memory.
 
 ### Service: `IDebugOutputCapture` (AiDevHelpers.Common)
 
-The interface lives in `AiDevHelpers.Common.Contracts` and is implemented by `DebugOutputCaptureService` in `TokenSaver.Library.Services`.
+The interface lives in `AiDevHelpers.Common.Contracts` and is implemented by `DebugOutputCaptureService` in `AiDevHelpers.Library.Services`.
 
 **Responsibilities:**
 - Capture stdout/stderr from processes.
@@ -168,7 +168,7 @@ Custom classifications can be added to `DetermineSeverity()` in `DebugOutputCapt
 Claude (via MCP LaunchIde):
   {
     "ideType": "VsCode",
-    "workspaceRoot": "F:\\mcp\\TokenSaver"
+    "workspaceRoot": "F:\\mcp\\AiDevHelpers"
   }
 
 MCP Response:

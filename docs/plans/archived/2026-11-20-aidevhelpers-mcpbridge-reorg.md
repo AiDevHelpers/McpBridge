@@ -47,7 +47,7 @@ Solution: `AiDevHelpers.slnx` at repo root, one solution folder per area.
 | B4 create repo | Done, public. |
 | B5 copy committed state | Done via `git archive HEAD`. |
 | C6 moves and csproj renames | Done. |
-| C7 namespace and assembly rename | Done. Leftover `TokenSaver` prose in comments kept (see open items). |
+| C7 namespace and assembly rename | Done. Leftover `AiDevHelpers` prose in comments kept (see open items). |
 | C8 csproj edits | Done. |
 | C9 MCP split | Done. `AddAiDevHelpersMcp` extension in Core (stdio variant and bare `IMcpServerBuilder` variant). `Program.cs` is the host only. |
 | C10 test split and smoke tests | Done. `.gitattributes` added (`* text=auto eol=lf`). |
@@ -67,21 +67,21 @@ Solution: `AiDevHelpers.slnx` at repo root, one solution folder per area.
 - VS Code Core split was skipped under Q7; it was added after the reorg on 2026-11-20 when the user approved it.
 - Smoke tests replaced the draft's "no test project" option for projects without tests (Q10).
 - LogHelper `ScaffoldTests` forbidden-prefix list now names `AiDevHelpers.Common`, `AiDevHelpers.Bridge` and `AiDevHelpers.MCP.Core`.
-- `tokensaver-tab.ps1` file name kept; the C# and PowerShell pipe names match.
+- `aidevhelpers-tab.ps1` file name kept; the C# and PowerShell pipe names match.
 
 ## Breaking changes users must act on
 
 - MCP client config: server name is now `aidevhelpers-ide-bridge`, and the exe path is `AiDevHelpers.MCP`.
 - Uninstall the old `SperryDev IDE Bridge` VSIX before installing the new one (new Identity).
-- TokenSaver: switch to NuGet `AiDevHelpers.Bridge`, and to the new pipe and registry names.
+- AiDevHelpers: switch to NuGet `AiDevHelpers.Bridge`, and to the new pipe and registry names.
 - Any running VS instance must be restarted to pick up the new pipe names.
 
 ## Open items
 
 - Install the new VSIX into VS and verify the bridge end to end; `update-vs-extension.ps1` not run.
 - Check the first CI run on `main`. CI does not run the VS Code tests (`npm test` in `Core` and `Installer`); consider adding them.
-- `scripts/run-dev-server.ps1` and the `TokenSaverMCP` service named in `docs/ide-bridge.md` (Live checks) are not in this repo; confirm or update.
-- `.tokensaver/` state paths, `tokensaver-tab.ps1`, and `tokensaver-*` window and temp names are runtime identifiers kept on purpose. Rename only if TokenSaver's side is changed too.
+- `scripts/run-dev-server.ps1` and the `AiDevHelpersMCP` service named in `docs/ide-bridge.md` (Live checks) are not in this repo; confirm or update.
+- `.aidevhelpers/` state paths, `aidevhelpers-tab.ps1`, and `aidevhelpers-*` window and temp names are runtime identifiers kept on purpose. Rename only if AiDevHelpers's side is changed too.
 - `vsce package` needs a VS Code manifest (publisher, engines, main) that the repo does not have. The packaging steps in `docs/ide-bridge.md` are unverified.
 - Branch protection and required CI check on the new repo.
 - NuGet packages build with missing-readme warnings; add a readme before publishing.
@@ -90,7 +90,7 @@ Solution: `AiDevHelpers.slnx` at repo root, one solution folder per area.
 
 - Plan file committed on `docs/reorg-plan` (`6baa8f0`).
 - VS Code Core split: `src/Installers/VsCode/Core` holds the four pure modules and their tests. Core: 24/24 tests, build clean. Installer: type-check and build clean, new smoke test passes.
-- Prose "TokenSaver" comments reworded in TerminalControl, Bridge, MCP.Core, VS Code; identifiers kept.
+- Prose "AiDevHelpers" comments reworded in TerminalControl, Bridge, MCP.Core, VS Code; identifiers kept.
 - `README.md` component paths and links, and `docs/ide-bridge.md` paths, config section (`IdeTools`) and VS Code build steps, corrected.
 - NuGet pack: `AiDevHelpers.Bridge` 0.1.0 and `AiDevHelpers.MCP.Core` 1.0.0 both pack.
 - .NET tests all pass: Bridge 18, MCP.Core 102, LogHelper 196, TerminalControl 88, Common, WindowsSession, Vs2026 Core, Vs2026 Installer, MCP 1 each.

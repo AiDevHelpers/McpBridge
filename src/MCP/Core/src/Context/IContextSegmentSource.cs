@@ -2,7 +2,7 @@ namespace AiDevHelpers.MCP.Core.Context;
 
 /// <summary>
 /// Supplies the context segments that build_adaptive_context plans from. The segment index (code indexing and
-/// segmentation from TokenSaver) is ported later; until a source is registered, the tool reports that the index is unavailable.
+/// segmentation from AiDevHelpers) is ported later; until a source is registered, the tool reports that the index is unavailable.
 /// </summary>
 public interface IContextSegmentSource
 {

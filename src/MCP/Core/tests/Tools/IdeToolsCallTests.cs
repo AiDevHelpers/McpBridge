@@ -15,7 +15,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Tools;
 /// </summary>
 public sealed class IdeToolsCallTests
 {
-    private const string MissingSolution = @"C:\__tokensaver_no_such_dir__\Missing.sln";
+    private const string MissingSolution = @"C:\__aidevhelpers_no_such_dir__\Missing.sln";
 
     private static readonly FakeIdeBridge Bridge = new((_, _) => "{\"ok\":false,\"error\":\"No IDE instance has this solution open.\"}");
 
@@ -197,13 +197,13 @@ public sealed class IdeToolsCallTests
     [Fact(Timeout = 60000)]
     public async Task IdeSetBreakpoint_NoInstance_ReportsError()
     {
-        AssertNotOk(await Tools.IdeSetBreakpoint(@"C:\__tokensaver_no_such_dir__\File.cs", 1, MissingSolution));
+        AssertNotOk(await Tools.IdeSetBreakpoint(@"C:\__aidevhelpers_no_such_dir__\File.cs", 1, MissingSolution));
     }
 
     [Fact(Timeout = 60000)]
     public async Task IdeRemoveBreakpoint_NoInstance_ReportsError()
     {
-        AssertNotOk(await Tools.IdeRemoveBreakpoint(@"C:\__tokensaver_no_such_dir__\File.cs", 1, MissingSolution));
+        AssertNotOk(await Tools.IdeRemoveBreakpoint(@"C:\__aidevhelpers_no_such_dir__\File.cs", 1, MissingSolution));
     }
 
     [Fact(Timeout = 60000)]

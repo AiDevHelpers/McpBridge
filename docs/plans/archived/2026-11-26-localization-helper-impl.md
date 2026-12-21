@@ -8,7 +8,7 @@ HardCodedStringTests,DocsMatchCodeTests}.cs`, `hardcoded-strings-allowlist.txt`,
 
 Branch `feat/localization-helper` from `wip` (already checked out). Units: 1+2 (one commit), 3, 4, 5, 6, 7, 8 (finish). Each unit:
 tests first and run red, then code, then the lite gate, then one commit, push, PR into `wip`, merge into `wip` (repo `CLAUDE.md`),
-then bring the branch level with `wip` before the next unit. Edits to code files go through TokenSaver `edit_file` in the main
+then bring the branch level with `wip` before the next unit. Edits to code files go through AiDevHelpers `edit_file` in the main
 session. No Claude attribution lines in any commit or PR text. LF everywhere. Commit message via a file and `git commit -F`.
 
 ## Findings that settle the design's open items

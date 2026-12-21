@@ -107,7 +107,7 @@ public sealed class LogHelperOptions
         set => _allowedRoots = value;
     }
 
-    /// <summary>Where run snapshots and other state are written. Defaults to .tokensaver/logs under the current workspace root.</summary>
+    /// <summary>Where run snapshots and other state are written. Defaults to .aidevhelpers/logs under the current workspace root.</summary>
     public string? StateDirectory
     {
         get
@@ -118,7 +118,7 @@ public sealed class LogHelperOptions
             }
 
             string? root = WorkspaceRootProvider?.Invoke();
-            return string.IsNullOrWhiteSpace(root) ? null : Path.Combine(root, ".tokensaver", "logs");
+            return string.IsNullOrWhiteSpace(root) ? null : Path.Combine(root, ".aidevhelpers", "logs");
         }
         set => _stateDirectory = value;
     }

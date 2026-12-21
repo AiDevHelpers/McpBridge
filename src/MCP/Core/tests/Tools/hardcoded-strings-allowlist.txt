@@ -213,9 +213,9 @@ MCP.Core|# BEGIN AiDevHelpers managed analysis
 MCP.Core|# END AiDevHelpers managed analysis
 # Instruction store: LoggerMessage templates must be compile-time constants, so they cannot come from Strings.resx. Developer logs, not UI text.
 MCP.Core|Auto-split {DocPath} for caching: extracted section \"{Heading}\" as sub-doc {Slug}
-MCP.Core|CLAUDE.md at {Path} was hand-edited outside TokenSaver — skipping this regeneration cycle to avoid clobbering it
+MCP.Core|CLAUDE.md at {Path} was hand-edited outside AiDevHelpers — skipping this regeneration cycle to avoid clobbering it
 # Instruction store: machine marker that must match exactly in user files (read back by the sync code), so it stays a literal.
-MCP.Core|<!-- tokensaver:global-instructions:start (auto-synced from %USERPROFILE%\\.claude\\CLAUDE.md — edit the source there, not here) -->
+MCP.Core|<!-- aidevhelpers:global-instructions:start (auto-synced from %USERPROFILE%\\.claude\\CLAUDE.md — edit the source there, not here) -->
 # Instruction store: CA1308 justification text on an attribute, not user-facing text.
 MCP.Core|Lowercasing here produces a conventional lowercase slug for the cached
 # Instruction store: client name matched against the caller, not user-facing text.

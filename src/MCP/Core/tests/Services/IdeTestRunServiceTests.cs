@@ -13,7 +13,7 @@ public sealed class IdeTestRunServiceTests : IDisposable
 {
     private const string TrxNamespace = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tokensaver-trx-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "aidevhelpers-trx-tests", Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {

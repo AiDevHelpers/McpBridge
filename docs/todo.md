@@ -18,13 +18,13 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 | [2026-11-28-tray-services-page-8](plans/2026-11-28-tray-services-page-8.md) | In progress | 8.6: manual UI and elevated checks. Reinstall scope to remove. |
 | [2026-11-28-updater-delivery-10b](plans/2026-11-28-updater-delivery-10b.md) | In progress (code done) | Signed release run. Live update test. Release signing key. |
 | [2026-11-29-ide-progress-events](plans/2026-11-29-ide-progress-events.md) | Reopened | Unit 5 docs. Folded in from follow-on-work and event-filtering: live IDE checks (phases 2, 4), full gate (phase 6), docs check (phase 8), server restart signal, ide_build waitSeconds confirm, self-test confirm. |
-| [2026-11-29-tokensaver-migration-and-toggles](plans/2026-11-29-tokensaver-migration-and-toggles.md) | In progress | Unit 4: TokenSaver cleanup (in the TokenSaver repo, blocked). |
+| [2026-11-29-aidevhelpers-migration-and-toggles](plans/2026-11-29-aidevhelpers-migration-and-toggles.md) | In progress | Unit 4: AiDevHelpers cleanup (in the AiDevHelpers repo, blocked). |
 | [2026-11-30-code-context-index-and-secrets](plans/2026-11-30-code-context-index-and-secrets.md) | In progress | 7b VS parity run. 9c elevated tests. 10 TPM hardware tests. 11 real IDE check. 12 live tray look. 13 secrets page. |
 | [2026-12-02-sms-install-upgrade-repair](plans/2026-12-02-sms-install-upgrade-repair.md) | In progress | S2 and S3 live checks. S4 full gate. |
 | [2026-12-04-idehelpers](plans/2026-12-04-idehelpers.md) | In progress | 5c: resx keys. 6: live VS Code run. 8: publish to GitHub Packages only (2026-12-07); each publish needs approval. |
 | [2026-12-04-solution-new](plans/2026-12-04-solution-new.md) | In progress | Unit 5: launch a non-running preferred IDE; open-after-create. |
 | [2026-12-05-db-layer-efcore](plans/2026-12-05-db-layer-efcore.md) | In progress | DB-5: live embed check. DB-6: wire session and savings tools. |
-| [2026-12-05-tokensaver-port-stay-tools](plans/2026-12-05-tokensaver-port-stay-tools.md) | In progress | B: SemanticQualitySelfTest decision. C and D: wire session and context tools. F and G: drop old packages, cut-over (not verified). |
+| [2026-12-05-aidevhelpers-port-stay-tools](plans/2026-12-05-aidevhelpers-port-stay-tools.md) | In progress | B: SemanticQualitySelfTest decision. C and D: wire session and context tools. F and G: drop old packages, cut-over (not verified). |
 | [wt-standard-session](plans/wt-standard-session.md) | In progress | Elevated runas path (probe unresolved). LocalSystem interactive launch. |
 
 ## Decisions needed

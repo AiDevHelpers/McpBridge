@@ -1,7 +1,7 @@
 # Instruction store contract
 
 Public contract for the editable instruction store and its MCP tools, served by the AiDevHelpers MCP server
-(`src/MCP/Core/src/Instructions/`). Migrated from TokenSaver (unit 2a).
+(`src/MCP/Core/src/Instructions/`). Migrated from AiDevHelpers (unit 2a).
 
 ## Toggle
 
@@ -12,8 +12,8 @@ Public contract for the editable instruction store and its MCP tools, served by 
 ## Store location
 
 - Folder: one subfolder per instruction, each containing `SKILL.md`.
-- Default: `%USERPROFILE%\.tokensaver\instructions\skills`.
-- Override: environment variable `TOKENSAVER_INSTRUCTIONS_DIR`.
+- Default: `%USERPROFILE%\.aidevhelpers\instructions\skills`.
+- Override: environment variable `AIDEVHELPERS_INSTRUCTIONS_DIR`.
 - A missing folder is not an error; the store is simply empty.
 
 ## File format
@@ -44,7 +44,7 @@ Body...
 
 ## Automatic injection
 
-- Injection is on unless `TOKENSAVER_INSTRUCTIONS_INJECT=off`. The on-demand tools always work.
+- Injection is on unless `AIDEVHELPERS_INSTRUCTIONS_INJECT=off`. The on-demand tools always work.
 - Injection goes into the tool response, not the prompt: the client only sees what a tool returns.
 
 ## Not yet implemented

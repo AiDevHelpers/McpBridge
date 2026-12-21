@@ -29,7 +29,7 @@ public sealed record EditResult(bool Ok, string? Error, string FilePath, int Lin
 
 /// <summary>
 /// Validated text edits with a byte-exact backup before every write and an atomic write that keeps the file's encoding.
-/// Ported from TokenSaver's PatchEngine; see docs/Host-MCP/file-edit-contract.md.
+/// Ported from AiDevHelpers's PatchEngine; see docs/Host-MCP/file-edit-contract.md.
 /// </summary>
 public sealed class FileEditEngine(bool requireAnchorMatch = true)
 {

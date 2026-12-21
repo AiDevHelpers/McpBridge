@@ -19,7 +19,7 @@ public sealed class LogServiceRunTests : IDisposable
     public LogServiceRunTests()
     {
         _root = Path.Combine(Path.GetTempPath(), "tsl-runs-" + Guid.NewGuid().ToString("N"));
-        _state = Path.Combine(_root, ".tokensaver", "logs");
+        _state = Path.Combine(_root, ".aidevhelpers", "logs");
         Directory.CreateDirectory(_root);
         _path = Path.Combine(_root, "app.log");
         _options = new LogHelperOptions { AllowedRoots = new[] { _root }, StateDirectory = _state };

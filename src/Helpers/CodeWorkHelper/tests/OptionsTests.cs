@@ -14,6 +14,6 @@ public sealed class OptionsTests
         Assert.Equal(0.55, options.ModelCallThreshold);
         Assert.Equal(30, options.MaxPlanSteps);
         Assert.True(options.RequireAnchorMatch);
-        Assert.Equal(".tokensaver/backups", options.BackupPath);
+        Assert.Equal(".aidevhelpers/backups", options.BackupPath);
     }
 }
