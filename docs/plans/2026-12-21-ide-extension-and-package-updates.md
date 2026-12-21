@@ -1,5 +1,5 @@
 # VS extension install and NuGet updates through the IDE bridge
-State: draft
+State: approved
 Change: Folded the Sonnet review of all 7 units and the person's four answers (pending VSIXInstaller accepted, update filters, start VS empty, one chosen instance).
 
 ## Units
