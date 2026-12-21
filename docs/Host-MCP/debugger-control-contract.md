@@ -268,7 +268,7 @@ not give.
 
 ### IDE bridge
 
-The service talks to the same per-window named-pipe bridges as the `ide_*` tools (`IdeInstanceRouter`, in the `AiDevHelpers.Bridge` package). A Visual Studio
+The service talks to the same per-window named-pipe bridges as the `ide_*` tools (`IdeInstanceRouter`, in the `AiDevHelpers.IdeHelpers.Core` package). A Visual Studio
 window serves `TokenSaver.VS.<pid>`, a VS Code window `TokenSaver.VSCode.<pid>`; `ideType` selects the kind
 (`VsCode`, or any `VisualStudio…` meaning Visual Studio). One JSON line in (`{"action","args"}`), one out
 (`{"ok","result"|"error"}`).

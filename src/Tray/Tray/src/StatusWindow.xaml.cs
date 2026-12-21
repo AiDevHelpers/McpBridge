@@ -25,6 +25,21 @@ public partial class StatusWindow : Window
     /// <summary>What the window does at start and when minimized. Set by the tray from the saved settings and by the combo box.</summary>
     public StartupMode Mode { get; private set; } = StartupMode.Open;
 
+    /// <summary>Raised when the user picks a global Visual Studio edition: "Normal" or "Insiders".</summary>
+    public event Action<string>? EditionChanged;
+
+    /// <summary>Selects the global edition without raising <see cref="EditionChanged"/>.</summary>
+    public void SetEdition(string edition)
+    {
+        foreach (ComboBoxItem item in EditionBox.Items)
+        {
+            if (item.Tag is string value && string.Equals(value, edition, StringComparison.OrdinalIgnoreCase))
+            {
+                EditionBox.SelectedItem = item;
+            }
+        }
+    }
+
     /// <summary>Selects the start setting without raising <see cref="StartupChanged"/>.</summary>
     public void SetMode(StartupMode mode)
     {
@@ -140,7 +155,7 @@ public partial class StatusWindow : Window
 
     private readonly ServicesViewModel _services;
 
-    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AboutInfo about, Func<string> diagnostics, Func<IReadOnlyList<string>> recentRepos)
+    public StatusWindow(StatusViewModel status, InstancesViewModel instances, ServicesViewModel services, ClientsViewModel clients, IndexerViewModel indexer, LogsViewModel logs, PolicyViewModel policy, AlwaysAllowViewModel allowed, AboutInfo about, Func<string> diagnostics, Func<IReadOnlyList<string>> recentRepos)
     {
         _recentRepos = recentRepos;
         InitializeComponent();
@@ -214,6 +229,17 @@ public partial class StatusWindow : Window
             }
         };
 
+        EditionLabel.Text = Strings.Get("EditionLabel");
+        EditionBox.Items.Add(new ComboBoxItem { Content = Strings.Get("EditionNormal"), Tag = "Normal" });
+        EditionBox.Items.Add(new ComboBoxItem { Content = Strings.Get("EditionInsiders"), Tag = "Insiders" });
+        EditionBox.SelectionChanged += (_, _) =>
+        {
+            if (EditionBox.SelectedItem is ComboBoxItem { Tag: string edition })
+            {
+                EditionChanged?.Invoke(edition);
+            }
+        };
+
         ClientsGrid.ItemsSource = clients.Rows;
         ClientsMessage.SetBinding(System.Windows.Controls.TextBlock.TextProperty,
             new System.Windows.Data.Binding(nameof(ClientsViewModel.Message)) { Source = clients });
@@ -228,6 +254,7 @@ public partial class StatusWindow : Window
         InitializeConfigForm();
         InitializeLogsTab(logs);
         InitializePolicyTab(policy);
+        InitializeAllowedTab(allowed);
         InitializeAboutTab(about, diagnostics);
         InitializeModelsTab();
         InitializeSimpleModelServer();

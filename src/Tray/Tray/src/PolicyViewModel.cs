@@ -1,6 +1,10 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.IO.Pipes;
+using System.Text;
 using System.Text.Json;
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.Tray.Contracts;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -88,23 +92,84 @@ public static class PolicyHealth
     }
 }
 
+/// <summary>What the service said about a policy write: Ok, or the reason it refused.</summary>
+public sealed record PolicyApplyResult(bool Ok, string Message);
+
 /// <summary>
-/// The Policy tab: one row per tool category with a mode (allow, request, deny). Apply runs the pinned elevated script, so each change
-/// asks for administrator approval. What the server is using comes back on <c>/healthz</c> (<see cref="ShowServer"/>), so the tab shows
+/// The tray's side of the policy write: sends "setpolicy" over the tray pipe to the Host, which checks the caller and writes the file.
+/// No elevation prompt. No answer, or a broken one, is a refusal.
+/// </summary>
+/// <summary>Saves the machine-wide Visual Studio edition through the Host pipe (setedition). The Host does the write.</summary>
+public static class GlobalEditionClient
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+
+    public static async Task<GlobalEditionReply> SetAsync(string edition, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Limit);
+        try
+        {
+            await using var pipe = new NamedPipeClientStream(".", TrayMessage.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(limit.Token);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
+            await writer.WriteLineAsync(TrayEditionWire.Format(edition));
+            var reply = await reader.ReadLineAsync(limit.Token);
+            return reply is null ? new GlobalEditionReply(false, "The service did not answer.") : GlobalEditionReply.Parse(reply);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return new GlobalEditionReply(false, "The service did not answer.");
+        }
+    }
+}
+
+public static class TrayPolicyClient
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+
+    public static async Task<PolicyApplyResult> SetAsync(string changes, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Limit);
+        try
+        {
+            await using var pipe = new NamedPipeClientStream(".", TrayMessage.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(limit.Token);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
+            await writer.WriteLineAsync(TrayPolicyWire.Format(changes));
+            var reply = await reader.ReadLineAsync(limit.Token);
+            if (reply is null)
+            {
+                return new PolicyApplyResult(false, "The service did not answer.");
+            }
+
+            return reply == "ok" ? new PolicyApplyResult(true, string.Empty) : new PolicyApplyResult(false, reply.StartsWith("refused ", StringComparison.Ordinal) ? reply["refused ".Length..] : reply);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return new PolicyApplyResult(false, "The service did not answer.");
+        }
+    }
+}
+
+/// <summary>
+/// The Policy tab: one row per tool category with a mode (allow, request, deny). Apply sends the changed rows to the service (the
+/// Host writes the file). What the server is using comes back on <c>/healthz</c> (<see cref="ShowServer"/>), so the tab shows
 /// whether an Apply took effect.
 /// </summary>
 public sealed class PolicyViewModel : ObservableObject
 {
-    private readonly IElevatedRunner _runner;
-    private readonly string _script;
+    private readonly Func<string, CancellationToken, Task<PolicyApplyResult>> _apply;
     private string? _message;
     private string? _serverText;
     private bool _busy;
 
-    public PolicyViewModel(IElevatedRunner runner, string script)
+    public PolicyViewModel(Func<string, CancellationToken, Task<PolicyApplyResult>> apply)
     {
-        _runner = runner;
-        _script = script;
+        _apply = apply;
         foreach (var category in ToolCatalog.Categories)
         {
             var row = new PolicyRow(category, ToolCatalog.CountIn(category), category == ToolCatalog.NotDeniable);
@@ -168,7 +233,7 @@ public sealed class PolicyViewModel : ObservableObject
             : Strings.Get(PendingCount > 0 ? "PolicyServerPending" : "PolicyServerMatches");
     }
 
-    /// <summary>Applies every changed row through the elevated script. On success the rows count as applied; on failure they stay pending.</summary>
+    /// <summary>Applies every changed row through the service. On success the rows count as applied; on failure they stay pending.</summary>
     public async Task ApplyAsync(CancellationToken ct)
     {
         var changed = Rows.Where(row => row.IsChanged).OrderBy(row => row.Category, StringComparer.Ordinal).ToList();
@@ -182,8 +247,8 @@ public sealed class PolicyViewModel : ObservableObject
         try
         {
             var changes = string.Join(';', changed.Select(row => $"{row.Category}={row.Mode}"));
-            var result = await _runner.RunAsync(_script, ["-Changes", changes], ct).ConfigureAwait(false);
-            if (result.ExitCode == 0)
+            var result = await _apply(changes, ct).ConfigureAwait(false);
+            if (result.Ok)
             {
                 foreach (var row in changed)
                 {

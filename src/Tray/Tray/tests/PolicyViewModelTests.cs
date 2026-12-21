@@ -6,18 +6,21 @@ namespace AiDevHelpers.Tray.Tests;
 
 public sealed class PolicyViewModelTests
 {
-    private sealed class FakeRunner(int exit = 0, string message = "ok") : IElevatedRunner
+    private sealed class FakeRunner(bool ok = true, string message = "") : IElevatedRunner
     {
-        public List<(string Script, string[] Args)> Calls { get; } = [];
+        public List<string> Calls { get; } = [];
 
-        public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct)
+        public Task<PolicyApplyResult> Apply(string changes, CancellationToken ct)
         {
-            Calls.Add((scriptPath, args));
-            return Task.FromResult(new ElevatedResult(exit, message));
+            Calls.Add(changes);
+            return Task.FromResult(new PolicyApplyResult(ok, message));
         }
+
+        public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct) =>
+            throw new InvalidOperationException("The Policy tab no longer runs a script.");
     }
 
-    private static PolicyViewModel Model(FakeRunner runner) => new(runner, PackageScripts.SetToolPolicy);
+    private static PolicyViewModel Model(FakeRunner runner) => new(runner.Apply);
 
     private static PolicyRow Row(PolicyViewModel model, string category) => model.Rows.Single(row => row.Category == category);
 
@@ -53,9 +56,7 @@ public sealed class PolicyViewModelTests
 
         await model.ApplyAsync(CancellationToken.None);
 
-        var call = Assert.Single(runner.Calls);
-        Assert.Equal(PackageScripts.SetToolPolicy, call.Script);
-        Assert.Equal(["-Changes", "files=request;git=deny"], call.Args);
+        Assert.Equal("files=request;git=deny", Assert.Single(runner.Calls));
         Assert.Equal(0, model.PendingCount);
         Assert.NotNull(model.Message);
     }
@@ -63,7 +64,7 @@ public sealed class PolicyViewModelTests
     [Fact]
     public async Task Apply_that_fails_keeps_the_rows_pending_and_shows_the_reason()
     {
-        var runner = new FakeRunner(exit: 4, message: "pin does not match");
+        var runner = new FakeRunner(ok: false, message: "pin does not match");
         var model = Model(runner);
         Row(model, "git").Mode = "deny";
 

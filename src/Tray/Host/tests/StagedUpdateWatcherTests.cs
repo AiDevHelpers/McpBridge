@@ -1,5 +1,6 @@
 using AiDevHelpers.Host;
 using AiDevHelpers.Updates;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -95,6 +96,32 @@ public sealed class StagedUpdateWatcherTests
         Assert.Equal(StagedWatchOutcome.UpToDate, olderOutcome);
         Assert.Equal(0, downloader.Calls);
         Assert.Equal(0, installer.Calls);
+    }
+
+    // The LocalSystem service can see a different proxy than the user, so the warning must say which proxy the check used.
+    [Fact]
+    public async Task NetworkErrorWarningNamesTheProxyUsed()
+    {
+        var logger = new CapturingLogger<StagedUpdateWatcher>();
+        var watcher = new StagedUpdateWatcher(new FakeSource(null, new HttpRequestException("offline")), new FakeDownloader(), new FakeInstaller(StagedInstallOutcome.Applied), () => "1.0.0", _ => { }, logger);
+
+        await watcher.CheckOnceAsync(CancellationToken.None);
+
+        var warning = Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.Contains("proxy", warning.Message);
+        Assert.IsType<HttpRequestException>(warning.Exception);
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, formatter(state, exception), exception));
     }
 
     // A network error is logged and the next check tries again. It must not throw or restart the Host.

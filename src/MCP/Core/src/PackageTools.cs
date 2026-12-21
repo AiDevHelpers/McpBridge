@@ -50,7 +50,8 @@ internal sealed class PackageTools
     }
 
     [McpServerTool]
-    [SafeTool]
+    [ToolCategory("build-test")]
+    [DangerousTool]
     [Description("Restore the NuGet packages of the solution at a folder (dotnet restore). Use it before a build, a format check or " +
                  "PackageOutdated when packages may be missing. Edits no project file. Returns ok, the exit code and the tail of the output.")]
     public static async Task<string> PackageRestore(

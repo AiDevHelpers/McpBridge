@@ -34,6 +34,7 @@
   <data name="SequenceMergeNeedsMergeRef" xml:space="preserve"><value>A merge step needs mergeRef, the ref to merge in. branch is the target and is not used for the merge.</value></data>
   <data name="SubmoduleNoHead" xml:space="preserve"><value>The submodule has no checked-out commit to record in the superproject.</value></data>
   <data name="SubmoduleNotOnOrigin" xml:space="preserve"><value>Submodule commit {0} is not on origin/{1}, so the pointer is not committed. Push the submodule branch first.</value></data>
+  <data name="SubmoduleSuperIndexStaged" xml:space="preserve"><value>The superproject has staged changes. Commit or unstage them first, so the pointer commit holds only the submodule pointer.</value></data>
   <data name="SubmoduleCouldNotVerify" xml:space="preserve"><value>Could not verify the submodule commit is on origin (fetch or ancestor check failed), so the pointer is not committed.</value></data>
   <data name="TagNameRefused" xml:space="preserve"><value>Tag name "{0}" is refused: a release tag must be vX.Y.Z.</value></data>
   <data name="TagNeedsMessage" xml:space="preserve"><value>An annotated tag needs a message.</value></data>
@@ -60,6 +61,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="RuleMergeIntoProtected" xml:space="preserve"><value>Merging into {0} is refused: it is a protected branch. Merge into a feature branch and open a pull request instead.</value></data>
   <data name="RuleMergeUnknownBranch" xml:space="preserve"><value>Merging is refused because the checked-out branch is unknown (detached HEAD or unborn). Check out a branch first.</value></data>
   <data name="WorktreePathNeeded" xml:space="preserve"><value>A worktree action needs its folder, given as the single path.</value></data>
+  <data name="SubmoduleBranchExists" xml:space="preserve"><value>Submodule {0} already has a branch named {1}. Remove it or pick another branch name.</value></data>
   <data name="WorktreeAddNeedsBranch" xml:space="preserve"><value>worktree_add needs the new branch name, given as branch.</value></data>
   <data name="WorktreeSubmoduleNotClean" xml:space="preserve"><value>worktree_remove is refused: submodule {0} has uncommitted or unpushed work. Plan the remove again with a message, which commits and pushes the submodule work first.</value></data>
   <data name="WorktreeNotListed" xml:space="preserve"><value>That folder is not a worktree of this repo (git worktree list does not show it).</value></data>
@@ -72,6 +74,13 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="SequenceNeedsSteps" xml:space="preserve"><value>A sequence needs at least one action.</value></data>
   <data name="StageNeedsPath" xml:space="preserve"><value>stage needs at least one path.</value></data>
   <data name="CommitNeedsMessage" xml:space="preserve"><value>commit needs a message.</value></data>
+  <data name="SyncSubmoduleNotOnBranch" xml:space="preserve"><value>Every submodule must be on branch {0} first. Not on it: {1}. Pin them with pin_submodules.</value></data>
+  <data name="SyncNeedsBranch" xml:space="preserve"><value>The superproject is detached. Check out a branch first.</value></data>
+  <data name="SyncRootBranchMismatch" xml:space="preserve"><value>The superproject is on {0}, not {1}. Check out {1} first.</value></data>
+  <data name="SyncSubmoduleNoRef" xml:space="preserve"><value>Submodule {0} has no local branch {1}. Create it there first.</value></data>
+  <data name="SyncSubmoduleDirty" xml:space="preserve"><value>Submodule {0} has uncommitted changes. Commit them before pinning.</value></data>
+  <data name="SyncBranchDiffers" xml:space="preserve"><value>Submodule {0} has a local branch {1} at another commit than its HEAD. Reset or merge it first.</value></data>
+  <data name="SyncAlreadyPinned" xml:space="preserve"><value>Every submodule is already on this branch.</value></data>
   <data name="CreateBranchNeedsName" xml:space="preserve"><value>create_branch needs a branch name.</value></data>
   <data name="DeleteBranchNeedsName" xml:space="preserve"><value>delete_branch needs a branch name.</value></data>
   <data name="SwitchNeedsName" xml:space="preserve"><value>switch needs a branch name.</value></data>

@@ -22,7 +22,9 @@ RoslynHelper|No .NET 10 SDK found. Install the .NET 10 SDK to load solutions.
 RoslynHelper|Project did not load and MSBuild reported no diagnostic.
 ConfigHelper|Remote Debugger
 # Default review prompt sent to the review model when review.prompt is blank; a setting value, not UI text.
-ConfigHelper|Review for what we should do better, issues, etc.
+ConfigHelper|Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer.
+# Default plan review request template when review.requestTemplate is blank; a setting value, not UI text.
+ConfigHelper|{0} Review unit {1} ({2}) of this plan. Reply with one finding per line as \"[high|medium|low] issue -- fix\", then one line per question as \"QUESTION: ...\". Unit body: {3}
 ExtensionsHelper|Microsoft Visual Studio
 
 # WSL health probe: a bash script run inside the distro, not UI text.
@@ -38,6 +40,20 @@ WslHelper|command -v node >/dev/null 2>&1 && echo READY || echo MISSING
 # Step labels for the gate. They name the command that runs, so they stay in code with it.
 GateHelper|dotnet outdated
 GateHelper|dotnet clean
+# PwshLocator exception text and the default install folder: developer-facing, not UI text.
+TerminalControl|C:\\Program Files
+TerminalControl|{Exe} was not found in PATH or in: {string.Join(
+# VS status feed texts from the Vs2026 bridge. Still in code; move them to a Strings.resx in IdeHelpers.Engines (submodule) to localize.
+Vs2026.Core|Extension started
+Vs2026.Core|Solution opening
+Vs2026.Core|Restoring NuGet packages
+Vs2026.Core|NuGet restore failed
+Vs2026.Core|NuGet restore finished
+Vs2026.Core|Build started
+Vs2026.Core|Build failed: {failedProjects} project(s)
+Vs2026.Core|Build succeeded
+Vs2026.Core|Solution loaded, restoring NuGet packages
+Vs2026.Core|The feed must keep at least one event.
 GateHelper|dotnet build
 GateHelper|dotnet test
 GateHelper|npm ci
@@ -387,4 +403,15 @@ MCP.Core|I don't understand
 MCP.Core|in progress
 # Tool schema text for the required reason argument (metadata the client reads, not UI text).
 MCP.Core|Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.
+# ProcessStopper stop reasons: internal log text written to process-stops.log, never shown to a user.
+CodeIndexHelper|git history read timed out
+TerminalControl|terminal session close
+MCP.Core|IDE instance stop
+MCP.Core|IDE stop request
+MCP.Core|IDE instance reset
+MCP.Core|managed process kill request
+MCP.Core|host application stop
+MCP.Core|server control closing
+MCP.Core|test host stop
+MCP.Core|test run cleanup
 

@@ -32,7 +32,7 @@ internal sealed class LintTools
     }
 
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Run 'dotnet format --verify-no-changes' in a folder and group what it reports by rule, so the output stays short. " +
                  "Returns a clean result when nothing is left. When no model answers, returns the raw output, capped.")]
     public static async Task<string> LintFix(

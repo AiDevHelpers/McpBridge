@@ -142,10 +142,25 @@ public static class McpServiceCollectionExtensions
                 AiDevHelpers.Helpers.ModelServerHelper.ModelServerGenerator.CreateDefault()));
         services.AddOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>();
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
+        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter, AiDevHelpers.MCP.Core.Services.IdeEditRouter>();
+        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier, AiDevHelpers.MCP.Core.Services.IdeEditApplier>();
+        services.AddSingleton(sp => new AiDevHelpers.Helpers.FileEditHelper.FileEditService(
+            new AiDevHelpers.Helpers.FileEditHelper.FileEditEngine(),
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter>(),
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier>()));
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
         services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
+        // The one production bridge. The static git tools cannot take constructor injection, so the same instance is bound to them here.
+        // One caller per MCP session: the chat id is made once here; the worktree is the repo root of the server's folder.
+        var callerIdentity = new CallerIdentity(
+            () => AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory()),
+            () => null,
+            () => null);
+        var ideBridge = new IdeInstanceBridge(caller: () => callerIdentity.Current);
+        SourceControlTools.BindBridge(ideBridge);
+        services.AddSingleton<IIdeBridge>(ideBridge);
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevScanner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevInstaller>(sp => sp.GetRequiredService<ProcessElevRunner>());
@@ -186,6 +201,7 @@ public static class McpServiceCollectionExtensions
                 // A denied category's tools are left out of the list. The call-side refusal below is the real control.
                 var result = await next(context, ct);
                 ToolPolicyFilter.HideDenied(result, (context.Services?.GetService<ToolPolicyStore>()?.Current()) ?? ToolPolicy.Defaults);
+                IdeToolVisibility.HideIde(result);
                 ToolPolicyFilter.AddReasonSchema(result);
                 return result;
             }))
@@ -262,34 +278,12 @@ public static class McpServiceCollectionExtensions
                     };
                 }
 
-                // file_edit on an IDE path runs as the bridge's replaceInFile action, in the locked repo.
-                if (context.Params?.Name == "file_edit" && toolsetPath != AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone)
+                // On a locked toolset, file_edit with no root plans in the locked repo (before the approval gate reads the root).
+                var injectedRoot = AiDevHelpers.MCP.Core.Services.FileEditLockedRoot.RootToInject(
+                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.RepoRoot);
+                if (injectedRoot is not null && context.Params?.Arguments is not null)
                 {
-                    var editArguments = context.Params?.Arguments ?? new Dictionary<string, System.Text.Json.JsonElement>();
-                    var mapping = AiDevHelpers.MCP.Core.Services.ToolsetFileEditMapper.Map(editArguments, toolsetPath);
-                    if (mapping.Refusal is not null)
-                    {
-                        return new ModelContextProtocol.Protocol.CallToolResult
-                        {
-                            IsError = true,
-                            Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = mapping.Refusal }],
-                        };
-                    }
-
-                    if (toolsetLock is not null)
-                    {
-                        mapping.Args["root"] = toolsetLock.RepoRoot;
-                    }
-
-                    var reply = await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(mapping.Action, mapping.Args, null, ct, toolsetPath);
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        Content =
-                        [
-                            .. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }),
-                            new ModelContextProtocol.Protocol.TextContentBlock { Text = reply },
-                        ],
-                    };
+                    context.Params.Arguments["root"] = System.Text.Json.JsonSerializer.SerializeToElement(injectedRoot);
                 }
 
                 // A dangerous tool needs the person's yes on the tray for this exact call. Only a host that registers a channel (HTTP) asks;
@@ -301,9 +295,9 @@ public static class McpServiceCollectionExtensions
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
                     // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
-                    var ourRoots = (context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
+                    var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
                         .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
-                        .ToList();
+                        .ToList());
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
                     var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();

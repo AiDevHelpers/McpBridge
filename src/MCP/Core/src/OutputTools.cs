@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Helpers.OutputHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -9,9 +10,9 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Named output channels in Visual Studio or VS Code. Writes go through the IDE bridge (outputWrite).</summary>
 [ToolCategory("diagnostics")]
 [McpServerToolType]
-internal sealed class OutputTools
+internal sealed class OutputTools(IIdeBridge bridge)
 {
-    private static readonly OutputService Service = new(new BridgeOutput());
+    private readonly OutputService _service = new(new BridgeOutput(bridge));
 
     [McpServerTool]
     [SafeTool]
@@ -36,7 +37,7 @@ internal sealed class OutputTools
     [SafeTool]
     [Description("Write text to a named output channel. The IDE is the ide argument, or the one stored for the channel. " +
                  "Visual Studio and VS Code channels can be written; they cannot be read back through this tool.")]
-    public static async Task<string> OutputWrite(
+    public async Task<string> OutputWrite(
         [Description("Full path of the .sln")] string solutionPath,
         [Description("Channel name")] string channel,
         [Description("Text to write")] string text,
@@ -45,7 +46,7 @@ internal sealed class OutputTools
     {
         try
         {
-            return await Service.WriteAsync(solutionPath, channel, text, ide, ct);
+            return await _service.WriteAsync(solutionPath, channel, text, ide, ct);
         }
         catch (ArgumentException ex)
         {
@@ -56,9 +57,9 @@ internal sealed class OutputTools
     private static string Json(object value) => JsonSerializer.Serialize(value);
 
     /// <summary>Sends outputWrite to the chosen IDE through the same router the other ide_ tools use.</summary>
-    private sealed class BridgeOutput : IOutputBridge
+    private sealed class BridgeOutput(IIdeBridge bridge) : IOutputBridge
     {
         public Task<string> CallAsync(string action, object args, string? solutionPath, string ide, CancellationToken ct) =>
-            IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide: ide);
+            bridge.CallRawAsync(action, args, solutionPath, ct, ide: ide);
     }
 }

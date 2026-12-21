@@ -46,7 +46,9 @@ public sealed class StagedUpdateWatcher(
         }
         catch (HttpRequestException ex)
         {
-            log.LogWarning("Could not check for updates: {Error}", ex.Message);
+            // Pass the exception itself so the log shows its inner exception, which holds the TLS or proxy cause.
+            // Name the proxy this check used: the LocalSystem service may see a different proxy than the signed-in user.
+            log.LogWarning(ex, "Could not check for updates; proxy used: {Proxy}.", ProxyUsed());
             return StagedWatchOutcome.Failed;
         }
 
@@ -89,6 +91,21 @@ public sealed class StagedUpdateWatcher(
             }
 
             await Task.Delay(interval ?? DefaultInterval, stoppingToken);
+        }
+    }
+
+    // The proxy the system would use for the GitHub API, or "none" when the request goes direct.
+    private static string ProxyUsed()
+    {
+        var target = new Uri("https://api.github.com/");
+        try
+        {
+            var proxy = System.Net.WebRequest.DefaultWebProxy?.GetProxy(target);
+            return proxy is null || proxy == target ? "none" : proxy.ToString();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return "unknown (" + ex.GetType().Name + ")";
         }
     }
 

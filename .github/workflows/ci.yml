@@ -91,7 +91,8 @@ jobs:
         run: |
           # One test project at a time, stopping at the first failing project, so a broken suite ends the job early
           # instead of after every other suite has run.
-          $projects = Get-ChildItem -Recurse -File -Filter '*.Tests.csproj' -Path src, external | Sort-Object FullName
+          # Only src: the solution builds src, and submodule test projects are not built here (each submodule's own CI runs them).
+          $projects = Get-ChildItem -Recurse -File -Filter '*.Tests.csproj' -Path src | Sort-Object FullName
           foreach ($project in $projects) {
             dotnet test $project.FullName -c Release --no-build --filter "Category!=Tpm&Category!=Admin&Category!=Manual" --blame-crash --blame-crash-dump-type full
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -223,7 +224,9 @@ jobs:
           dotnet pack src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/CodeWorkHelper/src/AiDevHelpers.Helpers.CodeWorkHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
           dotnet pack src/Helpers/ModelServerHelper/src/AiDevHelpers.Helpers.ModelServerHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
-          dotnet pack src/Helpers/FileEditHelper/src/AiDevHelpers.Helpers.FileEditHelper.csproj -c Release -o artifacts -p:Version="$VERSION"          dotnet pack src/Helpers/ContainerHelper/src/AiDevHelpers.Helpers.ContainerHelper.csproj -c Release -o artifacts -p:Version="$VERSION"          dotnet pack src/Helpers/WslHelper/src/AiDevHelpers.Helpers.WslHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
+          dotnet pack src/Helpers/FileEditHelper/src/AiDevHelpers.Helpers.FileEditHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
+          dotnet pack src/Helpers/ContainerHelper/src/AiDevHelpers.Helpers.ContainerHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
+          dotnet pack src/Helpers/WslHelper/src/AiDevHelpers.Helpers.WslHelper.csproj -c Release -o artifacts -p:Version="$VERSION"
 
 
           # LintHelper depends on LocalizationHelper, so LocalizationHelper packs first.

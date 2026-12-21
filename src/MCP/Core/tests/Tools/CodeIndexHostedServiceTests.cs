@@ -1,4 +1,5 @@
 using AiDevHelpers.Helpers.CodeIndexHelper;
+using AiDevHelpers.MCP.Core.Tests.Services;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -25,7 +26,7 @@ public sealed class CodeIndexHostedServiceTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task NoRootsMeansNoBackgroundIndexer()
     {
-        using var service = new CodeIndexHostedService(Options.Create(new CodeIndexOptions()));
+        using var service = new CodeIndexHostedService(Options.Create(new CodeIndexOptions()), new FakeIdeBridge());
 
         await service.StartAsync(CancellationToken.None);
 
@@ -36,7 +37,7 @@ public sealed class CodeIndexHostedServiceTests : IDisposable
     public async Task ConfiguredRootsAreIndexedInTheBackgroundAndQueryable()
     {
         var options = new CodeIndexOptions { Roots = [Path.Combine(_root, "src")], IndexDirectory = Path.Combine(_root, "idx"), DebounceMilliseconds = 50 };
-        using var service = new CodeIndexHostedService(Options.Create(options));
+        using var service = new CodeIndexHostedService(Options.Create(options), new FakeIdeBridge());
 
         await service.StartAsync(CancellationToken.None);
 

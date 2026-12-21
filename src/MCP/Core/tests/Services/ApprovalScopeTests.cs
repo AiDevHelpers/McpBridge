@@ -17,6 +17,23 @@ public sealed class ApprovalScopeTests
     }
 
     [Fact]
+    public void AWorktreeFolderNextToARepoIsARootWithoutAPrompt()
+    {
+        var roots = ApprovalScope.WithWorktreeRoots([@"F:\source\McpBridge"]);
+
+        Assert.Contains(@"F:\source\McpBridge-wt", roots);
+        Assert.False(ApprovalScope.NeedsPrompt("file_edit", Args(@"F:\source\McpBridge-wt\feat\src\a.cs"), roots, [], false));
+    }
+
+    [Fact]
+    public void AFolderThatOnlySharesTheWorktreeNamePrefixStillAsks()
+    {
+        var roots = ApprovalScope.WithWorktreeRoots([@"F:\source\McpBridge"]);
+
+        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"F:\source\McpBridge-wt2\a.cs"), roots, [], false));
+    }
+
+    [Fact]
     public void AWriteOutsideEveryRootAsks()
     {
         Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\Windows\x.txt"), Ours, Claude, true));

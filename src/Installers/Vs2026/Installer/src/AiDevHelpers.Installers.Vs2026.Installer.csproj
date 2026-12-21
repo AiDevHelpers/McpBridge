@@ -26,9 +26,18 @@
     <VSSDKTargetPlatformRegRoot>HKCU\Software\Microsoft\VisualStudio\18.0</VSSDKTargetPlatformRegRoot>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <NuGetVsInstallDir Condition="'$(VSINSTALLDIR)' != ''">$(VSINSTALLDIR)</NuGetVsInstallDir>
+    <NuGetVsInstallDir Condition="'$(VSINSTALLDIR)' == ''">$(ProgramW6432)\Microsoft Visual Studio\18\Community\</NuGetVsInstallDir>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.VSSDK.BuildTools" />
     <PackageReference Include="Microsoft.VisualStudio.SDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="RestoreEventsBridge.cs" />
   </ItemGroup>
 
   <ItemGroup>

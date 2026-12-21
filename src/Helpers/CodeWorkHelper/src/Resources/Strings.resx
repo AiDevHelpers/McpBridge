@@ -6,6 +6,7 @@
   <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="FileNotFound" xml:space="preserve"><value>File not found: {0}</value></data>
   <data name="CouldNotReadFile" xml:space="preserve"><value>Could not read file: {0}</value></data>
+  <data name="PlanFailed" xml:space="preserve"><value>The edit could not be planned: the target is missing, outside the workspace, or the edit does not match the file.</value></data>
   <data name="UnknownOperationType" xml:space="preserve"><value>Unknown operation type: {0}</value></data>
   <data name="BackupFailed" xml:space="preserve"><value>Backup failed: {0}</value></data>
   <data name="WriteFailed" xml:space="preserve"><value>Write failed: {0}</value></data>

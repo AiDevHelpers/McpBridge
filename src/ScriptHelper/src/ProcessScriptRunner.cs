@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 using System.Text;
 using AiDevHelpers.Common.Contracts;
@@ -84,7 +85,7 @@ public sealed class ProcessScriptRunner : IScriptRunner
     {
         try
         {
-            process.Kill(entireProcessTree: true);
+            ProcessStopper.Kill(process, "script timeout");
         }
         catch (InvalidOperationException)
         {

@@ -24,7 +24,7 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
         }
 
         var values = new Dictionary<string, object?>(arguments) { ["repoPath"] = full };
-        var reply = await IdeInstanceRouter.CallAsync(vsCodeAction, values, full, ct, ide: "VsCode");
+        var reply = await SourceControlTools.Bridge.CallRawAsync(vsCodeAction, values, full, ct, ide: "VsCode");
 
         using var doc = JsonDocument.Parse(reply);
         var root = doc.RootElement;
@@ -44,6 +44,16 @@ internal sealed class VsCodeGitRouter : IVsCodeWriteRouter
 [McpServerToolType]
 internal sealed class SourceControlTools
 {
+    private static IIdeBridge? s_bridge;
+
+    /// <summary>
+    /// The IDE bridge the VS Code git paths use. These tools are static and share one git service, so the bridge is bound once at the
+    /// composition root instead of being injected per call.
+    /// </summary>
+    internal static void BindBridge(IIdeBridge bridge) => s_bridge = bridge;
+
+    internal static IIdeBridge Bridge => s_bridge ?? throw new InvalidOperationException(Strings.Get("IdeBridgeNotBound"));
+
     private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot);
 
     /// <summary>The session that planned each git token. A token confirms only in the session that planned it; tokens are in memory, so a restart refuses them as unknown.</summary>
@@ -111,11 +121,11 @@ internal sealed class SourceControlTools
             return null;
         }
 
-        return await IdeInstanceRouter.CallAsync("gitStatus", new { repoPath = full }, full, ct, ide: "VsCode");
+        return await Bridge.CallRawAsync("gitStatus", new { repoPath = full }, full, ct, ide: "VsCode");
     }
 
     // True when a running VS Code window has this folder open.
-    internal static bool IsVsCodeOpen(string fullPath) => VsInstanceRegistry.ListRunning().Any(i =>
+    internal static bool IsVsCodeOpen(string fullPath) => Bridge.ListRunning().Any(i =>
         string.Equals(i.Ide, "VsCode", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrEmpty(i.SolutionPath)
         && string.Equals(Path.GetFullPath(i.SolutionPath), fullPath, StringComparison.OrdinalIgnoreCase));
@@ -184,7 +194,7 @@ internal sealed class SourceControlTools
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
-                 "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them.")]
+                 "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
     public static async Task<string> PlanGit(
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
@@ -227,6 +237,21 @@ internal sealed class SourceControlTools
             {
                 var batch = await Service.PlanRemoteDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
                 return Json(new { ok = true, token = batch.Token, sequence = branches, command = batch.Description });
+            }
+
+            // With initialized submodules, commit, push and merge cover them too, each on the superproject's branch (see
+            // SourceControlService.Sync). pin_submodules puts each submodule on the superproject's branch.
+            if (!hasSequence && pushRef is null && action is "commit" or "push" or "merge" or "pin_submodules"
+                && (action == "pin_submodules" || await Service.HasSyncedSubmodulesAsync(repoPath, ct)))
+            {
+                var synced = action switch
+                {
+                    "commit" => await Service.PlanSyncCommitAsync(repoPath, message ?? string.Empty, ct),
+                    "push" => await Service.PlanSyncPushAsync(repoPath, branch, ct),
+                    "merge" => await Service.PlanSyncMergeAsync(repoPath, branch ?? mergeRef ?? string.Empty, ct),
+                    _ => await Service.PlanSyncPinAsync(repoPath, branch, ct),
+                };
+                return Json(new { ok = true, token = synced.Token, sequence = synced.Steps.Select(s => s.Action).ToArray(), command = synced.Description });
             }
 
             if (hasSequence)
@@ -349,7 +374,7 @@ internal sealed class SourceControlTools
         OwnerRefusal(token, sessionId) is { } refusal ? Json(new { ok = false, error = refusal }) : await ConfirmGit(token);
 
     [McpServerTool]
-    [DangerousTool(DangerLevel.Low)]
+    [SafeTool]
     [Description("Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
     public static Task<string> GitConfirm(
         [Description("Token returned by git_plan")] string token,

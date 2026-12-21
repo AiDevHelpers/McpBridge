@@ -79,5 +79,37 @@ public sealed class AlwaysAllowStoreTests : IDisposable
 
         Assert.False(new AlwaysAllowStore(FilePath).Contains("container"));
     }
+
+    [Fact]
+    public void ListReturnsSavedToolsInOrder()
+    {
+        var store = new AlwaysAllowStore(FilePath);
+        store.Add("container");
+        store.Add("wsl");
+
+        Assert.Equal(new[] { "container", "wsl" }, store.List());
+    }
+
+    [Fact]
+    public void ResetRemovesOnlyThatTool()
+    {
+        var store = new AlwaysAllowStore(FilePath);
+        store.Add("container");
+        store.Add("wsl");
+        store.Reset("CONTAINER");
+
+        Assert.False(store.Contains("container"));
+        Assert.True(new AlwaysAllowStore(FilePath).Contains("wsl"));
+    }
+
+    [Fact]
+    public void ResetOfAnUnknownToolChangesNothing()
+    {
+        var store = new AlwaysAllowStore(FilePath);
+        store.Add("container");
+        store.Reset("nope");
+
+        Assert.Equal(new[] { "container" }, store.List());
+    }
 }
 

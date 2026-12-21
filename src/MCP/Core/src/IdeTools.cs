@@ -16,7 +16,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// </summary>
 [ToolCategory("ide-read")]
 [McpServerToolType]
-internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? elevRunner = null)
+internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bridge, IElevRunner? elevRunner = null)
 {
     /// <summary>Events read by default (plan 4.3): run results, status and errors. Build and break errors come through here.</summary>
     private static readonly string[] DefaultEventNames =
@@ -26,21 +26,21 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     private readonly IdeSolutionOpener _opener = new(
         new DevenvSolutionLauncher(elevRunner),
-        VsInstanceRegistry.FindBySolution,
+        bridge.FindBySolution,
         IdeSolutionOpener.PipeAnswers,
         (delay, ct) => Task.Delay(delay, ct),
         () => DateTime.UtcNow,
         TimeSpan.FromSeconds(60));
 
     // Resolves the solution a test-result call refers to: the given path, or the only open instance's solution.
-    private static string? ResolveSolution(string? solutionPath)
+    private string? ResolveSolution(string? solutionPath)
     {
         if (!string.IsNullOrWhiteSpace(solutionPath))
         {
             return solutionPath;
         }
 
-        var instances = VsInstanceRegistry.ListRunning();
+        var instances = bridge.ListRunning();
         return instances.Count == 1 ? instances[0].SolutionPath : null;
     }
 
@@ -57,7 +57,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: solution to check for an open instance")] string? solutionPath = null,
         [Description("Optional: branch the open instance must be on. Default: the branch of solutionPath's checkout.")] string? expectedBranch = null,
         [Description("Optional: worktree folder the open instance must be in. Default: the worktree of solutionPath.")] string? expectedWorktree = null) =>
-        InstanceCheck.Apply(IdeInstanceRouter.ListInstances(), solutionPath, expectedBranch, expectedWorktree);
+        InstanceCheck.Apply(bridge.ListInstancesJson(), solutionPath, expectedBranch, expectedWorktree);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -70,7 +70,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setStartupProject", new { project }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setStartupProject", new { project }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -82,7 +82,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("openDocument", new { file, line }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("openDocument", new { file, line }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -93,16 +93,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Start debugging the solution in an IDE instance. Pass solutionPath when several instances are open.")]
     public Task<string> IdeStartDebugging(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        DebugElevationGuard.Check(solutionPath, ide, instancePid) is { } refusal
+        DebugElevationGuard.Check(bridge, solutionPath, ide, instancePid) is { } refusal
             ? Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new { ok = false, error = refusal }))
-            : IdeInstanceRouter.CallAsync("startDebugging", new { }, solutionPath, ct, ide, instancePid);
+            : bridge.CallRawAsync("startDebugging", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -113,10 +113,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "run_tests")]
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
                  "(default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. " +
@@ -178,7 +178,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("formatSolution", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("formatSolution", new { }, solutionPath, ct, ide, instancePid);
 
     // Test Explorer refuses a run while it is still busy. Wait once on this thread and try again; the IDE never sleeps.
     /// <summary>
@@ -235,16 +235,16 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         return node.ToJsonString();
     }
 
-    private static async Task<string> RunTestExplorerWithRetryAsync(string? solutionPath, string? ide, int? instancePid, CancellationToken ct)
+    private async Task<string> RunTestExplorerWithRetryAsync(string? solutionPath, string? ide, int? instancePid, CancellationToken ct)
     {
-        var first = await IdeInstanceRouter.CallAsync("runTests", new { }, solutionPath, ct, ide, instancePid);
+        var first = await bridge.CallRawAsync("runTests", new { }, solutionPath, ct, ide, instancePid);
         if (!IsTestExplorerRefusal(first))
         {
             return first;
         }
 
         await Task.Delay(3000, ct);
-        var second = await IdeInstanceRouter.CallAsync("runTests", new { }, solutionPath, ct, ide, instancePid);
+        var second = await bridge.CallRawAsync("runTests", new { }, solutionPath, ct, ide, instancePid);
         if (!IsTestExplorerRefusal(second))
         {
             return second;
@@ -264,7 +264,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
             && result.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.True;
     }
 
-    [McpServerTool]
+    [McpServerTool(Name = "go_to_definition")]
     [SafeTool]
     [Description("Go to the definition of the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. Moves the IDE's active document and caret. Returns the IDE state, not the target location. Visual Studio only.")]
     public Task<string> IdeGoToDefinition(
@@ -275,9 +275,9 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("goToDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("goToDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
-    [McpServerTool]
+    [McpServerTool(Name = "find_all_references")]
     [SafeTool]
     [Description("Find all references to the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. The results open in the IDE's Find All References window, which this tool does not read.")]
     public Task<string> IdeFindAllReferences(
@@ -288,10 +288,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "get_test_results")]
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
                  "counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, " +
@@ -324,7 +324,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var raw = await IdeInstanceRouter.CallAsync(
+        var raw = await bridge.CallRawAsync(
             "searchOutput",
             new { pattern = "Test run finished: \\d+ Tests|\\[FAIL\\]|\\[xUnit\\.net", pane = "Tests" },
             solutionPath, ct, ide, instancePid);
@@ -341,7 +341,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("searchOutput", new { pattern, pane }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("searchOutput", new { pattern, pane }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -352,7 +352,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("clearOutput", new { pane }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("clearOutput", new { pane }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -363,13 +363,13 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool]
-    [SafeTool]
+    [McpServerTool(Name = "build")]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
-                 "Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors.")]
+                 "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
     public async Task<string> IdeBuild(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
@@ -393,7 +393,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         // The bridge build blocks until the build finishes. The reply is a summary: status, and on failure the errors (capped).
         var raw = await ProgressReporter.RunAsync(context, "build", progressIntervalSeconds,
             ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds),
-            () => IdeInstanceRouter.CallAsync("build", new { }, solutionPath, ct, ide, instancePid),
+            () => bridge.CallRawAsync("build", new { }, solutionPath, ct, ide, instancePid),
             instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents).ConfigureAwait(false);
         using var reply = JsonDocument.Parse(raw);
         if (!reply.RootElement.TryGetProperty("ok", out var ok) || !ok.GetBoolean())
@@ -406,7 +406,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         JsonElement? errors = null;
         using var diagnostics = succeeded
             ? null
-            : JsonDocument.Parse(await IdeInstanceRouter.CallAsync("getBuildDiagnostics", new { severity = "error" }, solutionPath, ct, ide, instancePid).ConfigureAwait(false));
+            : JsonDocument.Parse(await bridge.CallRawAsync("getBuildDiagnostics", new { severity = "error" }, solutionPath, ct, ide, instancePid).ConfigureAwait(false));
         if (diagnostics is not null && diagnostics.RootElement.TryGetProperty("ok", out var dok) && dok.GetBoolean())
         {
             errors = diagnostics.RootElement.GetProperty("result").GetProperty("diagnostics").Clone();
@@ -418,7 +418,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
     }
 
     [ToolCategory("build-test")]
-    [McpServerTool]
+    [McpServerTool(Name = "get_build_diagnostics")]
     [SafeTool]
     [Description("Read build errors and warnings from an IDE instance's Error List (the last build's results).")]
     public Task<string> IdeGetBuildDiagnostics(
@@ -427,7 +427,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("getBuildDiagnostics", new { severity }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("getBuildDiagnostics", new { severity }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -438,7 +438,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("codeCleanup", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("codeCleanup", new { }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -450,7 +450,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("getOutput", new { pane, maxLines }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("getOutput", new { pane, maxLines }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -462,7 +462,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("getLocals", new { maxItems }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("getLocals", new { maxItems }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -474,7 +474,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("health", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("health", new { }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -484,7 +484,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listConfigurations", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listConfigurations", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -496,7 +496,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setConfiguration", new { configuration }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setConfiguration", new { configuration }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
     [McpServerTool]
@@ -507,18 +507,18 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("clean", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("clean", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Publish the startup project of an IDE instance with the IDE's publish command, using the active configuration.")]
     public Task<string> IdePublish(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("publish", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("publish", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -530,7 +530,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("killProcess", new { pid }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("killProcess", new { pid }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -544,7 +544,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Only after the user agreed: when the solution needs administrator rights and its open instance is not elevated, save and close that instance and start it elevated (one UAC prompt)")] bool relaunchElevated = false,
         [Description("Optional Visual Studio edition to start: Insiders (prerelease) or Community. Omit for the newest stable install.")] string? edition = null,
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.LaunchAsync(solutionPath, ct, relaunchElevated, edition);
+        IdeInstanceLifecycle.LaunchAsync(bridge, solutionPath, ct, relaunchElevated, edition);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -554,7 +554,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: process id of the instance to kill. Use it when several instances have the same solution open.")] int? instancePid = null, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
         CancellationToken ct = default) =>
-        IdeInstanceLifecycle.KillAsync(solutionPath, ct, instancePid);
+        IdeInstanceLifecycle.KillAsync(bridge, solutionPath, ct, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -567,7 +567,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -580,7 +580,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("removeBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("removeBreakpoint", new { file, line }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -591,7 +591,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listBreakpoints", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listBreakpoints", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -603,7 +603,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("step", new { mode }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("step", new { mode }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -614,7 +614,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("debugState", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("debugState", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -626,7 +626,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("evaluate", new { expression }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("evaluate", new { expression }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -638,7 +638,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("addWatch", new { expression }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("addWatch", new { expression }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -650,7 +650,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("removeWatch", new { expression }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("removeWatch", new { expression }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -661,7 +661,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listWatches", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listWatches", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("process-exec")]
     [McpServerTool]
@@ -672,7 +672,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listProcesses", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listProcesses", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -683,7 +683,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listDebuggedProcesses", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listDebuggedProcesses", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -694,7 +694,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listThreads", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listThreads", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -706,7 +706,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listExceptions", new { group }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listExceptions", new { group }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -717,7 +717,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listStackFrames", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listStackFrames", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -734,7 +734,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setBreakpointCondition", new { file, line, condition, hitCountType, hitCount, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setBreakpointCondition", new { file, line, condition, hitCountType, hitCount, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -748,7 +748,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("enableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("enableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -762,11 +762,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("disableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("disableBreakpoint", new { file, line, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeAttachProcess(
         [Description("Process id from ide_list_processes")] int pid,
@@ -775,7 +775,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("attachProcess", new { pid, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("attachProcess", new { pid, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
@@ -787,7 +787,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("detachAll", new { confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("detachAll", new { confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -802,11 +802,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("findInFiles", new { pattern, matchCase, useRegex, scope, project }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("findInFiles", new { pattern, matchCase, useRegex, scope, project }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Replace text in files (solution, project, or open documents). Without confirm it only counts matches per file and writes nothing. Open documents with unsaved changes are skipped. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeReplaceInFiles(
         [Description("Text to find, or a regular expression when useRegex is true")] string pattern,
@@ -820,7 +820,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("replaceInFiles", new { pattern, replacement, matchCase, useRegex, scope, project, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("replaceInFiles", new { pattern, replacement, matchCase, useRegex, scope, project, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -830,7 +830,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listDocuments", new { }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -840,7 +840,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listProjects", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listProjects", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -853,7 +853,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("saveDocument", new { file, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("saveDocument", new { file, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -866,7 +866,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("closeDocument", new { file, discardChanges, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("closeDocument", new { file, discardChanges, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -880,7 +880,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("undoGroup", new { name, edits, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("undoGroup", new { name, edits, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -891,7 +891,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listCodeElements", new { file }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listCodeElements", new { file }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -903,7 +903,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("projectProperties", new { project, names }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("projectProperties", new { project, names }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -916,7 +916,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listItemTemplates", new { filter, language, limit }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listItemTemplates", new { filter, language, limit }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -932,7 +932,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("addProjectItem", new { project, file, mode, template, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("addProjectItem", new { project, file, mode, template, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -946,7 +946,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("removeProjectItem", new { project, file, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("removeProjectItem", new { project, file, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -958,7 +958,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("closeSolution", new { saveFirst, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("closeSolution", new { saveFirst, confirm }, solutionPath, ct, ide, instancePid);
     [ToolCategory("process-exec")]
     [McpServerTool]
     [SafeTool]
@@ -969,7 +969,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("quitInstance", new { confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("quitInstance", new { confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -979,7 +979,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("listTasks", new { }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("listTasks", new { }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -991,7 +991,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setStatus", new { text, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setStatus", new { text, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1004,7 +1004,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("showInfoBar", new { text, actions = (actions ?? Array.Empty<string>()).Select(label => new { label }), confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("showInfoBar", new { text, actions = (actions ?? Array.Empty<string>()).Select(label => new { label }), confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1018,7 +1018,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("writeActivityLog", new { level, source, message, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("writeActivityLog", new { level, source, message, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1029,7 +1029,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("getSetting", new { key }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("getSetting", new { key }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1044,7 +1044,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("addTask", new { text, file, line, category, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("addTask", new { text, file, line, category, confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1055,7 +1055,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("clearTasks", new { confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("clearTasks", new { confirm }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1068,7 +1068,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("semanticReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("semanticReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [McpServerTool]
     [SafeTool]
@@ -1081,11 +1081,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("semanticDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("semanticDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Rename the symbol at a file position everywhere in the solution, using Roslyn. Without confirm it only lists the files that would change. Show the plan to the user and get their yes before setting confirm to true.")]
     public Task<string> IdeRenameSymbol(
         [Description("Full path of the source file")] string file,
@@ -1097,7 +1097,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("renameSymbol", new { file, line, newName, column, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("renameSymbol", new { file, line, newName, column, confirm }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -1121,7 +1121,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("editMethod", new { file, line, column, newMethodText, callerEdits = callerEdits ?? [], newSummary, docs = docs ?? [], members = members ?? [], rewriteCallers, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("editMethod", new { file, line, column, newMethodText, callerEdits = callerEdits ?? [], newSummary, docs = docs ?? [], members = members ?? [], rewriteCallers, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1142,7 +1142,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("convert", new { file, line, kind, depth = depth ?? 0, suffix, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("convert", new { file, line, kind, depth = depth ?? 0, suffix, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1159,7 +1159,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("removeUnused", new { items, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("removeUnused", new { items, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1179,7 +1179,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("updateDocs", new { file, line, summary, docs = docs ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("updateDocs", new { file, line, summary, docs = docs ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1193,7 +1193,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("checkDocs", new { file }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("checkDocs", new { file }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1213,7 +1213,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("extractInterface", new { file, line, interfaceName, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("extractInterface", new { file, line, interfaceName, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1234,7 +1234,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("extractValue", new { file, line, expression, name, kind, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("extractValue", new { file, line, expression, name, kind, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1253,7 +1253,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("inlineMethod", new { file, line, column = column ?? 1, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("inlineMethod", new { file, line, column = column ?? 1, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1274,7 +1274,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("extractMethod", new { file, startLine, endLine, name, accessibility = accessibility ?? "private", confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("extractMethod", new { file, startLine, endLine, name, accessibility = accessibility ?? "private", confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1289,7 +1289,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("listCodeActions", new { file, line }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("listCodeActions", new { file, line }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1308,7 +1308,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("applyCodeAction", new { file, line, id, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("applyCodeAction", new { file, line, id, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1328,7 +1328,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("extractPartial", new { file, line, members, suffix, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("extractPartial", new { file, line, members, suffix, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1346,7 +1346,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("mergePartial", new { file, line, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("mergePartial", new { file, line, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1365,7 +1365,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("organizeFile", new { file, line, action, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("organizeFile", new { file, line, action, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1388,7 +1388,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("moveMember", new { file, line, column = column ?? 1, toType, callerEdits = callerEdits ?? [], toStatic, pullUp, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("moveMember", new { file, line, column = column ?? 1, toType, callerEdits = callerEdits ?? [], toStatic, pullUp, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1408,7 +1408,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("generateMembers", new { file, line, kind, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("generateMembers", new { file, line, kind, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1428,7 +1428,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("generateConstructor", new { file, line, members, accessibility = accessibility ?? "public", confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("generateConstructor", new { file, line, members, accessibility = accessibility ?? "public", confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1452,7 +1452,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("editType", new { file, line, modifiers, baseList, attributesAdd = attributesAdd ?? [], attributesRemove = attributesRemove ?? [], typeParameters, constraints, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("editType", new { file, line, modifiers, baseList, attributesAdd = attributesAdd ?? [], attributesRemove = attributesRemove ?? [], typeParameters, constraints, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1473,7 +1473,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("implementMembers", new { file, line, mode, members = members ?? [], @explicit, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("implementMembers", new { file, line, mode, members = members ?? [], @explicit, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1496,7 +1496,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("addType", new { anchorFile, declaration, usings = usings ?? [], namespaceName = @namespace, summary, attributes = attributes ?? [], withTests, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("addType", new { anchorFile, declaration, usings = usings ?? [], namespaceName = @namespace, summary, attributes = attributes ?? [], withTests, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1515,7 +1515,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("addInterfaceMember", new { file, line, declaration, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("addInterfaceMember", new { file, line, declaration, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1535,7 +1535,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("addEnumMember", new { file, line, name, value, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("addEnumMember", new { file, line, name, value, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1555,7 +1555,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("editEnumMember", new { file, line, value, allowValueChange, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("editEnumMember", new { file, line, value, allowValueChange, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return reply;
     }
 
@@ -1579,7 +1579,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("changeSignature", new { file, line, column = column ?? 1, parameters, docs = docs ?? [], returnType, accessibility, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("changeSignature", new { file, line, column = column ?? 1, parameters, docs = docs ?? [], returnType, accessibility, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1602,7 +1602,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("threadParameter", new { file, line, column = column ?? 1, declaration, valueAtTop, depth = depth ?? 1, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("threadParameter", new { file, line, column = column ?? 1, declaration, valueAtTop, depth = depth ?? 1, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1626,7 +1626,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("addMethod", new { file, line, newMethodText, afterLine, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("addMethod", new { file, line, newMethodText, afterLine, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1649,7 +1649,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("addOverload", new { file, line, newMethodText, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("addOverload", new { file, line, newMethodText, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1675,7 +1675,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("tddAddTest", new { testFile, testLine, testMethodText, methodFile, methodLine, methodText, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("tddAddTest", new { testFile, testLine, testMethodText, methodFile, methodLine, methodText, newSummary, docs = docs ?? [], members = members ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct, MethodTestRunner.TddRed).ConfigureAwait(false);
     }
 
@@ -1697,7 +1697,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("tddUpdateTest", new { file, line, newBody, targetFile, targetLine, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("tddUpdateTest", new { file, line, newBody, targetFile, targetLine, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct, MethodTestRunner.TddUpdate).ConfigureAwait(false);
     }
 
@@ -1711,11 +1711,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        await IdeInstanceRouter.CallAsync("listUnused", new { project, includePublic }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        await bridge.CallRawAsync("listUnused", new { project, includePublic }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Delete one C# member (method, property, field, event, constructor, operator, indexer, enum member or interface member) using Roslyn, with checks. Refused while any reference remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the call, use an empty value only where that leaves valid code). Refused when the member overrides or implements another member, when an interface member has implementers, and when tests call it unless their names are given in deleteTests (those tests are not deleted). Removes the member and its doc comment. A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
     public async Task<string> IdeDeleteMember(
         [Description("Full path of the source file")] string file,
@@ -1731,13 +1731,13 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("deleteMember", new { file, line, column, callerEdits = callerEdits ?? [], deleteTests = deleteTests ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("deleteMember", new { file, line, column, callerEdits = callerEdits ?? [], deleteTests = deleteTests ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Delete one C# type (class, struct, interface, record or enum, top-level or nested) using Roslyn, with checks. Refused while any reference outside the type remains: give a callerEdits entry for each (file, line, column from ide_semantic_references; newText replaces the reference). Refused while tests call it unless their names are in deleteTests (those tests are not deleted). With deleteFile true, the file is deleted too when the type was its only declaration (SDK-style projects only). A new compile error refuses the change. Without confirm it only returns the checks. Show them to the user and get their yes before setting confirm to true. Visual Studio only.")]
     public async Task<string> IdeDeleteType(
         [Description("Full path of the file that declares the type")] string file,
@@ -1754,7 +1754,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("deleteType", new { file, line, column, callerEdits = callerEdits ?? [], deleteTests = deleteTests ?? [], deleteFile, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("deleteType", new { file, line, column, callerEdits = callerEdits ?? [], deleteTests = deleteTests ?? [], deleteFile, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1775,7 +1775,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("renameNamespace", new { oldNamespace, newNamespace, moveFiles, callerEdits = callerEdits ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("renameNamespace", new { oldNamespace, newNamespace, moveFiles, callerEdits = callerEdits ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1797,7 +1797,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync("moveType", new { file, line, newNamespace, moveFiles, callerEdits = callerEdits ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        var reply = await bridge.CallRawAsync("moveType", new { file, line, newNamespace, moveFiles, callerEdits = callerEdits ?? [], confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
         return await MethodTestRunner.AttachAsync(reply, confirm && runTests, ct).ConfigureAwait(false);
     }
 
@@ -1815,7 +1815,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        await IdeInstanceRouter.CallAsync("addMember", new { file, line, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
+        await bridge.CallRawAsync("addMember", new { file, line, members, confirm, planHash }, solutionPath, ct, ide, instancePid).ConfigureAwait(false);
 
     [ToolCategory("ide-edit")]
     [McpServerTool]
@@ -1843,7 +1843,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default)
     {
-        var reply = await IdeInstanceRouter.CallAsync(
+        var reply = await bridge.CallRawAsync(
             "editMember",
             new { file, line, declaration, newName, newType, accessibility, setter, required, backing, addAttributes = addAttributes ?? [], removeAttributes = removeAttributes ?? [], newSummary, callerEdits = callerEdits ?? [], confirm, planHash },
             solutionPath, ct, ide, instancePid).ConfigureAwait(false);
@@ -1860,14 +1860,14 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         CancellationToken ct = default)
     {
         // The health reply carries the process id, which names the events pipe.
-        var health = JsonDocument.Parse(await IdeInstanceRouter.CallAsync("health", new { }, solutionPath, ct, ide, instancePid).ConfigureAwait(false));
+        var health = JsonDocument.Parse(await bridge.CallRawAsync("health", new { }, solutionPath, ct, ide, instancePid).ConfigureAwait(false));
         if (!health.RootElement.TryGetProperty("ok", out var ok) || !ok.GetBoolean())
         {
             return health.RootElement.GetRawText();
         }
 
         var pid = health.RootElement.GetProperty("instance_pid").GetInt32();
-        var ideOfPid = VsInstanceRegistry.ListRunning().FirstOrDefault(i => i.Pid == pid)?.Ide ?? "VisualStudio";
+        var ideOfPid = bridge.ListRunning().FirstOrDefault(i => i.Pid == pid)?.Ide ?? "VisualStudio";
         var created = await EventSubscriptions.EnsureSubscribedAsync(pid, ct, ideOfPid).ConfigureAwait(false);
         return JsonSerializer.Serialize(new { ok = true, pid, created });
     }
@@ -1936,5 +1936,5 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IElevRunner? e
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         CancellationToken ct = default) =>
-        IdeInstanceRouter.CallAsync("setExceptionBreak", new { group, name, breakWhenThrown, breakWhenUserUnhandled, confirm }, solutionPath, ct, ide, instancePid);
+        bridge.CallRawAsync("setExceptionBreak", new { group, name, breakWhenThrown, breakWhenUserUnhandled, confirm }, solutionPath, ct, ide, instancePid);
 }

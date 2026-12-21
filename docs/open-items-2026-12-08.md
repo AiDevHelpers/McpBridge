@@ -15,7 +15,7 @@ Collected from peer sessions by message. Peer replies were from memory or read-o
 - Spike B: HTTP checks with Claude Code, VS Code Copilot, Cursor, and Visual Studio. Server side passed 2026-11-29. (open, peer 2)
 - Spike C: tray context menu and Explorer restart. (partial, peer 2)
 - Spike D: live plan-confirm collision; logoff, logon, and `terminal_session` from the service. (assumed, untested, peer 2)
-- Unit 11a: elevated `set-tool-policy` apply, tabs on screen, real client seeing a hidden category. (partly checked 2026-12-06, peer 2)
+- Unit 11a: elevated tool-policy apply, tabs on screen, real client seeing a hidden category. (partly checked 2026-12-06, peer 2)
 - Unit 11b: stdio-only client check after uninstall. (not repeated, peer 2)
 
 ## Tray services page plan (`docs/plans/2026-11-28-tray-services-page-8.md`)
@@ -37,7 +37,6 @@ Collected from peer sessions by message. Peer replies were from memory or read-o
 ## No plan file
 
 - Installer (dev12 targets page, `wip` commit 94aca9d): targets page, silent Visual Studio and VS Code installs, Visual Studio running skip, progress bar split. Built, not run on screen. (peer 2)
-- Installer `set-tool-policy.ps1` approval has no test of its own. (open, peer 1)
 - ScriptHelper tests `LaunchScriptScannerTests`, `ProcessScriptRunnerTests`, `DeElevatedLauncherTests`, and `ProcessVisibleRunnerTests` failed under suite load before. Full suite passed 683/0 on 2026-12-07. Not reproduced; watch only. (peer 1)
 - Roslyn helpers: net48 helper fails to load `AiDevHelpers.Bridge.csproj` with NU1507 (3 package sources, no source mapping), treated as an MSBuild error. New, not investigated. (peer 2)
 - `lint_check` reports a CHARSET problem in another session's `Sqlite` `InitialCreate.cs`. (open, not ours, peer 1)

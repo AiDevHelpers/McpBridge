@@ -1,6 +1,7 @@
 // The Host service (LocalSystem). It starts AiDevHelpers.MCP.Http in the user's session and restarts it with a bounded backoff
 // (unit 2 of docs/plans/2026-11-26-tray-service.md). It installs signed updates (unit 10b) only from the admin-only updates folder,
 // and only after the package's signature and hashes verify against the release key.
+using AiDevHelpers.Common;
 using System.Diagnostics;
 using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.Helpers.WindowsSession;
@@ -24,8 +25,10 @@ builder.Services.AddSingleton<ISessionLauncher, WindowsSessionLauncher>();
 builder.Services.AddSingleton<McpHold>();
 // The update holds MCP.Http and the tray (unit 9); the watchdog stands down while the tray is held.
 builder.Services.AddSingleton<TrayHold>();
+builder.Services.AddSingleton(sp => new TrayUpdateControl(
+    () => SessionFilter.ListSessions(), sp.GetRequiredService<ITrayProbe>(), (ITrayKiller)sp.GetRequiredService<ITrayProbe>(), sp.GetRequiredService<TrayHold>()));
 builder.Services.AddSingleton<IMcpProcessControl>(sp => new UpdateHold(
-    new McpProcessControl(sp.GetRequiredService<McpHold>()), sp.GetRequiredService<TrayHold>()));
+    new McpProcessControl(sp.GetRequiredService<McpHold>()), sp.GetRequiredService<TrayUpdateControl>()));
 
 // Updates (unit 10b). The install folder holds program files only; the updates folder is in ProgramData and admin-writable (UpdatesFolderAcl).
 // Packages are accepted only with a valid signature from the release key (ReleaseSigningKeys).
@@ -88,7 +91,11 @@ builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<IUpdateDownloader>(),
     sp.GetRequiredService<IStagedUpdateInstaller>(),
     HostVersion.Current,
-    Environment.Exit,
+    code =>
+    {
+        ProcessStopper.Record("host exit", "staged update installed", "StagedUpdateWatcher");
+        Environment.Exit(code);
+    },
     sp.GetRequiredService<ILogger<StagedUpdateWatcher>>(),
     allowDevPackages: allowDev));
 await builder.Build().RunAsync();
@@ -160,12 +167,19 @@ public static class RestartBackoff
 /// </summary>
 public static class SupervisorPolicy
 {
-    private static readonly TimeSpan NoSessionWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan NoSessionFirstWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan NoSessionMaxWait = TimeSpan.FromMinutes(1);
 
     /// <summary>The argument that makes MCP.Http run as the HTTP server. The service passes it; a program launched any other way does not serve.</summary>
     public const string ServeArguments = "--serve";
 
-    public static (int Failures, TimeSpan Delay) AfterNoSession(int failures) => (failures, NoSessionWait);
+    /// <summary>The wait before the next look for a logon: 5 s, doubling each time, capped at a minute.</summary>
+    public static TimeSpan NoSessionDelay(int waitsSoFar)
+    {
+        var shift = Math.Min(waitsSoFar, 4);
+        var seconds = NoSessionFirstWait.TotalSeconds * (1 << shift);
+        return TimeSpan.FromSeconds(Math.Min(seconds, NoSessionMaxWait.TotalSeconds));
+    }
 }
 
 /// <summary>Picks the session to start in: the console session when a user is logged on there, otherwise the first logged-on session.</summary>
@@ -195,6 +209,7 @@ public sealed class McpSupervisor(
         var exe = configuration["Mcp:Exe"] ?? Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.MCP.Http.exe");
         var folder = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
         var failures = 0;
+        var noSessionWaits = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -211,12 +226,17 @@ public sealed class McpSupervisor(
             if (session == UserSession.NoSession)
             {
                 // Nobody is logged on yet: wait and look again. This is not a failure and never ends the supervisor.
-                log.LogInformation("No user session to start {Exe} in yet; checking again.", exe);
-                var wait = SupervisorPolicy.AfterNoSession(failures);
-                failures = wait.Failures;
-                await PauseAsync(wait.Delay, stoppingToken);
+                // The wait backs off to a minute and is logged once, not on every look.
+                if (noSessionWaits == 0)
+                {
+                    log.LogInformation("No user session to start {Exe} in yet; checking again, backing off to one minute.", exe);
+                }
+                await PauseAsync(SupervisorPolicy.NoSessionDelay(noSessionWaits), stoppingToken);
+                noSessionWaits++;
                 continue;
             }
+
+            noSessionWaits = 0;
 
             var process = launcher.Start(session, exe, SupervisorPolicy.ServeArguments, folder);
             if (process is null)
@@ -307,7 +327,7 @@ public sealed class McpSupervisor(
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "tray process stop");
             }
         }
         catch (InvalidOperationException)

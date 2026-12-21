@@ -6,11 +6,11 @@ Visual Studio and VS Code. The reply's `ide` field says which IDE handled it.
 ## How it works
 
 - Each IDE window runs a bridge on a named pipe, one pipe per window process:
-  - Visual Studio: `InstanceRegistry.PipeNameFor(pid)` in the `AiDevHelpers.Bridge` package (source: AiDevHelpers/McpBridge). The VS extension hosts it.
+  - Visual Studio: `InstanceRegistry.PipeNameFor(pid)` in the `AiDevHelpers.IdeHelpers.Core` package (source: the `external/IdeHelpers` submodule). The VS extension hosts it.
   - VS Code: `\\.\pipe\AiDevHelpers.VSCode.<pid>` (`src/Installers/VsCode/Installer/AiDevTools.VsCode/src/ideBridge.ts`).
 - Each window writes a manifest to `%ProgramData%\AiDevHelpers\vs-instances\<pid>.json`:
   `{ pid, pipeName, solutionPath, updatedUtc, ide }`. `ide` is `VisualStudio` or `VsCode`.
-- The MCP server reads the manifests (`VsInstanceRegistry`, in the package) and routes each call (`IdeInstanceRouter`, in the package) to the window whose
+- The MCP server reads the manifests (`VsInstanceRegistry`, in `AiDevHelpers.IdeHelpers.Core`) and routes each call (`IdeInstanceRouter`, in the same package) to the window whose
   `solutionPath` matches. With one instance open, the solution is inferred.
 - Routing arguments on every `ide_` tool: `ide` (`VisualStudio` or `VsCode`) and `instancePid` (the process id).
   When the same solution is open in two Visual Studio instances (for example Community and Insiders), a call
@@ -116,7 +116,7 @@ High and Critical calls need a non-blank `reason`, and the schema lists it as re
 | `model_route` | (MCP only) | Picks the model name for a model type (any name the caller's route table defines) from that table. Returns the name only; does not call the router. |
 | `list_ollama_endpoints` | (MCP only) | Lists the Ollama endpoints from the settings store (repo list replaces global), probes each one now, and returns health, installed models and the selection strategy. |
 | `clean_and_chat` | (MCP only) | Cleans the prompt, sends the 20 most recent history entries and the prompt in one chat call. Refuses prompts over 20,000 characters. Does not use the bridge. |
-| `file_edit` | (MCP only; on an IDE toolset path, the bridge's `replaceInFile`) | Plain-text edit (apply, insert, delete, rename, rollback) confined to a workspace root, with a backup before every write. On the VisualStudio and VsCode toolset paths, apply, insert and delete run as `replaceInFile` in the locked repo; rename, rollback and regex delete are refused. See `docs/Host-MCP/file-edit-contract.md` and `conformance/protocol.md` (replaceInFile). |
+| `file_edit` | (MCP only) | Validates and applies a plain-text edit (editAction: apply, insert, delete, rename, rollback) confined to a workspace root, in one call. A dry run checks it first; a failed check writes nothing. A .NET file is applied through the IDE's `replaceInFile` in the same call; a closed IDE is launched only then. See `docs/Host-MCP/file-edit-contract.md`. |
 | `container` | (MCP only) | Docker or Podman: status, logs, start, stop, restart, exec. Does not use the bridge. See `docs/Host-MCP/container-contract.md`. |
 | `wsl` | (MCP only) | WSL status, health, bash run, debug-target setup, and `do` (plain-language request planned by the local model through the router's `/api/generate`; the plan is returned first and a system change runs only with `confirm: true`, ported from TokenSaver `wsl_do`). Does not use the bridge. See `docs/Host-MCP/wsl-contract.md`. |
 | `output_channel_set`, `output_write` | `outputWrite` | Writes text to a named output channel: an Output window pane in Visual Studio, an output channel in VS Code. The IDE for each channel is stored per repo. Reading back is not offered. |
@@ -325,8 +325,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 
 ## Live checks
 
-1. Stop the installed `TokenSaverMCP` service and start the dev server:
-   `pwsh -File scripts/run-dev-server.ps1` (needs UAC).
+1. Stop the installed `AiDevHelpers` service so the build under test can run.
 2. VS Code: open a folder with a `.sln` or `.csproj`. The manifest appears in `vs-instances` once the
    extension activates. Send `{"action":"health"}` to its pipe and check `listener_running`.
 3. Send `clean`, `searchOutput`, `killProcess` (with an untracked pid, which must be refused), and

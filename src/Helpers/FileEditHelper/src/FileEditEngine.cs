@@ -36,6 +36,39 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true)
     /// <summary>Backup folder, relative to the workspace root.</summary>
     public const string BackupFolder = ".aidevhelpers/backups";
 
+    /// <summary>Applies the edits in order to an in-memory copy. A failing edit returns its error and nothing is written.</summary>
+    private (string, int, string?) ApplyBatch(string content, EditBatchOperation batch)
+    {
+        var newline = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var text = content;
+        var lines = 0;
+        for (var index = 0; index < batch.Edits.Count; index++)
+        {
+            var (next, changed, error) = batch.Edits[index] switch
+            {
+                ReplaceOperation r => ApplyReplace(text, r with { OldText = Newlines(r.OldText, newline), NewText = Newlines(r.NewText, newline) }),
+                InsertOperation i => ApplyInsert(text, i with { Anchor = Newlines(i.Anchor, newline), Content = Newlines(i.Content, newline) }),
+                DeleteOperation d when !d.IsRegex => ApplyDelete(text, d with { Pattern = Newlines(d.Pattern, newline) }),
+                DeleteOperation d => ApplyDelete(text, d),
+                RenameOperation n => ApplyRename(text, n),
+                EditBatchOperation => (text, 0, Strings.Get("BatchNested")),
+                _ => (text, 0, Strings.Format("UnknownOperation", batch.Edits[index].GetType().Name)),
+            };
+
+            if (error is not null)
+                return (content, 0, Strings.Format("BatchEditFailed", index + 1, error));
+
+            text = next;
+            lines += changed;
+        }
+
+        return (text, lines, null);
+    }
+
+    /// <summary>Rewrites line breaks in an edit's text to the file's own line ending.</summary>
+    private static string Newlines(string value, string newline) =>
+        value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", newline, StringComparison.Ordinal);
+
     public async Task<EditResult> ApplyAsync(EditOperation op, string workspaceRoot, CancellationToken ct = default)
     {
         var target = WorkspacePathGuard.Resolve(op.FilePath, workspaceRoot);
@@ -65,6 +98,7 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true)
             InsertOperation i => ApplyInsert(content, i),
             DeleteOperation d => ApplyDelete(content, d),
             RenameOperation n => ApplyRename(content, n),
+            EditBatchOperation b => ApplyBatch(content, b),
             _ => (content, 0, Strings.Format("UnknownOperation", op.GetType().Name)),
         };
         if (error is not null)

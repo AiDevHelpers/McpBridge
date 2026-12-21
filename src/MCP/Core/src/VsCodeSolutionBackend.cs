@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Helpers.ProjectHelper;
+using AiDevHelpers.MCP.Core.Services;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -8,7 +9,7 @@ namespace AiDevHelpers.MCP.Core;
 /// Creates the solution with dotnet, then opens its folder in one running VS Code instance through the bridge action
 /// <c>newSolution</c>. VS Code has no solution API, so the file comes from dotnet and VS Code only opens the folder.
 /// </summary>
-internal sealed class VsCodeSolutionBackend(int pid, ISolutionBackend dotnet) : ISolutionBackend
+internal sealed class VsCodeSolutionBackend(IIdeBridge bridge, int pid, ISolutionBackend dotnet) : ISolutionBackend
 {
     public string Name => "vscode";
 
@@ -22,7 +23,7 @@ internal sealed class VsCodeSolutionBackend(int pid, ISolutionBackend dotnet) : 
 
         var ext = string.Equals(create.Format, "sln", StringComparison.OrdinalIgnoreCase) ? "sln" : "slnx";
         var path = Path.Combine(create.FolderFull, create.Name + "." + ext);
-        var json = await IdeInstanceRouter.CallAsync("newSolution", new { solutionPath = path }, solutionPath: null, ct, ide: "VsCode", instancePid: pid);
+        var json = await bridge.CallRawAsync("newSolution", new { solutionPath = path }, solutionPath: null, ct, ide: "VsCode", instancePid: pid);
 
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;

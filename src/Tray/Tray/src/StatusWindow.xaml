@@ -2,7 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AiDevHelpers.Tray"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Width="860" Height="620" MinWidth="560" MinHeight="420" ResizeMode="CanResize" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ui:ThemesDictionary Theme="Light" />
+        <ui:ControlsDictionary />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
@@ -226,6 +235,32 @@
         </StackPanel>
       </Grid>
     </TabItem>
+    <TabItem x:Name="AllowedTab">
+      <Grid Margin="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" x:Name="AllowedIntroText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Grid Grid.Row="1">
+          <DataGrid x:Name="AllowedGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="200" MinWidth="360">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:Name="AllowedToolColumn" Binding="{Binding Name}"/>
+              <DataGridTemplateColumn x:Name="AllowedResetColumn">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding ResetText}" Click="AllowedReset_Click" Padding="8,2"/>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock x:Name="AllowedEmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </Grid>
+        <TextBlock Grid.Row="2" x:Name="AllowedMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </Grid>
+    </TabItem>
     <TabItem x:Name="IndexerTab">
       <Grid Margin="8">
         <Grid.RowDefinitions>
@@ -289,6 +324,15 @@
         <TextBlock x:Name="ModelsScopeNote" Margin="0,0,0,12" TextWrapping="Wrap" FontStyle="Italic"/>
         <StackPanel x:Name="SimpleModelServerPanel">
           <TextBlock x:Name="ModelsSimpleDescription" TextWrapping="Wrap"/>
+          <TextBlock x:Name="ModelsSmsStatusText" Margin="0,8,0,8" TextWrapping="Wrap"/>
+          <Grid x:Name="SmsSettingsGrid" Margin="0,0,0,8"/>
+          <TextBlock x:Name="SmsProfilesText" Margin="0,0,0,8" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="SmsSaveButton" Padding="12,4" Margin="0,0,8,0"/>
+            <Button x:Name="SmsRefreshButton" Padding="12,4" Margin="0,0,8,0"/>
+            <Button x:Name="SmsReloadButton" Padding="12,4"/>
+          </StackPanel>
+          <TextBlock x:Name="SmsMessageText" Margin="0,8,0,0" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel x:Name="OllamaPanel">
           <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -312,6 +356,12 @@
           <StackPanel Orientation="Horizontal" Margin="4">
             <TextBlock x:Name="StartupLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <ComboBox x:Name="StartupBox" Width="260"/>
+          </StackPanel>
+        </GroupBox>
+        <GroupBox Margin="0,8,0,0">
+          <StackPanel Orientation="Horizontal" Margin="4">
+            <TextBlock x:Name="EditionLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="EditionBox" Width="260"/>
           </StackPanel>
         </GroupBox>
       </StackPanel>

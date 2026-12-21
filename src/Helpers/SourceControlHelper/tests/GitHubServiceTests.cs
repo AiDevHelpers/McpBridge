@@ -313,6 +313,18 @@ public sealed class GitHubServiceTests
     }
 
     [Fact]
+    public async Task AWorkflowRunWithATagInputIsDestructiveAndOtherInputsAreNot()
+    {
+        var service = new GhWriteService(RepoAndWrites());
+
+        var tagged = await service.PlanAsync("repo", new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["tag"] = "v1.0.20" }));
+        var untagged = await service.PlanAsync("repo", new GhWriteRequest("workflow", "run", Name: "release-package.yml", Inputs: new Dictionary<string, string> { ["note"] = "x" }));
+
+        Assert.True(service.IsDestructive(tagged.Token));
+        Assert.False(service.IsDestructive(untagged.Token));
+    }
+
+    [Fact]
     public async Task ATokenPastItsLifetimeIsRefused()
     {
         var gh = RepoAndWrites();

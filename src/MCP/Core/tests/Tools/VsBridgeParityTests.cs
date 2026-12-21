@@ -36,7 +36,7 @@ public sealed class VsBridgeParityTests
         if (solution is null)
             return "AiDevHelpers.slnx was not found above the test output folder.";
 
-        var source = new VsBridgeKeySource();
+        var source = new VsBridgeKeySource(new AiDevHelpers.MCP.Core.Services.IdeInstanceBridge());
         var probe = Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(solution)!, "src", "Helpers", "CodeIndexHelper", "src"), "*.cs").First();
         try
         {
@@ -56,7 +56,7 @@ public sealed class VsBridgeParityTests
         var solution = RepoSolution()!;
         var repo = Path.GetDirectoryName(solution)!;
         var files = Directory.EnumerateFiles(Path.Combine(repo, "src", "Helpers", "CodeIndexHelper", "src"), "*.cs").OrderBy(f => f, StringComparer.Ordinal).Take(SampleFiles).ToList();
-        var source = new VsBridgeKeySource();
+        var source = new VsBridgeKeySource(new AiDevHelpers.MCP.Core.Services.IdeInstanceBridge());
 
         // Each file is indexed alone, without a key source, so its standalone keys can be compared with what the bridge reports for the same lines.
         var compared = 0;

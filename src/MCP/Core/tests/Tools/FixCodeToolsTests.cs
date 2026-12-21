@@ -35,6 +35,12 @@ public sealed class FixCodeToolsTests : IDisposable
         return calls;
     }
 
+    private static FixCodeTools Tools()
+    {
+        var bridge = AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde();
+        return new FixCodeTools(bridge, AiDevHelpers.MCP.Core.Tests.Services.TestEdits.Service(bridge));
+    }
+
     private string EditorConfig => Path.Combine(_root, ".editorconfig");
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);
@@ -44,7 +50,7 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         File.WriteAllText(EditorConfig, "root = true\n");
 
-        using var doc = Parse(await FixCodeTools.FixCode("enable-analysis", _root));
+        using var doc = Parse(await Tools().FixCode("enable-analysis", _root));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Contains("dotnet_diagnostic.IDE0005.severity", doc.RootElement.GetProperty("block").GetString());
@@ -56,7 +62,7 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         File.WriteAllText(EditorConfig, "root = true\n");
 
-        using var doc = Parse(await FixCodeTools.FixCode("enable-analysis", _root, confirm: true));
+        using var doc = Parse(await Tools().FixCode("enable-analysis", _root, confirm: true));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         var text = File.ReadAllText(EditorConfig);
@@ -70,8 +76,8 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         File.WriteAllText(EditorConfig, "root = true\n");
 
-        await FixCodeTools.FixCode("enable-analysis", _root, confirm: true);
-        await FixCodeTools.FixCode("enable-analysis", _root, confirm: true);
+        await Tools().FixCode("enable-analysis", _root, confirm: true);
+        await Tools().FixCode("enable-analysis", _root, confirm: true);
 
         var text = File.ReadAllText(EditorConfig);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "BEGIN AiDevHelpers managed analysis"));
@@ -80,7 +86,7 @@ public sealed class FixCodeToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task Enable_analysis_without_an_editorconfig_is_refused()
     {
-        using var doc = Parse(await FixCodeTools.FixCode("enable-analysis", _root, confirm: true));
+        using var doc = Parse(await Tools().FixCode("enable-analysis", _root, confirm: true));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.False(File.Exists(EditorConfig));
@@ -89,7 +95,7 @@ public sealed class FixCodeToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task Syntax_fix_is_refused_and_names_the_existing_tool()
     {
-        using var doc = Parse(await FixCodeTools.FixCode("fix-syntax", _root, confirm: true));
+        using var doc = Parse(await Tools().FixCode("fix-syntax", _root, confirm: true));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Contains("ide_code_cleanup", doc.RootElement.GetProperty("error").GetString());
@@ -100,7 +106,7 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         var calls = IdeCalls();
 
-        using var doc = Parse(await FixCodeTools.FixCode("format", _root, path: "src/Thing.cs"));
+        using var doc = Parse(await Tools().FixCode("format", _root, path: "src/Thing.cs"));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.Empty(calls);
@@ -111,7 +117,7 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         var calls = IdeCalls();
 
-        using var doc = Parse(await FixCodeTools.FixCode("format", _root, path: "src/Thing.cs", confirm: true));
+        using var doc = Parse(await Tools().FixCode("format", _root, path: "src/Thing.cs", confirm: true));
 
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         var call = Assert.Single(calls);
@@ -124,7 +130,7 @@ public sealed class FixCodeToolsTests : IDisposable
     {
         IdeCalls();
 
-        using var doc = Parse(await FixCodeTools.FixCode("format", _root, path: "../escape.cs", confirm: true));
+        using var doc = Parse(await Tools().FixCode("format", _root, path: "../escape.cs", confirm: true));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
@@ -132,7 +138,7 @@ public sealed class FixCodeToolsTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task An_unknown_operation_is_refused()
     {
-        using var doc = Parse(await FixCodeTools.FixCode("rewrite-everything", _root));
+        using var doc = Parse(await Tools().FixCode("rewrite-everything", _root));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }

@@ -67,17 +67,18 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - `config_resolve` and `config_read`: real paths for launch, app and solution settings, with secrets redacted.
 - Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step); workspace setup for C# Dev Kit.
 - Layered settings: global, repo `.aidevhelpers/config.json`, per-user `user.json`.
-- Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for what we should do better, issues, etc." The plan review runs on `codeWork.difficultModelType` (default `calling-ai`).
+- Plan review request template (`review.requestTemplate`), global only: the text the review model receives. It takes four placeholders, `{0}` the review prompt, `{1}` the unit number, `{2}` the unit title and `{3}` the unit body; all four are required, and the Config page refuses a template without them. Blank or unchanged uses the default, which is shown on the page.
+- Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer." The Config page shows the default when the value is unset and saves nothing when it is left unchanged. The plan review runs on `codeWork.difficultModelType` (default `calling-ai`). A review is recorded with a hash of the prompt and the unit's body; start is refused until the unit is reviewed again if either changes.
 
 ## Server operations
 
 - `server_control_set` and `server_control_status` pause, close and resume every server for an update.
 - `self_test_list` and `self_test_read` expose each helper's self-test. See [self_test.md](self_test.md).
-- `AiDevHelpers.MCP.Http` serves the same tools over streamable HTTP on `127.0.0.1` for several clients at once: bearer token, Host and Origin checks, stateful sessions, `/healthz`. See [mcp-http.md](mcp-http.md).
+- `AiDevHelpers.MCP.Http` serves the same tools over streamable HTTP on `127.0.0.1` for several clients at once: bearer token, Host and Origin checks, stateful sessions, `/healthz`. See [mcp-http-clients.md](mcp-http-clients.md).
 - Dangerous tools have a danger level (Low, High, Critical). Over HTTP the tray asks for every High and Critical call, and for a Low call only when it touches a path outside the person's folders. Every tool takes an optional `reason`, required for High and Critical; the tray dialog shows the level, action, container and reason. See [ide-bridge.md](ide-bridge.md#danger-levels-and-the-reason-argument).
 - The tray's IDE Instances tab lists running Visual Studio and VS Code instances with their repo, branch, path, start time and user. It is read-only.
-- The tray's Config tab lists the global, user and per-solution settings files, read-only, with secret values masked.
-- The tray reports the HTTP MCP's connection state (Connected, Reconnecting, Disconnected, with a reason) and the `AiDevHelpers` service state. It only sends the token to the process that owns the MCP port. See [mcp-http.md](mcp-http.md#the-trays-view-of-the-server).
+- The tray's Config tab has an editable global settings form (including the review prompt) that saves to the global settings file. Secret values are masked.
+- The tray reports the HTTP MCP's connection state (Connected, Reconnecting, Disconnected, with a reason) and the `AiDevHelpers` service state. It only sends the token to the process that owns the MCP port. See [mcp-http-clients.md](mcp-http-clients.md).
 
 ## Timers (MCP Core)
 

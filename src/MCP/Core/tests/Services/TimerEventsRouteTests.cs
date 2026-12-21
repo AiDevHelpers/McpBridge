@@ -182,13 +182,27 @@ public sealed class TimerEventsRouteTests
         clock.Advance(TimeSpan.FromSeconds(1));
         await registry.TickAsync(CancellationToken.None);
 
-        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":300}"""), "s1", registry);
+        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":1500}"""), "s1", registry);
 
         Assert.True(handled);
         var methods = sent.OfType<JsonRpcNotification>().Select(n => n.Method).ToList();
         Assert.Equal("notifications/events/active", methods[0]);
         Assert.Contains("notifications/events/event", methods);
         Assert.Contains("notifications/events/heartbeat", methods);
+        var last = Assert.IsType<JsonRpcResponse>(sent[^1]);
+        Assert.Equal("complete", last.Result!["resultType"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AStreamEndsAfterTheMaxAgeTheClientAsked()
+    {
+        var (registry, _) = NewRegistry();
+        var longRun = new TimerEventsOptions(TimeSpan.FromMilliseconds(50), TimeSpan.FromMinutes(5), TimeSpan.FromMilliseconds(10));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":null,"heartbeatMs":50,"maxAgeMs":200}"""), "s1", registry, longRun, cts.Token);
+
+        Assert.True(handled);
         var last = Assert.IsType<JsonRpcResponse>(sent[^1]);
         Assert.Equal("complete", last.Result!["resultType"]!.GetValue<string>());
     }

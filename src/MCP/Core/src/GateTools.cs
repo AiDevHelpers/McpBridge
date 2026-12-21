@@ -129,7 +129,8 @@ public sealed class GateStepRouter(IGateRunner plain, IElevRunner broker) : IGat
 
     private async Task<(int ExitCode, string Output)> RunThroughBrokerAsync(string script, string workingDirectory, CancellationToken ct)
     {
-        var result = await broker.RunAsync(workingDirectory, script, [], ct);
+        // The allowlist entry for gate-tpm.ps1 requires "-Root <repo>"; an empty argument list is refused.
+        var result = await broker.RunAsync(workingDirectory, script, ["-Root", workingDirectory], ct);
         return (result.ExitCode, result.Output);
     }
 }

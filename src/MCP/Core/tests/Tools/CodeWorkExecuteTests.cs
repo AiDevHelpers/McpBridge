@@ -62,7 +62,7 @@ public sealed class CodeWorkExecuteTests : IDisposable
         var cw = new CodeWorkOptions { Enabled = enabled, DraftModelType = "code" };
         var ms = new ModelServerOptions();
         ms.ModelTypes["code"] = new ModelTypeSetting { Target = "router", Model = "qwen-coder" };
-        return new CodeWorkTools(Options.Create(cw), Options.Create(ms));
+        return new CodeWorkTools(Options.Create(cw), Options.Create(ms), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde(), AiDevHelpers.MCP.Core.Tests.Services.TestEdits.Service(AiDevHelpers.MCP.Core.Tests.Services.TestEdits.NoIde()));
     }
 
     private static JsonDocument Parse(string json) => JsonDocument.Parse(json);

@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -67,7 +68,7 @@ internal sealed class TestHostTools
                     continue;
                 }
 
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "test host stop");
                 stopped.Add(host.Pid);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)

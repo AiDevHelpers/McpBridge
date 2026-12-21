@@ -1,0 +1,145 @@
+using AiDevHelpers.Tray.Contracts;
+using System.Text.Json;
+using Xunit;
+
+namespace AiDevHelpers.Host.Tests;
+
+public sealed class EditionWireTests
+{
+    [Fact]
+    public void ASetEditionLineIsParsed()
+    {
+        Assert.True(TrayEditionWire.TryParse("setedition Insiders", out var edition));
+        Assert.Equal("Insiders", edition);
+    }
+
+    [Fact]
+    public void AnotherVerbIsNotAnEditionLine()
+    {
+        Assert.False(TrayEditionWire.TryParse("setpolicy ide-read=allow", out _));
+    }
+
+    [Fact]
+    public void AnEditionWithSpacesIsRefused()
+    {
+        Assert.False(TrayEditionWire.TryParse("setedition Insiders extra", out _));
+    }
+}
+
+public sealed class PolicyWriterTests : IDisposable
+{
+    private const string TrayExe = @"C:\Program Files\AiDevHelpers\AiDevHelpers.Tray.exe";
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "policy-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    private string PolicyPath => Path.Combine(_folder, "policy.json");
+
+    private static PolicyCaller Tray(bool active = true) => new(TrayExe, TrayExe, active);
+
+    private static PolicyCaller Other(string image = @"C:\Users\someone\AppData\Local\Temp\client.exe") => new(image, TrayExe, true);
+
+    private void SeedPolicy(string json)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(PolicyPath, json);
+    }
+
+    [Fact]
+    public void InstalledTrayInAnActiveSessionWritesTheChanges()
+    {
+        var result = PolicyWriter.Write(_folder, "files=deny;git=request", Tray());
+
+        Assert.True(result.Ok);
+        Assert.True(File.Exists(PolicyPath));
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var categories = doc.RootElement.GetProperty("categories");
+        Assert.Equal("deny", categories.GetProperty("files").GetString());
+        Assert.Equal("request", categories.GetProperty("git").GetString());
+        Assert.Equal("deny", result.Stored!["files"]);
+        Assert.Equal("request", result.Stored["git"]);
+    }
+
+    [Fact]
+    public void AllowRemovesTheCategoryFromTheFile()
+    {
+        SeedPolicy("""{"categories":{"git":"deny","files":"request"}}""");
+
+        var result = PolicyWriter.Write(_folder, "git=allow", Tray());
+
+        Assert.True(result.Ok);
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var categories = doc.RootElement.GetProperty("categories");
+        Assert.False(categories.TryGetProperty("git", out _));
+        Assert.Equal("request", categories.GetProperty("files").GetString());
+    }
+
+    [Fact]
+    public void ImagePathIsComparedWithoutRegardToCase()
+    {
+        var result = PolicyWriter.Write(_folder, "files=deny", new PolicyCaller(TrayExe.ToUpperInvariant(), TrayExe, true));
+
+        Assert.True(result.Ok);
+    }
+
+    [Fact]
+    public void AnotherProgramRunningAsTheSameUserIsRefusedAndTheFileIsUnchanged()
+    {
+        const string before = """{"categories":{"git":"deny"}}""";
+        SeedPolicy(before);
+
+        var result = PolicyWriter.Write(_folder, "files=deny", Other());
+
+        Assert.False(result.Ok);
+        Assert.Null(result.Stored);
+        Assert.Equal(before, File.ReadAllText(PolicyPath));
+    }
+
+    [Fact]
+    public void TheTrayInAnInactiveSessionIsRefused()
+    {
+        SeedPolicy("""{"categories":{"git":"deny"}}""");
+
+        var result = PolicyWriter.Write(_folder, "files=deny", Tray(active: false));
+
+        Assert.False(result.Ok);
+        Assert.Equal("""{"categories":{"git":"deny"}}""", File.ReadAllText(PolicyPath));
+    }
+
+    [Fact]
+    public void AnUnknownCategoryRefusesTheWholeChange()
+    {
+        SeedPolicy("""{"categories":{"git":"deny"}}""");
+
+        var result = PolicyWriter.Write(_folder, "files=deny;bogus=deny", Tray());
+
+        Assert.False(result.Ok);
+        Assert.Equal("""{"categories":{"git":"deny"}}""", File.ReadAllText(PolicyPath));
+    }
+
+    [Fact]
+    public void AnUnknownModeRefusesTheWholeChange()
+    {
+        SeedPolicy("""{"categories":{"git":"deny"}}""");
+
+        var result = PolicyWriter.Write(_folder, "files=block", Tray());
+
+        Assert.False(result.Ok);
+        Assert.Equal("""{"categories":{"git":"deny"}}""", File.ReadAllText(PolicyPath));
+    }
+
+    [Fact]
+    public void NoChangesIsRefused()
+    {
+        var result = PolicyWriter.Write(_folder, "", Tray());
+
+        Assert.False(result.Ok);
+        Assert.False(File.Exists(PolicyPath));
+    }
+}

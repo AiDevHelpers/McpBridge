@@ -11,8 +11,8 @@ namespace AiDevHelpers.MCP.Core.Services;
 /// </summary>
 internal static class DebugElevationGuard
 {
-    public static string? Check(string? solutionPath, string? ide, int? instancePid) =>
-        Check(solutionPath, ide, instancePid, () => VsInstanceRegistry.ListRunning(), ElevationPolicy.Decide, ProcessElevation.Of);
+    public static string? Check(IIdeBridge bridge, string? solutionPath, string? ide, int? instancePid) =>
+        Check(solutionPath, ide, instancePid, bridge.ListRunning, ElevationPolicy.Decide, ProcessElevation.Of);
 
     internal static string? Check(
         string? solutionPath,

@@ -45,6 +45,9 @@ public sealed record PendingWrite(
     /// <summary>Set at plan time when the write changes the branch of the repo's base folder. Confirm asks at High for it.</summary>
     public bool RequiresHigh { get; init; }
 
+    /// <summary>Steps that run after this one under the same token: the superproject pointer stage and commit for a submodule commit or merge.</summary>
+    public IReadOnlyList<PendingWrite> Followers { get; init; } = [];
+
     /// <summary>The folder a worktree_add creates, full path. Null for other actions. Confirm reads it, not the argument list, since a start ref can follow it.</summary>
     public string? WorktreePath { get; init; }
 }
@@ -70,7 +73,7 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
+public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
 {
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
@@ -259,6 +262,11 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             }
         }
 
+        if (action is "commit" or "merge" && await SuperprojectOfAsync(repoPath, ct) is { } superRoot)
+        {
+            built = await WithPointerFollowersAsync(built, repoPath, superRoot, message, ct);
+        }
+
         return Register(built);
     }
 
@@ -292,9 +300,69 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         return target;
     }
 
+    // The superproject that records repoPath as a submodule, or null when repoPath is not a submodule.
+    private async Task<string?> SuperprojectOfAsync(string repoPath, CancellationToken ct)
+    {
+        var result = await git.RunAsync(repoPath, ["rev-parse", "--show-superproject-working-tree"], ct);
+        var root = result.Output.Trim();
+        return result.Ok && root.Length > 0 && Directory.Exists(root) ? root : null;
+    }
+
+    // A commit or merge inside a submodule also records the superproject pointer: stage the submodule path and commit it in the
+    // superproject, as followers under the same token. The superproject index must be empty, so only the pointer is committed.
+    private async Task<PendingWrite> WithPointerFollowersAsync(PendingWrite main, string subFolder, string superRoot, string? message, CancellationToken ct)
+    {
+        var staged = await git.RunAsync(superRoot, ["diff", "--cached", "--quiet"], ct);
+        if (!staged.Ok)
+        {
+            throw new ArgumentException(Strings.Get("SubmoduleSuperIndexStaged"), nameof(superRoot));
+        }
+
+        var relative = Path.GetRelativePath(Path.GetFullPath(superRoot), Path.GetFullPath(subFolder)).Replace('\\', '/');
+        var overridden = await CheckRulesAsync(superRoot, "commit", null, ct);
+        var stage = BuildPending(superRoot, "stage", [relative], null, null, overridden: false) with { PlannedState = await ReadStateAsync(superRoot, ct) };
+        var commit = BuildPending(superRoot, "commit", null, message ?? $"Update {relative} pointer", null, overridden);
+        var followers = new List<PendingWrite> { stage, commit };
+        return main with
+        {
+            Followers = followers,
+            Description = string.Join(" && ", new[] { main.Description }.Concat(followers.Select(f => f.Description))),
+        };
+    }
+
     // Submodules whose checked-out commit differs from the superproject's recorded pointer. git marks them with "+".
     private async Task<IReadOnlyList<string>> MovedSubmodulePointersAsync(string worktreePath, CancellationToken ct) =>
         MovedPaths(await git.RunAsync(worktreePath, ["submodule", "status"], ct));
+
+    // Creates the branch in every submodule of a new worktree, at the commit its pointer records. A branch already there refuses.
+    private async Task<GitResult> CreateSubmoduleBranchesAsync(string worktreePath, string branch, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        if (!listed.Ok)
+        {
+            return listed;
+        }
+
+        foreach (var line in listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // Each line is "<status char><commit> <path> (<describe>)".
+            var relative = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
+            var folder = Path.GetFullPath(Path.Combine(worktreePath, relative));
+            var existing = await git.RunAsync(folder, ["show-ref", "--verify", "--quiet", "refs/heads/" + branch], ct);
+            if (existing.Ok)
+            {
+                return new GitResult(false, 1, Strings.Format("SubmoduleBranchExists", relative, branch));
+            }
+
+            var created = await git.RunAsync(folder, ["switch", "-c", branch], ct);
+            if (!created.Ok)
+            {
+                return created;
+            }
+        }
+
+        return new GitResult(true, 0, string.Empty);
+    }
 
     // Every moved submodule, nested ones included. Nested pointers are recorded by their parent submodule, not the worktree.
     private async Task<IReadOnlyList<string>> MovedAnywhereAsync(string worktreePath, CancellationToken ct) =>
@@ -888,6 +956,13 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
         {
             return new GitResult(false, -1, Strings.Get("UnknownToken"));
         }
+        // A submodule commit or merge with a pointer follower runs its steps as one sequence, so every per-step check applies.
+        if (pending.Followers.Count > 0)
+        {
+            var steps = new List<PendingWrite> { pending with { Followers = [] } };
+            steps.AddRange(pending.Followers);
+            return await RunSequenceAsync(new PendingSequence(token, steps, pending.Description), ct);
+        }
 
         if (await RefusalAsync(pending, ct) is { } refusal)
         {
@@ -931,7 +1006,7 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             return sequence.Steps.Any(IsDestructiveStep);
         }
 
-        return _pending.TryGetValue(token, out var pending) && IsDestructiveStep(pending);
+        return _pending.TryGetValue(token, out var pending) && (IsDestructiveStep(pending) || pending.Followers.Any(IsDestructiveStep));
     }
 
     /// <summary>A delete of a branch or worktree, or a push that is forced (--force, --force-with-lease, -f or a + refspec).</summary>
@@ -1016,6 +1091,16 @@ public sealed class SourceControlService(IGitRunner git, IRepoRulesSource? rules
             if (!submodules.Ok)
             {
                 return new GitResult(false, submodules.ExitCode, result.Output + submodules.Output);
+            }
+
+            // The superproject's branch rule needs every submodule on the same branch, so each gets it at its pinned commit.
+            if (!string.IsNullOrWhiteSpace(pending.Branch))
+            {
+                var branches = await CreateSubmoduleBranchesAsync(newPath, pending.Branch, ct);
+                if (!branches.Ok)
+                {
+                    return new GitResult(false, branches.ExitCode, result.Output + branches.Output);
+                }
             }
         }
 

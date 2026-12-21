@@ -9,23 +9,22 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Plain-text file edits confined to a workspace root, with a backup before every write.</summary>
 [ToolCategory("files")]
 [McpServerToolType]
-internal sealed class FileEditTools
+internal sealed class FileEditTools(FileEditService service)
 {
-    private static readonly FileEditService Service = new(new FileEditEngine());
-
+    /// <summary>Applies one edit in a single call. A dry run validates it first, so a failed check writes nothing.</summary>
     [McpServerTool]
-    [DangerousTool(DangerLevel.Low)]
+    [SafeTool]
     [Description(
-        "Apply, insert, delete, rename, or roll back a text edit in a file inside the workspace root. A byte-exact backup is written to " +
-        ".aidevhelpers/backups before every write; dryRun=true validates without writing. The file's encoding (BOM) is kept. action:\n" +
+        "Apply a text edit in a file inside the workspace root, in one call. A dry run validates it first; a failed check writes " +
+        "nothing. A .NET file is applied through the IDE. editAction:\n" +
         "  apply    - replace oldText with newText (occurrence 0 = all, N = the Nth match).\n" +
         "  insert   - insert content before or after an anchor (position 'before' or 'after', default 'after').\n" +
         "  delete   - remove pattern (isRegex=true for a regex).\n" +
         "  rename   - replace identifier oldName with newName (wholeWordOnly, replaceInComments).\n" +
         "  rollback - copy a backup (backupPath, from an earlier edit) over targetFilePath.\n" +
         "root defaults to the git repo of the server's current folder.")]
-    public static async Task<string> FileEdit(
-        [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string action,
+    public async Task<string> FileEdit(
+        [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string? editAction = null,
         [Description("File to edit, relative to root (all actions except rollback)")] string? filePath = null,
         [Description("apply: exact text to replace")] string? oldText = null,
         [Description("apply: replacement text")] string? newText = null,
@@ -46,16 +45,21 @@ internal sealed class FileEditTools
         [Description("Workspace root folder (default: the git repo of the current folder)")] string? root = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(editAction))
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileEditActionRequired") });
+        }
+
         var effectiveRoot = string.IsNullOrWhiteSpace(root)
             ? RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory())
             : root;
 
-        var request = new FileEditRequest(action, filePath, oldText, newText, occurrence, anchor, content, position, pattern, isRegex,
+        var request = new FileEditRequest(editAction, filePath, oldText, newText, occurrence, anchor, content, position, pattern, isRegex,
             oldName, newName, wholeWordOnly, replaceInComments, description, dryRun, backupPath, targetFilePath);
-        var r = await Service.ExecuteAsync(request, effectiveRoot, ct);
+        var r = await service.ExecuteAsync(request, effectiveRoot, ct);
 
         return r.Ok
-            ? JsonSerializer.Serialize(new { ok = true, filePath = r.FilePath, linesChanged = r.LinesChanged, dryRun = r.DryRun, backupPath = r.BackupPath, description = r.Description })
+            ? JsonSerializer.Serialize(new { ok = true, filePath = r.FilePath, linesChanged = r.LinesChanged, backupPath = r.BackupPath, dryRun = r.DryRun, description = r.Description })
             : JsonSerializer.Serialize(new { ok = false, error = r.Error });
     }
 }

@@ -5,6 +5,7 @@ using AiDevHelpers.Common;
 using AiDevHelpers.Helpers.FileEditHelper;
 using AiDevHelpers.Helpers.ModelServerHelper;
 using Microsoft.Extensions.Options;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -15,13 +16,11 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// </summary>
 [ToolCategory("code-work")]
 [McpServerToolType]
-internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<ModelServerOptions> models)
+internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<ModelServerOptions> models, IIdeBridge ideBridge, FileEditService edits)
 {
     private const int DraftTimeoutSeconds = 120;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true };
-
-    private static readonly FileEditService Edits = new(new FileEditEngine());
 
     private static readonly Lazy<ModelServerGenerator> SharedGenerator = new(() => ModelServerGenerator.CreateDefault());
 
@@ -33,10 +32,10 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
 
     private static ModelServerGenerator Generator() => GeneratorFactory?.Invoke() ?? SharedGenerator.Value;
 
-    private static Task<string> Bridge(string action, object args, CancellationToken ct) =>
+    private Task<string> Bridge(string action, object args, CancellationToken ct) =>
         IdeCall is not null
             ? IdeCall(action, args, ct)
-            : IdeInstanceRouter.CallAsync(action, args, null, ct);
+            : ideBridge.CallRawAsync(action, args, null, ct);
 
     [McpServerTool]
     [DangerousTool(DangerLevel.Low)]
@@ -194,7 +193,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             if (current.Length == 0)
                 return Refuse(Strings.Format("CodeWorkFileEmpty", step.File));
 
-            var result = await Edits.ExecuteAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
+            var result = await edits.ExecuteAsync(new FileEditRequest("apply", FilePath: step.File, OldText: current, NewText: newContent), root, ct);
             if (!result.Ok)
                 return Refuse(result.Error ?? Strings.Get("CodeWorkWriteFailed"));
 

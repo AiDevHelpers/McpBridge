@@ -62,6 +62,53 @@ public static class ComponentVersionStore
     }
 }
 
+/// <summary>
+/// The tray's policy write: one line, "setpolicy categories" with the changes as category=mode pairs joined by ';' (no spaces). The
+/// service answers "ok" or "refused message". The Host checks the caller (see PolicyWriter) and writes the file.
+/// </summary>
+public static class TrayPolicyWire
+{
+    public const string Verb = "setpolicy";
+
+    public static string Format(string changes) => $"{Verb} {changes}";
+
+    /// <summary>True when the line is a policy write; changes receives the pairs.</summary>
+    public static bool TryParse(string line, out string changes)
+    {
+        var text = line.Trim();
+        if (text.StartsWith(Verb + " ", StringComparison.Ordinal) && text.IndexOf(' ') == Verb.Length)
+        {
+            changes = text[(Verb.Length + 1)..];
+            return changes.Length > 0 && !changes.Contains(' ');
+        }
+
+        changes = string.Empty;
+        return false;
+    }
+}
+
+/// <summary>The pipe line that saves the machine-wide Visual Studio edition: <c>setedition Insiders</c>. The Host writes it to ProgramData.</summary>
+public static class TrayEditionWire
+{
+    public const string Verb = "setedition";
+
+    public static string Format(string edition) => $"{Verb} {edition}";
+
+    /// <summary>True when the line is an edition write; edition receives the value (one word).</summary>
+    public static bool TryParse(string line, out string edition)
+    {
+        var text = line.Trim();
+        if (text.StartsWith(Verb + " ", StringComparison.Ordinal))
+        {
+            edition = text[(Verb.Length + 1)..];
+            return edition.Length > 0 && !edition.Contains(' ');
+        }
+
+        edition = string.Empty;
+        return false;
+    }
+}
+
 public enum TrayVerb
 {
     Quit,

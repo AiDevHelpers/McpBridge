@@ -1,0 +1,132 @@
+namespace AiDevHelpers.Helpers.FileEditHelper;
+
+using AiDevHelpers.Common;
+
+/// <summary>Validates a text edit with a dry run, then applies it in one call. Nothing is written when the dry run fails.</summary>
+public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
+{
+    /// <summary>File types that must go through the IDE edit path. Other files keep the direct text path.</summary>
+    private static readonly string[] DotNetExtensions = [".cs", ".vb", ".fs", ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".sln", ".slnx", ".resx", ".xaml"];
+
+    /// <summary>True when the file is a .NET file whose edit must route through an IDE.</summary>
+    public static bool RequiresIde(string filePath) =>
+        DotNetExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a plan may proceed for this file, and the IDE state to report. A .NET file needs one open IDE, or a known solution
+    /// whose preferred IDE starts at confirm. Ambiguous and unknown routes are refused. Text files need no route.
+    /// </summary>
+    private bool RouteAllows(string filePath, string root, out string ideState)
+    {
+        ideState = string.Empty;
+        if (!RequiresIde(filePath) || router is null)
+            return true;
+
+        var route = router.Resolve(root);
+        if (route.Status == IdeRouteStatus.Ok)
+        {
+            ideState = Strings.Format("PlanIdeOpen", route.SolutionPath);
+            return true;
+        }
+
+        if (route.Status == IdeRouteStatus.NoInstance && route.SolutionPath is not null)
+        {
+            ideState = Strings.Format("PlanIdeLaunchAtConfirm", route.SolutionPath);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Validates an edit and applies it in one call. The route and path are checked, then a dry run validates the edit against the
+    /// current file. A failed dry run writes nothing and returns its error. A .NET file is applied through the IDE.
+    /// </summary>
+    public async Task<EditResult> ApplyAsync(EditOperation op, string root, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(root))
+            return new EditResult(false, Strings.Get("NoWorkspaceRoot"), op.FilePath);
+
+        if (!RouteAllows(op.FilePath, root, out _))
+            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), op.FilePath);
+
+        var target = WorkspacePathGuard.Resolve(op.FilePath, root);
+        if (!target.Ok)
+            return new EditResult(false, target.Error, op.FilePath);
+
+        if (!File.Exists(target.FullPath))
+            return new EditResult(false, Strings.Format("FileNotFound", op.FilePath), op.FilePath);
+
+        var check = await engine.ApplyAsync(op with { DryRun = true }, root, ct);
+        if (!check.Ok || op.DryRun)
+            return check;
+
+        if (router is not null && RequiresIde(op.FilePath))
+            return await ApplyThroughIdeAsync(op, root, ct);
+
+        return await engine.ApplyAsync(op, root, ct);
+    }
+
+
+    /// <summary>
+    /// Applies a .NET edit through the IDE, never on the disk. A closed IDE is launched here, only when the edit needs it. Rename and
+    /// regex delete are not routed to the IDE yet and are refused before any launch.
+    /// </summary>
+    private async Task<EditResult> ApplyThroughIdeAsync(EditOperation op, string root, CancellationToken ct)
+    {
+        if (applier is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeApplier"), op.FilePath);
+
+        if (!IdeRouted(op))
+            return new EditResult(false, Strings.Format("PlanIdeKindUnsupported", KindName(op)), op.FilePath);
+
+        var before = await Sha256OfAsync(op.FilePath, root, ct);
+        var route = router!.Resolve(root);
+        if (route.Status == IdeRouteStatus.NoInstance && route.SolutionPath is { } solution)
+        {
+            var launchError = await applier.LaunchAsync(solution, ct);
+            if (launchError is not null)
+                return new EditResult(false, launchError, op.FilePath);
+
+            route = router.Resolve(root);
+        }
+
+        if (route.Status != IdeRouteStatus.Ok || route.SolutionPath is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), op.FilePath);
+
+        var outcome = await applier.ApplyAsync(op with { DryRun = false }, root, route.SolutionPath, ct);
+        if (outcome.Ok || await Sha256OfAsync(op.FilePath, root, ct) == before)
+            return outcome;
+
+        // The IDE failed but the file changed on disk: the write may have landed, so say the outcome is unknown.
+        return new EditResult(false, Strings.Format("IdeOutcomeUnknown", outcome.Error ?? string.Empty), op.FilePath);
+    }
+
+    /// <summary>True when the operation can run through the IDE. Rename and regex delete are not routed yet.</summary>
+    private static bool IdeRouted(EditOperation op) => op switch
+    {
+        ReplaceOperation or InsertOperation => true,
+        DeleteOperation d => !d.IsRegex,
+        EditBatchOperation b => b.Edits.All(e => e is not EditBatchOperation && IdeRouted(e)),
+        _ => false,
+    };
+
+    private static string KindName(EditOperation op) => op switch
+    {
+        ReplaceOperation => "replace",
+        InsertOperation => "insert",
+        DeleteOperation => "delete",
+        RenameOperation => "rename",
+        EditBatchOperation => "batch",
+        _ => op.GetType().Name,
+    };
+
+    /// <summary>The SHA-256 of a file's bytes, or an empty string when the path does not resolve. Used to detect a write.</summary>
+    private static async Task<string> Sha256OfAsync(string filePath, string root, CancellationToken ct)
+    {
+        var target = WorkspacePathGuard.Resolve(filePath, root);
+        return !target.Ok || !File.Exists(target.FullPath)
+            ? string.Empty
+            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(target.FullPath, ct)));
+    }
+}

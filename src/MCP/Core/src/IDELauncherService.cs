@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.Common.Contracts;
 
 using Microsoft.Extensions.Logging;
@@ -156,12 +157,12 @@ internal sealed class IDELauncherService : IIDELauncher
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
                     _logger.LogWarning("Graceful shutdown timeout for {IdeType}, force-killing", ideType);
-                    ide.Process.Kill();
+                    ProcessStopper.Kill(ide.Process, "IDE stop request");
                 }
             }
             else
             {
-                ide.Process.Kill();
+                ProcessStopper.Kill(ide.Process, "IDE stop request");
             }
 
             if (_logger.IsEnabled(LogLevel.Information))
@@ -206,16 +207,18 @@ internal sealed class IDELauncherService : IIDELauncher
 
     private (Process, int?) LaunchVisualStudio(string workspaceRoot)
     {
-        // VS uses devenv.exe; ideally we'd find the latest VS installation
-        var vsPath = FindVisualStudioPath();
+        var slnFile = FindSolutionFile(workspaceRoot);
+        var targetPath = slnFile ?? workspaceRoot;
+
+        // The Visual Studio install is the one the solution's edition resolves to (repo override, then global, then Normal).
+        var edition = AiDevHelpers.Common.EditionResolver.ResolveForSolution(
+            Path.Combine(workspaceRoot, "workspace.sln"), AiDevHelpers.Common.GlobalEdition.DefaultPath).Edition;
+        var vsPath = FindVisualStudioPath(edition);
 
         if (vsPath == null)
         {
             throw new InvalidOperationException(Strings.Get("VisualStudioNotInstalled"));
         }
-
-        var slnFile = FindSolutionFile(workspaceRoot);
-        var targetPath = slnFile ?? workspaceRoot;
 
         var process = new Process
         {
@@ -275,15 +278,7 @@ internal sealed class IDELauncherService : IIDELauncher
 
     private string? FindSolutionFile(string workspaceRoot)
     {
-        try
-        {
-            return Directory.EnumerateFiles(workspaceRoot, "*.sln", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault();
-        }
-        catch
-        {
-            return null;
-        }
+        return SolutionFinder.Find(workspaceRoot);
     }
 
     private static void ValidateIdeType(string ideType)

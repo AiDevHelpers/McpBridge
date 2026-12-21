@@ -171,4 +171,20 @@ public sealed class BridgeServerTests
         var rules = security.GetAccessRules(true, false, typeof(System.Security.Principal.SecurityIdentifier));
         Assert.DoesNotContain(rules.Cast<System.IO.Pipes.PipeAccessRule>(), rule => rule.IdentityReference == everyone);
     }
+
+    [Fact]
+    public async Task Health_ReportsTheCallerOfTheLastCall_NotAnEarlierOne()
+    {
+        var pipe = NewPipeName();
+        using var server = NewServer(pipe);
+        server.Start();
+
+        await SendWithRetryAsync(pipe, "{\"action\":\"noop\",\"args\":{},\"caller\":{\"id\":\"chat-a\",\"title\":\"A\"}}");
+        await SendWithRetryAsync(pipe, "{\"action\":\"noop\",\"args\":{},\"caller\":{\"id\":\"chat-b\",\"title\":\"B\"}}");
+        var health = await SendWithRetryAsync(pipe, "{\"action\":\"health\"}");
+
+        Assert.NotNull(health);
+        Assert.Contains("\"id\":\"chat-b\"", health);
+        Assert.DoesNotContain("chat-a", health);
+    }
 }

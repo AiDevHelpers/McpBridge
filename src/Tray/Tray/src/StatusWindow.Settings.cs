@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -62,6 +63,11 @@ public partial class StatusWindow
                 SettingsPanel.Children.Add(new TextBlock { Text = Strings.Get("SettingsRestartPending"), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
             }
 
+            if (repoRoot is not null)
+            {
+                SettingsPanel.Children.Add(BuildRepoEditionRow(repoRoot));
+            }
+
             foreach (var row in _settingsModel.Rows())
             {
                 SettingsPanel.Children.Add(BuildSettingRow(row));
@@ -102,6 +108,43 @@ public partial class StatusWindow
             Text = Strings.Format("SettingsEffective", Strings.Get(row.EffectiveValue ? "SettingOn" : "SettingOff")),
             VerticalAlignment = VerticalAlignment.Center,
         });
+        return line;
+    }
+
+    /// <summary>The repo's Visual Studio edition: Follow the global setting, Normal, or Insiders. Saved to the repo's .aidevhelpers\settings.json.</summary>
+    private StackPanel BuildRepoEditionRow(string repoRoot)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        line.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("EditionRepoLabel"),
+            Width = 240,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var box = new ComboBox { Width = 260, Margin = new Thickness(0, 0, 8, 0) };
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("EditionFollow"), Tag = RepoEditionChoice.Follow });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("EditionNormal"), Tag = "Normal" });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("EditionInsiders"), Tag = "Insiders" });
+        var saved = RepoOverrides.ReadEdition(repoRoot);
+        var shown = RepoEditionChoice.FromSaved(saved);
+        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag! == shown);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (!_loadingSettings && box.SelectedItem is ComboBoxItem { Tag: string choice })
+            {
+                try
+                {
+                    RepoOverrides.WriteEdition(repoRoot, RepoEditionChoice.ToSaved(choice));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    MessageBox.Show(Strings.Format("SettingsSaveFailed", ex.Message), Strings.Get("AppName"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    ReloadSettings();
+                }
+            }
+        };
+        line.Children.Add(box);
         return line;
     }
 

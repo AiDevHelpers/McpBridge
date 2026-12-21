@@ -47,6 +47,35 @@ public sealed class ScriptClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Open_QueuesAnOpenRequestWithTheSolutionAndEdition()
+    {
+        var q = Queue();
+        var client = new ScriptClient(q, new FakePing(), Sid);
+        var answered = false;
+        var broker = Task.Run(async () =>
+        {
+            while (!answered)
+            {
+                var pending = q.Pending();
+                if (pending.Count == 1)
+                {
+                    Assert.Equal(BrokerRequest.OpenKind, pending[0].Request.Kind);
+                    Assert.Equal(new[] { @"C:\repo\App.sln", "Insiders" }, pending[0].Request.Args);
+                    q.WriteResult(pending[0].RequesterSid, pending[0].Id, new BrokerResponse(true, "opened", 0, "opened", string.Empty));
+                    answered = true;
+                }
+
+                await Task.Delay(20);
+            }
+        });
+
+        var r = await client.OpenAsync(@"C:\repo", @"C:\repo\App.sln", "Insiders", TimeSpan.FromSeconds(30));
+        await broker;
+
+        Assert.True(r.Ok);
+    }
+
+    [Fact]
     public async Task Verify_QueuesAVerifyRequestAndReturnsTheBrokersAnswer()
     {
         var q = Queue();

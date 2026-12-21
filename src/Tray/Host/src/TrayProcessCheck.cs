@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 
 namespace AiDevHelpers.Host;
@@ -37,7 +38,7 @@ public sealed class ProcessTrayProbe(string trayExe) : ITrayProbe, ITrayKiller
 
                 try
                 {
-                    process.Kill(entireProcessTree: true);
+                    ProcessStopper.Kill(process, "tray watchdog stop");
                 }
                 catch (InvalidOperationException)
                 {

@@ -30,10 +30,10 @@ Resolution order for a repo:
 
 ## File edits on IDE paths
 
-On `VisualStudio` and `VsCode`, `file_edit` apply, insert and delete run through the bridge's `replaceInFile` in the locked repo. Rename, rollback and regex delete are refused on those paths.
+On `VisualStudio` and `VsCode`, `file_edit` validates and applies the edit in one call. A `.NET` file goes to the open IDE's `replaceInFile` in that call; rename, rollback and regex delete are refused for `.NET` files there. On a locked toolset, `file_edit` with no `root` argument plans in the locked repo. An explicit `root` is used as given, and the approval gate prompts for a root outside the approval roots.
 
 ## Config reading
 
 `RepoSettings.Resolve` reads the repo file when the lock is taken. A repo file change takes effect at the next lock (a new session, or a call that names a different repo).
 
-See also: [file-edit-contract.md](file-edit-contract.md), [model-server-contract.md](model-server-contract.md), and `docs/plans/2026-11-28-toolset-path.md`.
+See also: [file-edit-contract.md](file-edit-contract.md), [model-server-contract.md](model-server-contract.md), and `docs/plans/archived/2026-11-28-toolset-path.md`.

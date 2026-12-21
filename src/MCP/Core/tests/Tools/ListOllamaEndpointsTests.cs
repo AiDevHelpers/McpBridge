@@ -26,7 +26,8 @@ public sealed class ListOllamaEndpointsTests : IDisposable
     private void WriteRepoConfig(string json) =>
         File.WriteAllText(Path.Combine(_repo, ".aidevhelpers", "config.json"), json);
 
-    private static ModelServerTools Tools() => new(Options.Create(new ModelServerOptions()));
+    // The global file lives under the temp repo and is never written, so the machine's own config cannot change the result.
+    private ModelServerTools Tools() => new(Options.Create(new ModelServerOptions()), Path.Combine(_repo, "global-config.json"));
 
     [Fact(Timeout = 60000)]
     public async Task An_unreachable_endpoint_is_probed_and_reported_unhealthy()

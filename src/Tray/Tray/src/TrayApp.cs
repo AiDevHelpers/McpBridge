@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
@@ -29,11 +30,13 @@ public sealed class TrayApp : IDisposable
     private readonly CompositeDisposable _feeds = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly AlwaysAllowStore _alwaysAllow = new(AlwaysAllowStore.DefaultPath());
-    private readonly Dictionary<TrayIconState, System.Drawing.Icon> _icons;
     private readonly InstancesViewModel _instances;
     private readonly OpenFileWatcher _openFiles;
     private readonly InstanceActions _actions;
     private readonly StatusWindow _window;
+
+    /// <summary>The tray is its own composition root: it talks to the IDEs through the same bridge type the server uses.</summary>
+    private readonly IIdeBridge _ide = new IdeInstanceBridge();
 
     /// <summary>The Clients tab's data. The tray updates it; the window draws from it.</summary>
     private readonly ClientsViewModel _clients = new();
@@ -43,8 +46,6 @@ public sealed class TrayApp : IDisposable
 
     public TrayApp()
     {
-        _icons = Enum.GetValues<TrayIconState>().ToDictionary(state => state, MakeIcon);
-
         var handler = new SocketsHttpHandler();
         var healthz = new Uri($"http://127.0.0.1:{Port}/healthz");
         var statusFile = Path.Combine(
@@ -78,7 +79,7 @@ public sealed class TrayApp : IDisposable
             .CombineLatest(_openFiles.Snapshots, (instanceRows, files) => InstanceRowFiles.WithFiles(instanceRows, files));
         _instances = new InstancesViewModel(rows, ui);
         _actions = new InstanceActions(
-            (action, args, pid, ct) => IdeInstanceRouter.CallAsync(action, args, null, ct, instancePid: pid),
+            (action, args, pid, ct) => _ide.CallRawAsync(action, args, null, ct, instancePid: pid),
             instance => Application.Current.Dispatcher.InvokeAsync(() => ConfirmDialog.Ask(
                 Strings.Get("ConfirmCloseTitle"),
                 Strings.Format("ConfirmClosePrompt", instance.Ide, Path.GetFileName(instance.SolutionPath ?? string.Empty), instance.Pid))).Task.Unwrap());
@@ -96,7 +97,7 @@ public sealed class TrayApp : IDisposable
         _icon = new TaskbarIcon
         {
             ToolTipText = "AiDevHelpers",
-            Icon = _icons[TrayIconState.Disconnected],
+            Icon = MakeIcon(TrayIconState.Disconnected),
         };
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
 
@@ -142,7 +143,8 @@ public sealed class TrayApp : IDisposable
             logDirectory,
             new WindowsEventLogSource(),
             () => ValidInstances().Where(i => i.Ide == "VsCode").SelectMany(i => i.LogRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-        _policyPage = new PolicyViewModel(new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder), PackageScripts.SetToolPolicy);
+        _policyPage = new PolicyViewModel(TrayPolicyClient.SetAsync);
+        var allowedPage = new AlwaysAllowViewModel(_alwaysAllow);
         var about = AboutInfo.Read(packageFolder);
         _window = new StatusWindow(
             _status,
@@ -152,6 +154,7 @@ public sealed class TrayApp : IDisposable
             _indexerPage,
             logsPage,
             _policyPage,
+            allowedPage,
             about,
             () => AboutDiagnostics.Build(
                 about,
@@ -167,6 +170,8 @@ public sealed class TrayApp : IDisposable
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         _window.SetMode(settings.Startup);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
+        _window.EditionChanged += edition => _ = SaveEditionAsync(edition);
         StartClientsPolling();
         _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
         _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
@@ -227,10 +232,6 @@ public sealed class TrayApp : IDisposable
         _openFiles.Dispose();
         _icon.Dispose();
         _menuOwner.Dispatcher.BeginInvoke(_menuOwner.Close);
-        foreach (var icon in _icons.Values)
-        {
-            icon.Dispose();
-        }
     }
 
     /// <summary>Closes the instance on a row, after the person's yes, and tells the outcome.</summary>
@@ -242,8 +243,8 @@ public sealed class TrayApp : IDisposable
     }
 
     /// <summary>The manifests the page may show: each one is checked, and a refused one is traced with its reason.</summary>
-    private static IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
-        AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning()
+    private IReadOnlyList<AiDevHelpers.IdeHelpers.Core.VsInstance> ValidInstances() =>
+        _ide.ListRunning()
             .Where(instance =>
             {
                 var problem = InstanceValidator.Problem(instance);
@@ -306,6 +307,17 @@ public sealed class TrayApp : IDisposable
         timer.Tick += (_, _) => _ = RefreshPolicyAsync();
         timer.Start();
         _ = RefreshPolicyAsync();
+    }
+
+    /// <summary>Sends the chosen global edition to the Host. A refusal is shown and the box goes back to the saved value.</summary>
+    private async Task SaveEditionAsync(string edition)
+    {
+        var reply = await GlobalEditionClient.SetAsync(edition, CancellationToken.None);
+        if (!reply.Ok)
+        {
+            _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
+            MessageBox.Show(reply.Message, "AiDevHelpers", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async Task RefreshPolicyAsync()
@@ -434,7 +446,8 @@ public sealed class TrayApp : IDisposable
     private void OnIconChanged()
     {
         var current = _status.Icon;
-        _icon.Icon = _icons[current];
+        // A new Icon per change: the tray icon disposes the one it replaces, so a cached one cannot be shown again.
+        _icon.Icon = MakeIcon(current);
         var text = TrayNotifications.For(_previous, current);
         if (text is not null)
         {
@@ -462,6 +475,7 @@ public sealed class TrayApp : IDisposable
             // reached the tray still exits; the next logon starts it again.
             QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Quit);
             _window.AllowClose();
+            ProcessStopper.Record("tray application exit", "tray quit");
             Application.Current.Shutdown();
         };
         var clearAlways = new MenuItem { Header = Strings.Get("ClearAlwaysAllow") };
@@ -472,10 +486,54 @@ public sealed class TrayApp : IDisposable
         };
         menu.Items.Add(open);
         menu.Items.Add(clearAlways);
+        var hooks = new MenuItem { Header = Strings.Get("HooksMenu") };
+        menu.Opened += async (_, _) => await RefreshHooksAsync(hooks);
+        menu.Items.Add(hooks);
         menu.Items.Add(exit);
         return menu;
     }
 
+    /// <summary>Rebuilds the Hooks submenu from the shared installer: one checkable item per hook, with its current state.</summary>
+    private async Task RefreshHooksAsync(MenuItem hooks)
+    {
+        hooks.Items.Clear();
+        if (!HookMenu.IsInstalled())
+        {
+            hooks.Items.Add(new MenuItem { Header = Strings.Get("HooksNotInstalled"), IsEnabled = false });
+            return;
+        }
+
+        IReadOnlyList<RepoHook> statuses;
+        try
+        {
+            statuses = await HookMenu.StatusAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+        {
+            hooks.Items.Add(new MenuItem { Header = ex.Message, IsEnabled = false });
+            return;
+        }
+
+        foreach (var hook in statuses)
+        {
+            var item = new MenuItem { Header = hook.Name, IsCheckable = true, IsChecked = hook.Installed };
+            item.Click += async (_, _) =>
+            {
+                try
+                {
+                    // IsChecked already holds the new state: a tick installs the hook, a cleared tick removes it.
+                    await HookMenu.SetAsync(item.IsChecked == true, CancellationToken.None);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+                {
+                    _icon.ShowNotification("AiDevHelpers", Strings.Format("HookFailed", ex.Message));
+                }
+
+                await RefreshHooksAsync(hooks);
+            };
+            hooks.Items.Add(item);
+        }
+    }
     /// <summary>The tray icon is the ADH logo (the app's own icon) in every state; the state colors are on the pages.</summary>
     private static System.Drawing.Icon MakeIcon(TrayIconState state) =>
         System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;

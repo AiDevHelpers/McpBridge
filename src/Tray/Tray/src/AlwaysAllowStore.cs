@@ -50,6 +50,27 @@ public sealed class AlwaysAllowStore
         }
     }
 
+    public IReadOnlyList<string> List()
+    {
+        lock (_lock)
+        {
+            return Load();
+        }
+    }
+
+    public void Reset(string toolName)
+    {
+        lock (_lock)
+        {
+            var tools = Load();
+            var kept = tools.Where(name => !string.Equals(name, toolName, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (kept.Count != tools.Count)
+            {
+                Save(kept);
+            }
+        }
+    }
+
     private List<string> Load()
     {
         try

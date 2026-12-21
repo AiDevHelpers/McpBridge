@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 
 namespace AiDevHelpers.MCP.Core.Services;
@@ -27,6 +28,22 @@ internal static class DevenvLauncher
         }
 
         return installs.FirstOrDefault(i => !i.Prerelease && System.IO.Path.GetFileName(i.Path).Equals(edition, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The install chosen, and whether it is not the one asked for (the other edition was used).</summary>
+    public sealed record SelectResult(VsInstall? Install, bool FellBack);
+
+    /// <summary>Like <see cref="Select"/>, but when the asked-for edition is missing it falls back to the newest stable install and says so.</summary>
+    public static SelectResult SelectWithFallback(IReadOnlyList<VsInstall> installs, string? edition)
+    {
+        var chosen = Select(installs, edition);
+        if (chosen is not null || edition is null)
+        {
+            return new SelectResult(chosen, false);
+        }
+
+        var fallback = Select(installs, null);
+        return new SelectResult(fallback, fallback is not null);
     }
 
     /// <summary>Finds devenv.exe of a Visual Studio 18 install (see <see cref="Select"/>), or null.</summary>
@@ -89,7 +106,9 @@ internal static class DevenvLauncher
     public static string? Open(string solutionPath, out int? pid)
     {
         pid = null;
-        var devenv = Find();
+        // The edition is the solution's repo override, then the global value (see EditionResolver).
+        var edition = EditionResolver.ResolveForSolution(solutionPath, GlobalEdition.DefaultPath).Edition;
+        var devenv = Find(edition);
         if (devenv is null)
         {
             return Strings.Get("DevenvNotFound");

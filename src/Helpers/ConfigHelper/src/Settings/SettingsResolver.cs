@@ -105,7 +105,21 @@ public sealed class SettingsResolver
     }
 
     /// <summary>The review prompt when neither the repo nor the global file sets one.</summary>
-    public const string DefaultReviewPrompt = "Review for what we should do better, issues, etc.";
+    public const string DefaultReviewPrompt = "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer.";
+
+    /// <summary>The plan review request template when the global file does not set one (placeholders {0} to {3}, see SettingKeys.ReviewRequestTemplate).</summary>
+    public const string DefaultPlanReviewRequest = "{0} Review unit {1} ({2}) of this plan. Reply with one finding per line as \"[high|medium|low] issue -- fix\", then one line per question as \"QUESTION: ...\". Unit body: {3}";
+
+    /// <summary>True when the template has all four placeholders, {0} through {3}.</summary>
+    public static bool IsValidRequestTemplate(string template) =>
+        Enumerable.Range(0, 4).All(index => template.Contains("{" + index + "}", StringComparison.Ordinal));
+
+    /// <summary>The plan review request template: the global non-blank value, else the default.</summary>
+    public string ReviewRequestTemplate()
+    {
+        var global = SettingsFile.LoadText(_globalPath, SettingKeys.ReviewRequestTemplate);
+        return string.IsNullOrWhiteSpace(global) || !IsValidRequestTemplate(global) ? DefaultPlanReviewRequest : global;
+    }
 
     /// <summary>The review prompt: the repo file's non-empty value, else the global value, else the default.</summary>
     public string ReviewPrompt()

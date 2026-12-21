@@ -29,9 +29,9 @@ public sealed class OAuthEndpointsTests : IDisposable
         }
     }
 
-    private (OAuthEndpoints Endpoints, ClientTokenStore Tokens) Build(bool approve)
+    private (OAuthEndpoints Endpoints, ClientTokenStore Tokens) Build(bool approve, string registryFile = "registry.json")
     {
-        var registry = new ClientRegistry(Path.Combine(_folder, "registry.json"), new PassThroughProtector(), () => _now);
+        var registry = new ClientRegistry(Path.Combine(_folder, registryFile), new PassThroughProtector(), () => _now);
         var tokens = new ClientTokenStore(Path.Combine(_folder, "tokens.json"), new PassThroughProtector(), () => new DateTimeOffset(_now));
         var codes = new AuthCodeStore(() => new DateTimeOffset(_now));
         var approver = new ClientConnectApprover(new ReplyingChannel(approve), () => _now);
@@ -134,19 +134,44 @@ public sealed class OAuthEndpointsTests : IDisposable
         Assert.Equal(201, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect))).Status);
         Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("https://evil.com/cb"))).Status);
         Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://127.0.0.1/cb?x=1"))).Status);
-        Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118/"))).Status);
+        var (rootEndpoints, _) = Build(approve: true, registryFile: "root-registry.json");
+        Assert.Equal(201, (await rootEndpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118/"))).Status);
+        var (bareEndpoints, _) = Build(approve: true, registryFile: "bare-registry.json");
+        Assert.Equal(201, (await bareEndpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("http://localhost:3118"))).Status);
     }
 
     [Fact]
-    public async Task ASecondRegistrationOfANameIsRefused()
+    public async Task ASecondRegistrationOfANameReplacesTheFirst()
     {
         var (endpoints, _) = Build(approve: true);
 
-        Assert.Equal(201, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect))).Status);
+        var first = await RegisterClientAsync(endpoints);
         var again = await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(Redirect));
 
-        Assert.Equal(409, again.Status);
-        Assert.Contains("duplicate_client_name", again.Body);
+        Assert.Equal(201, again.Status);
+        var second = JsonDocument.Parse(again.Body!).RootElement.GetProperty("client_id").GetString();
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task TheClaudeAppCallbackIsAccepted()
+    {
+        var (endpoints, _) = Build(approve: true);
+
+        var result = await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody("claude://claude.ai/mcp-auth-callback/sdk"));
+
+        Assert.Equal(201, result.Status);
+    }
+
+    [Theory]
+    [InlineData("claude://evil.example/mcp-auth-callback/sdk")]
+    [InlineData("claude://claude.ai/other")]
+    [InlineData("myapp://claude.ai/mcp-auth-callback/sdk")]
+    public async Task OtherCustomSchemesAreRefused(string redirect)
+    {
+        var (endpoints, _) = Build(approve: true);
+
+        Assert.Equal(400, (await endpoints.RegisterAsync(OAuthEndpoints.JsonType, RegisterBody(redirect))).Status);
     }
 
     [Fact]

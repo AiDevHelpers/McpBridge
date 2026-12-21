@@ -1,4 +1,5 @@
 using AiDevHelpers.Bridge;
+using AiDevHelpers.Common;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
@@ -6,30 +7,96 @@ using System.Text.Json;
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>One reply from an IDE bridge: did it work, what did it return, which instance answered.</summary>
-internal sealed record BridgeReply(bool Ok, JsonElement? Result, string? Error, int? Pid, string? Ide);
-
-/// <summary>The seam between the debugger control service and a running IDE (a Visual Studio or VS Code window).</summary>
-internal interface IIdeBridge
+public sealed record BridgeReply(bool Ok, JsonElement? Result, string? Error, int? Pid, string? Ide)
 {
-    /// <summary>Runs <paramref name="action" /> in the IDE of the given kind ("VisualStudio" or "VsCode").</summary>
-    Task<BridgeReply> CallAsync(string ide, string action, object args, CancellationToken ct);
+    /// <summary>Builds a reply from the router's JSON. An empty or non-JSON reply is a failure, never an exception.</summary>
+    public static BridgeReply FromJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new BridgeReply(false, null, Strings.Get("BridgeReplyEmpty"), null, null);
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return new BridgeReply(false, null, Strings.Get("BridgeReplyNotObject"), null, null);
+            }
+
+            bool ok = root.TryGetProperty("ok", out JsonElement okProp) && okProp.ValueKind == JsonValueKind.True;
+            JsonElement? result = ok && root.TryGetProperty("result", out JsonElement r) && r.ValueKind != JsonValueKind.Null ? r.Clone() : null;
+            string? error = root.TryGetProperty("error", out JsonElement e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+            int? pid = root.TryGetProperty("instance_pid", out JsonElement p) && p.TryGetInt32(out int pidValue) ? pidValue : null;
+            string? answeredBy = root.TryGetProperty("ide", out JsonElement i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+            return new BridgeReply(ok, result, error, pid, answeredBy);
+        }
+        catch (JsonException)
+        {
+            return new BridgeReply(false, null, Strings.Get("BridgeReplyNotJson"), null, null);
+        }
+    }
 }
 
-/// <summary>Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe.</summary>
-internal sealed class IdeInstanceBridge : IIdeBridge
+/// <summary>The one seam between the server (and the tray) and a running IDE (a Visual Studio or VS Code window).</summary>
+public interface IIdeBridge
 {
-    public async Task<BridgeReply> CallAsync(string ide, string action, object args, CancellationToken ct)
-    {
-        string json = await IdeInstanceRouter.CallAsync(action, args, solutionPath: null, ct, ide);
-        using JsonDocument doc = JsonDocument.Parse(json);
-        JsonElement root = doc.RootElement;
+    /// <summary>
+    /// Runs <paramref name="action" /> in a running IDE and returns the router's JSON unchanged (solution_path, busy, hint and
+    /// instances included). <paramref name="ide" /> ("VisualStudio" or "VsCode") and <paramref name="instancePid" /> pick the target.
+    /// </summary>
+    Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null);
 
-        bool ok = root.TryGetProperty("ok", out JsonElement okProp) && okProp.ValueKind == JsonValueKind.True;
-        JsonElement? result = ok && root.TryGetProperty("result", out JsonElement r) && r.ValueKind != JsonValueKind.Null ? r.Clone() : null;
-        string? error = root.TryGetProperty("error", out JsonElement e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
-        int? pid = root.TryGetProperty("instance_pid", out JsonElement p) && p.TryGetInt32(out int pidValue) ? pidValue : null;
-        string? answeredBy = root.TryGetProperty("ide", out JsonElement i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
-        return new BridgeReply(ok, result, error, pid, answeredBy);
+    /// <summary>The running IDE instances as the router's JSON.</summary>
+    string ListInstancesJson();
+
+    /// <summary>The running IDE instances.</summary>
+    IReadOnlyList<VsInstance> ListRunning();
+
+    /// <summary>The running instance that has <paramref name="solutionPath" /> open, or null.</summary>
+    VsInstance? FindBySolution(string solutionPath);
+
+    /// <summary>Runs <paramref name="action" /> in the IDE of the given kind ("VisualStudio" or "VsCode") and returns the typed reply.</summary>
+    async Task<BridgeReply> CallAsync(string ide, string action, object args, CancellationToken ct) =>
+        BridgeReply.FromJson(await CallRawAsync(action, args, null, ct, ide));
+}
+
+/// <summary>One call to the IDE router: the shape of <see cref="IdeInstanceRouter.CallAsync" />.</summary>
+public delegate Task<string> IdeRouterCall(string action, object args, string? solutionPath, CancellationToken ct, string? ide, int? instancePid, ChatCaller? caller);
+
+/// <summary>
+/// Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe. When no ide, instancePid or solutionPath is given and
+/// both IDEs are running, the repo's preferred IDE (.claude/aidevhelpers.json) is the one called.
+/// </summary>
+public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null, Func<ChatCaller?>? caller = null) : IIdeBridge
+{
+    private readonly Func<IReadOnlyList<VsInstance>> _running = running ?? (() => VsInstanceRegistry.ListRunning());
+    private readonly Func<string?> _preferredIde = preferredIde ?? RepoPreferredIde;
+    private readonly Func<ChatCaller?> _caller = caller ?? (() => null);
+    private readonly IdeRouterCall _router = router ?? ((action, args, solutionPath, ct, ide, pid, c) => IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, pid, c));
+
+    public Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
+    {
+        if (string.IsNullOrWhiteSpace(ide) && instancePid is null && string.IsNullOrWhiteSpace(solutionPath))
+        {
+            ide = IdePreference.Resolve(ide, instancePid, solutionPath, _running(), _preferredIde());
+        }
+
+        return _router(action, args, solutionPath, ct, ide, instancePid, _caller());
+    }
+
+    public string ListInstancesJson() => IdeInstanceRouter.ListInstances();
+
+    public IReadOnlyList<VsInstance> ListRunning() => _running();
+
+    public VsInstance? FindBySolution(string solutionPath) => VsInstanceRegistry.FindBySolution(solutionPath);
+
+    private static string? RepoPreferredIde()
+    {
+        string? root = RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory());
+        return root is null ? null : PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
     }
 }
 
@@ -37,11 +104,12 @@ internal sealed class IdeInstanceBridge : IIdeBridge
 /// Sends the global dialog settings (IdeTools) to each running IDE instance the first time the server sees it, and again when a value
 /// changes. The bridge applies them with its configure action and reports a change as settingsChanged.
 /// </summary>
-internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) : BackgroundService
+internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options, IIdeBridge bridge) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SendLimit = TimeSpan.FromSeconds(10);
     private readonly Dictionary<int, string> _sent = [];
+    private readonly HashSet<int> _resumed = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -52,7 +120,7 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
             var seconds = options.Value.ActionTimeoutSeconds;
             var current = $"{autoDismiss}|{seconds}";
 
-            foreach (var instance in AiDevHelpers.IdeHelpers.Core.VsInstanceRegistry.ListRunning())
+            foreach (var instance in bridge.ListRunning())
             {
                 if (_sent.TryGetValue(instance.Pid, out var last) && last == current)
                 {
@@ -63,7 +131,15 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
                 {
                     using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                     limit.CancelAfter(SendLimit);
-                    await AiDevHelpers.IdeHelpers.Core.IdeInstanceRouter.CallAsync(
+                    if (!_resumed.Contains(instance.Pid))
+                    {
+                        // First contact with this instance in this server process: clear a quiesce an earlier server left behind.
+                        await bridge.CallRawAsync(
+                            "resume", new { }, solutionPath: null, limit.Token, instancePid: instance.Pid);
+                        _resumed.Add(instance.Pid);
+                    }
+
+                    await bridge.CallRawAsync(
                         "configure",
                         new { autoDismissDialogs = autoDismiss, actionTimeoutSeconds = seconds },
                         solutionPath: null,
@@ -78,4 +154,16 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options) :
             }
         }
     }
+}
+
+/// <summary>
+/// The caller of one MCP session. The id is made once per instance (one MCP session), so two chats never share it.
+/// Title, worktree and branch are read on each call, so a renamed chat or a switched branch shows up at once.
+/// </summary>
+public sealed class CallerIdentity(Func<string?> worktree, Func<string?> branch, Func<string?> title)
+{
+    private readonly string _id = Guid.NewGuid().ToString("N");
+
+    /// <summary>The caller to send with the next call.</summary>
+    public ChatCaller Current => new(_id, title(), worktree(), branch());
 }

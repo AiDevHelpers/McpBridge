@@ -42,7 +42,7 @@ public sealed class ToolsetRoutingTests
     }
 
     [Theory]
-    [InlineData("ide_run_tests")]
+    [InlineData("run_tests")]
     [InlineData("ide_find_in_files")]
     [InlineData("some_unknown_tool")]
     public void IdeToolsAreNeverRefusedByTheGate(string tool)

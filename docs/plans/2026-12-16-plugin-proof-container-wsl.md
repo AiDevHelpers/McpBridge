@@ -1,0 +1,32 @@
+# Plugin system 3 of 9 (B): migrate Container and WSL helpers as the proof
+State: draft
+Change: Each migrated helper becomes its own repo AiDevHelpers.Plugins.<Name> and a submodule of McpBridge
+Change: Plan E (shared services) now comes first; migrated helpers use config sections and plugin logging
+Change: Whole-plan review: depends on plans A and E, ships as built-ins, uses the CLI and plugin test host
+
+## Units
+
+### Unit 1: Unit 1: Re-check the contract against the 0a/0b findings
+Status: pending
+
+Rules from plan A unit 0b: the Container and WSL plugins are folders in AiDevHelpers.Plugins.BuiltIn (item 17) and the old core code stays behind its policy item for one release before it is deleted (item 16). Depends on plan A (docs/plans/2026-12-16-plugin-system.md) and plan E (docs/plans/2026-12-16-plugin-shared-services-and-devx.md). Re-read the Plugins repo docs/design.md and the Container throwaway gaps; fix contract gaps in AiDevHelpers.Plugins Abstractions before migrating (failing test first, new package released). Stop and ask if a gap needs a breaking change.
+
+### Unit 2: Unit 2: Open questions to the user: upgrade behavior and old settings
+Status: pending
+
+Existing installs have container and WSL tools in core with the containers-wsl category policy and a skills.wslTools toggle in the settings files. Seeding the plugin policy item so behavior is preserved on upgrade, and mapping the old toggle into the plugin's config section, is backwards-compat code, so ask first (AskUserQuestion), one question each: seed the plugin policy item or require explicit enable; map the old toggle or drop it. Do not write the compat code before the answers.
+
+### Unit 3: Unit 3: Container plugin repo (AiDevHelpers.Plugins.Container)
+Status: pending
+
+Create AiDevHelpers/AiDevHelpers.Plugins.Container with scripts/new-plugin-repo.ps1 (public, default wip, abstractions as a submodule of AiDevHelpers.Plugins, reusable CI). Move ContainerTools, ContainerService and their tests out of McpBridge into it (keep history only if the user asks), with plugin.json (declared tools, category containers-wsl, capabilities, config section if the helper has settings), ILogger logging, tool names and behavior identical; tests use the plugin test host. In McpBridge: add submodule external/Plugins.Container, remove the tool class and registration from MCP.Core and the Helpers/ContainerHelper project, ship the plugin in the built-in folder (plan A unit 6) so a fresh install keeps the tools. Policy follows the unit 2 answer. Do not merge this to dev or main before the built-in folder ships in the installer. Submodule branch rules apply. TDD: existing ContainerServiceTests pass unchanged in the new repo; a test that the declared tools match what the plugin registers.
+
+### Unit 4: Unit 4: WSL plugin repo (AiDevHelpers.Plugins.Wsl)
+Status: pending
+
+Same as unit 3 for WslTools, WslActionPlanner and WslHelper, repo AiDevHelpers/AiDevHelpers.Plugins.Wsl, submodule external/Plugins.Wsl, also built-in. The skills.wslTools toggle becomes a key in the plugin's config section per the unit 2 answer. Check what core still needs from WSL code (the 0b inventory) and keep that as an interface in core if needed.
+
+### Unit 5: Unit 5: Verification and lessons
+Status: pending
+
+Verify both plugins in real VS and VS Code bridge instances through the bridge tools and the plugins CLI; diff the tool list against the golden tools snapshot from plan A unit 0c (names, descriptions, categories, danger levels, toolsets and schemas identical); check each plugin's log and that its settings survive deny and re-enable; confirm a fresh install of the built installer still has the tools. Record contract changes and lessons for the later plans. Lite gate per unit, full gate before any PR; each repo merges into its own local wip. When done, plan F can start.

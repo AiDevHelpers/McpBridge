@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 using System.Text.Json;
 using AiDevHelpers.Common.Contracts;
@@ -55,7 +56,7 @@ public sealed class ProcessVisibleRunner : IVisibleScriptRunner
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "visible script timeout");
                 process.WaitForExit(5000);
             }
             catch (InvalidOperationException)

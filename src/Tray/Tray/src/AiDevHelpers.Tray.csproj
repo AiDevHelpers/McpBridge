@@ -31,9 +31,13 @@
   <ItemGroup>
     <PackageReference Include="System.Reactive" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="WPF-UI" />
     <PackageReference Include="H.NotifyIcon.Wpf" />
     <PackageReference Include="System.ServiceProcess.ServiceController" />
     <PackageReference Include="System.Management" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+  </ItemGroup>
 </Project>

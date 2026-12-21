@@ -39,7 +39,7 @@ public sealed class ToolPolicyGateTests : IDisposable
     {
         var policy = ParsePolicy("""{"categories":{"build-test":"deny"}}""");
 
-        var result = ToolPolicyGate.Evaluate(policy, "ide_build", hasApprovalChannel: true);
+        var result = ToolPolicyGate.Evaluate(policy, "build", hasApprovalChannel: true);
 
         Assert.Equal(GateOutcome.Refuse, result.Outcome);
         Assert.Contains("build-test", result.Message);
@@ -81,7 +81,7 @@ public sealed class ToolPolicyGateTests : IDisposable
         var policy = ParsePolicy("""{"categories":{"build-test":"deny"}}""");
         var result = new ListToolsResult
         {
-            Tools = [new Tool { Name = "ide_build" }, new Tool { Name = "ide_list_documents" }, new Tool { Name = "ide_run_tests" }],
+            Tools = [new Tool { Name = "build" }, new Tool { Name = "ide_list_documents" }, new Tool { Name = "run_tests" }],
         };
 
         ToolPolicyFilter.HideDenied(result, policy);
@@ -140,9 +140,9 @@ public sealed class ToolPolicyGateTests : IDisposable
         var (client, _) = await StartAsync("""{"categories":{"build-test":"deny"}}""", withChannel: true);
 
         var tools = await client.ListToolsAsync();
-        var call = await client.CallToolAsync("ide_build", new Dictionary<string, object?>());
+        var call = await client.CallToolAsync("build", new Dictionary<string, object?>());
 
-        Assert.DoesNotContain(tools, t => t.Name == "ide_build");
+        Assert.DoesNotContain(tools, t => t.Name == "build");
         Assert.Contains(tools, t => t.Name == "ide_list_documents");
         Assert.True(call.IsError);
     }
@@ -150,9 +150,9 @@ public sealed class ToolPolicyGateTests : IDisposable
     [Fact(Timeout = 60000)]
     public async Task A_requested_tool_asks_the_tray_and_a_no_stops_the_call()
     {
-        var (client, channel) = await StartAsync("""{"categories":{"ide-read":"request"}}""", withChannel: true, approve: false);
+        var (client, channel) = await StartAsync("""{"categories":{"git":"request"}}""", withChannel: true, approve: false);
 
-        var call = await client.CallToolAsync("ide_list_documents", new Dictionary<string, object?> { ["reason"] = "list open documents" });
+        var call = await client.CallToolAsync("git_status", new Dictionary<string, object?> { ["reason"] = "check the working tree" });
 
         Assert.True(call.IsError);
         Assert.Equal(1, channel!.Asked);

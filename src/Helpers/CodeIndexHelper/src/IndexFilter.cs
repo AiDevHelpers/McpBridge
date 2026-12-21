@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.Diagnostics;
 
 namespace AiDevHelpers.Helpers.CodeIndexHelper;
@@ -53,7 +54,7 @@ public static class IndexFilter
             var output = process.StandardOutput.ReadToEndAsync();
             if (!process.WaitForExit(GitTimeout))
             {
-                process.Kill(true);
+                ProcessStopper.Kill(process, "git history read timed out");
                 return new HashSet<string>();
             }
 

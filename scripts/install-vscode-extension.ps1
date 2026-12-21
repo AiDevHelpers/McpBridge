@@ -146,12 +146,42 @@ function Write-Log([string]$text) {
     [System.Windows.Forms.Application]::DoEvents()
 }
 
+# Stop a process the graceful way: ask a window to close, wait a grace period, and force-stop only what is still running. Every stop is logged.
+$script:StopLogPath = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'AiDevHelpers\logs\process-stops.log'
+function Write-StopLog {
+    param([string]$Action, [string]$Reason)
+    $caller = (Get-PSCallStack | Select-Object -Skip 2 -First 1).Command
+    if (-not $caller) { $caller = 'script' }
+    $line = '{0} {1} | reason: {2} | caller: {3}' -f [DateTime]::UtcNow.ToString('o'), $Action, $Reason, $caller
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:StopLogPath) | Out-Null
+    Add-Content -LiteralPath $script:StopLogPath -Value $line -Encoding UTF8
+}
+function Stop-AiDevProcess {
+    param([Parameter(Mandatory)][System.Diagnostics.Process[]]$Process, [Parameter(Mandatory)][string]$Reason, [int]$GraceSeconds = 10)
+    $running = @($Process | Where-Object { -not $_.HasExited })
+    if ($running.Count -eq 0) { return }
+    foreach ($p in $running) {
+        Write-StopLog -Action "close process $($p.Id) $($p.ProcessName)" -Reason $Reason
+        if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$p.CloseMainWindow() }
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds($GraceSeconds)
+    foreach ($p in $running) {
+        $left = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+        [void]$p.WaitForExit($left)
+    }
+    foreach ($p in $running) {
+        if (-not $p.HasExited) {
+            Write-StopLog -Action "force stop process $($p.Id) $($p.ProcessName) (still running after $GraceSeconds s)" -Reason $Reason
+            try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
+        }
+    }
+}
 # Keeps the window responsive until the process exits. Returns the exit code, or throws on Cancel.
 function Wait-Responsive($process) {
     while (-not $process.HasExited) {
         [System.Windows.Forms.Application]::DoEvents()
         if ($script:cancelled) {
-            $process.Kill()
+            Stop-AiDevProcess -Process $process -Reason 'install cancelled by user' -GraceSeconds 3
             throw 'The install was cancelled.'
         }
         Start-Sleep -Milliseconds 100

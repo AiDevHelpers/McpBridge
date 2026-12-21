@@ -1,5 +1,6 @@
 namespace AiDevHelpers.Helpers.TerminalControl.Core;
 
+using AiDevHelpers.Common;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Principal;
@@ -198,7 +199,7 @@ public class StandardTerminalSession : ITerminalSession, IDisposable
         {
             _launcher.Start(new ProcessStartInfo
             {
-                FileName = _headless ? "pwsh" : "wt.exe",
+                FileName = _headless ? PwshLocator.Find() : "wt.exe",
                 Arguments = _headless
                     ? $"-NoProfile -File \"{WrapperPath}\" -StdoutPipe \"{stdoutPipe.PipeName}\" -CommandPipe \"{commandPipeName}\""
                     : $"-w {WindowName} new-tab --title \"{tabName}\" pwsh -NoProfile -File \"{WrapperPath}\" " +
@@ -393,12 +394,12 @@ public class StandardTerminalSession : ITerminalSession, IDisposable
                     _process.CloseMainWindow();
                     if (!await WaitForExitAsync(_process, _config?.ActualGracefulCloseTimeout ?? TimeSpan.FromSeconds(5)))
                     {
-                        _process.Kill();
+                        ProcessStopper.Kill(_process, "terminal session close");
                     }
                 }
                 else
                 {
-                    _process.Kill();
+                    ProcessStopper.Kill(_process, "terminal session close");
                 }
 
                 _process.Dispose();

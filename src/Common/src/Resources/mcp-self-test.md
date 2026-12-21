@@ -49,9 +49,9 @@ When `ide_list_instances` reports an instance, choose one and pass its `solution
 
 - `ide_bridge_health` responds and returns health/request metadata.
 - `ide_get_output` and `ide_search_output` read the Build and Debug panes and the `AiDevHelpers IDE Bridge` pane. A pane that has never been written is empty, not an error. An unknown pane name returns "no output pane named". Report each pane's result separately. Last run: the bridge pane returned its log lines; Build and Debug were empty before the fix in commit `21c3604`, and the live check of that fix is still pending.
-- `ide_get_build_diagnostics` and `ide_list_configurations` return valid results.
+- `get_build_diagnostics` and `ide_list_configurations` return valid results.
 - `ide_get_debug_state`, `ide_list_breakpoints`, and `ide_list_watches` return valid results. Call `ide_get_locals` only if the debugger is already stopped at a breakpoint.
-- `ide_get_test_results` reads the specified solution's latest results; record “no TRX found” as a valid empty-state response if applicable.
+- `get_test_results` reads the specified solution's latest results; record “no TRX found” as a valid empty-state response if applicable.
 
 - `ide_list_processes`, `ide_list_debugged_processes`, `ide_list_threads`, and `ide_list_stack_frames` return valid results. Thread and stack lists are empty outside break mode; record that as a valid state. `ide_list_processes` lists every process on the machine (hundreds of entries), so check only that it is valid.
 - `ide_list_exceptions` lists every exception group, which is over 100 KB. Call it with a `group` (for example `Common Language Runtime Exceptions`) and check that group only. Without `group`, the reply may be too large for the MCP client.
@@ -62,7 +62,7 @@ When `ide_list_instances` reports an instance, choose one and pass its `solution
 - `ide_list_instances` with `solutionPath` returns a `check` block: `solution_open`, `expected_branch`, `expected_worktree` (taken from the solution's checkout unless passed), `matching_instance_pids`, and `ok`. `ok` is true only when an instance is open on the expected branch and worktree. For a solution that is not open, `solution_open` is false and `ok` is false. Without `solutionPath` there is no `check` block.
 - `ide_semantic_definition` can fail once with "No open Visual Studio instance" while the instance is registering. Retry once before recording it as a failure.
 
-Do not run `ide_run_tests`, `ide_build`, or other state-changing tools during this read-only section.
+Do not run `run_tests`, `build`, or other state-changing tools during this read-only section.
 
 ## 5. Optional authorized action checks
 
@@ -88,15 +88,15 @@ Every write takes `confirm` (default false). Without it the reply must be `plann
 - Projects: `ide_list_item_templates` returns templates with a path (check one with `filter` set to `Class`); `ide_add_project_item`, `ide_remove_project_item` (the file stays on disk), `ide_close_solution` only on a scratch solution with no dirty documents.
 - Attach and detach: `ide_attach_process` to a throwaway console app, then `ide_detach_all`.
 - Events, with a build or a breakpoint: `ide_read_events` shows `buildBegin`, `buildDone`, `enterBreakMode`, `documentSaved` in order.
-- Build summary: `ide_build` returns `summary` with `status: "finished"`, `succeeded`, `error_count`, and capped `errors` (20, messages 200 characters). A build with a compile error lists it. The reply carries `instance_pid`, the instance that built.
-- Test summary: `ide_run_tests` returns `status: "finished"` with the capped summary, or `status: "running"` after `waitSeconds` (default `eventFilter.waitSeconds` in `.claude/aidevhelpers.json`, 120). Confirm a run longer than the wait returns `running`, and that `ide_get_test_summary` then shows it finished.
-- Progress: `ide_build` on a two-project solution with `progressIntervalSeconds: 5` returns the build, then `ide_read_events` with `progressSinceSeq: 0` shows a `projectBuildBegin` and `projectBuildDone` per project in `progress`, with `ok` true on done. A build longer than `stallSeconds` shows `stalled` in a heartbeat.
+- Build summary: `build` returns `summary` with `status: "finished"`, `succeeded`, `error_count`, and capped `errors` (20, messages 200 characters). A build with a compile error lists it. The reply carries `instance_pid`, the instance that built.
+- Test summary: `run_tests` returns `status: "finished"` with the capped summary, or `status: "running"` after `waitSeconds` (default `eventFilter.waitSeconds` in `.claude/aidevhelpers.json`, 120). Confirm a run longer than the wait returns `running`, and that `ide_get_test_summary` then shows it finished.
+- Progress: `build` on a two-project solution with `progressIntervalSeconds: 5` returns the build, then `ide_read_events` with `progressSinceSeq: 0` shows a `projectBuildBegin` and `projectBuildDone` per project in `progress`, with `ok` true on done. A build longer than `stallSeconds` shows `stalled` in a heartbeat.
 - Read options: `ide_read_events` with `minSeverity: "error"` and `limit: 2` returns at most two events, `omitted`, and `next_seq`. Passing `next_seq` as `sinceSeq` returns the rest.
-- Settings: with `.claude/aidevhelpers.json` holding an invalid `eventFilter` value (for example `"maxEvents": "ten"`), the reply lists it in `settings_warnings` and uses the default. With `eventFilter.maxReplyChars` set to 500 and a build with many errors, the `ide_build` reply fits the limit, carries `reply_truncated: true`, and counts each cut list in an `<name>_omitted` field.
+- Settings: with `.claude/aidevhelpers.json` holding an invalid `eventFilter` value (for example `"maxEvents": "ten"`), the reply lists it in `settings_warnings` and uses the default. With `eventFilter.maxReplyChars` set to 500 and a build with many errors, the `build` reply fits the limit, carries `reply_truncated: true`, and counts each cut list in an `<name>_omitted` field.
 
 ### VSIX actions and launching a solution argument
 
-The automated MCP tests verify routing/no-instance behavior, but they do not execute the VSIX `IdeActions` EnvDTE calls. `ide_format_document`, `ide_code_cleanup`, `ide_run_tests`, build/clean, and debugger mutations therefore need live integration checks in Visual Studio; a successful bridge reply alone does not prove the IDE action completed. Use a disposable scratch solution with a deliberately unformatted source file, an available Code Cleanup profile, a small test project, and a deterministic debugger breakpoint. Verify the file contents, Test Explorer result, build/clean outcome, and debugger state before and after each call. Record unsupported Visual Studio commands or missing profiles as failures.
+The automated MCP tests verify routing/no-instance behavior, but they do not execute the VSIX `IdeActions` EnvDTE calls. `ide_format_document`, `ide_code_cleanup`, `run_tests`, build/clean, and debugger mutations therefore need live integration checks in Visual Studio; a successful bridge reply alone does not prove the IDE action completed. Use a disposable scratch solution with a deliberately unformatted source file, an available Code Cleanup profile, a small test project, and a deterministic debugger breakpoint. Verify the file contents, Test Explorer result, build/clean outcome, and debugger state before and after each call. Record unsupported Visual Studio commands or missing profiles as failures.
 
 To verify launching Visual Studio with a solution supplied as the tool argument:
 

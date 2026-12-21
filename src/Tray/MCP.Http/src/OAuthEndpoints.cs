@@ -7,7 +7,7 @@ namespace AiDevHelpers.MCP.Http;
 /// <summary>What an endpoint answers: a status, a JSON body, or a redirect Location. NoStore marks token responses.</summary>
 public sealed record EndpointResult(int Status, string? Body = null, string? Location = null, bool NoStore = false);
 
-/// <summary>Redirect URIs a client may register: http on 127.0.0.1 or localhost, with a path, and no query or fragment.</summary>
+/// <summary>Redirect URIs a client may register: http on 127.0.0.1 or localhost, with or without a path, and no query or fragment.</summary>
 public static class RedirectRules
 {
     public static bool IsAllowed(string uri)
@@ -17,13 +17,26 @@ public static class RedirectRules
             return false;
         }
 
+        if (IsClaudeAppCallback(parsed))
+        {
+            return true;
+        }
+
         return parsed.Scheme == "http"
             && (parsed.Host is "127.0.0.1" or "localhost")
-            && parsed.AbsolutePath.Length > 1
             && parsed.Query.Length == 0
             && parsed.Fragment.Length == 0
             && parsed.UserInfo.Length == 0;
     }
+
+    /// <summary>The one custom-scheme callback the Claude app registers: claude://claude.ai/mcp-auth-callback/sdk, exactly.</summary>
+    private static bool IsClaudeAppCallback(Uri uri) =>
+        uri.Scheme == "claude"
+        && uri.Host == "claude.ai"
+        && uri.AbsolutePath == "/mcp-auth-callback/sdk"
+        && uri.Query.Length == 0
+        && uri.Fragment.Length == 0
+        && uri.UserInfo.Length == 0;
 }
 
 /// <summary>
@@ -94,10 +107,12 @@ public sealed class OAuthEndpoints(ClientRegistry registry, AuthCodeStore codes,
             return Task.FromResult(Error(400, "invalid_redirect_uri"));
         }
 
-        // One registration per client name: a second one would be a duplicate of a client that is already known.
-        if (registry.NameTaken(name))
+        // A name that is already registered is replaced: the old record goes and its tokens are revoked. Approval still happens at /authorize.
+        var existing = registry.Snapshot().FirstOrDefault(c => string.Equals(c.ClientName, name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
         {
-            return Task.FromResult(Error(409, "duplicate_client_name"));
+            registry.Remove(existing.ClientId);
+            tokens.RevokeClient(existing.ClientId);
         }
 
         var client = registry.Register(name, uris);

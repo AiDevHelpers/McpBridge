@@ -22,8 +22,14 @@ public sealed record FileEditRequest(
     string? TargetFilePath = null);
 
 /// <summary>Validates a <see cref="FileEditRequest" /> and runs it on a <see cref="FileEditEngine" />.</summary>
-public sealed class FileEditService(FileEditEngine engine)
+public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
 {
+    private readonly FileEditPlanner _planner = new(engine, router: router, applier: applier);
+
+    /// <summary>
+    /// Validates and applies one edit request in a single call. A dry run runs first, so a bad edit writes nothing. A .NET file is
+    /// applied through the IDE when the service has a router.
+    /// </summary>
     public async Task<EditResult> ExecuteAsync(FileEditRequest r, string? root, CancellationToken ct = default)
     {
         var action = (r.Action ?? "").Trim().ToLowerInvariant();
@@ -74,7 +80,7 @@ public sealed class FileEditService(FileEditEngine engine)
                 return Missing(name, action, r.FilePath);
         }
 
-        return await engine.ApplyAsync(build(), root, ct);
+        return await _planner.ApplyAsync(build(), root, ct);
     }
 
     private static EditResult Missing(string name, string action, string? file) =>

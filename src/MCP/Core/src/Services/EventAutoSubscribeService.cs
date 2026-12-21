@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Services;
 /// instance starts. Every few seconds it subscribes to instances it does not yet hold (including ones that reconnected) and
 /// drops nothing itself: closed subscriptions are retried on the next pass.
 /// </summary>
-public sealed class EventAutoSubscribeService : BackgroundService
+public sealed class EventAutoSubscribeService(IIdeBridge bridge) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
@@ -19,7 +19,7 @@ public sealed class EventAutoSubscribeService : BackgroundService
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            foreach (var instance in VsInstanceRegistry.ListRunning())
+            foreach (var instance in bridge.ListRunning())
             {
                 try
                 {

@@ -208,6 +208,13 @@ public sealed class RuleEnforcementTests : IDisposable
     }
 
     [Fact]
+    public void APushTagStepIsDestructiveByActionNameAndATagStepIsNot()
+    {
+        Assert.True(SourceControlService.IsDestructiveStep(new PendingWrite("t", "push_tag", "d", ["push", "origin", "refs/tags/v1.0.20:refs/tags/v1.0.20"], _root)));
+        Assert.False(SourceControlService.IsDestructiveStep(new PendingWrite("t", "tag", "d", ["tag", "-a", "v1.0.20", "-m", "release", "abc123"], _root)));
+    }
+
+    [Fact]
     public void AnUnknownTokenIsNotDestructive()
     {
         Assert.False(Service(new Runner("main"), null).IsDestructive("nope"));

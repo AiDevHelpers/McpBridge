@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Common.Processes;
@@ -69,7 +70,7 @@ internal sealed class TestingTools
     }
 
     [McpServerTool]
-    [DangerousTool]
+    [SafeTool]
     [Description("Run 'dotnet test' in a folder. Returns PASS, or on failure a model summary of the failing tests together with " +
                  "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
     public static async Task<string> RunTests(
@@ -189,7 +190,7 @@ internal sealed class TestingTools
     }
 
     [McpServerTool]
-    [SafeTool]
+    [DangerousTool]
     [Description("Start live testing for a solution with dotnet watch test. Works in Visual Studio Community, which has no Live Unit Testing. " +
                  "Each run writes TestResults/live.trx; failures are reported through test_failures and the error log.")]
     public static string LiveTestStart(McpServer server, [Description("Full path of the .sln or its folder")] string solutionPath)
@@ -272,7 +273,7 @@ internal sealed class TestingTools
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                ProcessStopper.Kill(process, "test run cleanup");
             }
         }
     }
