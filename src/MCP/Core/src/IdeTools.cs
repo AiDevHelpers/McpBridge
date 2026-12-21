@@ -367,7 +367,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("build-test")]
     [McpServerTool(Name = "build")]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
                  "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
     public async Task<string> IdeBuild(

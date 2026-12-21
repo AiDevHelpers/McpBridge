@@ -14,7 +14,11 @@ public sealed class FeedSession : IDisposable
     /// <summary>Records solution, restore and build signals into the feed.</summary>
     public FeedRecorder Recorder { get; }
 
+    /// <summary>Shows the caller's chat on the bar when the feed is idle. See <see cref="FeedStatusWriter.ShowCaller"/>.</summary>
+    public void ShowCaller(string text) => _writer.ShowCaller(text);
+
     public void Dispose() => _writer.Dispose();
+
 }
 
 /// <summary>

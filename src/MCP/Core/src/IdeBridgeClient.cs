@@ -64,17 +64,18 @@ public interface IIdeBridge
 }
 
 /// <summary>One call to the IDE router: the shape of <see cref="IdeInstanceRouter.CallAsync" />.</summary>
-public delegate Task<string> IdeRouterCall(string action, object args, string? solutionPath, CancellationToken ct, string? ide, int? instancePid);
+public delegate Task<string> IdeRouterCall(string action, object args, string? solutionPath, CancellationToken ct, string? ide, int? instancePid, ChatCaller? caller);
 
 /// <summary>
 /// Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe. When no ide, instancePid or solutionPath is given and
 /// both IDEs are running, the repo's preferred IDE (.claude/aidevhelpers.json) is the one called.
 /// </summary>
-public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null) : IIdeBridge
+public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null, Func<ChatCaller?>? caller = null) : IIdeBridge
 {
     private readonly Func<IReadOnlyList<VsInstance>> _running = running ?? (() => VsInstanceRegistry.ListRunning());
     private readonly Func<string?> _preferredIde = preferredIde ?? RepoPreferredIde;
-    private readonly IdeRouterCall _router = router ?? ((action, args, solutionPath, ct, ide, pid) => IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, pid));
+    private readonly Func<ChatCaller?> _caller = caller ?? (() => null);
+    private readonly IdeRouterCall _router = router ?? ((action, args, solutionPath, ct, ide, pid, c) => IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, pid, c));
 
     public Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
     {
@@ -83,7 +84,7 @@ public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running =
             ide = IdePreference.Resolve(ide, instancePid, solutionPath, _running(), _preferredIde());
         }
 
-        return _router(action, args, solutionPath, ct, ide, instancePid);
+        return _router(action, args, solutionPath, ct, ide, instancePid, _caller());
     }
 
     public string ListInstancesJson() => IdeInstanceRouter.ListInstances();
@@ -153,4 +154,16 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options, I
             }
         }
     }
+}
+
+/// <summary>
+/// The caller of one MCP session. The id is made once per instance (one MCP session), so two chats never share it.
+/// Title, worktree and branch are read on each call, so a renamed chat or a switched branch shows up at once.
+/// </summary>
+public sealed class CallerIdentity(Func<string?> worktree, Func<string?> branch, Func<string?> title)
+{
+    private readonly string _id = Guid.NewGuid().ToString("N");
+
+    /// <summary>The caller to send with the next call.</summary>
+    public ChatCaller Current => new(_id, title(), worktree(), branch());
 }

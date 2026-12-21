@@ -66,4 +66,45 @@ public sealed class IdeBridgeContractTests
 
         Assert.Equal(routerJson, raw);
     }
+
+    [Fact(Timeout = 60000)]
+    public async Task CallRawAsync_PassesTheCallerIdentityToTheRouter()
+    {
+        ChatCaller? seen = null;
+        var caller = new ChatCaller("chat-7", "Plan units", @"F:\wt\b", "feat/b");
+        IdeInstanceBridge bridge = new(
+            running: () => [],
+            preferredIde: () => null,
+            router: (_, _, _, _, _, _, c) =>
+            {
+                seen = c;
+                return Task.FromResult("{\"ok\":true}");
+            },
+            caller: () => caller);
+
+        await bridge.CallRawAsync("health", new { }, "C:\\s.sln", CancellationToken.None);
+
+        Assert.Equal(caller, seen);
+    }
+
+    [Fact]
+    public void CallerIdentity_ReadsTitleWorktreeAndBranch()
+    {
+        var identity = new CallerIdentity(() => @"F:\wt\c", () => "feat/c", () => "Show caller");
+
+        Assert.Equal(@"F:\wt\c", identity.Current.Worktree);
+        Assert.Equal("feat/c", identity.Current.Branch);
+        Assert.Equal("Show caller", identity.Current.Title);
+    }
+
+    [Fact]
+    public void CallerIdentity_IsStablePerSessionAndDiffersAcrossSessions()
+    {
+        var first = new CallerIdentity(() => null, () => null, () => null);
+        var second = new CallerIdentity(() => null, () => null, () => null);
+
+        Assert.False(string.IsNullOrWhiteSpace(first.Current.Id));
+        Assert.Equal(first.Current.Id, first.Current.Id);
+        Assert.NotEqual(first.Current.Id, second.Current.Id);
+    }
 }

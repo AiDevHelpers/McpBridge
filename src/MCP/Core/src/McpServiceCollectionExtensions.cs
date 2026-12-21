@@ -153,7 +153,12 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         // The one production bridge. The static git tools cannot take constructor injection, so the same instance is bound to them here.
-        var ideBridge = new IdeInstanceBridge();
+        // One caller per MCP session: the chat id is made once here; the worktree is the repo root of the server's folder.
+        var callerIdentity = new CallerIdentity(
+            () => AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory()),
+            () => null,
+            () => null);
+        var ideBridge = new IdeInstanceBridge(caller: () => callerIdentity.Current);
         SourceControlTools.BindBridge(ideBridge);
         services.AddSingleton<IIdeBridge>(ideBridge);
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());

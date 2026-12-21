@@ -65,4 +65,30 @@ public sealed class FeedStatusWriterTests
         Assert.Equal("release", sink.Calls[sink.Calls.Count - 1]);
         Assert.DoesNotContain("text:later", sink.Calls);
     }
+
+    [Fact]
+    public void ShowCaller_OnAnIdleFeed_WritesTheCallerText()
+    {
+        var feed = new StatusFeed();
+        var sink = new FakeSink();
+        using var writer = new FeedStatusWriter(feed, sink);
+
+        writer.ShowCaller("Plan units [feat/b]");
+
+        Assert.Equal(new[] { "text:Plan units [feat/b]" }, sink.Calls);
+    }
+
+    [Fact]
+    public void ShowCaller_OnAFrozenFeed_LeavesTheFailureOnTheBar()
+    {
+        var feed = new StatusFeed();
+        var sink = new FakeSink();
+        using var writer = new FeedStatusWriter(feed, sink);
+        feed.Add(Ev(FeedSeverity.Error, "Build failed: 1 project(s)"));
+
+        writer.ShowCaller("Plan units [feat/b]");
+
+        Assert.DoesNotContain("text:Plan units [feat/b]", sink.Calls);
+    }
 }
+

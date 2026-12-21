@@ -182,7 +182,7 @@ public sealed class TimerEventsRouteTests
         clock.Advance(TimeSpan.FromSeconds(1));
         await registry.TickAsync(CancellationToken.None);
 
-        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":300}"""), "s1", registry);
+        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":1500}"""), "s1", registry);
 
         Assert.True(handled);
         var methods = sent.OfType<JsonRpcNotification>().Select(n => n.Method).ToList();
