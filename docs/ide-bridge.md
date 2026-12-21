@@ -233,6 +233,26 @@ These actions are called by the MCP server's own services, not by a single tool 
 - **Unverified on a real install:** the `.vsconfig` key `aidevhelpersErrors`, and the
   Marketplace query shape used by ExtensionsHelper.
 
+## NuGet and extension install inside Visual Studio (spike results)
+
+Measured on 2026-12-21 in VS 2026 Community, experimental hive, with a throwaway extension.
+
+NuGet, `NuGet.VisualStudio` 17.14.0 (`ExcludeAssets="runtime"`), `IVsPackageInstaller.InstallPackage`, called off the UI thread:
+
+- Takes 70 to 400 ms per project with the packages cached. The install ran 45 s after the solution loaded; earlier calls were not tried.
+- Central Package Management: writes the new version to `Directory.Packages.props` at once and reformats the file. Projects that share the version stay unchanged.
+- Plain, net48 and `VersionOverride` projects: the change stays unsaved until `Project.Save()`.
+- Conditional `PackageReference` items with different versions per framework are all set to the one new version.
+- A downgrade succeeds without a prompt. License prompts and uncached downloads were not tested.
+- `dte.Solution.Projects` lists solution folders, not the projects in them: recurse on `SubProject`. A call on a folder reports success and changes nothing.
+
+Extension install, `SVsExtensionManager` (`IVsExtensionManager.CreateInstallableExtension` then `Install`):
+
+- Works in-process: 2.4 s, restart reason `PendingModification`; it is installed after Visual Studio closes. `VSIXInstaller.exe` is not needed.
+- References `Microsoft.VisualStudio.ExtensionManager.dll` (`Common7\IDE\PrivateAssemblies`) and `Microsoft.VisualStudio.ExtensionEngineContract.dll` (`Common7\IDE`) from the VS install. No NuGet package was used, so a build needs Visual Studio. CI was not tried.
+
+Call shape: one package per bridge call, so a slow restore cannot exceed the 60 s limit for a whole run.
+
 ## Settings
 
 - **Layers.** Global (the MCP `appsettings.json`), then the repo's committed `.aidevhelpers/settings.json` (repo root is the nearest folder with a

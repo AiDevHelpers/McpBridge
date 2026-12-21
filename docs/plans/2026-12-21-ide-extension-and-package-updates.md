@@ -1,11 +1,13 @@
 # VS extension install and NuGet updates through the IDE bridge
-State: approved
+State: implementing
 Change: Folded the Sonnet review of all 7 units and the person's four answers (pending VSIXInstaller accepted, update filters, start VS empty, one chosen instance).
+Branch: feat/ide-packages
+Worktree: F:/source/McpBridge-wt/ide-packages
 
 ## Units
 
 ### Unit 1: Spike: prove the VS APIs, references and timings
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=efdccee59839
 Sonnet review, folded into the unit: [high] APIs need code inside devenv; use a throwaway VSIX in the Exp hive with cleanup. [high] Time against the 60 s bridge limits. [medium] Version-specific install is IVsPackageInstaller; references must build in CI; VSIXInstaller result unknown; more CPM cases. [low] Partial failure holds the unit.
 
