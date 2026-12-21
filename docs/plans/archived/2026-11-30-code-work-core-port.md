@@ -1,12 +1,12 @@
 # Implementation plan: code_work core port (CodeWorkHelper)
 
-Source root (read-only): `F:\aidevhelpers\TokenSaver\TokenSaver.Core\TokenSaver.CodeHelper\` = `SRC`.
-Source tests (read-only): `F:\aidevhelpers\TokenSaver\TokenSaver.Core\TokenSaver.CodeHelper.Tests\Services\` = `SRCTESTS`.
+Source root (read-only): `F:\aidevhelpers\AiDevHelpers\AiDevHelpers.Core\AiDevHelpers.CodeHelper\` = `SRC`.
+Source tests (read-only): `F:\aidevhelpers\AiDevHelpers\AiDevHelpers.Core\AiDevHelpers.CodeHelper.Tests\Services\` = `SRCTESTS`.
 Work location (user decision): this worktree `F:\source\McpBridge\.claude\worktrees\code-work-core-db7558`, branch `claude/code-work-core-db7558`, rebased onto origin/wip (fd08fa8), MCP Core 601/601 verified. Merge target (user decision): `wip`, merged `--no-ff` in the checked-out `wip` at `F:\aidevhelpers\wip`. Helper root: `src/Helpers/CodeWorkHelper/` = `H` (relative to the work location).
 Root namespace everywhere: `AiDevHelpers.Helpers.CodeWorkHelper` (one namespace; folders do not add namespaces, like BookmarkHelper).
 Project names: `AiDevHelpers.Helpers.CodeWorkHelper` (src), `AiDevHelpers.Helpers.CodeWorkHelper.Tests` (tests).
 
-Rules for every unit: code edits via TokenSaver `edit_file` (placeholder first: `printf '// placeholder\n' > path` in Bash, then apply `// placeholder`). Non-code files (csproj, md, resx, yml, slnx) may use the same flow if TokenSaver accepts them; otherwise note it in the dogfood log and use Write. LF endings. Commit message written to a file, `git commit -F`. Git writes via `git_plan` then `git_confirm`. Commit footer: follow the approved plan (reminder-mandated trailer only); NOTE the user CLAUDE.md says no Claude attribution, so confirm which wins before the first commit (UNVERIFIED which takes precedence).
+Rules for every unit: code edits via AiDevHelpers `edit_file` (placeholder first: `printf '// placeholder\n' > path` in Bash, then apply `// placeholder`). Non-code files (csproj, md, resx, yml, slnx) may use the same flow if AiDevHelpers accepts them; otherwise note it in the dogfood log and use Write. LF endings. Commit message written to a file, `git commit -F`. Git writes via `git_plan` then `git_confirm`. Commit footer: follow the approved plan (reminder-mandated trailer only); NOTE the user CLAUDE.md says no Claude attribution, so confirm which wins before the first commit (UNVERIFIED which takes precedence).
 
 ## Sonnet review (read-only) folded in
 - No blocking findings. Applied: aliases for FileEditHelper types (3.3), MCP Core csproj name (5.2). Confirmed: SelfTestTools.HelperNames is a hard-coded array, so no MCP Core edit for finding 11 (1.2 and 5.5 need no change); the wip resx strings match the PatchEngine test asserts (3.5); ci.yml, slnx and README line numbers match.
@@ -15,7 +15,7 @@ Rules for every unit: code edits via TokenSaver `edit_file` (placeholder first: 
 
 These are facts found in source that the approved plan did not list. Each is handled in the unit named.
 
-1. **PatchEngine needs `WorkspacePathGuard` and `PathCheck`** (SRC `Patching/PatchEngine.cs:54`, using `AiDevTools.TokenSaver.Utilities.Services`). The approved plan said that using is simply dropped. It cannot be: the type is used. wip already has both in `src/Helpers/FileEditHelper/src/WorkspacePathGuard.cs` (public, namespace `AiDevHelpers.Helpers.FileEditHelper`, same `Resolve(path, root, params extraRoots)` shape and `PathCheck(Ok, FullPath, Error)`). Fix: `ProjectReference` from the CodeWorkHelper src csproj to FileEditHelper (unit 1) and `using AiDevHelpers.Helpers.FileEditHelper;` in PatchEngine (unit 3). This reuses code and does not touch the FileEditHelper-vs-PatchEngine question (PatchEngine stays as-is).
+1. **PatchEngine needs `WorkspacePathGuard` and `PathCheck`** (SRC `Patching/PatchEngine.cs:54`, using `AiDevTools.AiDevHelpers.Utilities.Services`). The approved plan said that using is simply dropped. It cannot be: the type is used. wip already has both in `src/Helpers/FileEditHelper/src/WorkspacePathGuard.cs` (public, namespace `AiDevHelpers.Helpers.FileEditHelper`, same `Resolve(path, root, params extraRoots)` shape and `PathCheck(Ok, FullPath, Error)`). Fix: `ProjectReference` from the CodeWorkHelper src csproj to FileEditHelper (unit 1) and `using AiDevHelpers.Helpers.FileEditHelper;` in PatchEngine (unit 3). This reuses code and does not touch the FileEditHelper-vs-PatchEngine question (PatchEngine stays as-is).
 2. **`IFileReindexer.IndexFileAsync` returns `IndexStats`** (SRC `Indexing/IFileReindexer.cs`). Port `SRC Models/Index/IndexStats.cs` too (unit 2). `SymbolEntry.Kind` is `SymbolKind`; port `SRC Models/Index/SymbolKind.cs` too.
 3. **`PlanBuilder` also uses `DependencyTrackingService.GetFileDependenciesAsync`** (SRC `Planning/PlanBuilder.cs:149`), not listed in the approved plan. The source method always returns empty (its own doc note). User decision: DROP the call. PlanBuilder loses the dependency block (lines 146-154); `ISymbolLookup` has only `FindSymbolAsync`. Unit 4 steps 4.3 and 4.9 are updated to match.
 4. **`PlanBuilder` and `ResearchContextService` take `OllamaService`** and call `CallModelAsync(model, prompt, system, ct)` / `CallModelAsync(model, prompt, ct)`; those call sites change to `ICodeWorkModel.CallModelAsync(role, system, prompt, ct)`. Roles: PlanBuilder uses `planner` (was `_ollama.EffectiveModel`, `PlanBuilder.cs:193`); ResearchContextService uses `draft` (was literal `"HelperModel:draft"`, `ResearchContextService.cs:210`, no system prompt: pass `""`). `EffectiveModel` on the interface is read by no ported call site once PlanBuilder uses roles; keep it on the interface per the approved plan and use it in the adapter only (UNVERIFIED that nothing else reads it).
@@ -54,10 +54,10 @@ Commit subject: `Add CodeWorkHelper skeleton and register it in the solution, CI
       public double ModelCallThreshold { get; init; } = 0.55;
       public int MaxPlanSteps { get; init; } = 30;
       public bool RequireAnchorMatch { get; init; } = true;
-      public string BackupPath { get; init; } = ".tokensaver/backups";
+      public string BackupPath { get; init; } = ".aidevhelpers/backups";
   }
   ```
-  Defaults copied from `SRC Configuration/CodeHelperConfig.cs` (verified: 0.65, 0.55, 30, true, `.tokensaver/backups`). Open point: keep the `.tokensaver/backups` default or change to an AiDevHelpers folder name. Not decided in the approved plan; port the value unchanged and list it for the user in the final report (UNVERIFIED preference). `IOptions<CodeWorkOptions>` stays the ctor parameter, so a class (not record struct) is required: a sealed record works with `Options.Create`.
+  Defaults copied from `SRC Configuration/CodeHelperConfig.cs` (verified: 0.65, 0.55, 30, true, `.aidevhelpers/backups`). Open point: keep the `.aidevhelpers/backups` default or change to an AiDevHelpers folder name. Not decided in the approved plan; port the value unchanged and list it for the user in the final report (UNVERIFIED preference). `IOptions<CodeWorkOptions>` stays the ctor parameter, so a class (not record struct) is required: a sealed record works with `Options.Create`.
 - [ ] 1.8 Edit `AiDevHelpers.slnx`: after the `/Helpers/BookmarkHelper/` folder block (lines 59-62), insert
   ```xml
     <Folder Name="/Helpers/CodeWorkHelper/">
@@ -84,7 +84,7 @@ Diff check: `git diff --stat` shows only the 8 files above plus slnx, ci.yml, RE
 
 Commit subject: `Port patch, planning and index-entry models into CodeWorkHelper`
 
-Create each target as a placeholder, then apply the ported text. Change in every file: replace `namespace AiDevTools.TokenSaver.CodeHelper.Models.<X>;` with `namespace AiDevHelpers.Helpers.CodeWorkHelper;`, and delete the `using AiDevTools.TokenSaver.CodeHelper.Models.Patch;` lines (same namespace now). Keep file-scoped namespace and file bodies otherwise unchanged. Files:
+Create each target as a placeholder, then apply the ported text. Change in every file: replace `namespace AiDevTools.AiDevHelpers.CodeHelper.Models.<X>;` with `namespace AiDevHelpers.Helpers.CodeWorkHelper;`, and delete the `using AiDevTools.AiDevHelpers.CodeHelper.Models.Patch;` lines (same namespace now). Keep file-scoped namespace and file bodies otherwise unchanged. Files:
 
 - [ ] 2.1 `SRC Models/Patch/PatchOperation.cs` (13 lines) to `H/src/Models/Patch/PatchOperation.cs`
 - [ ] 2.2 `SRC Models/Patch/ReplaceOperation.cs` (10) to `H/src/Models/Patch/ReplaceOperation.cs`
@@ -136,7 +136,7 @@ Commit subject: `Port PatchEngine with a no-op file reindexer and its tests`
   - `Apply_RequireAnchorMatchFalse_...` only if the code path at 206/241/283/350 does something distinct; read before writing, otherwise skip.
   - `Apply_UsesBackupPathOption_RelativeAndRooted` (`BackupRoot`, 451-453): set `BackupPath` to a relative and to an absolute temp folder, assert `BackupPath` in the result lives under it.
   - `Apply_CallsTheReindexerOnce_AndSurvivesItThrowing` using a counting/throwing `IFileReindexer` fake (lines 130-138: exception is caught and logged, the apply still succeeds).
-- [ ] 3.8 Confirm no `using` or reference to a `TokenSaver` name remains: Grep `TokenSaver` and `AiDevTools` under `H/` (expect none, except the `.tokensaver/backups` default string).
+- [ ] 3.8 Confirm no `using` or reference to a `AiDevHelpers` name remains: Grep `AiDevHelpers` and `AiDevTools` under `H/` (expect none, except the `.aidevhelpers/backups` default string).
 
 Verify:
 ```
@@ -174,7 +174,7 @@ Commit subject: `Port planner, executor, classifier and research context behind 
 - [ ] 4.5 `SRC Planning/PlanExecutor.cs` (139) to `H/src/Planning/PlanExecutor.cs`: namespace, drop the three `AiDevTools` usings; `PatchEngine` is now same-namespace. Move the four messages to resx: `Step {0} does not exist in plan {1}.` (49), the AI handoff default (62-64), `Step {0} has no operation and no resolved content was provided.` (86), and `Step not found` (48). Keys `StepNotFoundDescription`, `StepDoesNotExist`, `StepNeedsInput`, `StepHasNoOperation`. Keep text identical.
 - [ ] 4.6 `SRC Research/ResearchContextFormat.cs` (31) to `H/src/Research/ResearchContextFormat.cs`: namespace only.
 - [ ] 4.7 `SRC Research/ResearchContextService.cs` (384) to `H/src/Research/ResearchContextService.cs`:
-  - drop `using AiDevTools.TokenSaver.OllamaIntegration.Services;` (line 1); namespace.
+  - drop `using AiDevTools.AiDevHelpers.OllamaIntegration.Services;` (line 1); namespace.
   - ctor (lines 56-62): `OllamaService ollama` to `ICodeWorkModel model`; field `_ollama` (line 54) to `_model`.
   - line 210: `string response = await _ollama.CallModelAsync("HelperModel:draft", scorePrompt, ct);` to `string response = await _model.CallModelAsync(CodeWorkModelRole.Draft, "", scorePrompt, ct) ?? "";`. A null reply parses to score 0, summary "" (verified in `ParseScoreResponse`, lines 215-239), so the file is dropped, same as a failed call.
   - Candidate collection (lines 109-147) and `IsExcluded` use fixed exclude lists; no config read (verified: the file takes only the model and logger). Leave unchanged.
@@ -200,7 +200,7 @@ Commit subject: `Port planner, executor, classifier and research context behind 
   - `H/tests/PlanStoreTests.cs`: `Save_Get_RoundTrips`; `GetAll_FiltersBySession_NewestFirst` (uses `CreatedAt`, a `CodePlan` property assumed from `OrderByDescending(p => p.CreatedAt)`, verified in PlanStore); `TryUpdate_UnknownId_ReturnsFalse`.
   - `H/tests/ResearchContextServiceTests.cs`: `MissingWorkspace_ReturnsEmpty`; `NoFileScoresAboveMid_ReturnsEmpty`; `HighScoringFile_AppearsInHintBlock` (default format has `WillAskForMissingContext = true`, verified); `EmbedMode_IncludesFileContent` (`WillAskForMissingContext = false`); `ModelReturnsNull_ScoresZero`. Thresholds `HighThreshold`/`MidThreshold` are constants read near line 20-50; read their values when writing assertions: UNVERIFIED here.
   - `H/tests/ModelServerCodeWorkModelTests.cs`: use a copy of the `FakeHandler` pattern (HttpMessageHandler returning canned `/api/tags` and `/api/generate` JSON) and `new ModelServerClient(new HttpClient(handler), new Uri("http://localhost:11434"), TimeProvider.System, TimeSpan.FromSeconds(5))`: `NoModelsInstalled_ReturnsNull`; `PicksModelThenGenerates_PassesSystemAndPrompt`. JSON shape of `/api/tags` and `/api/ps` is read in `ModelServerClient.GetStatusAsync` (lines 29-60): read it when writing the fake: UNVERIFIED here.
-- [ ] 4.11 Grep `H/` for `TokenSaver`, `AiDevTools`, `Ollama`, `HelperModel` (expect only `EffectiveModel`'s `"HelperModel"` default and the `.tokensaver/backups` default).
+- [ ] 4.11 Grep `H/` for `AiDevHelpers`, `AiDevTools`, `Ollama`, `HelperModel` (expect only `EffectiveModel`'s `"HelperModel"` default and the `.aidevhelpers/backups` default).
 
 Verify:
 ```
@@ -221,7 +221,7 @@ Commit subject: `Allowlist CodeWorkHelper non-UI literals and fix scan findings`
 - [ ] 5.4 Run `resx_check` and `lint_check` on the new helper (resx duplicate keys, missing keys used in code, editorconfig). Fix findings.
 - [ ] 5.5 `SelfTestCoverageTests` (`src/MCP/Core/tests/Tools/SelfTestCoverageTests.cs`): confirm it passes with the new helper present (finding 11). If it fails because the helper is listed but the SelfTest has no `Tools:` match, adjust `H/src/SelfTest.md` wording, not the test.
 - [ ] 5.6 Check `git status` for stray `bin/obj` content and that `.gitignore` already covers them (the BookmarkHelper `obj`/`bin` folders exist untracked-but-ignored in the main checkout; UNVERIFIED that `.gitignore` covers the new path, it should by pattern).
-- [ ] 5.7 Record gaps in `~/.claude/docs/dogfood.md` (global; the repo rule for a repo-local file is not verified) and add backlog items to `~/.claude/docs/tool-backlog.md` for any aidevtools tool that failed (TokenSaver `edit_file` cannot create files, already known). Also log every AiDevHelpers tool used in the tool-use log.
+- [ ] 5.7 Record gaps in `~/.claude/docs/dogfood.md` (global; the repo rule for a repo-local file is not verified) and add backlog items to `~/.claude/docs/tool-backlog.md` for any aidevtools tool that failed (AiDevHelpers `edit_file` cannot create files, already known). Also log every AiDevHelpers tool used in the tool-use log.
 
 Verify: the three commands above all green; `git diff --stat main..HEAD`-equivalent against `wip` lists only `H/**`, `AiDevHelpers.slnx`, `.github/workflows/ci.yml`, `README.md`, `hardcoded-strings-allowlist.txt`.
 

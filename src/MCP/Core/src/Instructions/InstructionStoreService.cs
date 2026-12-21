@@ -6,13 +6,13 @@ namespace AiDevHelpers.MCP.Core.Instructions;
 /// <summary>
 ///     Serves the editable instruction store: one folder per skill, each holding a <c>SKILL.md</c>
 ///     whose YAML-style frontmatter (<c>name</c>, <c>description</c>) identifies it. The store is
-///     read from <see cref="DefaultRoot" /> (<c>TOKENSAVER_INSTRUCTIONS_DIR</c> or
-///     <c>%USERPROFILE%\.tokensaver\instructions\skills</c>), which the installer populates from the
+///     read from <see cref="DefaultRoot" /> (<c>AIDEVHELPERS_INSTRUCTIONS_DIR</c> or
+///     <c>%USERPROFILE%\.aidevhelpers\instructions\skills</c>), which the installer populates from the
 ///     repo's shipped defaults and the user is free to edit.
 /// </summary>
 internal sealed class InstructionStoreService
 {
-    internal const string EnvVarName = "TOKENSAVER_INSTRUCTIONS_DIR";
+    internal const string EnvVarName = "AIDEVHELPERS_INSTRUCTIONS_DIR";
     internal const string SkillFileName = "SKILL.md";
 
     private static readonly Regex NamePattern = new("^[a-z0-9][a-z0-9-]*$", RegexOptions.Compiled);
@@ -24,11 +24,11 @@ internal sealed class InstructionStoreService
         _root = root;
     }
 
-    /// <summary>Store location: <c>TOKENSAVER_INSTRUCTIONS_DIR</c> when set, else the user-profile default.</summary>
+    /// <summary>Store location: <c>AIDEVHELPERS_INSTRUCTIONS_DIR</c> when set, else the user-profile default.</summary>
     public static string DefaultRoot =>
         Environment.GetEnvironmentVariable(EnvVarName) is { Length: > 0 } overridePath
             ? overridePath
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tokensaver", "instructions", "skills");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aidevhelpers", "instructions", "skills");
 
     /// <summary>Every instruction in the store, sorted by name. Empty when the store folder does not exist.</summary>
     public IReadOnlyList<InstructionInfo> List()
@@ -71,7 +71,7 @@ internal sealed class InstructionStoreService
     }
 
     /// <summary>
-    ///     Injection is on unless <c>TOKENSAVER_INSTRUCTIONS_INJECT=off</c>. On-demand tools always work.
+    ///     Injection is on unless <c>AIDEVHELPERS_INSTRUCTIONS_INJECT=off</c>. On-demand tools always work.
     /// </summary>
     public static bool InjectionEnabled =>
         !string.Equals(Environment.GetEnvironmentVariable(InjectEnvVarName), "off", StringComparison.OrdinalIgnoreCase);
@@ -126,7 +126,7 @@ internal sealed class InstructionStoreService
         return sb.ToString().TrimEnd();
     }
 
-    internal const string InjectEnvVarName = "TOKENSAVER_INSTRUCTIONS_INJECT";
+    internal const string InjectEnvVarName = "AIDEVHELPERS_INSTRUCTIONS_INJECT";
     internal const int MinSectionScore = 3;
 
     private static readonly HashSet<string> Stopwords = new(StringComparer.OrdinalIgnoreCase)

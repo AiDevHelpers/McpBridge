@@ -8,12 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
-using TokenSaver.AgentHelpers.Anthropic;
-using TokenSaver.AgentHelpers.Core.Extensions;
-using TokenSaver.AgentHelpers.Core.Services;
-using TokenSaver.AgentHelpers.DeepSeek;
-using TokenSaver.AgentHelpers.OpenSource;
-using TokenSaver.AgentHelpers.Qwen;
+using AiDevHelpers.AgentHelpers.Anthropic;
+using AiDevHelpers.AgentHelpers.Core.Extensions;
+using AiDevHelpers.AgentHelpers.Core.Services;
+using AiDevHelpers.AgentHelpers.DeepSeek;
+using AiDevHelpers.AgentHelpers.OpenSource;
+using AiDevHelpers.AgentHelpers.Qwen;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -351,7 +351,7 @@ public static class McpServiceCollectionExtensions
             }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
-                // intercepts.contextClean: clean build_adaptive_context's prompt before the tool runs (TokenSaver's step 1).
+                // intercepts.contextClean: clean build_adaptive_context's prompt before the tool runs (AiDevHelpers's step 1).
                 var cleaner = context.Services?.GetService<AiDevHelpers.MCP.Core.ContextClean.ContextCleanerService>();
                 var repoRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
                 if (cleaner is not null
@@ -371,7 +371,7 @@ public static class McpServiceCollectionExtensions
             }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
-                // intercepts.draftGuidance: after context cleaning, advise on the cleaned prompt (TokenSaver's step 2).
+                // intercepts.draftGuidance: after context cleaning, advise on the cleaned prompt (AiDevHelpers's step 2).
                 var advisor = context.Services?.GetService<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
                 var draftRoot = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>()?.Find(context.Server.SessionId ?? string.Empty)?.RepoRoot;
                 if (advisor is not null

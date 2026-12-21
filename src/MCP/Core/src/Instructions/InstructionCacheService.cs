@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Instructions;
 
 /// <summary>
 ///     Maintains a per-workspace, hash-gated cache of the optimized instruction set at
-///     <c>.tokensaver/context/instructions/</c>: the combined main doc (<c>main.md</c> — the
+///     <c>.aidevhelpers/context/instructions/</c>: the combined main doc (<c>main.md</c> — the
 ///     machine-global <c>CLAUDE.md</c> plus every project-level <c>CLAUDE.md</c> found by walking
 ///     from the workspace root up to the filesystem root, see <see cref="DiscoverClaudeMdChain" />),
 ///     each discovered sub-doc under <c>subdocs/&lt;slug&gt;.md</c>, and a <c>manifest.json</c>
@@ -64,7 +64,7 @@ internal sealed partial class InstructionCacheService : IDisposable
     }
 
     private static string CacheDir(string workspaceRoot) =>
-        Path.Combine(workspaceRoot, ".tokensaver", "context", "instructions");
+        Path.Combine(workspaceRoot, ".aidevhelpers", "context", "instructions");
 
     private static string SubDocsDir(string workspaceRoot) => Path.Combine(CacheDir(workspaceRoot), "subdocs");
 
@@ -89,7 +89,7 @@ internal sealed partial class InstructionCacheService : IDisposable
     ///     discovery — an oversized doc's large sections are extracted into synthetic sub-docs and
     ///     the doc's content shrunk to a pointer, purely in the in-memory/cached representation.
     ///     The source file on disk is never read back into or written from this step — only
-    ///     <c>.tokensaver/context/instructions/</c> (already a derived cache) and per-client sync
+    ///     <c>.aidevhelpers/context/instructions/</c> (already a derived cache) and per-client sync
     ///     targets ever reflect the split. Defaults to false here at the method level (this
     ///     parameter default is just this method's own conservative default); callers resolve the
     ///     real on-by-default value from config themselves — see

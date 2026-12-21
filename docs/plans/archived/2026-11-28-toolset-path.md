@@ -24,7 +24,7 @@ Status: approved by the user 2026-11-28. Sonnet review done 2026-11-28; findings
 
 ## Steps
 1. Merge `origin/wip` into the feature branch. Resolve conflicts. Build and run tests on the merged branch first.
-2. Read-only audit: list `ide_*` tools that overlap `file_edit`, `container`, `wsl`, `model_server_*`. Name the overlap with the TokenSaver server (`container_*`, `wsl_*`, `edit_file`).
+2. Read-only audit: list `ide_*` tools that overlap `file_edit`, `container`, `wsl`, `model_server_*`. Name the overlap with the AiDevHelpers server (`container_*`, `wsl_*`, `edit_file`).
 3. Add `toolsetPath` to `IdeToolsOptions` and `RepoSettings`, plus the server allowlist, with resolver tests (precedence, invalid value refused, allowlist refusal, other keys kept).
 4. Add the per-call path resolution in the call filter, with tests for the null-id and two-session cases.
 5. Route the moved helpers as above. Refusal text through `Strings.Get`. Update `docs/Host-MCP`, `mcp-tools.md`, `docs/ide-bridge.md` and `DocsMatchCodeTests` in the same change.

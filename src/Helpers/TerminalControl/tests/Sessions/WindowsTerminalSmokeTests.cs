@@ -12,7 +12,7 @@ using AiDevHelpers.Helpers.TerminalControl.Output;
 
 /// <summary>
 /// Manual smoke tests against real Windows Terminal. Opt-in:
-/// TOKENSAVER_WT_SMOKE=1 for a standard window; TOKENSAVER_WT_ELEVATED_SMOKE=1 for an elevated window (UAC prompt).
+/// AIDEVHELPERS_WT_SMOKE=1 for a standard window; AIDEVHELPERS_WT_ELEVATED_SMOKE=1 for an elevated window (UAC prompt).
 /// </summary>
 public sealed class WindowsTerminalSmokeTests : IDisposable
 {
@@ -27,7 +27,7 @@ public sealed class WindowsTerminalSmokeTests : IDisposable
     [Fact]
     public async Task RealWindowsTerminal_RunsCommandInTab()
     {
-        if (Environment.GetEnvironmentVariable("TOKENSAVER_WT_SMOKE") != "1")
+        if (Environment.GetEnvironmentVariable("AIDEVHELPERS_WT_SMOKE") != "1")
         {
             return;
         }
@@ -56,7 +56,7 @@ public sealed class WindowsTerminalSmokeTests : IDisposable
     [Fact]
     public async Task RealWindowsTerminal_ElevatedSessionTabRunsElevated()
     {
-        if (Environment.GetEnvironmentVariable("TOKENSAVER_WT_ELEVATED_SMOKE") != "1")
+        if (Environment.GetEnvironmentVariable("AIDEVHELPERS_WT_ELEVATED_SMOKE") != "1")
         {
             return;
         }

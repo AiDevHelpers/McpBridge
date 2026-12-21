@@ -274,7 +274,7 @@ public partial class ContextCleanerService(
     {
         try
         {
-            string dir = Path.Combine(Directory.GetCurrentDirectory(), ".tokensaver", "debug");
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), ".aidevhelpers", "debug");
             _ = Directory.CreateDirectory(dir);
 
             string stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff", CultureInfo.InvariantCulture);

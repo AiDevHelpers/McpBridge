@@ -21,7 +21,7 @@ public sealed class TabProtocolTests
     [Fact]
     public void TryParseEnd_ParsesIdAndExitCode()
     {
-        var parsed = TabProtocol.ParseEnd("__TOKENSAVER_END__ req1 3");
+        var parsed = TabProtocol.ParseEnd("__AIDEVHELPERS_END__ req1 3");
 
         Assert.NotNull(parsed);
         Assert.Equal("req1", parsed!.Value.RequestId);
@@ -31,7 +31,7 @@ public sealed class TabProtocolTests
     [Fact]
     public void TryParseError_ParsesIdAndTextWithSpaces()
     {
-        var parsed = TabProtocol.ParseError("__TOKENSAVER_ERR__ req1 boom at line 3");
+        var parsed = TabProtocol.ParseError("__AIDEVHELPERS_ERR__ req1 boom at line 3");
 
         Assert.NotNull(parsed);
         Assert.Equal("req1", parsed!.Value.RequestId);
@@ -42,13 +42,13 @@ public sealed class TabProtocolTests
     public void TryParseError_IgnoresStdoutAndEndMarkers()
     {
         Assert.Null(TabProtocol.ParseError("plain output"));
-        Assert.Null(TabProtocol.ParseEnd("__TOKENSAVER_ERR__ req1 boom"));
+        Assert.Null(TabProtocol.ParseEnd("__AIDEVHELPERS_ERR__ req1 boom"));
     }
 
     [Fact]
     public void TryParseEnd_IgnoresOrdinaryOutput()
     {
         Assert.Null(TabProtocol.ParseEnd("hello world"));
-        Assert.Null(TabProtocol.ParseEnd("__TOKENSAVER_END__ only-id"));
+        Assert.Null(TabProtocol.ParseEnd("__AIDEVHELPERS_END__ only-id"));
     }
 }

@@ -1,6 +1,6 @@
 # model-server contract
 
-Client side of the SimpleModelServer router. Ported from TokenSaver `SimpleModelServerCapacityClient`, `OllamaService.GetOllamaStatusAsync` and
+Client side of the SimpleModelServer router. Ported from AiDevHelpers `SimpleModelServerCapacityClient`, `OllamaService.GetOllamaStatusAsync` and
 `SimpleModelServerHealthCheck`. HTTP only; no SimpleModelServer assemblies.
 
 ## Address discovery (aidevtools design, not a port)
@@ -27,7 +27,7 @@ The router exposes a single virtual model in `/api/tags`; concrete model names a
 
 ## Capacity
 - Non-2xx, bad JSON or exception: default `{ gpuDetected=false, maxConcurrentSummaryRequests=1 }`.
-- Differs from TokenSaver: a failure is never cached (TokenSaver caches it forever, hiding a router started later). A success is cached for 60 seconds; `refresh=true` bypasses the cache.
+- Differs from AiDevHelpers: a failure is never cached (AiDevHelpers caches it forever, hiding a router started later). A success is cached for 60 seconds; `refresh=true` bypasses the cache.
 
 ## Transport
 - Explicit `HttpClient` timeout of 5 seconds per call. Cancellation is honored.

@@ -9,7 +9,7 @@ namespace AiDevHelpers.MCP.Core.Accuracy;
 internal static partial class WorkspaceTestCaseScanner
 {
     private static readonly string[] SkipDirs =
-        ["bin", "obj", "node_modules", ".git", ".aidevhelpers", ".tokensaver", "dist", "out", ".vscode"];
+        ["bin", "obj", "node_modules", ".git", ".aidevhelpers", "dist", "out", ".vscode"];
 
     private static readonly string[] CodeExtensions = [".cs", ".ts"];
 

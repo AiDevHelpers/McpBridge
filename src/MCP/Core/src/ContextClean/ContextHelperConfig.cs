@@ -22,7 +22,7 @@ public class ContextHelperConfig
 
     /// <summary>
     ///     When enabled, <see cref="Pipeline.ContextCleanerService" /> saves the raw (pre-pipeline)
-    ///     context text and the cleaned (post-pipeline) text to <c>.tokensaver/debug/</c> for every
+    ///     context text and the cleaned (post-pipeline) text to <c>.aidevhelpers/debug/</c> for every
     ///     run, and logs a warning if the cleaned text did not shrink relative to the raw input.
     ///     Off by default — this is a diagnostic aid for verifying the cleaning pipeline actually
     ///     reduces token count, not something needed in normal operation.

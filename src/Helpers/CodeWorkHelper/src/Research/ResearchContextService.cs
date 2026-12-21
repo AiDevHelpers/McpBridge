@@ -44,7 +44,7 @@ public sealed partial class ResearchContextService
     private static readonly string[] ExcludeDirs =
     [
         "bin", "obj", "node_modules", ".git", "dist", "out", ".local-mcp",
-        ".tokensaver", "packages", ".vs", "__pycache__"
+        ".aidevhelpers", "packages", ".vs", "__pycache__"
     ];
 
     private readonly ILogger<ResearchContextService> _logger;

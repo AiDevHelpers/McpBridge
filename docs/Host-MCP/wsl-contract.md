@@ -1,6 +1,6 @@
 # wsl contract
 
-Ported from TokenSaver `TokenSaver.WslControl` (`WslProvider`, `SessionWsl`, `WslDebugConfigService`) and `WslControlTools`.
+Ported from AiDevHelpers `AiDevHelpers.WslControl` (`WslProvider`, `SessionWsl`, `WslDebugConfigService`) and `WslControlTools`.
 Differences by design: no `Community.Wsl.Sdk` (distros come from `wsl.exe -l -v`); no session-0 runner (the aidevtools server runs in the user session);
 JSON results; `CommandRunner` for processes. Dropped: apt helpers, build helper and `wsl do` (see the follow-up list in the plan).
 
@@ -20,7 +20,7 @@ Actions: `status`, `health`, `run`, `debug_setup`. Unknown action: `ok=false`, e
 
 ## Status (`status`)
 Result: `{ok, available, distroCount, distros: [{name, isDefault, state, version}], defaultDistro}`. `state` is `Running` or `Stopped` as printed.
-Not kept from TokenSaver (not in `wsl -l -v`): base path and default uid.
+Not kept from AiDevHelpers (not in `wsl -l -v`): base path and default uid.
 
 ## Health (`health`, optional `distro`)
 One bash probe, run through `/bin/bash -c`, printing KEY=VALUE lines: `KERNEL` (`uname -sr`), `USER` (`id -un`), `OS` (`PRETTY_NAME` from /etc/os-release), `APT` (1 if apt-get exists), `SUDO` (1 if `sudo -n true` succeeds).

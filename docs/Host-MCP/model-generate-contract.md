@@ -1,6 +1,6 @@
 # model-generate contract
 
-Generate and chat calls against the SimpleModelServer router, for the `model_generate` and `model_chat` tools (U4). HTTP only, through the same address discovery as [model-server-contract.md](model-server-contract.md). Behavior is checked against TokenSaver `OllamaService.cs` (read only) and the router contract `TokenSaver.SimpleModelServer/docs/Server/router-contract.md`.
+Generate and chat calls against the SimpleModelServer router, for the `model_generate` and `model_chat` tools (U4). HTTP only, through the same address discovery as [model-server-contract.md](model-server-contract.md). Behavior is checked against AiDevHelpers `OllamaService.cs` (read only) and the router contract `AiDevHelpers.SimpleModelServer/docs/Server/router-contract.md`.
 
 ## Endpoints used
 
@@ -43,18 +43,18 @@ The generated text is capped at 20,000 characters. A longer reply is cut to 20,0
 
 Prompts and replies are never written to logs.
 
-## Mapping from TokenSaver `OllamaService.CallModelAsync` overloads
+## Mapping from AiDevHelpers `OllamaService.CallModelAsync` overloads
 
 Every overload is mapped or dropped.
 
-| TokenSaver overload | aidevtools | notes |
+| AiDevHelpers overload | aidevtools | notes |
 |---|---|---|
-| `CallModelAsync(prompt, ct)` | `model_generate` with `model` required | TokenSaver's `EffectiveModel` comes from its config. aidevtools has no model config, so `model` is required. |
-| `CallModelOnEndpointAsync(prompt, endpointName, ct)` | dropped | Endpoint pinning is client-side in TokenSaver's `OllamaEndpointRegistry` (sent as a request option). The router contract documents no endpoint selection, so there is nothing to pin to through the router. Revisit if the router gains it. |
+| `CallModelAsync(prompt, ct)` | `model_generate` with `model` required | AiDevHelpers's `EffectiveModel` comes from its config. aidevtools has no model config, so `model` is required. |
+| `CallModelOnEndpointAsync(prompt, endpointName, ct)` | dropped | Endpoint pinning is client-side in AiDevHelpers's `OllamaEndpointRegistry` (sent as a request option). The router contract documents no endpoint selection, so there is nothing to pin to through the router. Revisit if the router gains it. |
 | `CallModelAsync(model, prompt, ct)` | `model_generate` | Mapped. |
 | `CallModelAsync(model, userPrompt, systemPrompt, ct)` | `model_generate` with `system` | Mapped. |
 | `CallModelAsync(model, userPrompt, systemPrompt, endpointName, ct)` | `model_generate` with `system`; `endpointName` dropped | Same reason as the endpoint overload above. |
-| `IPromptAdapter` applied to `userPrompt` | dropped | TokenSaver-specific prompt formatting. aidevtools sends the prompt unchanged. |
+| `IPromptAdapter` applied to `userPrompt` | dropped | AiDevHelpers-specific prompt formatting. aidevtools sends the prompt unchanged. |
 | `PostGenerateAsync` warm-up retry (10 attempts, `retry_after`) | mapped (see Warm-up) | |
 | `EmbedAsync` (`/api/embed`) | dropped from this plan | Not part of the generate and chat units. Add later as `model_embed` if needed. |
 | `WaitForReadyAsync` | dropped | `model_server_status` (U3 of the earlier plan) covers reachability. |

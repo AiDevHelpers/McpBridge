@@ -5,8 +5,8 @@ namespace AiDevHelpers.MCP.Core.Instructions;
 /// <summary>
 ///     Frontmatter extracted from a sub-doc rule file: <c>paths</c> (the glob list Claude Code's own
 ///     lazy-rule loader matches against — see <c>.claude/rules/*.md</c> in this repo for the
-///     convention) and <c>taskTypes</c> (an additive, TokenSaver-specific field — a list of
-///     <see cref="AiDevTools.TokenSaver.ContextHelper.Models.TaskType" /> names — that opts a sub-doc into
+///     convention) and <c>taskTypes</c> (an additive, AiDevHelpers-specific field — a list of
+///     <see cref="AiDevTools.AiDevHelpers.ContextHelper.Models.TaskType" /> names — that opts a sub-doc into
 ///     proactive injection by <see cref="InstructionCacheService.TryGetInjectableDoc" /> when
 ///     <c>PromptAssessor</c> classifies a request as that task type, independent of whether the
 ///     request touches a matching file path).
@@ -94,7 +94,7 @@ internal static partial class InstructionSubDocParser
     ///     <see cref="Environment.SpecialFolder.UserProfile" />. <paramref name="mainDir" /> already
     ///     <em>is</em> the <c>.claude</c>-equivalent directory in both the real-user case (main doc
     ///     lives at <c>%USERPROFILE%\.claude\CLAUDE.md</c>) and the
-    ///     <c>TOKENSAVER_GLOBAL_CLAUDE_MD_PATH</c>-overridden case (tests point it at a temp
+    ///     <c>AIDEVHELPERS_GLOBAL_CLAUDE_MD_PATH</c>-overridden case (tests point it at a temp
     ///     directory standing in for <c>.claude</c>) — so stripping the <c>~/.claude/</c> prefix and
     ///     combining the remainder with <paramref name="mainDir" /> gives the correct answer either
     ///     way, without ever touching the real user profile when it isn't the source of truth. Any

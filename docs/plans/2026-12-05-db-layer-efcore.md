@@ -2,12 +2,12 @@
 
 Status (2026-12-06, audited against wip): IN_PROGRESS. DB-1 to DB-4 and DB-7 done on wip; DB-5 live embed check open; DB-6 tools not wired. Decisions from the user (2026-12-05):
 
-1. Scope: the TokenSaver port stores (semantic index, sessions, savings) from `docs/plans/2026-12-05-tokensaver-port-stay-tools.md`.
+1. Scope: the AiDevHelpers port stores (semantic index, sessions, savings) from `docs/plans/2026-12-05-aidevhelpers-port-stay-tools.md`.
 2. CodeIndexHelper's raw `Microsoft.Data.Sqlite` store moves to EF Core (one main context, with a migration).
 3. No separate logs database. One database per root (see Location). The `modelBuilder.Ignore<T>()` logs list is not used.
 4. Write gate: 4.5 s queue timeout, 5 s SQLite busy timeout.
 
-5. Audit chain (section 4): off. The TokenSaver stores are not audited.
+5. Audit chain (section 4): off. The AiDevHelpers stores are not audited.
 6. Embeddings: typed `float32` BLOB, not JSON.
 
 ## Why one database per root
@@ -67,14 +67,14 @@ Migrations live only in `Data.Database.Sqlite`.
 - Filtering, sorting, paging, counting and aggregation run in SQL. A `ToList()` before filtering needs a comment saying why.
 - Lists use child tables. Cascade delete is set in configuration.
 
-### Entities for this plan (from the TokenSaver port)
+### Entities for this plan (from the AiDevHelpers port)
 
 | Entity | Source | Notes |
 |---|---|---|
 | `IndexFile` | CodeIndexHelper `files`/`symbols` | Replaces the raw SQLite schema; keeps the current table shapes first, then normalizes in a later unit |
-| `IndexChunk` | TokenSaver `ChunkEntity` (`RelativePath`, `ChunkType`, `Name`, `StartLine`, `EndLine`, `Summary`, `EmbeddingVector`) | Embedding stored as a typed `BLOB` of `float32`, not JSON. Changes from TokenSaver, which stored JSON text. Decision recorded here, to confirm with the user before unit B |
-| `Session` / `SessionBlob` | TokenSaver `.tokensaver\sessions` | Blob moves into a row. File format change, documented in unit C |
-| `SavingsEntry` | TokenSaver `TokenSavingsEntity` | Unit D |
+| `IndexChunk` | AiDevHelpers `ChunkEntity` (`RelativePath`, `ChunkType`, `Name`, `StartLine`, `EndLine`, `Summary`, `EmbeddingVector`) | Embedding stored as a typed `BLOB` of `float32`, not JSON. Changes from AiDevHelpers, which stored JSON text. Decision recorded here, to confirm with the user before unit B |
+| `Session` / `SessionBlob` | AiDevHelpers `.aidevhelpers\sessions` | Blob moves into a row. File format change, documented in unit C |
+| `SavingsEntry` | AiDevHelpers `TokenSavingsEntity` | Unit D |
 
 ## 6. Migrations and initialization
 
@@ -111,8 +111,8 @@ Each unit: finish, run its gate, commit, merge to `wip`, push `wip`. No PR. Unit
 - **DB-2. Context, UnitOfWork, write gate. DONE (`f3af4fd`).** `AiDevDbContext`, `UnitOfWork` three entry points, gate with 4.5 s queue, timing logs. Gate (TDD, tests first): nested `ExecuteAsync` uses one connection; queue timeout throws `DataQueueTimeoutException` before the busy timeout; `ReadAsync` returns while a write is held; `ExecuteWithoutTransactionAsync` throws inside a unit of work.
 - **DB-3. SQLite provider, initializer, location. DONE (merged to `wip`). Changes: EF 10.0.13 (EF 11 targets net11 only); busy timeout by `PRAGMA busy_timeout`, not a connection-string key; migrations assembly set to the Sqlite project.** `AddAiDevSqlite`, `StorageLocationProvider`, `DatabaseInitializer` steps 1 to 6, `InitialCreate`. Gate: refuses unknown migration ids; backup made before pending migration; WAL on; a fresh file and an old file both migrate.
 - **DB-4. Move CodeIndexHelper to EF. DONE (branch db-4-codeindex). Deviation: index tables and FTS5 stay as SQL DDL in the CodeIndexSchema migration, and queries stay raw SQL, because bm25 ranking and FTS rowid joins are SQL. EF owns the connection, transactions, migrations and the cutover (rebuild when the file has the raw store's tables and no migration history; test StorageCutoverTests). Typed entities for the index tables are deferred. Baseline test count is 130 (not 73); 131 with the cutover test. Recall, same tree: raw 0.35 mean and 0.52 hit; EF 0.38 and 0.59. The doc's 0.43 and 0.61 came from an older tree, so no regression is shown. Microsoft.Data.Sqlite aligned to 10.0.13. Cutover: the EF store starts empty and the index is rebuilt from source on first use (decision 7). No upgrade of schema-version-4 files; no `user_version` check is kept. Port the tables in `CodeIndex.cs` (`solutions`, `projects`, `files`, `solution_files`, `symbols`, `findings`, `edges`) to EF entities. `edges` is the reference table. FTS5 `symbols_fts(name_words, path_words, signature, summary, text)` is created by raw SQL in the initial migration, with the statements in the hard-coded-strings allowlist. Bulk writes of `edges` use batched `AddRange`. Before the change, record the CodeIndexHelper test count with `dotnet test --list-tests` (the 73 in earlier notes is unverified). Gate: the same tests pass on the EF store, and the recall eval on the same command gives mean recall >= 0.43 and hit rate >= 0.61 (`docs/code-index/baseline-recall.md`, k=10, 200 cases).
-- **DB-5. Semantic index (TokenSaver unit B). PARTLY DONE: store, service, embedder, migration (6 tests). Tools NOT wired (index_repo, index_status, index_pause, semantic_grep, index_files_changed). Live check blocked: the model server has no embed model ("Embed model unavailable").** `IndexChunk` with a typed embedding BLOB. Gate: index build, incremental change and search tests on a fixture repo; `semantic_grep` returns a hit for a known symbol.
-- **DB-6. Sessions and savings. DONE (10 tests). Session payload is a text column per (root, name), replacing `.tokensaversessions` files: file format changed. Savings totals computed in SQL. Tools not wired (session_snapshot, session_restore, token_savings_report, worth_keeping).** Gate: snapshot round-trip; savings write read back by `token_savings_report`.
+- **DB-5. Semantic index (AiDevHelpers unit B). PARTLY DONE: store, service, embedder, migration (6 tests). Tools NOT wired (index_repo, index_status, index_pause, semantic_grep, index_files_changed). Live check blocked: the model server has no embed model ("Embed model unavailable").** `IndexChunk` with a typed embedding BLOB. Gate: index build, incremental change and search tests on a fixture repo; `semantic_grep` returns a hit for a known symbol.
+- **DB-6. Sessions and savings. DONE (10 tests). Session payload is a text column per (root, name), replacing `.aidevhelperssessions` files: file format changed. Savings totals computed in SQL. Tools not wired (session_snapshot, session_restore, token_savings_report, worth_keeping).** Gate: snapshot round-trip; savings write read back by `token_savings_report`.
 - **DB-7. Maintenance and setup utility. DONE (7 Sqlite tests). `DatabaseMaintenance` (integrity check, VACUUM INTO backup). `aidev-db` tool (`init`, `check`, `backup`) smoke-tested. No operator accounts or `/setup` (McpBridge has no operator table; out of scope).** `integrity_check` on demand, `ANALYZE`, setup utility, backup. Gate: utility creates and migrates a file with the service stopped.
 
 7. DB-4 cutover: rebuild the index from source; no migration of version-4 files (2026-12-05).
@@ -121,7 +121,7 @@ Each unit: finish, run its gate, commit, merge to `wip`, push `wip`. No PR. Unit
 
 - EF/Sqlite major conflict: fixed (EF 11, see Stack).
 - Table list: fixed (DB-4 names the real tables; `references` does not exist).
-- "5000 per chunk" was TokenSaver's `ReferenceInsertChunk` in `TokenSaver.CodeHelper/Indexing/WorkspaceIndexService.cs`, not in CodeIndexHelper. Removed from DB-4.
+- "5000 per chunk" was AiDevHelpers's `ReferenceInsertChunk` in `AiDevHelpers.CodeHelper/Indexing/WorkspaceIndexService.cs`, not in CodeIndexHelper. Removed from DB-4.
 - "73 tests" is unverified: measure with `dotnet test --list-tests` before DB-4.
 - Project paths: fixed (`src/Helpers/Data/...`).
 - Recall gate: now numeric (mean recall >= 0.43, hit rate >= 0.61).

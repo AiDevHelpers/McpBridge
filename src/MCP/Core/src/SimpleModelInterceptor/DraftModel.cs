@@ -14,7 +14,7 @@ public interface IDraftModel
 /// </summary>
 public sealed class ModelServerDraftModel(ModelServerGenerator generator) : IDraftModel
 {
-    /// <summary>The model name the interceptor asks the model server for. TokenSaver used the same name on Ollama.</summary>
+    /// <summary>The model name the interceptor asks the model server for. AiDevHelpers used the same name on Ollama.</summary>
     public const string ModelName = "HelperModel";
 
     public const int TimeoutSeconds = 120;

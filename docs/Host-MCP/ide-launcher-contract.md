@@ -1,6 +1,6 @@
 > Historical: paths in this document predate the 2026-11-20 reorg (AiDevHelpers.McpBridge).
 
-> **Historical contract:** This page describes the former combined TokenSaver MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
+> **Historical contract:** This page describes the former combined AiDevHelpers MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
 # IDE Launcher Contract
 
 **Status**: Public MCP tool surface  
@@ -107,7 +107,7 @@ Stop a running IDE instance.
 
 ### Service: `IIDELauncher` (AiDevHelpers.Common)
 
-The interface lives in `AiDevHelpers.Common.Contracts` and is implemented by `IDELauncherService` in `TokenSaver.Library.Services`.
+The interface lives in `AiDevHelpers.Common.Contracts` and is implemented by `IDELauncherService` in `AiDevHelpers.Library.Services`.
 
 **Responsibilities:**
 - Process lifecycle management (launch, query, stop).
@@ -136,15 +136,15 @@ All instance tracking is protected by a lock. Concurrent `Launch` calls for the 
 
 ## Usage Example
 
-**Scenario**: Claude is working on a bug in the TokenSaver codebase and wants to open VS Code.
+**Scenario**: Claude is working on a bug in the AiDevHelpers codebase and wants to open VS Code.
 
 ```
-User: Open VS Code at F:\mcp\TokenSaver
+User: Open VS Code at F:\mcp\AiDevHelpers
 
 Claude (via MCP LaunchIde tool):
   {
     "ideType": "VsCode",
-    "workspaceRoot": "F:\\mcp\\TokenSaver",
+    "workspaceRoot": "F:\\mcp\\AiDevHelpers",
     "waitForReady": true
   }
 
@@ -157,12 +157,12 @@ MCP Response:
     "ready": true,
     "message": "Visual Studio Code launched successfully",
     "metadata": {
-      "workspaceRoot": "F:\\mcp\\TokenSaver",
+      "workspaceRoot": "F:\\mcp\\AiDevHelpers",
       "launchedAt": "2026-07-11T10:30:00Z"
     }
   }
 
-Claude: "VS Code is now open at F:\mcp\TokenSaver (PID 5678). I can now write code and test it interactively."
+Claude: "VS Code is now open at F:\mcp\AiDevHelpers (PID 5678). I can now write code and test it interactively."
 ```
 
 ## Error Handling
@@ -177,7 +177,7 @@ Claude: "VS Code is now open at F:\mcp\TokenSaver (PID 5678). I can now write co
 
 ## Future Extensions
 
-- **Named Pipe Discovery**: IDEs broadcast their presence/capabilities to the MCP via named pipes (e.g., `\\.\pipe\TokenSaver\VsCode` or `\\.\pipe\TokenSaver\VisualStudio2026`), allowing the MCP to discover which IDEs are available without hardcoded paths.
+- **Named Pipe Discovery**: IDEs broadcast their presence/capabilities to the MCP via named pipes (e.g., `\\.\pipe\AiDevHelpers\VsCode` or `\\.\pipe\AiDevHelpers\VisualStudio2026`), allowing the MCP to discover which IDEs are available without hardcoded paths.
 - **Multi-IDE Orchestration**: One MCP instance coordinates across multiple open IDEs (e.g., VS Code for TypeScript frontend, VS 2026 for C# backend).
 - **IDE-to-MCP Callbacks**: IDE extensions notify the MCP of file changes, build events, test results, etc., enabling real-time context updates.
 - **Debug Session Control**: LaunchIde extended to start debuggers, breakpoints, and step commands.

@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Instructions.Tools;
 /// </summary>
 public sealed class InstructionToolsTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tokensaver-instructions-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "aidevhelpers-instructions-tests-" + Guid.NewGuid().ToString("N"));
 
     public InstructionToolsTests()
     {

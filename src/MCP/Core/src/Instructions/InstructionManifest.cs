@@ -8,7 +8,7 @@ internal sealed record InstructionManifestSubDoc(
     IReadOnlyList<string> TaskTypes);
 
 /// <summary>
-///     Persisted at <c>.tokensaver/context/instructions/manifest.json</c> — see
+///     Persisted at <c>.aidevhelpers/context/instructions/manifest.json</c> — see
 ///     <see cref="InstructionCacheService" />. <see cref="SourceHash" /> is the single field that
 ///     decides whether a cache regeneration is needed; everything else is metadata for consumers.
 /// </summary>

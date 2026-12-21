@@ -9,7 +9,7 @@ public static class RepoFileReader
 
     private static readonly HashSet<string> SkippedFolders = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".git", ".tokensaver", ".vs", "bin", "obj", "node_modules", "packages", "TestResults",
+        ".git", ".aidevhelpers", ".vs", "bin", "obj", "node_modules", "packages", "TestResults",
     };
 
     private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)

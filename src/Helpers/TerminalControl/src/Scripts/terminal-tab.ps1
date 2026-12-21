@@ -2,18 +2,18 @@
 # Reads "<id> <command>" lines from the command pipe (the host is the server), runs each command,
 # and writes to the stdout pipe (the host is the server):
 #   plain output lines                    -> stdout for the current command
-#   __TOKENSAVER_ERR__ <id> <text>        -> error records, in order with stdout
-#   __TOKENSAVER_END__ <id> <exitcode>    -> end of the command
-# The reserved command "__TOKENSAVER_CLOSE__" ends the loop, which closes the wt tab.
+#   __AIDEVHELPERS_ERR__ <id> <text>        -> error records, in order with stdout
+#   __AIDEVHELPERS_END__ <id> <exitcode>    -> end of the command
+# The reserved command "__AIDEVHELPERS_CLOSE__" ends the loop, which closes the wt tab.
 param(
     [Parameter(Mandatory)][string]$StdoutPipe,
     [Parameter(Mandatory)][string]$CommandPipe
 )
 
 $ErrorActionPreference = 'Continue'
-$endMarker = '__TOKENSAVER_END__'
-$errorMarker = '__TOKENSAVER_ERR__'
-$closeCommand = '__TOKENSAVER_CLOSE__'
+$endMarker = '__AIDEVHELPERS_END__'
+$errorMarker = '__AIDEVHELPERS_ERR__'
+$closeCommand = '__AIDEVHELPERS_CLOSE__'
 
 # Output pipe is created by the host (server side); this tab connects as a client.
 $outClient = [System.IO.Pipes.NamedPipeClientStream]::new('.', $StdoutPipe, [System.IO.Pipes.PipeDirection]::Out)

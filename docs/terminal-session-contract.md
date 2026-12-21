@@ -18,7 +18,7 @@ MCP tool: `TerminalSession` (`src/MCP/Core/src/TerminalSessionTools.cs`).
 
 - **InteractiveUser**: the terminal is visible on the logged-on user's desktop. When the bridge runs as
   LocalSystem it starts `wt.exe` in that user's session (`WTSQueryUserToken` + `CreateProcessAsUser`) and grants
-  only that user's SID read/write on the session pipes. When TokenSaver runs as a normal user, it starts `wt.exe`
+  only that user's SID read/write on the session pipes. When AiDevHelpers runs as a normal user, it starts `wt.exe`
   directly, as before.
 - **ServiceAccount**: no window. Tabs run the wrapper under `pwsh` with the bridge's own account, used only through
   the pipes.

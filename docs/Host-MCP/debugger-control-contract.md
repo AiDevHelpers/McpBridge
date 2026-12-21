@@ -1,6 +1,6 @@
 > Historical: paths in this document predate the 2026-11-20 reorg (AiDevHelpers.McpBridge).
 
-> **Historical contract:** This page describes the former combined TokenSaver MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
+> **Historical contract:** This page describes the former combined AiDevHelpers MCP surface and may not match the current bridge MCP tools. For current behavior, use [the IDE bridge guide](../ide-bridge.md) and [the bridge protocol](../../conformance/protocol.md).
 # Debugger Control Contract
 
 **Status**: Public MCP tool surface  
@@ -86,7 +86,7 @@ Set a breakpoint at a file location.
 ```json
 {
   "ideType": "VsCode",
-  "filePath": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+  "filePath": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
   "lineNumber": 42,
   "condition": "x > 0",
   "hitCount": 5
@@ -98,10 +98,10 @@ Set a breakpoint at a file location.
 {
   "success": true,
   "breakpoint_id": "bp_deadbeef",
-  "file_path": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+  "file_path": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
   "line_number": 42,
   "verified": true,
-  "message": "Breakpoint set at F:\\mcp\\TokenSaver\\src\\Program.cs:42"
+  "message": "Breakpoint set at F:\\mcp\\AiDevHelpers\\src\\Program.cs:42"
 }
 ```
 
@@ -151,7 +151,7 @@ List all breakpoints in a session.
   "breakpoints": [
     {
       "breakpoint_id": "bp_1",
-      "file_path": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+      "file_path": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
       "line_number": 42,
       "verified": true,
       "condition": "x > 0",
@@ -180,7 +180,7 @@ Execute a step command in the debugger.
 {
   "success": true,
   "command": "StepIn",
-  "current_file": "F:\\mcp\\TokenSaver\\src\\Helper.cs",
+  "current_file": "F:\\mcp\\AiDevHelpers\\src\\Helper.cs",
   "current_line": 15,
   "reason": "step",
   "message": "StepIn executed"
@@ -215,19 +215,19 @@ Get the current debug state: call stack, variables, current position.
   "success": true,
   "session_id": "a1b2c3d4e5f6",
   "is_running": false,
-  "current_file": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+  "current_file": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
   "current_line": 42,
   "call_stack": [
     {
       "frame_id": "frame_0",
-      "source": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+      "source": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
       "line": 42,
       "function": "Main",
       "index": 0
     },
     {
       "frame_id": "frame_1",
-      "source": "F:\\mcp\\TokenSaver\\src\\Helper.cs",
+      "source": "F:\\mcp\\AiDevHelpers\\src\\Helper.cs",
       "line": 15,
       "function": "DoWork",
       "index": 1
@@ -243,7 +243,7 @@ Get the current debug state: call stack, variables, current position.
     {
       "name": "config",
       "value": "{...}",
-      "type": "TokenSaverConfig",
+      "type": "AiDevHelpersConfig",
       "variables_reference": 1
     }
   ]
@@ -269,7 +269,7 @@ not give.
 ### IDE bridge
 
 The service talks to the same per-window named-pipe bridges as the `ide_*` tools (`IdeInstanceRouter`, in the `AiDevHelpers.IdeHelpers.Core` package). A Visual Studio
-window serves `TokenSaver.VS.<pid>`, a VS Code window `TokenSaver.VSCode.<pid>`; `ideType` selects the kind
+window serves `AiDevHelpers.VS.<pid>`, a VS Code window `AiDevHelpers.VSCode.<pid>`; `ideType` selects the kind
 (`VsCode`, or any `VisualStudio…` meaning Visual Studio). One JSON line in (`{"action","args"}`), one out
 (`{"ok","result"|"error"}`).
 
@@ -293,7 +293,7 @@ window serves `TokenSaver.VS.<pid>`, a VS Code window `TokenSaver.VSCode.<pid>`;
 
 ## Usage Example
 
-**Scenario**: Claude is debugging a TokenSaver bug and wants to step through code interactively.
+**Scenario**: Claude is debugging a AiDevHelpers bug and wants to step through code interactively.
 
 ```
 Claude: "I found the bug in Program.cs:42. Let me debug it interactively."
@@ -316,7 +316,7 @@ MCP Response:
 Claude (via MCP SetBreakpoint):
   {
     "ideType": "VsCode",
-    "filePath": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+    "filePath": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
     "lineNumber": 42,
     "condition": "x > 0"
   }
@@ -340,7 +340,7 @@ MCP → VS Code debugger → Continue execution
 MCP Response:
   {
     "success": true,
-    "current_file": "F:\\mcp\\TokenSaver\\src\\Program.cs",
+    "current_file": "F:\\mcp\\AiDevHelpers\\src\\Program.cs",
     "current_line": 42
   }
 
