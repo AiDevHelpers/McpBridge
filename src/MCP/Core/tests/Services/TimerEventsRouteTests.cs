@@ -26,6 +26,9 @@ public sealed class TimerEventsRouteTests
     private static readonly DateTimeOffset Start = new(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly TimerEventsOptions Fast = new(TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(10));
 
+    // For tests where the client's maxAgeMs or cancel must decide when the stream ends: Fast's 300 ms cap would end it first on a loaded machine.
+    private static readonly TimerEventsOptions LongStream = new(TimeSpan.FromMilliseconds(50), TimeSpan.FromMinutes(5), TimeSpan.FromMilliseconds(10));
+
     private static (TimerRegistry Registry, FakeClock Clock) NewRegistry(int perOwner = 20)
     {
         var clock = new FakeClock(Start);
@@ -182,7 +185,7 @@ public sealed class TimerEventsRouteTests
         clock.Advance(TimeSpan.FromSeconds(1));
         await registry.TickAsync(CancellationToken.None);
 
-        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":1500}"""), "s1", registry);
+        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":"0","heartbeatMs":50,"maxAgeMs":1500}"""), "s1", registry, LongStream);
 
         Assert.True(handled);
         var methods = sent.OfType<JsonRpcNotification>().Select(n => n.Method).ToList();
@@ -213,7 +216,7 @@ public sealed class TimerEventsRouteTests
         var (registry, _) = NewRegistry();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":null,"heartbeatMs":50,"maxAgeMs":60000}"""), "s1", registry, ct: cts.Token);
+        var (handled, sent) = await Call("events/stream", Params("""{"name":"timers.fired","cursor":null,"heartbeatMs":50,"maxAgeMs":60000}"""), "s1", registry, LongStream, cts.Token);
 
         Assert.True(handled);
         Assert.DoesNotContain(sent, m => m is JsonRpcResponse);
