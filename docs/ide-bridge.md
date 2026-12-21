@@ -257,6 +257,10 @@ Call shape: one package per bridge call, so a slow restore cannot exceed the 60 
 
 `{items:[{project, package, version}]}` moves packages to the given versions in the open solution and replies `{results:[{project, package, version, ok, error}]}`. `project` is the full path of the project file. It runs off the UI thread, saves each project it changes, retries while a project is still loading, and a failed item does not stop the rest. Send one item per call.
 
+### `extensionInstall` (bridge action, Visual Studio only)
+
+`{vsixPath}` installs or updates a `.vsix` for the current user and replies `{ok, pending, restartRequired, error}`. `pending` means Visual Studio applies it only after it closes; the action never closes or restarts it. Refused: a missing or non-`.vsix` file, the AiDevHelpers extension itself, an all-users install, and a version that is not newer than the installed one.
+
 ## Settings
 
 - **Layers.** Global (the MCP `appsettings.json`), then the repo's committed `.aidevhelpers/settings.json` (repo root is the nearest folder with a

@@ -21,9 +21,10 @@ Files: docs/ide-bridge.md (findings section), F:\scratch only otherwise.
 Done: findings name the APIs and the call shape (one item per call or job id with polling). If CPM or net48 alone fails, or no extension path works, set the unit held and ask.
 
 ### Unit 2: IdeHelpers: packageUpdate action off the UI thread
-Status: in progress
+Status: done
 Review: model=sonnet prompt=fc1bb16a5738
 Sonnet review, folded: [high] Do not block the UI thread (BridgeHost.cs:274); 60 s timeout would spend the token mid-install. [medium] ExcludeAssets=runtime; docs test lives in the superproject so bump the pointer here; test through a pure batch seam; define restore wait and project matching.
+Commit: 7d49d821
 
 Submodule branch with the superproject branch name, from its wip.
 Failing tests first, on a pure PackageUpdateBatch with an installer seam: empty list refused, unknown project per item, one failure does not stop the rest, restore failure or timeout reported.
@@ -33,7 +34,7 @@ Bump the submodule pointer in this unit (the docs test is in the superproject).
 Done: tests green and the VSIX builds. The real-instance check is in unit 7.
 
 ### Unit 3: IdeHelpers: extensionInstall action
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=c08e33b0cdf8
 Sonnet review, folded: [high] Reply must cover a pending VSIXInstaller result (person accepts pending). [medium] Own extension id, per-machine and license cases, lower version, 60 s limit. [low] Installer-throws and update tests.
 
