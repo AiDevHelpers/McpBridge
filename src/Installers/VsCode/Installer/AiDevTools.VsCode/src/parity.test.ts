@@ -40,6 +40,8 @@ const unsupported: Record<string, string> = {
     listProjects: "The solution project tree (ide_list_projects) is read from the Visual Studio solution; VS Code has no equivalent in v1",
     symbolKeys: "Documentation comment IDs come from Roslyn in the open Visual Studio solution; VS Code has no equivalent",
     testHotReloadState: "VS-only name; VS Code serves hotReloadState",
+    packageUpdate: "Visual Studio's NuGet installer; for VS Code package_update_confirm runs dotnet add package",
+    extensionInstall: "Visual Studio's extension manager; for VS Code extension_add_confirm runs code --install-extension",
     // Roslyn refactorings run on the C# engines, which VS Code cannot host (plan answer 1).
     checkDocs: "Roslyn refactoring; VS Code cannot host the C# engines (plan answer 1)",
     listCodeActions: "Roslyn refactoring; VS Code cannot host the C# engines (plan answer 1)",

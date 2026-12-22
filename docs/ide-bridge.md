@@ -195,6 +195,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `workload_install_confirm` | ProjectHelper | Runs a `workload_install_plan` token through the elevated helper (`install-workload`). Single use; expires after 15 minutes. |
 | `template_install_plan` | ProjectHelper | Plans `dotnet new install` for a NuGet package id (optionally `id::version`), an absolute local folder or `.nupkg`, or an https git URL. Shows the exact command and a trust note. Writes nothing; returns a token. |
 | `template_install_confirm` | ProjectHelper | Runs a `template_install_plan` token. Refuses a local source that changed after the plan. Single use; expires after 15 minutes. |
+| `package_update_plan`, `package_update_confirm` | PackageHelper | Plans NuGet updates (the `package_outdated` rule, with a package filter and a no-new-major option), then applies them once. Through Visual Studio, opening it when no instance has the solution; with `dotnet add package` for VS Code. |
 | `package_outdated` | PackageHelper | Lists the outdated NuGet packages of a solution (`dotnet list package --outdated`) with the version to move to. A package that versions with .NET (`System.*`, `Microsoft.Extensions.*` and the like) is never moved past the .NET major of its project, so a net10.0 project does not get an 11.x package. Edits nothing. |
 | `gate_plan`, `gate_run` | GateHelper | The full gate. Steps come from the `gate` block in `.claude/reference/full-gate.md`, or from the detected stack. A run stops at the first failure. `gate_plan` also returns `missingRequiredCommands` (gate commands in `repo-rules.json` that no step runs). |
 | `server_control_set`, `server_control_status` | (server) | Pause, close and resume every aidevtools server on this machine for an update. `paused` makes each server refuse tool calls with a message and pushes a log notification (`AiDevHelpers.Control`) to its chat. `closing` makes each server exit after a short pause, which releases its files. `running` resumes. These two tools work in every state. State lives in `%ProgramData%\AiDevHelpers\control\state.json`. `scripts/update-aidevtools.ps1` runs pause, close, update, resume and always resumes at the end. |
@@ -207,7 +208,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `error_ingest`, `error_list`, `error_snapshot`, `error_changes` | ErrorHelper | Caller supplies build output. Filters by code and source. Suppression comes from the solution's `.vsconfig` key `aidevhelpersErrors`. |
 | `test_watch`, `test_unwatch`, `test_failures`, `test_coverage` | TestingHelper | Watches TestResults while hot reload is active. Coverage uses Coverlet, or the `dotnet-coverage` CLI for Visual Studio. |
 | `test_affected` | TestingHelper | Lists the test projects a change can affect, with a `dotnet test` command for each. A changed file affects its project and every project that references it; a build-wide file (`Directory.Build.props`, `.editorconfig`, a solution file) affects all test projects. Uses git's changed files when none are given. Runs nothing. |
-| `extension_list`, `extension_info`, `extension_add_plan`, `extension_add_confirm` | ExtensionsHelper | VS Code list and info are local. Visual Studio info queries the Marketplace. Adds are two-step and need approval. |
+| `extension_list`, `extension_info`, `extension_add_plan`, `extension_add_confirm` | ExtensionsHelper | VS Code list and info are local. Visual Studio info queries the Marketplace. Adds are two-step and need approval. A Visual Studio add or update (Marketplace id or local `.vsix`) goes through the bridge of a running instance, opening one when none runs, and applies after it closes. |
 | `extension_workspace_setup` | ExtensionsHelper | Recommends C# Dev Kit and C# in `.vscode/extensions.json`, and sets `dotnet.defaultSolution` when C# Dev Kit is installed. |
 | `build_env` | ExtensionsHelper | Lists the Visual Studio installs (stable and prerelease) with their MSBuild path and whether the VSSDK targets a VSIX build needs are present. |
 | `test_hosts_list`, `test_hosts_stop` | MCP Core (TestHostTools) | Lists running `testhost` processes and returns a token. `test_hosts_stop` kills only the listed pids, once, if each still has the start time the list recorded. Call the stop only after the user agrees. |
@@ -232,6 +233,34 @@ These actions are called by the MCP server's own services, not by a single tool 
 - **Live checks not run:** `outputWrite` in both IDEs, the `git_*` tools in an IDE, and `ide_set_preferred` routing with two live instances.
 - **Unverified on a real install:** the `.vsconfig` key `aidevhelpersErrors`, and the
   Marketplace query shape used by ExtensionsHelper.
+
+## NuGet and extension install inside Visual Studio (spike results)
+
+Measured on 2026-12-21 in VS 2026 Community, experimental hive, with a throwaway extension.
+
+NuGet, `NuGet.VisualStudio` 17.14.0 (`ExcludeAssets="runtime"`), `IVsPackageInstaller.InstallPackage`, called off the UI thread:
+
+- Takes 70 to 400 ms per project with the packages cached. The install ran 45 s after the solution loaded; earlier calls were not tried.
+- Central Package Management: writes the new version to `Directory.Packages.props` at once and reformats the file. Projects that share the version stay unchanged.
+- Plain, net48 and `VersionOverride` projects: the change stays unsaved until `Project.Save()`.
+- Conditional `PackageReference` items with different versions per framework are all set to the one new version.
+- A downgrade succeeds without a prompt. License prompts and uncached downloads were not tested.
+- `dte.Solution.Projects` lists solution folders, not the projects in them: recurse on `SubProject`. A call on a folder reports success and changes nothing.
+
+Extension install, `SVsExtensionManager` (`IVsExtensionManager.CreateInstallableExtension` then `Install`):
+
+- Works in-process: 2.4 s, restart reason `PendingModification`; it is installed after Visual Studio closes. `VSIXInstaller.exe` is not needed.
+- References `Microsoft.VisualStudio.ExtensionManager.dll` (`Common7\IDE\PrivateAssemblies`) and `Microsoft.VisualStudio.ExtensionEngineContract.dll` (`Common7\IDE`) from the VS install. No NuGet package was used, so a build needs Visual Studio. CI was not tried.
+
+Call shape: one package per bridge call, so a slow restore cannot exceed the 60 s limit for a whole run.
+
+### `packageUpdate` (bridge action, Visual Studio only)
+
+`{items:[{project, package, version}]}` moves packages to the given versions in the open solution and replies `{results:[{project, package, version, ok, error}]}`. `project` is the full path of the project file. It runs off the UI thread, saves each project it changes, retries while a project is still loading, and a failed item does not stop the rest. Send one item per call.
+
+### `extensionInstall` (bridge action, Visual Studio only)
+
+`{vsixPath}` installs or updates a `.vsix` for the current user and replies `{ok, pending, restartRequired, error}`. `pending` means Visual Studio applies it only after it closes; the action never closes or restarts it. Refused: a missing or non-`.vsix` file, the AiDevHelpers extension itself, an all-users install, and a version that is not newer than the installed one.
 
 ## Settings
 

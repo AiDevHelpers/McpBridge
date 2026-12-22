@@ -1,0 +1,89 @@
+# Implement: VS extension install and NuGet updates through the IDE bridge
+Plan: docs/plans/2026-12-21-ide-extension-and-package-updates.md
+Worktree: F:/source/McpBridge-wt/ide-packages
+Branch: feat/ide-packages
+
+## Unit 1: Spike: prove the VS APIs, references and timings
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Person's decisions for the whole plan: any VS extension installs or updates through the bridge; NuGet updates apply through VS, plan then confirm; no VS open means open it (extension add with no solution starts VS empty); VS Code uses the standalone CLI path; if only VSIXInstaller works, report 'pending until VS closes'; update plans include everything with a package filter and a no-new-major option; with several VS instances the caller picks one. Default: helpers reference only Common and get an IDE seam that MCP.Core implements over IIdeBridge.
+
+Build a throwaway VSIX under F:\scratch that runs in the experimental hive (/rootsuffix Exp), plus a tiny test VSIX installed only into that hive; uninstall both afterwards. Ask before touching the normal hive.
+Prove: (a) IVsPackageInstaller.InstallPackage (version specific; IVsPackageInstaller2 only installs latest) on a plain SDK project, a CPM solution with two projects sharing a version, VersionOverride, multi-target conditional versions, and net48; which files change, which thread it needs, downgrade and license prompts. (b) SVsExtensionManager install versus VSIXInstaller started from VS with /instanceIds: when it applies, what result is knowable. (c) The references build locally and as CI builds the VSIX (no HintPath into a VS install without saying so; NuGet with ExcludeAssets=runtime). RestoreEventsBridge.cs is excluded from compile, so it is not proof. (d) Time restore plus install against the 60 s limits (BridgeServer.cs:205, IdeInstanceRouter.cs:35).
+Failing check first: old version present, test VSIX absent.
+Files: docs/ide-bridge.md (findings section), F:\scratch only otherwise.
+Done: findings name the APIs and the call shape (one item per call or job id with polling). If CPM or net48 alone fails, or no extension path works, set the unit held and ask.
+
+## Unit 2: IdeHelpers: packageUpdate action off the UI thread
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Submodule branch with the superproject branch name, from its wip.
+Failing tests first, on a pure PackageUpdateBatch with an installer seam: empty list refused, unknown project per item, one failure does not stop the rest, restore failure or timeout reported.
+Files: IdeHelpers.Vs/PackageActions.cs, PackageUpdateBatch.cs, IdeActions.cs (keep a plain "packageUpdate" => dispatch line, DocsMatchCodeTests reads it), Installer/Core BridgeHost.cs (async route: Invoke runs on the UI thread at BridgeHost.cs:274, never block it on solution load or restore), Vs csproj, source.extension.vsixmanifest prerequisite if needed, docs/ide-bridge.md.
+Projects are matched by full path, including inside solution folders. Use unit 1's call shape so a long run cannot time out with the token spent; test the timeout path.
+Bump the submodule pointer in this unit (the docs test is in the superproject).
+Done: tests green and the VSIX builds. The real-instance check is in unit 7.
+
+## Unit 3: IdeHelpers: extensionInstall action
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Failing tests first through an installer seam: missing or non-.vsix path, installer throws, already installed or lower version, per-machine or license-prompt case returns an error, updating an existing extension, and the bridge's own extension id is reported as needing VS to close (never uninstalled from under itself).
+Files: IdeHelpers.Vs/ExtensionActions.cs, IdeActions.cs, BridgeHost.cs if async is needed, csproj, docs/ide-bridge.md.
+Reply {ok, pending, restartRequired, error} with the API from unit 1; pending covers VSIXInstaller, whose result is unknown until VS closes. Never close or restart VS.
+Bump the submodule pointer. Done: tests green and the VSIX builds.
+
+## Unit 4: PackageHelper: plan and apply behind an IDE seam
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Failing tests first: items grouped by package under CPM, taking the lowest allowed version and noting the conflict (net8 plus net10); multi-target net48+net10 yields one item per project and package; package filter and no-new-major option; chosen null returned as skipped with its Note; confirm rechecks current versions and refuses a stale plan; unknown or reused token runs nothing; one failed `dotnet add` or a mixed seam result continues and reports each item; VsCode target runs `dotnet add <project> package <id> --version <v>` (assert arguments); a project that breaks `dotnet list` falls back per project as OutdatedReport.cs does.
+Files: PackageHelper/src/PackageApplyService.cs, IPackageIde.cs, Strings.resx.
+Done: PackageHelper tests green; only Common referenced.
+
+## Unit 5: MCP: package_update_plan and package_update_confirm
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Failing tests first through injectable seams (bridge, launcher, long-lived token store; PackageTools is static today): plan returns items and token and edits nothing; token binds root and target; target is ide argument, else the preference read from root (not the server cwd), else VisualStudio; only VisualStudio instances count (FindBySolution can return VS Code, VsInstanceRegistry.cs:83) and calls pass ide=VisualStudio; no instance opens the solution with IdeSolutionOpener (parse its JSON ok, filtered to VS) then calls the action; open failure returns the error and runs no dotnet; VsCode never opens VS; unknown ide, no or several solutions, two matching instances, bridge timeout; unrestored solution names package_restore.
+Files: MCP/Core PackageTools.cs, IdeSolutionOpener.cs (VS filter), adapter, Strings.resx, registration and tags (confirm is DangerousTool), PackageHelper/src/SelfTest.md (both method names), docs/ide-bridge.md, mcp-tools.md.
+Done: MCP.Core tests green including DocsMatchCodeTests and SelfTestCoverageTests.
+
+## Unit 6: Extension add through the bridge
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Failing tests first: extension_add_confirm is DangerousTool (it is SafeTool today and would run any local .vsix); VisualStudio confirm calls the seam, not VSIXInstaller.exe; Marketplace id or local .vsix path, with a hash recorded at plan time and rechecked; missing file; VsCode with a path; VsCode command is `code --install-extension <id> --force` and plan shows it; no instance and a root opens that solution, no root starts VS empty and waits for its bridge; one instance is used, several return the list and require instancePid or edition; AddResult carries pending and restartRequired.
+Files: ExtensionsService.cs, Models.cs, IExtensionIde.cs, Strings, ExtensionTools.cs, a devenv start without solution in the launcher, ExtensionsServiceTests (replace the VSIXInstaller cases), VsixInstallerLocator and its tests (delete if unused), SelfTest.md, docs, mcp-tools.md.
+Done: ExtensionsHelper and MCP.Core tests green.
+
+## Unit 7: Merge, install and check in real IDEs
+
+- [ ] Write the failing test and record the red run.
+- [ ] Implement until the test passes.
+- [ ] Verify: run the lite gate for the touched projects.
+- [ ] Commit the unit on the worktree branch.
+
+Order (CLAUDE.md): lite gate, merge into local wip, then build and install from wip. Ask the person first: it needs VS closed, changes Community and Insiders (scripts/update-vs-extension.ps1), and installs a rebuilt MCP server/shim, which restarts this chat's server.
+Checks on a throwaway CPM solution: VS closed (opens), VS already open, VS Code open on the same solution, ide=VsCode (no VS), a net48 project, one failing item, a multi-package run over 60 s; only Directory.Packages.props changes for a CPM update. Extension add of a test VSIX: with and without VS running, then check the installed version after restart and uninstall it. Run each new tool once through the bridge.
+Done: results recorded in the plan and docs/features.md updated.

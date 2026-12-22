@@ -10,14 +10,10 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class ExtensionTools
 {
-    private static readonly Lazy<ExtensionsService> Service = new(() => new ExtensionsService(
+    internal static readonly Lazy<ExtensionsService> Service = new(() => new ExtensionsService(
         new ProcessCommandRunner(),
         new HttpMarketplaceClient(new HttpClient()),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vscode", "extensions"),
-        () => VsixInstallerLocator.Find([
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-        ])));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vscode", "extensions")));
 
     [McpServerTool]
     [SafeTool]
@@ -63,10 +59,10 @@ internal sealed class ExtensionTools
 
     [McpServerTool]
     [SafeTool]
-    [Description("Plan an extension add. Returns the exact command and a token. Nothing is installed until extension_add_confirm is called with the token and the user has approved it.")]
+    [Description("Plan an extension add or update. Returns the exact command and a token. Nothing is installed until extension_add_confirm is called with the token and the user has approved it.")]
     public static async Task<string> ExtensionAddPlan(
         [Description("VsCode or VisualStudio")] string ide,
-        [Description("Extension id, e.g. publisher.name")] string id,
+        [Description("Extension id, e.g. publisher.name, or for VisualStudio the full path of a .vsix")] string id,
         CancellationToken ct = default)
     {
         if (!TryParseIde(ide, out var parsed, out var error))
@@ -86,15 +82,17 @@ internal sealed class ExtensionTools
     }
 
     [McpServerTool]
-    [SafeTool]
-    [Description("Run a planned extension add. Use only after the user has approved the command returned by extension_add_plan.")]
-    public static async Task<string> ExtensionAddConfirm(
+    [DangerousTool]
+    [Description("Run a planned extension add. Use only after the user has approved the command returned by extension_add_plan. " +
+                 "VisualStudio installs through a running instance (restart to apply); with none it opens the root's solution, or " +
+                 "starts Visual Studio with no solution.")]
+    public static Task<string> ExtensionAddConfirm(
+        ExtensionInstallCoordinator installs,
         [Description("Token returned by extension_add_plan")] string token,
-        CancellationToken ct = default)
-    {
-        var result = await Service.Value.ConfirmAddAsync(token, ct);
-        return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
-    }
+        [Description("Folder whose solution to open when no Visual Studio is running")] string? root = null,
+        [Description("Process id of the Visual Studio instance, needed when several run")] int? instancePid = null,
+        CancellationToken ct = default) =>
+        installs.ConfirmAsync(token, root, instancePid, ct);
 
     [McpServerTool]
     [SafeTool]

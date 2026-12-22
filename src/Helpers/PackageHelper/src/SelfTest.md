@@ -1,6 +1,6 @@
 # PackageHelper self test
 
-Tools: `PackageOutdated`, `PackageRestore`. The `PackageCheck` tool is served from `GateTools` (see the GateHelper self-test).
+Tools: `PackageOutdated`, `PackageRestore`, `PackageUpdatePlan`, `PackageUpdateConfirm`. The `PackageCheck` tool is served from `GateTools` (see the GateHelper self-test).
 
 ## Full self test
 
@@ -10,6 +10,15 @@ Fixture: a scratch folder with a `.csproj` for a test project that lacks `xunit.
 - Unit tests: `dotnet test src/Helpers/PackageHelper/tests/AiDevHelpers.Helpers.PackageHelper.Tests.csproj`. PASS when every test passes.
 
 Record each as PASS or FAIL with the exact arguments and reply.
+
+## PackageUpdatePlan and PackageUpdateConfirm
+
+Use a scratch copy of a restored solution with one old package: confirm edits it.
+
+- `PackageUpdatePlan` (root = the copy): PASS when `ok` is true, `changes` names the package, there is a `token`, and no file changed.
+- `PackageUpdateConfirm` (token from the plan): PASS when Visual Studio has the solution open and `results` shows the package `ok`.
+- `PackageUpdateConfirm` (the same token again): PASS when `ok` is false.
+- `PackageUpdatePlan` (ide = `VsCode`) then confirm: PASS when the version changes and no Visual Studio was started.
 
 ## PackageRestore
 

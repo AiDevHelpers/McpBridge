@@ -1,13 +1,16 @@
 # VS extension install and NuGet updates through the IDE bridge
-State: approved
+State: implementing
 Change: Folded the Sonnet review of all 7 units and the person's four answers (pending VSIXInstaller accepted, update filters, start VS empty, one chosen instance).
+Branch: feat/ide-packages
+Worktree: F:/source/McpBridge-wt/ide-packages
 
 ## Units
 
 ### Unit 1: Spike: prove the VS APIs, references and timings
-Status: pending
+Status: done
 Review: model=sonnet prompt=efdccee59839
 Sonnet review, folded into the unit: [high] APIs need code inside devenv; use a throwaway VSIX in the Exp hive with cleanup. [high] Time against the 60 s bridge limits. [medium] Version-specific install is IVsPackageInstaller; references must build in CI; VSIXInstaller result unknown; more CPM cases. [low] Partial failure holds the unit.
+Commit: ee0732d1
 
 Person's decisions for the whole plan: any VS extension installs or updates through the bridge; NuGet updates apply through VS, plan then confirm; no VS open means open it (extension add with no solution starts VS empty); VS Code uses the standalone CLI path; if only VSIXInstaller works, report 'pending until VS closes'; update plans include everything with a package filter and a no-new-major option; with several VS instances the caller picks one. Default: helpers reference only Common and get an IDE seam that MCP.Core implements over IIdeBridge.
 
@@ -18,9 +21,10 @@ Files: docs/ide-bridge.md (findings section), F:\scratch only otherwise.
 Done: findings name the APIs and the call shape (one item per call or job id with polling). If CPM or net48 alone fails, or no extension path works, set the unit held and ask.
 
 ### Unit 2: IdeHelpers: packageUpdate action off the UI thread
-Status: pending
+Status: done
 Review: model=sonnet prompt=fc1bb16a5738
 Sonnet review, folded: [high] Do not block the UI thread (BridgeHost.cs:274); 60 s timeout would spend the token mid-install. [medium] ExcludeAssets=runtime; docs test lives in the superproject so bump the pointer here; test through a pure batch seam; define restore wait and project matching.
+Commit: 7d49d821
 
 Submodule branch with the superproject branch name, from its wip.
 Failing tests first, on a pure PackageUpdateBatch with an installer seam: empty list refused, unknown project per item, one failure does not stop the rest, restore failure or timeout reported.
@@ -30,9 +34,10 @@ Bump the submodule pointer in this unit (the docs test is in the superproject).
 Done: tests green and the VSIX builds. The real-instance check is in unit 7.
 
 ### Unit 3: IdeHelpers: extensionInstall action
-Status: pending
+Status: done
 Review: model=sonnet prompt=c08e33b0cdf8
 Sonnet review, folded: [high] Reply must cover a pending VSIXInstaller result (person accepts pending). [medium] Own extension id, per-machine and license cases, lower version, 60 s limit. [low] Installer-throws and update tests.
+Commit: c0b6da80
 
 Failing tests first through an installer seam: missing or non-.vsix path, installer throws, already installed or lower version, per-machine or license-prompt case returns an error, updating an existing extension, and the bridge's own extension id is reported as needing VS to close (never uninstalled from under itself).
 Files: IdeHelpers.Vs/ExtensionActions.cs, IdeActions.cs, BridgeHost.cs if async is needed, csproj, docs/ide-bridge.md.
@@ -40,27 +45,30 @@ Reply {ok, pending, restartRequired, error} with the API from unit 1; pending co
 Bump the submodule pointer. Done: tests green and the VSIX builds.
 
 ### Unit 4: PackageHelper: plan and apply behind an IDE seam
-Status: pending
+Status: done
 Review: model=sonnet prompt=9f21c22100f5
 Sonnet review, folded: [high] CPM version conflicts across .NET majors; multi-target duplicate items. [medium] CPM file effect checked in unit 7; stale plan recheck; partial failure. [low] Skipped items returned; dotnet list fallback. Person chose: all packages with filters.
+Commit: 3f3cd09d
 
 Failing tests first: items grouped by package under CPM, taking the lowest allowed version and noting the conflict (net8 plus net10); multi-target net48+net10 yields one item per project and package; package filter and no-new-major option; chosen null returned as skipped with its Note; confirm rechecks current versions and refuses a stale plan; unknown or reused token runs nothing; one failed `dotnet add` or a mixed seam result continues and reports each item; VsCode target runs `dotnet add <project> package <id> --version <v>` (assert arguments); a project that breaks `dotnet list` falls back per project as OutdatedReport.cs does.
 Files: PackageHelper/src/PackageApplyService.cs, IPackageIde.cs, Strings.resx.
 Done: PackageHelper tests green; only Common referenced.
 
 ### Unit 5: MCP: package_update_plan and package_update_confirm
-Status: pending
+Status: done
 Review: model=sonnet prompt=1327b96f24ca
 Sonnet review, folded: [high] SelfTest.md method names; FindBySolution can return VS Code. [medium] Opener returns before restore and as JSON; injection seams and token store; preference read from root. [low] More error-case tests; token binds root and target.
+Commit: 6dbbef4f
 
 Failing tests first through injectable seams (bridge, launcher, long-lived token store; PackageTools is static today): plan returns items and token and edits nothing; token binds root and target; target is ide argument, else the preference read from root (not the server cwd), else VisualStudio; only VisualStudio instances count (FindBySolution can return VS Code, VsInstanceRegistry.cs:83) and calls pass ide=VisualStudio; no instance opens the solution with IdeSolutionOpener (parse its JSON ok, filtered to VS) then calls the action; open failure returns the error and runs no dotnet; VsCode never opens VS; unknown ide, no or several solutions, two matching instances, bridge timeout; unrestored solution names package_restore.
 Files: MCP/Core PackageTools.cs, IdeSolutionOpener.cs (VS filter), adapter, Strings.resx, registration and tags (confirm is DangerousTool), PackageHelper/src/SelfTest.md (both method names), docs/ide-bridge.md, mcp-tools.md.
 Done: MCP.Core tests green including DocsMatchCodeTests and SelfTestCoverageTests.
 
 ### Unit 6: Extension add through the bridge
-Status: pending
+Status: done
 Review: model=sonnet prompt=a08612f41667
 Sonnet review, folded: [high] No root and no VS (person: start VS empty); confirm must be DangerousTool. [medium] --force test, local path handling and hash, several instances (person: one, chosen), old tests and strings. [low] restartRequired field.
+Commit: a7013651
 
 Failing tests first: extension_add_confirm is DangerousTool (it is SafeTool today and would run any local .vsix); VisualStudio confirm calls the seam, not VSIXInstaller.exe; Marketplace id or local .vsix path, with a hash recorded at plan time and rechecked; missing file; VsCode with a path; VsCode command is `code --install-extension <id> --force` and plan shows it; no instance and a root opens that solution, no root starts VS empty and waits for its bridge; one instance is used, several return the list and require instancePid or edition; AddResult carries pending and restartRequired.
 Files: ExtensionsService.cs, Models.cs, IExtensionIde.cs, Strings, ExtensionTools.cs, a devenv start without solution in the launcher, ExtensionsServiceTests (replace the VSIXInstaller cases), VsixInstallerLocator and its tests (delete if unused), SelfTest.md, docs, mcp-tools.md.

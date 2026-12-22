@@ -32,7 +32,7 @@ public sealed record CommandResult(int ExitCode, string Stdout, string Stderr);
 /// A planned add waiting for the user's approval. Nothing runs until ConfirmAddAsync is called with the token.
 /// Extension is set only for Visual Studio, where the install needs a Marketplace download.
 /// </summary>
-public sealed record PendingAdd(string Token, ExtensionIde Ide, string Id, string Command, MarketplaceExtension? Extension);
+public sealed record PendingAdd(string Token, ExtensionIde Ide, string Id, string Command, MarketplaceExtension? Extension, string? Hash = null);
 
 /// <summary>Result of a confirmed add.</summary>
-public sealed record AddResult(bool Ok, int ExitCode, string Output);
+public sealed record AddResult(bool Ok, int ExitCode, string Output, bool Pending = false, bool RestartRequired = false);

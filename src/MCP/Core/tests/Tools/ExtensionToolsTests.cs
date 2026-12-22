@@ -18,7 +18,7 @@ public sealed class ExtensionToolsTests
     [Fact(Timeout = 60000)]
     public async Task ExtensionAddConfirm_UnknownToken_ReportsError()
     {
-        using var doc = JsonDocument.Parse(await ExtensionTools.ExtensionAddConfirm("no-such-token"));
+        using var doc = JsonDocument.Parse(await new ExtensionInstallCoordinator(ExtensionTools.Service.Value, null!, null!, null!, null!).ConfirmAsync("no-such-token", null, null, CancellationToken.None));
 
         Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
     }
