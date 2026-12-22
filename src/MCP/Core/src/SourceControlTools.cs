@@ -76,10 +76,31 @@ internal sealed class SourceControlTools
         var session = context?.Server?.SessionId;
         if (session is not null)
         {
-            SeenChats.TryAdd(session, 0);
+            NoteChat(session);
         }
 
         return session;
+    }
+
+    /// <summary>Marks a chat as seen by this server, so it counts as active.</summary>
+    internal static void NoteChat(string session) => SeenChats.TryAdd(session, 0);
+
+    /// <summary>
+    /// The refusal when a worktree to remove is owned by a different chat that is still active, or null when the caller may remove it.
+    /// A chat may remove its own worktree; a worktree with no recorded owner, or an owner that ended, is not held.
+    /// </summary>
+    internal static string? WorktreeRemoveOwnerRefusal(IEnumerable<string> paths, string? session)
+    {
+        foreach (var path in paths)
+        {
+            var owner = Owners.OwnerOf(path);
+            if (owner is not null && owner != session && Owners.IsActive(path))
+            {
+                return Json(new { ok = false, error = Strings.Format("WorktreeOwnerActive", path) });
+            }
+        }
+
+        return null;
     }
 
     /// <summary>A reply that holds a second worktree_add while this chat has an open worktree, or null when it may be planned.</summary>
@@ -380,9 +401,15 @@ internal sealed class SourceControlTools
     {
         if (tool == "git")
         {
-            if (action == "worktree_add" && SecondWorktreeRefusalReply(SessionOf(context), secondWorktreeApproved) is { } held)
+            var session = SessionOf(context);
+            if (action == "worktree_add" && SecondWorktreeRefusalReply(session, secondWorktreeApproved) is { } held)
             {
                 return held;
+            }
+
+            if (action == "worktree_remove" && path is not null && WorktreeRemoveOwnerRefusal([Path.GetFullPath(Path.Combine(repoPath, path))], session) is { } owned)
+            {
+                return owned;
             }
 
             var reply = await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
@@ -410,6 +437,11 @@ internal sealed class SourceControlTools
         }
 
         var steps = Service.WorktreeStepsOf(token);
+        if (WorktreeRemoveOwnerRefusal(steps.Where(s => s.Action == "worktree_remove").Select(s => s.Path), sessionId) is { } owned)
+        {
+            return owned;
+        }
+
         var reply = await ConfirmGit(token);
         using var doc = JsonDocument.Parse(reply);
         if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True)
