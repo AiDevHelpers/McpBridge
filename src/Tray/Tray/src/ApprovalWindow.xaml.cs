@@ -20,7 +20,7 @@ public partial class ApprovalWindow : Window
         PromptText.Text = ApprovalText.Prompt(request.Level);
         DetailText.Text = Strings.Get("ApprovalDetail");
         DenyButton.Content = Strings.Get("Deny");
-        AlwaysButton.Content = Strings.Get("AlwaysAllow");
+        AlwaysButton.Content = Strings.Get(request.Scope.Length == 0 ? "AlwaysAllow" : "AlwaysAllowExtension");
         AllowButton.Content = Strings.Get("AllowOnce");
         ToolText.Text = request.ToolName;
         LevelText.Text = Strings.Format("ApprovalLevel", Shown(request.Level));
