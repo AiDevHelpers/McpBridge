@@ -65,9 +65,10 @@ Files: MCP/Core PackageTools.cs, IdeSolutionOpener.cs (VS filter), adapter, Stri
 Done: MCP.Core tests green including DocsMatchCodeTests and SelfTestCoverageTests.
 
 ### Unit 6: Extension add through the bridge
-Status: in progress
+Status: done
 Review: model=sonnet prompt=a08612f41667
 Sonnet review, folded: [high] No root and no VS (person: start VS empty); confirm must be DangerousTool. [medium] --force test, local path handling and hash, several instances (person: one, chosen), old tests and strings. [low] restartRequired field.
+Commit: a7013651
 
 Failing tests first: extension_add_confirm is DangerousTool (it is SafeTool today and would run any local .vsix); VisualStudio confirm calls the seam, not VSIXInstaller.exe; Marketplace id or local .vsix path, with a hash recorded at plan time and rechecked; missing file; VsCode with a path; VsCode command is `code --install-extension <id> --force` and plan shows it; no instance and a root opens that solution, no root starts VS empty and waits for its bridge; one instance is used, several return the list and require instancePid or edition; AddResult carries pending and restartRequired.
 Files: ExtensionsService.cs, Models.cs, IExtensionIde.cs, Strings, ExtensionTools.cs, a devenv start without solution in the launcher, ExtensionsServiceTests (replace the VSIXInstaller cases), VsixInstallerLocator and its tests (delete if unused), SelfTest.md, docs, mcp-tools.md.
