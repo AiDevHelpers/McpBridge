@@ -1193,7 +1193,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
         foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
         {
-            if (!await IsAncestorAsync(check.RepoPath, RemoteRef(check.Branch!), check.MergedInto!, ct))
+            if (!await IsAncestorAsync(check.RepoPath, check.Action == "delete_branch" ? check.Branch! : RemoteRef(check.Branch!), check.MergedInto!, ct))
             {
                 return new GitResult(false, -1, Strings.Format("BranchNotMergedBeforeConfirm", check.Branch!, check.MergedInto!));
             }
