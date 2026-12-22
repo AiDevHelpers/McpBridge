@@ -1,0 +1,129 @@
+namespace AiDevHelpers.Helpers.SourceControlHelper;
+
+/// <summary>One submodule of a worktree. Depth counts path segments, so nested submodules have a larger depth.</summary>
+public sealed record SubmoduleState(string Path, int Depth, bool Dirty);
+
+/// <summary>State of one linked worktree: its branch, whether it is locked, detached, dirty, merged into the base branch, and its submodules.</summary>
+public sealed record WorktreeScan(
+    string Path,
+    string? Branch,
+    bool Detached,
+    bool Locked,
+    bool Dirty,
+    bool MergedIntoWip,
+    IReadOnlyList<SubmoduleState> Submodules);
+
+/// <summary>The read-only cleanup scan. Changes nothing.</summary>
+public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
+
+/// <summary>Reads worktree, branch and submodule state for the branch cleanup. Runs git read-only commands only.</summary>
+public static class CleanupScanner
+{
+    public static async Task<CleanupScan> ScanAsync(IGitRunner git, string repoPath, string baseBranch = "wip", CancellationToken ct = default)
+    {
+        var listed = await git.RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct);
+        var worktrees = new List<WorktreeScan>();
+        foreach (var block in ParseWorktreeBlocks(listed.Output))
+        {
+            var status = await git.RunAsync(block.Path, ["status", "--porcelain", "--ignore-submodules=none"], ct);
+            var dirty = status.Output.Trim().Length > 0;
+
+            var merged = false;
+            if (block.Branch is not null)
+            {
+                var ancestor = await git.RunAsync(repoPath, ["merge-base", "--is-ancestor", block.Branch, baseBranch], ct);
+                merged = ancestor.Ok;
+            }
+
+            var submodules = await SubmodulesAsync(git, block.Path, ct);
+            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules));
+        }
+
+        return new CleanupScan(worktrees);
+    }
+
+    private static async Task<IReadOnlyList<SubmoduleState>> SubmodulesAsync(IGitRunner git, string worktreePath, CancellationToken ct)
+    {
+        var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
+        var found = new List<SubmoduleState>();
+        foreach (var raw in listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // A leading "-" means the submodule is not initialized: there is no checkout to inspect.
+            if (raw.StartsWith('-'))
+            {
+                continue;
+            }
+
+            var parts = raw.TrimStart('+', 'U', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2)
+            {
+                continue;
+            }
+
+            var path = parts[1];
+            var status = await git.RunAsync(Path.Combine(worktreePath, path), ["status", "--porcelain"], ct);
+            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0));
+        }
+
+        // Deepest first, so a submodule's own work is handled before the one that contains it.
+        return found.OrderByDescending(s => s.Depth).ThenBy(s => s.Path, StringComparer.Ordinal).ToList();
+    }
+
+    private sealed record WorktreeBlock(string Path, string? Branch, bool Detached, bool Locked);
+
+    private static IEnumerable<WorktreeBlock> ParseWorktreeBlocks(string porcelain)
+    {
+        string? path = null;
+        string? branch = null;
+        var detached = false;
+        var locked = false;
+
+        IEnumerable<WorktreeBlock> Flush()
+        {
+            if (path is not null)
+            {
+                yield return new WorktreeBlock(path, branch, detached, locked);
+            }
+
+            path = null;
+            branch = null;
+            detached = false;
+            locked = false;
+        }
+
+        foreach (var line in porcelain.Split('\n'))
+        {
+            if (line.Length == 0)
+            {
+                foreach (var block in Flush())
+                {
+                    yield return block;
+                }
+
+                continue;
+            }
+
+            if (line.StartsWith("worktree ", StringComparison.Ordinal))
+            {
+                path = line["worktree ".Length..];
+            }
+            else if (line.StartsWith("branch refs/heads/", StringComparison.Ordinal))
+            {
+                branch = line["branch refs/heads/".Length..];
+            }
+            else if (line == "detached")
+            {
+                detached = true;
+            }
+            else if (line.StartsWith("locked", StringComparison.Ordinal))
+            {
+                locked = true;
+            }
+        }
+
+        foreach (var block in Flush())
+        {
+            yield return block;
+        }
+    }
+}
