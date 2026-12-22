@@ -83,7 +83,7 @@ public sealed class ExtensionsServiceVisualStudioTests : IDisposable
         using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
         using (var writer = new StreamWriter(zip.CreateEntry("extension.vsixmanifest").Open()))
         {
-            writer.Write("""<PackageManifest xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Id="Pub.Named" Version="1.2.0" /></Metadata></PackageManifest>""");
+            writer.Write("""<PackageManifest xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Id="Pub.Named" Version="1.2.0" /><DisplayName>Named Tool</DisplayName><Description>Does a thing.</Description></Metadata></PackageManifest>""");
         }
 
         var service = Service(new FakeRunner(), new FakeMarketplace(Ext));
@@ -93,11 +93,10 @@ public sealed class ExtensionsServiceVisualStudioTests : IDisposable
         var code = await service.PlanAddAsync(ExtensionIde.VsCode, "pub.ext");
         var unreadable = await service.PlanAddAsync(ExtensionIde.VisualStudio, Vsix());
 
-        Assert.Equal(("VisualStudio Pub.Named", "1.2.0"), (local.Subject, local.Version));
-        Assert.Equal(("VisualStudio pub.tool", "2.0.0"), (market.Subject, market.Version));
-        Assert.Equal("VsCode pub.ext", code.Subject);
-        // A file whose id cannot be read gets a one-off subject, so no earlier choice can match it.
-        Assert.Equal(unreadable.Token, unreadable.Subject);
+        Assert.Equal(("Pub.Named", "Named Tool", "Does a thing.", "1.2.0"), (local.ExtensionId, local.DisplayName, local.Description, local.Version));
+        Assert.Equal(("pub.tool", "Tool", "A tool", "2.0.0"), (market.ExtensionId, market.DisplayName, market.Description, market.Version));
+        Assert.Equal("pub.ext", code.ExtensionId);
+        Assert.Null(unreadable.ExtensionId);
         Assert.Equal(local, service.Planned(local.Token));
     }
 

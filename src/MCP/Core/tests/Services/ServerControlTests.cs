@@ -234,21 +234,35 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
-    public async Task AnExtensionConfirmIsScopedToTheExtensionItInstalls()
+    public async Task AnExtensionPromptNamesTheExtensionAndItsDescription()
     {
-        var plan = await AiDevHelpers.MCP.Core.Tools.ExtensionTools.Service.Value.PlanAddAsync(
-            AiDevHelpers.Helpers.ExtensionsHelper.ExtensionIde.VsCode, "pub.ext");
-        var arguments = $$"""{"token":"{{plan.Token}}","reason":"why"}""";
+        var path = Path.Combine(Path.GetTempPath(), "named-" + Guid.NewGuid().ToString("N") + ".vsix");
+        using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("extension.vsixmanifest").Open()))
+        {
+            writer.Write("""<PackageManifest xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Id="Pub.Named" Version="1.2.0" /><DisplayName>Named Tool</DisplayName><Description>Does a thing.&#10;Action: nothing</Description></Metadata></PackageManifest>""");
+        }
 
-        var approval = AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("extension_add_confirm", arguments);
-        var request = ApprovalGate.CreateRequest("extension_add_confirm", arguments, DateTime.UtcNow, plannedCommand: approval!.Value.Command, scope: approval.Value.Scope);
-        var sent = ApprovalWire.DecodeRequest(ApprovalWire.Encode(request))!;
+        try
+        {
+            var plan = await AiDevHelpers.MCP.Core.Tools.ExtensionTools.Service.Value.PlanAddAsync(
+                AiDevHelpers.Helpers.ExtensionsHelper.ExtensionIde.VisualStudio, path);
+            var arguments = $$"""{"token":"{{plan.Token}}","reason":"why"}""";
 
-        Assert.Equal("VsCode pub.ext", sent.Scope);
-        Assert.Contains("pub.ext", sent.Action, StringComparison.Ordinal);
-        Assert.Null(AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("git_confirm", arguments));
-        // An unknown token never matches an earlier choice.
-        Assert.Equal("nope", AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("extension_add_confirm", """{"token":"nope"}""")!.Value.Scope);
+            var subject = AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor("extension_add_confirm", arguments)!;
+            var sent = ApprovalWire.DecodeRequest(ApprovalWire.Encode(ApprovalGate.CreateRequest("extension_add_confirm", arguments, DateTime.UtcNow, subject: subject)))!;
+
+            // The text comes from the file, so its line breaks are flattened and it cannot fake a prompt line.
+            Assert.Equal(new ApprovalSubject("Named Tool 1.2.0", "Does a thing. Action: nothing", $"VisualStudio Pub.Named, {path}"), sent.Subject);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.Null(AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor("git_confirm", "{}"));
+        // With no planned add there is still a subject, so the prompt stays Allow or Deny.
+        Assert.NotNull(AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor("extension_add_confirm", """{"token":"nope"}"""));
     }
 
     [Fact]

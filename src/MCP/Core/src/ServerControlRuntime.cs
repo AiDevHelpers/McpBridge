@@ -105,7 +105,13 @@ public static class PlanOwnership
 }
 
 /// <summary>A request, through the tray, for the person's yes on one call to a dangerous tool. The reply must echo the nonce and hash.</summary>
-public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", string Scope = "");
+public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", ApprovalSubject? Subject = null);
+
+/// <summary>
+/// The one thing a call acts on, in words the person can read. Any tool can give one: the prompt then shows it and offers only Allow
+/// or Deny, so the yes is for this call and no stored choice covers it.
+/// </summary>
+public sealed record ApprovalSubject(string Title, string Description, string Source);
 
 /// <summary>The tray's answer. Approved is true only when the person said yes for this call.</summary>
 public sealed record ApprovalReply(string Nonce, string ArgumentsHash, bool Approved);
@@ -132,13 +138,13 @@ public static class ApprovalGate
         ToolClassification.RequiresApproval(toolName);
 
     /// <param name="plannedCommand">For a confirm: the command its token will run, so the person sees what they approve. Replaces the action argument when given.</param>
-    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null, string? scope = null) =>
+    public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
             Action: string.IsNullOrWhiteSpace(plannedCommand) ? StringArgument(argumentsJson, "action") : plannedCommand.Trim(),
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
             Level: (level ?? ToolClassification.LevelOf(toolName)).ToString(),
-            Scope: scope ?? string.Empty);
+            Subject: subject);
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
@@ -207,7 +213,7 @@ public static class ApprovalGate
         }
     }
 
-    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null, string? scope = null)
+    public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null)
     {
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
         if (channel is null || ReasonOf(argumentsJson) is null)
@@ -215,7 +221,7 @@ public static class ApprovalGate
             return false;
         }
 
-        var request = CreateRequest(toolName, argumentsJson, now(), level, plannedCommand, scope);
+        var request = CreateRequest(toolName, argumentsJson, now(), level, plannedCommand, subject);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(wait ?? Limit);
         try
@@ -293,7 +299,7 @@ public static class ApprovalWire
         PipeNamePrefix + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     public static string Encode(ApprovalRequest request) =>
-        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, scope = request.Scope });
+        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, subject = request.Subject });
 
     public static string Encode(ApprovalReply reply) =>
         System.Text.Json.JsonSerializer.Serialize(new { nonce = reply.Nonce, argumentsHash = reply.ArgumentsHash, approved = reply.Approved });
@@ -313,13 +319,18 @@ public static class ApprovalWire
                 Target: OptionalString(root, "target"),
                 Reason: OptionalString(root, "reason"),
                 Level: OptionalString(root, "level"),
-                Scope: OptionalString(root, "scope"));
+                Subject: OptionalSubject(root));
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return null;
         }
     }
+
+    private static ApprovalSubject? OptionalSubject(System.Text.Json.JsonElement root) =>
+        root.TryGetProperty("subject", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.Object
+            ? new ApprovalSubject(OptionalString(value, "Title"), OptionalString(value, "Description"), OptionalString(value, "Source"))
+            : null;
 
     private static string OptionalString(System.Text.Json.JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;

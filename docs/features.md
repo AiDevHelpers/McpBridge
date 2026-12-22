@@ -56,7 +56,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 - Tests: `test_affected`, `test_watch`, `test_failures`, `test_coverage`, `live_test_start`, and `test_hosts_list`/`test_hosts_stop` for stray test hosts.
 - Lint: `lint_check`.
 - Localization: `string_scan`, `resx_check`, `localization_sync_check`, `localization_sync`, `localization_extract`, `localization_culture_check`, `localization_pseudo`, `localization_translate`.
-- Packages: `package_check`, `package_restore`, `package_outdated`.
+- Packages: `package_check`, `package_restore`, `package_outdated`; `package_update_plan`/`package_update_confirm` update NuGet packages (through Visual Studio, opened when needed, or `dotnet` for VS Code).
 - Errors: `error_ingest`, `error_list`, `error_snapshot`, `error_changes` with suppression.
 - Diagnostics: `dotnet_diag` wraps dotnet-dump, stack, counters, gcdump, trace and symbol.
 - Build environment: `build_env` lists Visual Studio installs with MSBuild and VSSDK targets.
@@ -65,7 +65,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 ## Configuration and extensions
 
 - `config_resolve` and `config_read`: real paths for launch, app and solution settings, with secrets redacted.
-- Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step); workspace setup for C# Dev Kit.
+- Extensions: list, describe and add VS Code and Visual Studio extensions (adds are two-step; a Visual Studio add goes through the bridge and applies after Visual Studio closes; its approval prompt shows the extension's name and description and offers only Allow or Deny, for that one call); workspace setup for C# Dev Kit.
 - Layered settings: global, repo `.aidevhelpers/config.json`, per-user `user.json`.
 - Plan review request template (`review.requestTemplate`), global only: the text the review model receives. It takes four placeholders, `{0}` the review prompt, `{1}` the unit number, `{2}` the unit title and `{3}` the unit body; all four are required, and the Config page refuses a template without them. Blank or unchanged uses the default, which is shown on the page.
 - Plan review prompt (`review.prompt`): set in the global settings file (the tray Config page); a non-blank value in the repo's `.aidevhelpers/config.json` overrides it. Default: "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer." The Config page shows the default when the value is unset and saves nothing when it is left unchanged. The plan review runs on `codeWork.difficultModelType` (default `calling-ai`). A review is recorded with a hash of the prompt and the unit's body; start is refused until the unit is reviewed again if either changes.

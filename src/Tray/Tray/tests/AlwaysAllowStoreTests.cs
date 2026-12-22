@@ -34,19 +34,15 @@ public sealed class AlwaysAllowStoreTests : IDisposable
     }
 
     [Fact]
-    public void AChoiceForOneExtensionAllowsNoOtherExtensionAndNotTheWholeTool()
+    public void ARequestAboutOneThingIsNeverCoveredByAStoredChoice()
     {
-        static AiDevHelpers.MCP.Core.Services.ApprovalRequest Request(string scope) =>
-            new("n", "extension_add_confirm", "h", DateTime.UtcNow, Scope: scope);
         var store = new AlwaysAllowStore(FilePath);
         store.Add("extension_add_confirm");
-        store.Add(AlwaysAllowStore.KeyFor(Request("VisualStudio Pub.One")));
+        var about = new AiDevHelpers.MCP.Core.Services.ApprovalRequest("n", "extension_add_confirm", "h", DateTime.UtcNow,
+            Subject: new("Named Tool 1.2.0", "Does a thing.", "VisualStudio Pub.Named"));
 
-        Assert.True(store.Contains(AlwaysAllowStore.KeyFor(Request("VisualStudio pub.one"))));
-        Assert.False(store.Contains(AlwaysAllowStore.KeyFor(Request("VisualStudio Pub.Two"))));
-        // An older tool-wide choice does not cover a scoped request: its key is never the bare tool name.
-        Assert.NotEqual("extension_add_confirm", AlwaysAllowStore.KeyFor(Request("VisualStudio Pub.Two")));
-        Assert.Equal("container", AlwaysAllowStore.KeyFor(new AiDevHelpers.MCP.Core.Services.ApprovalRequest("n", "container", "h", DateTime.UtcNow)));
+        Assert.False(store.Covers(about));
+        Assert.True(store.Covers(about with { Subject = null }));
     }
 
     [Fact]

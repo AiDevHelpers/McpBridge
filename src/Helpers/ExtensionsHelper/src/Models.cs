@@ -34,10 +34,13 @@ public sealed record CommandResult(int ExitCode, string Stdout, string Stderr);
 /// </summary>
 public sealed record PendingAdd(string Token, ExtensionIde Ide, string Id, string Command, MarketplaceExtension? Extension, string? Hash = null)
 {
-    /// <summary>Which extension this add installs, such as "VisualStudio pub.tool". The token when the id cannot be read.</summary>
-    public string Subject { get; init; } = string.Empty;
+    /// <summary>The extension's id, when it is known before the add runs. The same goes for the name, description and version.</summary>
+    public string? ExtensionId { get; init; }
 
-    /// <summary>The version to install, when it is known before the add runs.</summary>
+    public string? DisplayName { get; init; }
+
+    public string? Description { get; init; }
+
     public string? Version { get; init; }
 }
 
