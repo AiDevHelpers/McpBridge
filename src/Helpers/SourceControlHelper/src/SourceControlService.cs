@@ -57,7 +57,8 @@ public sealed record PointerOnOrigin(string Folder, string Commit, string Branch
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
-public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null);
+/// <param name="WorktreePaths">The worktrees the sequence removes; confirm refuses when one of their owning chats is active. Null when none.</param>
+public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null, CleanupSnapshot? Snapshot = null);
 
 /// <summary>
 /// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
@@ -73,8 +74,9 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
+public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null, WorktreeOwners? owners = null)
 {
+    private readonly WorktreeOwners? _owners = owners;
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
     private readonly BasePolicy _base = new(git);
@@ -945,11 +947,29 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     /// Runs a planned write, or a planned sequence, once. An unknown or reused token is refused. The rules are checked again here,
     /// so a rule added between plan and confirm is seen; a write that was waived at plan time is not checked again.
     /// </summary>
-    public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default)
+    /// <summary>The worktrees a planned token adds or removes, as (action, full path), read before confirm. Empty for other tokens.</summary>
+    public IReadOnlyList<(string Action, string Path)> WorktreeStepsOf(string token)
+    {
+        if (_sequences.TryGetValue(token, out var sequence))
+        {
+            return sequence.Steps.Select(StepWorktree).OfType<(string Action, string Path)>().ToList();
+        }
+
+        return _pending.TryGetValue(token, out var pending) && StepWorktree(pending) is { } one ? [one] : [];
+    }
+
+    private static (string Action, string Path)? StepWorktree(PendingWrite step) => step.Action switch
+    {
+        "worktree_add" => (step.Action, step.WorktreePath!),
+        "worktree_remove" => (step.Action, step.Arguments[^1]),
+        _ => null,
+    };
+
+    public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default, string? chatId = null)
     {
         if (_sequences.TryRemove(token, out var sequence))
         {
-            return await RunSequenceAsync(sequence, ct);
+            return await RunSequenceAsync(sequence, ct, chatId);
         }
 
         if (!_pending.TryRemove(token, out var pending))
@@ -1173,9 +1193,30 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     }
 
     // Runs each step in order, logging each command. The first refused or failed step stops the sequence.
-    private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct)
+    private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct, string? chatId = null)
     {
         var log = new StringBuilder();
+        foreach (var path in sequence.WorktreePaths ?? [])
+        {
+            if (_owners?.IsActive(path) == true && _owners.OwnerOf(path) != chatId)
+            {
+                return new GitResult(false, -1, Strings.Format("WorktreeOwnerActive", path));
+            }
+        }
+
+        if (sequence.Snapshot is { } snapshot)
+        {
+            var fresh = (await CleanupScanner.ScanAsync(git, snapshot.RepoPath, snapshot.BaseBranch, ct, _owners, chatId)).Worktrees
+                .ToDictionary(w => w.Path, WorktreeFingerprint.Of, StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, print) in snapshot.Fingerprints)
+            {
+                if (!fresh.TryGetValue(path, out var now) || now != print)
+                {
+                    return new GitResult(false, -1, Strings.Format("CleanupChangedSincePlan", path));
+                }
+            }
+        }
+
         if (sequence.PlannedState is { } planned && await ReadStateAsync(sequence.Steps[0].RepoPath, ct) != planned)
         {
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
@@ -1191,9 +1232,9 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
-        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
+        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null && s.Action != "delete_branch"))
         {
-            if (!await IsAncestorAsync(check.RepoPath, RemoteRef(check.Branch!), check.MergedInto!, ct))
+            if (!await IsAncestorAsync(check.RepoPath, check.Action == "delete_branch" ? check.Branch! : RemoteRef(check.Branch!), check.MergedInto!, ct))
             {
                 return new GitResult(false, -1, Strings.Format("BranchNotMergedBeforeConfirm", check.Branch!, check.MergedInto!));
             }
@@ -1217,6 +1258,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             if (await BaseChangedAsync(step, ct))
             {
                 log.Append(Strings.Get("BaseChangedBeforeConfirm")).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
+            // A local branch delete is checked just before it runs: an earlier merge in this sequence may have made it an ancestor.
+            if (step.Action == "delete_branch" && step.MergedInto is not null && !await IsAncestorAsync(step.RepoPath, step.Branch!, step.MergedInto, ct))
+            {
+                log.Append(Strings.Format("BranchNotMergedBeforeConfirm", step.Branch!, step.MergedInto)).Append('\n');
                 return new GitResult(false, -1, log.ToString());
             }
 
