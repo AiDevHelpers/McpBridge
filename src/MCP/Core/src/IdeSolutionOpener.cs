@@ -95,9 +95,14 @@ internal sealed class IdeSolutionOpener(
     Func<TimeSpan, CancellationToken, Task> delay,
     Func<DateTime> now,
     TimeSpan readyTimeout,
-    Func<int, string?>? exePathOf = null)
+    Func<int, string?>? exePathOf = null,
+    Func<string, CancellationToken, Task<string?>>? closeAsync = null)
 {
     private readonly Func<int, string?> _exePathOf = exePathOf ?? ProcessExePath;
+    private readonly Func<string, CancellationToken, Task<string?>> _closeAsync = closeAsync ?? ((_, _) => Task.FromResult<string?>(null));
+
+    // Solution path -> the chat that opened it. A lock lasts while that chat's instance is running.
+    private readonly Dictionary<string, string> _locks = new(StringComparer.OrdinalIgnoreCase);
 
     // The running instance counts for reuse only when it is the devenv this solution should open in (or its path is unknown).
     private bool CanReuse(VsInstance instance, string? expectedDevenv) =>
@@ -176,6 +181,46 @@ internal sealed class IdeSolutionOpener(
         }
 
         return Json(new { ok = false, opened = solutionPath, bridge_ready = false, error = Strings.Get("OpenBridgeNotReady") });
+    }
+
+    /// <summary>
+    /// Opens a solution for one chat. A solution held by another chat is refused, and nothing is closed or launched.
+    /// A chat that already holds a different solution closes its own instance first; that refuses if documents are unsaved.
+    /// </summary>
+    public async Task<string> OpenForChatAsync(string solutionPath, string chatId, CancellationToken ct)
+    {
+        foreach (var locked in _locks.Keys.ToList())
+        {
+            if (findInstance(locked) is null)
+            {
+                _locks.Remove(locked);
+            }
+        }
+
+        if (_locks.TryGetValue(solutionPath, out var holder) && !string.Equals(holder, chatId, StringComparison.Ordinal))
+        {
+            return Json(new { ok = false, held_by_other_chat = true, error = Strings.Get("SolutionHeldByOtherChat") });
+        }
+
+        var previous = _locks.FirstOrDefault(l => l.Value == chatId && !string.Equals(l.Key, solutionPath, StringComparison.OrdinalIgnoreCase));
+        if (previous.Key is not null)
+        {
+            var closeError = await _closeAsync(previous.Key, ct);
+            if (closeError is not null)
+            {
+                return Json(new { ok = false, error = closeError });
+            }
+
+            _locks.Remove(previous.Key);
+        }
+
+        var result = await OpenAsync(solutionPath, ct);
+        if (JsonDocument.Parse(result).RootElement.GetProperty("ok").GetBoolean())
+        {
+            _locks[solutionPath] = chatId;
+        }
+
+        return result;
     }
 
     private static string Json(object value) => JsonSerializer.Serialize(value);

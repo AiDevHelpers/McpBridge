@@ -30,7 +30,13 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         IdeSolutionOpener.PipeAnswers,
         (delay, ct) => Task.Delay(delay, ct),
         () => DateTime.UtcNow,
-        TimeSpan.FromSeconds(60));
+        TimeSpan.FromSeconds(60),
+        closeAsync: async (solution, ct) =>
+        {
+            // A chat switching solutions closes its own instance; KillAsync refuses when documents are unsaved.
+            var reply = await IdeInstanceLifecycle.KillAsync(bridge, solution, ct);
+            return reply.Contains("\"killed\":true", StringComparison.Ordinal) ? null : reply;
+        });
 
     // Resolves the solution a test-result call refers to: the given path, or the only open instance's solution.
     private string? ResolveSolution(string? solutionPath)
@@ -89,7 +95,10 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     [Description("Open a solution in Visual Studio by launching devenv with the .sln path. Works even when the IDE bridge is not answering.")]
     public Task<string> IdeOpenSolution(
         [Description("Full path of the .sln")] string solutionPath,
-        CancellationToken ct = default) => _opener.OpenAsync(solutionPath, ct);
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null) =>
+        // One lock per MCP session (one chat): the session id is the chat identity.
+        _opener.OpenForChatAsync(solutionPath, context?.Server.SessionId ?? "no-session", ct);
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
