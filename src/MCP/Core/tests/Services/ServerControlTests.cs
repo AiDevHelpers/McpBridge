@@ -234,6 +234,24 @@ public sealed class ServerControlTests : IDisposable
     }
 
     [Fact]
+    public async Task AnExtensionConfirmIsScopedToTheExtensionItInstalls()
+    {
+        var plan = await AiDevHelpers.MCP.Core.Tools.ExtensionTools.Service.Value.PlanAddAsync(
+            AiDevHelpers.Helpers.ExtensionsHelper.ExtensionIde.VsCode, "pub.ext");
+        var arguments = $$"""{"token":"{{plan.Token}}","reason":"why"}""";
+
+        var approval = AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("extension_add_confirm", arguments);
+        var request = ApprovalGate.CreateRequest("extension_add_confirm", arguments, DateTime.UtcNow, plannedCommand: approval!.Value.Command, scope: approval.Value.Scope);
+        var sent = ApprovalWire.DecodeRequest(ApprovalWire.Encode(request))!;
+
+        Assert.Equal("VsCode pub.ext", sent.Scope);
+        Assert.Contains("pub.ext", sent.Action, StringComparison.Ordinal);
+        Assert.Null(AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("git_confirm", arguments));
+        // An unknown token never matches an earlier choice.
+        Assert.Equal("nope", AiDevHelpers.MCP.Core.Tools.ExtensionTools.ConfirmApproval("extension_add_confirm", """{"token":"nope"}""")!.Value.Scope);
+    }
+
+    [Fact]
     public void WithNoPlannedCommandTheActionArgumentIsStillUsed()
     {
         const string json = "{\"action\":\"stop\",\"reason\":\"r\"}";

@@ -77,6 +77,31 @@ public sealed class ExtensionsServiceVisualStudioTests : IDisposable
     }
 
     [Fact]
+    public async Task A_planned_add_names_the_extension_it_would_install()
+    {
+        var path = Path.Combine(_root, "named.vsix");
+        using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("extension.vsixmanifest").Open()))
+        {
+            writer.Write("""<PackageManifest xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Id="Pub.Named" Version="1.2.0" /></Metadata></PackageManifest>""");
+        }
+
+        var service = Service(new FakeRunner(), new FakeMarketplace(Ext));
+
+        var local = await service.PlanAddAsync(ExtensionIde.VisualStudio, path);
+        var market = await service.PlanAddAsync(ExtensionIde.VisualStudio, "pub.tool");
+        var code = await service.PlanAddAsync(ExtensionIde.VsCode, "pub.ext");
+        var unreadable = await service.PlanAddAsync(ExtensionIde.VisualStudio, Vsix());
+
+        Assert.Equal(("VisualStudio Pub.Named", "1.2.0"), (local.Subject, local.Version));
+        Assert.Equal(("VisualStudio pub.tool", "2.0.0"), (market.Subject, market.Version));
+        Assert.Equal("VsCode pub.ext", code.Subject);
+        // A file whose id cannot be read gets a one-off subject, so no earlier choice can match it.
+        Assert.Equal(unreadable.Token, unreadable.Subject);
+        Assert.Equal(local, service.Planned(local.Token));
+    }
+
+    [Fact]
     public async Task The_ide_reply_error_is_reported()
     {
         var ide = new FakeIde { Reply = new(false, false, false, "already installed") };

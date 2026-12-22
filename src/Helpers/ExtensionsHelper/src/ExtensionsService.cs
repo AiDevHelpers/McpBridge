@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace AiDevHelpers.Helpers.ExtensionsHelper;
 
@@ -96,7 +99,7 @@ public sealed class ExtensionsService
         if (ide == ExtensionIde.VsCode)
         {
             // --force also updates an extension that is already installed.
-            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id} --force", null));
+            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id} --force", null) { Subject = $"{ide} {id}" });
         }
 
         if (id.EndsWith(".vsix", StringComparison.OrdinalIgnoreCase))
@@ -107,12 +110,47 @@ public sealed class ExtensionsService
             }
 
             var full = Path.GetFullPath(id);
-            return Store(new PendingAdd(string.Empty, ide, full, Strings.Format("VsixBridgeInstallStep", full), null, Hash(full)));
+            var (vsixId, version) = Identity(full);
+            return Store(new PendingAdd(string.Empty, ide, full, Strings.Format("VsixBridgeInstallStep", full), null, Hash(full))
+            {
+                Subject = vsixId is null ? string.Empty : $"{ide} {vsixId}",
+                Version = version,
+            });
         }
 
         var ext = await _market.FindAsync(id, ct)
             ?? throw new ArgumentException(Strings.Format("VisualStudioExtensionNotFound", id), nameof(id));
-        return Store(new PendingAdd(string.Empty, ide, id, Strings.Format("VsixBridgeInstallStep", ext.VsixUrl), ext));
+        return Store(new PendingAdd(string.Empty, ide, id, Strings.Format("VsixBridgeInstallStep", ext.VsixUrl), ext)
+        {
+            Subject = $"{ide} {ext.Id}",
+            Version = ext.Version,
+        });
+    }
+
+    /// <summary>A planned add that has not run yet, or null.</summary>
+    public PendingAdd? Planned(string token) => _pending.TryGetValue(token, out var pending) ? pending : null;
+
+    // The id and version in a .vsix manifest. Both null when the file is not a readable VSIX.
+    private static (string? Id, string? Version) Identity(string path)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(path);
+            var entry = zip.GetEntry("extension.vsixmanifest");
+            if (entry is null)
+            {
+                return (null, null);
+            }
+
+            using var stream = entry.Open();
+            var identity = XDocument.Load(stream).Descendants().FirstOrDefault(e => e.Name.LocalName == "Identity");
+            var id = identity?.Attribute("Id")?.Value;
+            return string.IsNullOrWhiteSpace(id) ? (null, null) : (id, identity?.Attribute("Version")?.Value);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or XmlException)
+        {
+            return (null, null);
+        }
     }
 
     /// <summary>Runs a planned add once. An unknown or reused token is refused. A Visual Studio add needs <paramref name="visualStudio"/>.</summary>
@@ -158,7 +196,7 @@ public sealed class ExtensionsService
     private PendingAdd Store(PendingAdd plan)
     {
         var token = Guid.NewGuid().ToString("N");
-        var stored = plan with { Token = token };
+        var stored = plan with { Token = token, Subject = plan.Subject.Length == 0 ? token : plan.Subject };
         _pending[token] = stored;
         return stored;
     }

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Helpers.ExtensionsHelper;
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -93,6 +94,26 @@ internal sealed class ExtensionTools
         [Description("Process id of the Visual Studio instance, needed when several run")] int? instancePid = null,
         CancellationToken ct = default) =>
         installs.ConfirmAsync(token, root, instancePid, ct);
+
+    /// <summary>
+    /// What the approval prompt shows for an extension add, and the scope an "Always allow" is kept under: that one extension.
+    /// Null for another tool. A token with no planned add gets a scope no earlier choice can match.
+    /// </summary>
+    internal static (string? Command, string Scope)? ConfirmApproval(string? toolName, string argumentsJson)
+    {
+        if (toolName != "extension_add_confirm")
+        {
+            return null;
+        }
+
+        var token = ApprovalGate.StringArgument(argumentsJson, "token");
+        if (Service.Value.Planned(token) is not { } plan)
+        {
+            return (null, token.Length > 0 ? token : Guid.NewGuid().ToString("N"));
+        }
+
+        return ($"{plan.Command} ({string.Join(' ', plan.Subject, plan.Version).Trim()})", plan.Subject);
+    }
 
     [McpServerTool]
     [SafeTool]

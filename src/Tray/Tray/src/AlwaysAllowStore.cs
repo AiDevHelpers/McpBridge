@@ -19,6 +19,13 @@ public sealed class AlwaysAllowStore
     public static string DefaultPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiDevHelpers", "tray", "always-allow.json");
 
+    /// <summary>
+    /// What an "Always allow" is kept under: the tool, or the tool and the one thing the request is scoped to (an extension), so the
+    /// choice covers nothing else.
+    /// </summary>
+    public static string KeyFor(AiDevHelpers.MCP.Core.Services.ApprovalRequest request) =>
+        request.Scope.Length == 0 ? request.ToolName : $"{request.ToolName} ({request.Scope})";
+
     public bool Contains(string toolName)
     {
         lock (_lock)
