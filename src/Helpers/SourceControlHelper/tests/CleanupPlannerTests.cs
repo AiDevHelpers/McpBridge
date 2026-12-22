@@ -79,6 +79,22 @@ public sealed class CleanupPlannerTests
     }
 
     [Fact]
+    public void UnmergedWorktreeWithDirtySubmoduleIsAccepted()
+    {
+        var published = Clean("C:/wt/a", "feat/a") with
+        {
+            MergedIntoWip = false,
+            Dirty = true,
+            Submodules = [new SubmoduleState("external/A", 2, Dirty: true, Branch: "feat/s")],
+        };
+
+        var result = CleanupPlanner.Plan(Scan(published), ["C:/wt/a"], "wip", Main);
+
+        Assert.Empty(result.Refusals);
+        Assert.Contains(result.Actions, a => a.Kind == CleanupKind.RemoveWorktree);
+    }
+
+    [Fact]
     public void SubmodulesPublishDeepestFirstBeforeAnyRemoval()
     {
         var withSubs = Clean("C:/wt/a", "feat/a") with

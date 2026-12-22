@@ -87,7 +87,8 @@ public static class CleanupPlanner
             yield return $"branch '{entry.Branch}' is protected and cannot be deleted";
         }
 
-        if (entry.Branch is not null && !entry.MergedIntoWip)
+        // A worktree with dirty submodules is merged into wip by its publish chain, so it need not be merged yet.
+        if (entry.Branch is not null && !entry.MergedIntoWip && !entry.Submodules.Any(s => s.Dirty))
         {
             yield return $"branch '{entry.Branch}' is not merged into wip";
         }

@@ -1,7 +1,7 @@
 namespace AiDevHelpers.Helpers.SourceControlHelper;
 
 /// <summary>One submodule of a worktree. Depth counts path segments, so nested submodules have a larger depth.</summary>
-public sealed record SubmoduleState(string Path, int Depth, bool Dirty);
+public sealed record SubmoduleState(string Path, int Depth, bool Dirty, string? Branch = null);
 
 /// <summary>State of one linked worktree: its branch, whether it is locked, detached, dirty, merged into the base branch, and its submodules.</summary>
 public sealed record WorktreeScan(
@@ -66,7 +66,9 @@ public static class CleanupScanner
 
             var path = parts[1];
             var status = await git.RunAsync(Path.Combine(worktreePath, path), ["status", "--porcelain"], ct);
-            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0));
+            var head = await git.RunAsync(Path.Combine(worktreePath, path), ["rev-parse", "--abbrev-ref", "HEAD"], ct);
+            var branch = head.Ok && head.Output.Trim() is { Length: > 0 } name && !name.Contains('\n') ? name : null;
+            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0, branch));
         }
 
         // Deepest first, so a submodule's own work is handled before the one that contains it.

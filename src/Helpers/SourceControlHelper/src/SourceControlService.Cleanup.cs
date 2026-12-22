@@ -6,8 +6,8 @@ public sealed record CleanupOutcome(PendingSequence? Sequence, IReadOnlyList<Cle
 public sealed partial class SourceControlService
 {
     /// <summary>
-    /// Plans the cleanup of the selected worktrees under one token: each removal, then its branch delete. A worktree with
-    /// uncommitted submodule work is refused for now, since the publish step is not wired yet. Nothing runs until ConfirmAsync.
+    /// Plans the cleanup of the selected worktrees under one token. For each accepted worktree: publish its top-level dirty
+    /// submodules, merge its branch into wip, remove the worktree, delete its branch. Nothing runs until ConfirmAsync.
     /// </summary>
     public async Task<CleanupOutcome> PlanCleanupAsync(string repoPath, IReadOnlyList<string> worktreePaths, string baseBranch = "wip", CancellationToken ct = default)
     {
@@ -16,10 +16,10 @@ public sealed partial class SourceControlService
         var selected = new List<string>();
         foreach (var path in worktreePaths)
         {
-            var entry = scan.Worktrees.FirstOrDefault(w => string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (entry is not null && entry.Submodules.Any(s => s.Dirty))
+            var entry = Find(scan, path);
+            if (entry is not null && PublishRefusal(entry) is { } reason)
             {
-                refusals.Add(new CleanupRefusal(path, "has uncommitted submodule work; the publish step is not wired yet"));
+                refusals.Add(new CleanupRefusal(path, reason));
                 continue;
             }
 
@@ -30,21 +30,26 @@ public sealed partial class SourceControlService
         refusals.AddRange(plan.Refusals);
 
         var steps = new List<PendingWrite>();
-        foreach (var action in plan.Actions)
+        foreach (var target in plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target))
         {
-            switch (action.Kind)
+            var entry = Find(scan, target)!;
+            var tops = TopLevelPublishes(entry);
+            foreach (var sub in tops)
             {
-                case CleanupKind.RemoveWorktree:
-                    var removeOverridden = await CheckRulesAsync(repoPath, "worktree_remove", null, ct);
-                    steps.Add(BuildPending(repoPath, "worktree_remove", null, null, null, removeOverridden, null, action.Target, null));
-                    break;
-                case CleanupKind.DeleteBranch:
-                    var deleteOverridden = await CheckRulesAsync(repoPath, "delete_branch", action.Target, ct);
-                    steps.Add(BuildPending(repoPath, "delete_branch", null, null, action.Target, deleteOverridden, null, null, baseBranch));
-                    break;
-                default:
-                    // Publish steps are refused above and never reach the plan.
-                    break;
+                steps.AddRange(await PublishStepsAsync(entry, sub, ct));
+            }
+
+            if (tops.Count > 0)
+            {
+                // The worktree's branch now carries the new pointers, so merge it into wip before the removal and the delete.
+                steps.Add(BuildPending(repoPath, "switch", null, null, baseBranch, await CheckRulesAsync(repoPath, "switch", baseBranch, ct)));
+                steps.Add(BuildPending(repoPath, "merge", null, null, entry.Branch!, await CheckRulesAsync(repoPath, "merge", entry.Branch, ct)));
+            }
+
+            steps.Add(BuildPending(repoPath, "worktree_remove", null, null, null, await CheckRulesAsync(repoPath, "worktree_remove", null, ct), null, entry.Path, null));
+            if (entry.Branch is not null)
+            {
+                steps.Add(BuildPending(repoPath, "delete_branch", null, null, entry.Branch, await CheckRulesAsync(repoPath, "delete_branch", entry.Branch, ct), null, null, baseBranch));
             }
         }
 
@@ -59,5 +64,69 @@ public sealed partial class SourceControlService
             Description: string.Join(" && ", steps.Select(s => s.Description)));
         _sequences[sequence.Token] = sequence;
         return new CleanupOutcome(sequence, refusals);
+    }
+
+    private static WorktreeScan? Find(CleanupScan scan, string path) =>
+        scan.Worktrees.FirstOrDefault(w => string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    // A submodule nested inside another submodule of the same worktree. Its parent must be published first, which is not supported yet.
+    private static bool IsNested(WorktreeScan entry, SubmoduleState sub) =>
+        entry.Submodules.Any(o => o.Path != sub.Path && sub.Path.StartsWith(o.Path + "/", StringComparison.Ordinal));
+
+    private static IReadOnlyList<SubmoduleState> TopLevelPublishes(WorktreeScan entry) =>
+        entry.Submodules.Where(s => s.Dirty && !IsNested(entry, s)).ToList();
+
+    // Why a worktree's dirty submodules cannot be published, or null when they can.
+    private static string? PublishRefusal(WorktreeScan entry)
+    {
+        foreach (var sub in entry.Submodules.Where(s => s.Dirty))
+        {
+            if (IsNested(entry, sub))
+            {
+                return $"nested submodule '{sub.Path}' has uncommitted work; publishing nested submodules is not supported yet";
+            }
+
+            if (sub.Branch is null or "HEAD")
+            {
+                return $"submodule '{sub.Path}' is detached and cannot be published";
+            }
+
+            if (sub.Branch is "main" or "dev")
+            {
+                return $"submodule '{sub.Path}' is on '{sub.Branch}', which the helper never publishes";
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<IReadOnlyList<PendingWrite>> PublishStepsAsync(WorktreeScan entry, SubmoduleState sub, CancellationToken ct)
+    {
+        var folder = Path.Combine(entry.Path, sub.Path);
+        var plan = SubmodulePublishPlanner.Plan(folder, entry.Path, sub.Branch!, sub.Path, $"Publish {sub.Path} for branch cleanup");
+        var pending = new List<PendingWrite>();
+        foreach (var step in plan)
+        {
+            pending.Add(await ToPendingAsync(step, ct));
+        }
+
+        return pending;
+    }
+
+    // Maps one publish step onto the existing action it runs as, so rules, base checks and confirm apply to it as they do to any write.
+    private async Task<PendingWrite> ToPendingAsync(PublishStep step, CancellationToken ct)
+    {
+        var a = step.Arguments;
+        var (action, paths, message, branch) = a[0] switch
+        {
+            "add" => ("stage", (IReadOnlyList<string>?)(a[1] == "-A" ? ["."] : new[] { a[1] }), (string?)null, (string?)null),
+            "commit" => ("commit", null, a[2], null),
+            "switch" => ("switch", null, null, a[1]),
+            "merge" => ("merge", null, null, a[^1]),
+            "push" => ("push", null, null, a[2]),
+            _ => throw new ArgumentException($"Unknown publish step '{a[0]}'.", nameof(step)),
+        };
+        var overridden = await CheckRulesAsync(step.Folder, action, branch, ct);
+        return BuildPending(step.Folder, action, paths, message, branch, overridden);
     }
 }

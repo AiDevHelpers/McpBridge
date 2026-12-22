@@ -36,6 +36,25 @@ public sealed class CleanupTopLevelTests
     }
 
     [Fact]
+    public async Task SubmoduleBranchIsReported()
+    {
+        var answers = new Dictionary<string, GitResult>
+        {
+            [Repo + "|worktree list --porcelain"] = new(true, 0, "worktree " + Wt + "\nHEAD abc\nbranch refs/heads/feature\n\n"),
+            [Repo + "|merge-base --is-ancestor feature wip"] = new(true, 0, string.Empty),
+            [Wt + "|status --porcelain --ignore-submodules=none"] = new(true, 0, " m external/A\n"),
+            [Wt + "|status --porcelain --ignore-submodules=all"] = new(true, 0, string.Empty),
+            [Wt + "|submodule status --recursive"] = new(true, 0, " 1111 external/A (heads/feat/s)\n"),
+            [Path.Combine(Wt, "external/A") + "|status --porcelain"] = new(true, 0, string.Empty),
+            [Path.Combine(Wt, "external/A") + "|rev-parse --abbrev-ref HEAD"] = new(true, 0, "feat/s\n"),
+        };
+
+        var scan = await CleanupScanner.ScanAsync(new Fixed(answers), Repo);
+
+        Assert.Equal("feat/s", Assert.Single(Assert.Single(scan.Worktrees).Submodules).Branch);
+    }
+
+    [Fact]
     public async Task UntrackedTopLevelFileIsTopLevelDirty()
     {
         var git = Base(topLevel: "?? notes.txt\n", sub: "?? notes.txt\n");
