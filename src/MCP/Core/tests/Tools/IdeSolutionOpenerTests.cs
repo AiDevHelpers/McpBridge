@@ -101,6 +101,63 @@ public sealed class IdeSolutionOpenerTests : IDisposable
         Assert.Equal(0, launcher.DevenvCalls);
     }
 
+    [Fact(Timeout = 60000)]
+    public async Task SolutionHeldByAnotherChat_IsNotReusedOrLaunched()
+    {
+        var launcher = new FakeLauncher(broker: false);
+        var opener = new IdeSolutionOpener(launcher, _ => Instance(_sln), _ => true, (d, ct) => Task.CompletedTask, () => DateTime.UtcNow, TimeSpan.FromSeconds(1));
+        await opener.OpenForChatAsync(_sln, "chat-a", CancellationToken.None);
+
+        var json = Parse(await opener.OpenForChatAsync(_sln, "chat-b", CancellationToken.None));
+
+        Assert.False(json.GetProperty("ok").GetBoolean());
+        Assert.True(json.GetProperty("held_by_other_chat").GetBoolean());
+        Assert.Equal(0, launcher.DevenvCalls);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task SameChat_SwitchingSolution_ClosesItsPreviousInstanceFirst()
+    {
+        var other = Path.Combine(_dir, "Other.sln");
+        File.WriteAllText(other, string.Empty);
+        var launcher = new FakeLauncher(broker: false);
+        var closed = new List<string>();
+        var opener = new IdeSolutionOpener(
+            launcher,
+            p => (p == _sln && closed.Count == 0) || (p == other && launcher.DevenvCalls > 0) ? Instance(p) : null,
+            _ => true,
+            (d, ct) => Task.CompletedTask,
+            () => DateTime.UtcNow,
+            TimeSpan.FromSeconds(1),
+            closeAsync: (path, ct) =>
+            {
+                closed.Add(path);
+                return Task.FromResult<string?>(null);
+            });
+        await opener.OpenForChatAsync(_sln, "chat-a", CancellationToken.None);
+
+        var json = Parse(await opener.OpenForChatAsync(other, "chat-a", CancellationToken.None));
+
+        Assert.True(json.GetProperty("ok").GetBoolean());
+        Assert.Equal(new[] { _sln }, closed);
+        Assert.Equal(1, launcher.DevenvCalls);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task LockOfAClosedInstance_IsReleasedForAnotherChat()
+    {
+        var launcher = new FakeLauncher(broker: false);
+        var alive = true;
+        var opener = new IdeSolutionOpener(launcher, _ => alive || launcher.DevenvCalls > 0 ? Instance(_sln) : null, _ => true, (d, ct) => Task.CompletedTask, () => DateTime.UtcNow, TimeSpan.FromSeconds(1));
+        await opener.OpenForChatAsync(_sln, "chat-a", CancellationToken.None);
+        alive = false;
+
+        var json = Parse(await opener.OpenForChatAsync(_sln, "chat-b", CancellationToken.None));
+
+        Assert.True(json.GetProperty("ok").GetBoolean());
+        Assert.Equal(1, launcher.DevenvCalls);
+    }
+
     private sealed class EditionLauncher(string expected) : ISolutionLauncher
     {
         public int DevenvCalls { get; private set; }
