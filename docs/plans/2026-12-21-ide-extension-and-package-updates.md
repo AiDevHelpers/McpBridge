@@ -91,4 +91,5 @@ Results (2026-12-22), extension add still open:
 - Changed at the user's request: the extension add prompt shows name and description and offers only Allow or Deny. `ApprovalSubject` gives any tool the same prompt.
 - Extension add passed with VS closed (started VS empty) and already open: 1.0.0 installed, then updated to 1.1.0, both applied after VS closed. A hand-zipped VSIX is refused as invalid.
 - With several instances the tool asks for instancePid. An instance that does not answer the bridge in time fails the add.
-- Not done: uninstall of the throwaway McpBridgeE2e.Throwaway.7f3a (VSIXInstaller exit 2004 while another VS was open), and a run over 60 s.
+- The throwaway extension is uninstalled (VSIXInstaller refuses with exit 2004 while any VS is open).
+- Not run: a package run over 60 s.
