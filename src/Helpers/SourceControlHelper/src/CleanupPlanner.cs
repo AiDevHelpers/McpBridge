@@ -77,6 +77,16 @@ public static class CleanupPlanner
             yield return Strings.Get("CleanupDetached");
         }
 
+        if (entry.Prunable)
+        {
+            yield return Strings.Get("CleanupPrunable");
+        }
+
+        foreach (var sub in entry.Submodules.Where(s => s.Unpushed > 0))
+        {
+            yield return Strings.Format("CleanupUnpushedSubmodule", sub.Path, sub.Unpushed);
+        }
+
         if (entry.TopLevelDirty)
         {
             yield return Strings.Get("CleanupTopLevelDirty");

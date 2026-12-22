@@ -1,7 +1,7 @@
 namespace AiDevHelpers.Helpers.SourceControlHelper;
 
 /// <summary>One submodule of a worktree. Depth counts path segments, so nested submodules have a larger depth.</summary>
-public sealed record SubmoduleState(string Path, int Depth, bool Dirty, string? Branch = null);
+public sealed record SubmoduleState(string Path, int Depth, bool Dirty, string? Branch = null, int Unpushed = 0, bool PointerMismatch = false, bool OnWorktreeBranch = false);
 
 /// <summary>State of one linked worktree: its branch, whether it is locked, detached, dirty, merged into the base branch, and its submodules.</summary>
 public sealed record WorktreeScan(
@@ -15,7 +15,8 @@ public sealed record WorktreeScan(
     bool TopLevelDirty = false,
     string? Owner = null,
     bool OwnerActive = false,
-    string? Head = null);
+    string? Head = null,
+    bool Prunable = false);
 
 /// <summary>The read-only cleanup scan. Changes nothing.</summary>
 public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
@@ -27,8 +28,8 @@ public sealed record CleanupSnapshot(string RepoPath, string BaseBranch, IReadOn
 public static class WorktreeFingerprint
 {
     public static string Of(WorktreeScan w) =>
-        string.Join('|', w.Branch ?? "", w.Detached, w.Locked, w.Dirty, w.TopLevelDirty, w.MergedIntoWip, w.Head ?? "",
-            string.Join(';', w.Submodules.OrderBy(s => s.Path, StringComparer.Ordinal).Select(s => $"{s.Path}:{s.Dirty}:{s.Branch ?? ""}")));
+        string.Join('|', w.Branch ?? "", w.Detached, w.Locked, w.Dirty, w.TopLevelDirty, w.MergedIntoWip, w.Head ?? "", w.Prunable,
+            string.Join(';', w.Submodules.OrderBy(s => s.Path, StringComparer.Ordinal).Select(s => $"{s.Path}:{s.Dirty}:{s.Branch ?? ""}:{s.Unpushed}:{s.PointerMismatch}:{s.OnWorktreeBranch}")));
 }
 
 /// <summary>Reads worktree, branch and submodule state for the branch cleanup. Runs git read-only commands only.</summary>
@@ -53,17 +54,17 @@ public static class CleanupScanner
             var topLevel = await git.RunAsync(block.Path, ["status", "--porcelain", "--ignore-submodules=all"], ct);
             var topLevelDirty = topLevel.Output.Trim().Length > 0;
 
-            var submodules = await SubmodulesAsync(git, block.Path, ct);
+            var submodules = await SubmodulesAsync(git, block.Path, block.Branch, ct);
             var owner = owners?.OwnerOf(block.Path);
             var headRun = await git.RunAsync(block.Path, ["rev-parse", "HEAD"], ct);
             var head = headRun.Ok ? headRun.Output.Trim() : null;
-            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty, owner, (owners?.IsActive(block.Path) ?? false) && owner != chatId, head));
+            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty, owner, (owners?.IsActive(block.Path) ?? false) && owner != chatId, head, block.Prunable));
         }
 
         return new CleanupScan(worktrees);
     }
 
-    private static async Task<IReadOnlyList<SubmoduleState>> SubmodulesAsync(IGitRunner git, string worktreePath, CancellationToken ct)
+    private static async Task<IReadOnlyList<SubmoduleState>> SubmodulesAsync(IGitRunner git, string worktreePath, string? worktreeBranch, CancellationToken ct)
     {
         var listed = await git.RunAsync(worktreePath, ["submodule", "status", "--recursive"], ct);
         var found = new List<SubmoduleState>();
@@ -75,6 +76,7 @@ public static class CleanupScanner
                 continue;
             }
 
+            var mismatch = raw.StartsWith('+');
             var parts = raw.TrimStart('+', 'U', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2)
             {
@@ -85,14 +87,16 @@ public static class CleanupScanner
             var status = await git.RunAsync(Path.Combine(worktreePath, path), ["status", "--porcelain"], ct);
             var head = await git.RunAsync(Path.Combine(worktreePath, path), ["rev-parse", "--abbrev-ref", "HEAD"], ct);
             var branch = head.Ok && head.Output.Trim() is { Length: > 0 } name && !name.Contains('\n') ? name : null;
-            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0, branch));
+            var unpushedRun = await git.RunAsync(Path.Combine(worktreePath, path), ["rev-list", "--count", "HEAD", "--not", "--remotes"], ct);
+            var unpushed = unpushedRun.Ok && int.TryParse(unpushedRun.Output.Trim(), out var count) ? count : 0;
+            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0, branch, unpushed, mismatch, worktreeBranch is not null && branch == worktreeBranch));
         }
 
         // Deepest first, so a submodule's own work is handled before the one that contains it.
         return found.OrderByDescending(s => s.Depth).ThenBy(s => s.Path, StringComparer.Ordinal).ToList();
     }
 
-    private sealed record WorktreeBlock(string Path, string? Branch, bool Detached, bool Locked);
+    private sealed record WorktreeBlock(string Path, string? Branch, bool Detached, bool Locked, bool Prunable);
 
     private static IEnumerable<WorktreeBlock> ParseWorktreeBlocks(string porcelain)
     {
@@ -100,18 +104,20 @@ public static class CleanupScanner
         string? branch = null;
         var detached = false;
         var locked = false;
+        var prunable = false;
 
         IEnumerable<WorktreeBlock> Flush()
         {
             if (path is not null)
             {
-                yield return new WorktreeBlock(path, branch, detached, locked);
+                yield return new WorktreeBlock(path, branch, detached, locked, prunable);
             }
 
             path = null;
             branch = null;
             detached = false;
             locked = false;
+            prunable = false;
         }
 
         foreach (var line in porcelain.Split('\n'))
@@ -137,6 +143,10 @@ public static class CleanupScanner
             else if (line == "detached")
             {
                 detached = true;
+            }
+            else if (line.StartsWith("prunable", StringComparison.Ordinal))
+            {
+                prunable = true;
             }
             else if (line.StartsWith("locked", StringComparison.Ordinal))
             {

@@ -134,4 +134,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="PublishWipOnly" xml:space="preserve"><value>Refusing to publish from '{0}': the helper pushes wip only.</value></data>
   <data name="PublishBumpPointer" xml:space="preserve"><value>Bump {0} to its pushed wip</value></data>
   <data name="CleanupChangedSincePlan" xml:space="preserve"><value>{0} changed since planning; nothing was removed. Plan the cleanup again.</value></data>
+  <data name="CleanupPrunable" xml:space="preserve"><value>the worktree folder is missing; run git worktree prune first</value></data>
+  <data name="CleanupUnpushedSubmodule" xml:space="preserve"><value>submodule '{0}' has {1} commit(s) not on any remote</value></data>
 </root>
+
