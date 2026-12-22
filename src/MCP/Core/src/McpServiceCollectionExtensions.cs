@@ -161,6 +161,22 @@ public static class McpServiceCollectionExtensions
         var ideBridge = new IdeInstanceBridge(caller: () => callerIdentity.Current);
         SourceControlTools.BindBridge(ideBridge);
         services.AddSingleton<IIdeBridge>(ideBridge);
+        services.AddSingleton(sp =>
+        {
+            var opener = new IdeSolutionOpener(
+                new DevenvSolutionLauncher(sp.GetService<IElevRunner>()),
+                solution => ideBridge.ListRunning().FirstOrDefault(i => i.Ide == "VisualStudio" && string.Equals(i.SolutionPath, solution, StringComparison.OrdinalIgnoreCase)),
+                IdeSolutionOpener.PipeAnswers,
+                (delay, ct) => Task.Delay(delay, ct),
+                () => DateTime.UtcNow,
+                TimeSpan.FromSeconds(60));
+            return new PackageUpdateCoordinator(
+                new AiDevHelpers.Helpers.PackageHelper.PackageApplyService(
+                    new AiDevHelpers.Helpers.PackageHelper.ProcessPackageRunner(),
+                    new AiDevHelpers.Helpers.PackageHelper.NuGetPackageSupport(PackageTools.SharedHttp)),
+                ideBridge,
+                opener.OpenAsync);
+        });
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevScanner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevInstaller>(sp => sp.GetRequiredService<ProcessElevRunner>());

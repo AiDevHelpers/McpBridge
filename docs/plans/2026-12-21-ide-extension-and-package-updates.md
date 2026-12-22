@@ -45,16 +45,17 @@ Reply {ok, pending, restartRequired, error} with the API from unit 1; pending co
 Bump the submodule pointer. Done: tests green and the VSIX builds.
 
 ### Unit 4: PackageHelper: plan and apply behind an IDE seam
-Status: in progress
+Status: done
 Review: model=sonnet prompt=9f21c22100f5
 Sonnet review, folded: [high] CPM version conflicts across .NET majors; multi-target duplicate items. [medium] CPM file effect checked in unit 7; stale plan recheck; partial failure. [low] Skipped items returned; dotnet list fallback. Person chose: all packages with filters.
+Commit: 3f3cd09d
 
 Failing tests first: items grouped by package under CPM, taking the lowest allowed version and noting the conflict (net8 plus net10); multi-target net48+net10 yields one item per project and package; package filter and no-new-major option; chosen null returned as skipped with its Note; confirm rechecks current versions and refuses a stale plan; unknown or reused token runs nothing; one failed `dotnet add` or a mixed seam result continues and reports each item; VsCode target runs `dotnet add <project> package <id> --version <v>` (assert arguments); a project that breaks `dotnet list` falls back per project as OutdatedReport.cs does.
 Files: PackageHelper/src/PackageApplyService.cs, IPackageIde.cs, Strings.resx.
 Done: PackageHelper tests green; only Common referenced.
 
 ### Unit 5: MCP: package_update_plan and package_update_confirm
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=1327b96f24ca
 Sonnet review, folded: [high] SelfTest.md method names; FindBySolution can return VS Code. [medium] Opener returns before restore and as JSON; injection seams and token store; preference read from root. [low] More error-case tests; token binds root and target.
 

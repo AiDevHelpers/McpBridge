@@ -80,5 +80,29 @@ internal sealed class PackageTools
         }
     }
 
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan NuGet updates for the solution at a folder, with the same version rule as package_outdated. Returns the changes, the " +
+                 "skipped packages with why, and a token. Edits nothing until package_update_confirm is called with the token. Restore first.")]
+    public static Task<string> PackageUpdatePlan(
+        PackageUpdateCoordinator updates,
+        [Description("Folder that holds the .slnx or .sln")] string root,
+        [Description("Only these package ids (all when empty)")] string[]? packages = null,
+        [Description("True skips updates to a new major version")] bool noNewMajor = false,
+        [Description("VisualStudio or VsCode. Default: the repo's preferred IDE, else VisualStudio")] string? ide = null,
+        CancellationToken ct = default) =>
+        updates.PlanAsync(root, new PackagePlanOptions(packages, noNewMajor), ide, ct);
+
+    [McpServerTool]
+    [ToolCategory("build-test")]
+    [DangerousTool]
+    [Description("Apply a planned NuGet update. Visual Studio applies it (and is opened on the solution when no instance has it); for " +
+                 "VS Code it runs dotnet add package. Returns ok and a result per package.")]
+    public static Task<string> PackageUpdateConfirm(
+        PackageUpdateCoordinator updates,
+        [Description("Token returned by package_update_plan")] string token,
+        CancellationToken ct = default) =>
+        updates.ConfirmAsync(token, ct);
+
     private static string Json(object value) => JsonSerializer.Serialize(value);
 }

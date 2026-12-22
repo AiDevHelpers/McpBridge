@@ -196,6 +196,8 @@ The stdio MCP server exposes the tools below. Read the live `tools/list` schemas
 
 | Tool | Purpose |
 | --- | --- |
+| `package_update_plan` | Plan NuGet updates for a solution. Returns the changes, the skipped packages and a token. Edits nothing. |
+| `package_update_confirm` | Apply a planned NuGet update through Visual Studio (VS Code: dotnet). |
 | `extension_add_confirm` | Run a planned extension add. Use only after the user has approved the command returned by extension_add_plan. |
 | `extension_add_plan` | Plan an extension add. Returns the exact command and a token. Nothing is installed until extension_add_confirm is called with the token and the user has approved it. |
 | `extension_info` | Describe an extension. VsCode reads the installed package.json; VisualStudio queries the Marketplace. |
