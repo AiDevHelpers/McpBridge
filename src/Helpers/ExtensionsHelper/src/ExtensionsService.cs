@@ -99,7 +99,13 @@ public sealed class ExtensionsService
         if (ide == ExtensionIde.VsCode)
         {
             // --force also updates an extension that is already installed.
-            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id} --force", null) { Subject = $"{ide} {id}" });
+            var installed = GetVsCodeInfo(id);
+            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id} --force", null)
+            {
+                ExtensionId = id,
+                DisplayName = installed?.DisplayName,
+                Description = installed?.Description,
+            });
         }
 
         if (id.EndsWith(".vsix", StringComparison.OrdinalIgnoreCase))
@@ -110,19 +116,16 @@ public sealed class ExtensionsService
             }
 
             var full = Path.GetFullPath(id);
-            var (vsixId, version) = Identity(full);
-            return Store(new PendingAdd(string.Empty, ide, full, Strings.Format("VsixBridgeInstallStep", full), null, Hash(full))
-            {
-                Subject = vsixId is null ? string.Empty : $"{ide} {vsixId}",
-                Version = version,
-            });
+            return Store(Described(new PendingAdd(string.Empty, ide, full, Strings.Format("VsixBridgeInstallStep", full), null, Hash(full)), full));
         }
 
         var ext = await _market.FindAsync(id, ct)
             ?? throw new ArgumentException(Strings.Format("VisualStudioExtensionNotFound", id), nameof(id));
         return Store(new PendingAdd(string.Empty, ide, id, Strings.Format("VsixBridgeInstallStep", ext.VsixUrl), ext)
         {
-            Subject = $"{ide} {ext.Id}",
+            ExtensionId = ext.Id,
+            DisplayName = ext.DisplayName,
+            Description = ext.Description,
             Version = ext.Version,
         });
     }
@@ -130,8 +133,8 @@ public sealed class ExtensionsService
     /// <summary>A planned add that has not run yet, or null.</summary>
     public PendingAdd? Planned(string token) => _pending.TryGetValue(token, out var pending) ? pending : null;
 
-    // The id and version in a .vsix manifest. Both null when the file is not a readable VSIX.
-    private static (string? Id, string? Version) Identity(string path)
+    // What the .vsix manifest says about itself. Nothing is filled in when the file is not a readable VSIX.
+    private static PendingAdd Described(PendingAdd plan, string path)
     {
         try
         {
@@ -139,17 +142,23 @@ public sealed class ExtensionsService
             var entry = zip.GetEntry("extension.vsixmanifest");
             if (entry is null)
             {
-                return (null, null);
+                return plan;
             }
 
             using var stream = entry.Open();
-            var identity = XDocument.Load(stream).Descendants().FirstOrDefault(e => e.Name.LocalName == "Identity");
-            var id = identity?.Attribute("Id")?.Value;
-            return string.IsNullOrWhiteSpace(id) ? (null, null) : (id, identity?.Attribute("Version")?.Value);
+            var manifest = XDocument.Load(stream);
+            XElement? Element(string name) => manifest.Descendants().FirstOrDefault(e => e.Name.LocalName == name);
+            return plan with
+            {
+                ExtensionId = Element("Identity")?.Attribute("Id")?.Value,
+                Version = Element("Identity")?.Attribute("Version")?.Value,
+                DisplayName = Element("DisplayName")?.Value,
+                Description = Element("Description")?.Value,
+            };
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or XmlException)
         {
-            return (null, null);
+            return plan;
         }
     }
 
@@ -196,7 +205,7 @@ public sealed class ExtensionsService
     private PendingAdd Store(PendingAdd plan)
     {
         var token = Guid.NewGuid().ToString("N");
-        var stored = plan with { Token = token, Subject = plan.Subject.Length == 0 ? token : plan.Subject };
+        var stored = plan with { Token = token };
         _pending[token] = stored;
         return stored;
     }

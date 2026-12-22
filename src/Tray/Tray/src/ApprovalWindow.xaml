@@ -7,13 +7,18 @@
     <TextBlock x:Name="PromptText" TextWrapping="Wrap"/>
     <TextBlock x:Name="ToolText" FontWeight="Bold" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="LevelText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+    <StackPanel x:Name="SubjectPanel" Visibility="Collapsed" Margin="0,8,0,0">
+      <TextBlock x:Name="SubjectTitle" FontWeight="Bold" TextWrapping="Wrap"/>
+      <TextBlock x:Name="SubjectDescription" TextWrapping="Wrap"/>
+      <TextBlock x:Name="SubjectSource" Margin="0,4,0,0" FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
+    </StackPanel>
     <TextBlock x:Name="ActionText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="TargetText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="ReasonText" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <TextBlock x:Name="DetailText" Margin="0,8,0,0" TextWrapping="Wrap"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
       <Button x:Name="DenyButton" Width="100" Margin="0,0,8,0" IsCancel="True"/>
-      <Button x:Name="AlwaysButton" MinWidth="120" Padding="8,0" Margin="0,0,8,0"/>
+      <Button x:Name="AlwaysButton" Width="120" Margin="0,0,8,0"/>
       <Button x:Name="AllowButton" Width="110"/>
     </StackPanel>
   </StackPanel>

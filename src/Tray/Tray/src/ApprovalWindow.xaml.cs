@@ -20,13 +20,18 @@ public partial class ApprovalWindow : Window
         PromptText.Text = ApprovalText.Prompt(request.Level);
         DetailText.Text = Strings.Get("ApprovalDetail");
         DenyButton.Content = Strings.Get("Deny");
-        AlwaysButton.Content = Strings.Get(request.Scope.Length == 0 ? "AlwaysAllow" : "AlwaysAllowExtension");
+        AlwaysButton.Content = Strings.Get("AlwaysAllow");
         AllowButton.Content = Strings.Get("AllowOnce");
         ToolText.Text = request.ToolName;
         LevelText.Text = Strings.Format("ApprovalLevel", Shown(request.Level));
         ActionText.Text = Strings.Format("ApprovalAction", Shown(request.Action));
         TargetText.Text = Strings.Format("ApprovalTarget", Shown(request.Target));
         ReasonText.Text = Strings.Format("ApprovalReason", Shown(request.Reason));
+        if (request.Subject is { } subject)
+        {
+            ShowSubject(subject);
+        }
+
         AllowButton.Click += (_, _) => Finish(ApprovalAnswer.AllowOnce);
         AlwaysButton.Click += (_, _) => Finish(ApprovalAnswer.AllowAlways);
         DenyButton.Click += (_, _) => Finish(ApprovalAnswer.Deny);
@@ -45,6 +50,19 @@ public partial class ApprovalWindow : Window
         window.Activate();
         window._expiry.Start();
         return window._answer.Task;
+    }
+
+    // The subject stands in for the action and target lines, and the only answers are Allow and Deny.
+    private void ShowSubject(ApprovalSubject subject)
+    {
+        SubjectTitle.Text = subject.Title;
+        SubjectDescription.Text = subject.Description;
+        SubjectSource.Text = subject.Source;
+        SubjectPanel.Visibility = Visibility.Visible;
+        ActionText.Visibility = Visibility.Collapsed;
+        TargetText.Visibility = Visibility.Collapsed;
+        AlwaysButton.Visibility = Visibility.Collapsed;
+        AllowButton.Content = Strings.Get("Allow");
     }
 
     private static string Shown(string value) => string.IsNullOrWhiteSpace(value) ? Strings.Get("ApprovalNone") : value;

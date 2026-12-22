@@ -421,8 +421,7 @@ public sealed class TrayApp : IDisposable
 
     private async Task<bool> AskAsync(ApprovalRequest request)
     {
-        var key = AlwaysAllowStore.KeyFor(request);
-        if (_alwaysAllow.Contains(key))
+        if (_alwaysAllow.Covers(request))
         {
             return true;
         }
@@ -432,12 +431,12 @@ public sealed class TrayApp : IDisposable
         {
             try
             {
-                _alwaysAllow.Add(key);
+                _alwaysAllow.Add(request.ToolName);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // The call still runs this once; the choice just is not kept.
-                System.Diagnostics.Trace.TraceWarning($"Always-allow for {key} not saved: {ex.Message}");
+                System.Diagnostics.Trace.TraceWarning($"Always-allow for {request.ToolName} not saved: {ex.Message}");
             }
         }
 

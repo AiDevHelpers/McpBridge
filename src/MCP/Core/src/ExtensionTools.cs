@@ -96,23 +96,34 @@ internal sealed class ExtensionTools
         installs.ConfirmAsync(token, root, instancePid, ct);
 
     /// <summary>
-    /// What the approval prompt shows for an extension add, and the scope an "Always allow" is kept under: that one extension.
-    /// Null for another tool. A token with no planned add gets a scope no earlier choice can match.
+    /// The extension an add would install, for the approval prompt. Null for another tool. It comes from the file or the
+    /// Marketplace, so each part is kept to one short line.
     /// </summary>
-    internal static (string? Command, string Scope)? ConfirmApproval(string? toolName, string argumentsJson)
+    internal static ApprovalSubject? ApprovalSubjectFor(string? toolName, string argumentsJson)
     {
         if (toolName != "extension_add_confirm")
         {
             return null;
         }
 
-        var token = ApprovalGate.StringArgument(argumentsJson, "token");
-        if (Service.Value.Planned(token) is not { } plan)
+        if (Service.Value.Planned(ApprovalGate.StringArgument(argumentsJson, "token")) is not { } plan)
         {
-            return (null, token.Length > 0 ? token : Guid.NewGuid().ToString("N"));
+            return new ApprovalSubject(Strings.Get("ApprovalUnknownExtension"), string.Empty, string.Empty);
         }
 
-        return ($"{plan.Command} ({string.Join(' ', plan.Subject, plan.Version).Trim()})", plan.Subject);
+        var name = plan.DisplayName ?? plan.ExtensionId ?? Path.GetFileName(plan.Id);
+        var identity = $"{plan.Ide} {plan.ExtensionId}".TrimEnd();
+        // A local file also shows its path: the manifest names itself, so the path is what says where it came from.
+        return new ApprovalSubject(
+            OneLine($"{name} {plan.Version}"),
+            OneLine(plan.Description),
+            plan.Hash is null ? identity : $"{identity}, {plan.Id}");
+
+        static string OneLine(string? text)
+        {
+            var line = string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            return line.Length <= 300 ? line : line[..300] + "...";
+        }
     }
 
     [McpServerTool]

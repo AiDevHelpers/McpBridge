@@ -88,5 +88,5 @@ Results (2026-12-22), extension add still open:
 - Installed from local wip: VS extension 0.1.2101 (both VS 18 instances) and the server package.
 - Passed on a throwaway CPM solution with a net48 project: VS closed (opened it), VS already open, VS Code open, ide=VsCode, package filter, noNewMajor, stale plan refused, one failing item reported while the rest applied. Only Directory.Packages.props changed.
 - Found and fixed: a solution with a .NET Framework project threw on the gzip NuGet registration reply.
-- Added at the user's request: "Always allow" is kept per extension, not for the whole add tool.
+- Changed at the user's request: the extension add prompt shows name and description and offers only Allow or Deny. `ApprovalSubject` gives any tool the same prompt.
 - Not run: extension add end to end (the approval prompt timed out twice; one earlier try with VS running failed to connect to an instance that was still loading), uninstall, and a run over 60 s.
