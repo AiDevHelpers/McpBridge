@@ -67,7 +67,11 @@ public sealed class NuGetPackageSupport(HttpClient http) : IPackageSupport
             return null;
         }
 
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var body = await response.Content.ReadAsByteArrayAsync(ct);
+        using var source = new MemoryStream(body);
+        // The registration URLs send gzip even to a client that did not ask for it and will not decompress it.
+        await using Stream json = body is [0x1F, 0x8B, ..] ? new GZipStream(source, CompressionMode.Decompress) : source;
+        using var doc = await JsonDocument.ParseAsync(json, cancellationToken: ct);
         return doc.RootElement.Clone();
     }
 }
