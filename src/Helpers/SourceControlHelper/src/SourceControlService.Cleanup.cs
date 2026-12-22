@@ -9,9 +9,9 @@ public sealed partial class SourceControlService
     /// Plans the cleanup of the selected worktrees under one token. For each accepted worktree: publish its top-level dirty
     /// submodules, merge its branch into wip, remove the worktree, delete its branch. Nothing runs until ConfirmAsync.
     /// </summary>
-    public async Task<CleanupOutcome> PlanCleanupAsync(string repoPath, IReadOnlyList<string> worktreePaths, string baseBranch = "wip", CancellationToken ct = default)
+    public async Task<CleanupOutcome> PlanCleanupAsync(string repoPath, IReadOnlyList<string> worktreePaths, string baseBranch = "wip", CancellationToken ct = default, string? chatId = null)
     {
-        var scan = await CleanupScanner.ScanAsync(git, repoPath, baseBranch, ct, _owners);
+        var scan = await CleanupScanner.ScanAsync(git, repoPath, baseBranch, ct, _owners, chatId);
         var refusals = new List<CleanupRefusal>();
         var selected = new List<string>();
         foreach (var path in worktreePaths)

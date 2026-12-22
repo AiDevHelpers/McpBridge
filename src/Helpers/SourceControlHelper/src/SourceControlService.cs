@@ -965,11 +965,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         _ => null,
     };
 
-    public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default)
+    public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default, string? chatId = null)
     {
         if (_sequences.TryRemove(token, out var sequence))
         {
-            return await RunSequenceAsync(sequence, ct);
+            return await RunSequenceAsync(sequence, ct, chatId);
         }
 
         if (!_pending.TryRemove(token, out var pending))
@@ -1193,12 +1193,12 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     }
 
     // Runs each step in order, logging each command. The first refused or failed step stops the sequence.
-    private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct)
+    private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct, string? chatId = null)
     {
         var log = new StringBuilder();
         foreach (var path in sequence.WorktreePaths ?? [])
         {
-            if (_owners?.IsActive(path) == true)
+            if (_owners?.IsActive(path) == true && _owners.OwnerOf(path) != chatId)
             {
                 return new GitResult(false, -1, Strings.Format("WorktreeOwnerActive", path));
             }

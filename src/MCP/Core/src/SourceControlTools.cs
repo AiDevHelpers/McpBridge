@@ -352,9 +352,10 @@ internal sealed class SourceControlTools
     }
 
     public static async Task<string> ConfirmGit(
-        [Description("Token returned by git_plan")] string token)
+        [Description("Token returned by git_plan")] string token,
+        string? chatId = null)
     {
-        var result = await Service.ConfirmAsync(token);
+        var result = await Service.ConfirmAsync(token, chatId: chatId);
         return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
     }
 
@@ -442,7 +443,7 @@ internal sealed class SourceControlTools
             return owned;
         }
 
-        var reply = await ConfirmGit(token);
+        var reply = await ConfirmGit(token, sessionId);
         using var doc = JsonDocument.Parse(reply);
         if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True)
         {
