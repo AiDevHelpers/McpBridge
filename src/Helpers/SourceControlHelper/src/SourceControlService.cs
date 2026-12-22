@@ -1191,7 +1191,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         // Remote-delete steps carry the branch and the ref it must already be merged into. All are checked before any delete runs.
-        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null))
+        foreach (var check in sequence.Steps.Where(s => s.MergedInto is not null && s.Action != "delete_branch"))
         {
             if (!await IsAncestorAsync(check.RepoPath, check.Action == "delete_branch" ? check.Branch! : RemoteRef(check.Branch!), check.MergedInto!, ct))
             {
@@ -1217,6 +1217,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             if (await BaseChangedAsync(step, ct))
             {
                 log.Append(Strings.Get("BaseChangedBeforeConfirm")).Append('\n');
+                return new GitResult(false, -1, log.ToString());
+            }
+
+            // A local branch delete is checked just before it runs: an earlier merge in this sequence may have made it an ancestor.
+            if (step.Action == "delete_branch" && step.MergedInto is not null && !await IsAncestorAsync(step.RepoPath, step.Branch!, step.MergedInto, ct))
+            {
+                log.Append(Strings.Format("BranchNotMergedBeforeConfirm", step.Branch!, step.MergedInto)).Append('\n');
                 return new GitResult(false, -1, log.ToString());
             }
 
