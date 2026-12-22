@@ -1,8 +1,21 @@
 # VS extension install and NuGet updates through the IDE bridge
-State: implementing
+State: archived
 Change: Folded the Sonnet review of all 7 units and the person's four answers (pending VSIXInstaller accepted, update filters, start VS empty, one chosen instance).
 Branch: feat/ide-packages
 Worktree: F:/source/McpBridge-wt/ide-packages
+
+## Results
+
+Results (2026-12-22):
+
+- Installed from local wip: VS extension 0.1.2101 (both VS 18 instances) and the server package.
+- Passed on a throwaway CPM solution with a net48 project: VS closed (opened it), VS already open, VS Code open, ide=VsCode, package filter, noNewMajor, stale plan refused, one failing item reported while the rest applied. Only Directory.Packages.props changed.
+- Found and fixed: a solution with a .NET Framework project threw on the gzip NuGet registration reply.
+- Changed at the user's request: the extension add prompt shows name and description and offers only Allow or Deny. `ApprovalSubject` gives any tool the same prompt.
+- Extension add passed with VS closed (started VS empty) and already open: 1.0.0 installed, then updated to 1.1.0, both applied after VS closed. A hand-zipped VSIX is refused as invalid.
+- With several instances the tool asks for instancePid. An instance that does not answer the bridge in time fails the add.
+- The throwaway extension is uninstalled (VSIXInstaller refuses with exit 2004 while any VS is open).
+- Not run: a package run over 60 s.
 
 ## Units
 
@@ -75,21 +88,11 @@ Files: ExtensionsService.cs, Models.cs, IExtensionIde.cs, Strings, ExtensionTool
 Done: ExtensionsHelper and MCP.Core tests green.
 
 ### Unit 7: Merge, install and check in real IDEs
-Status: pending
+Status: done
 Review: model=sonnet prompt=055ee6d84b8a
 Sonnet review, folded: [high] Merge into wip before building and installing; the MCP server must also be rebuilt and installed. [medium] Ask before changing the real VS; failure-case checks; pointer bump moved to units 2 and 3. [low] Expected diffs stated.
+Commit: edff8ee7
 
 Order (CLAUDE.md): lite gate, merge into local wip, then build and install from wip. Ask the person first: it needs VS closed, changes Community and Insiders (scripts/update-vs-extension.ps1), and installs a rebuilt MCP server/shim, which restarts this chat's server.
 Checks on a throwaway CPM solution: VS closed (opens), VS already open, VS Code open on the same solution, ide=VsCode (no VS), a net48 project, one failing item, a multi-package run over 60 s; only Directory.Packages.props changes for a CPM update. Extension add of a test VSIX: with and without VS running, then check the installed version after restart and uninstall it. Run each new tool once through the bridge.
 Done: results recorded in the plan and docs/features.md updated.
-
-Results (2026-12-22), extension add still open:
-
-- Installed from local wip: VS extension 0.1.2101 (both VS 18 instances) and the server package.
-- Passed on a throwaway CPM solution with a net48 project: VS closed (opened it), VS already open, VS Code open, ide=VsCode, package filter, noNewMajor, stale plan refused, one failing item reported while the rest applied. Only Directory.Packages.props changed.
-- Found and fixed: a solution with a .NET Framework project threw on the gzip NuGet registration reply.
-- Changed at the user's request: the extension add prompt shows name and description and offers only Allow or Deny. `ApprovalSubject` gives any tool the same prompt.
-- Extension add passed with VS closed (started VS empty) and already open: 1.0.0 installed, then updated to 1.1.0, both applied after VS closed. A hand-zipped VSIX is refused as invalid.
-- With several instances the tool asks for instancePid. An instance that does not answer the bridge in time fails the add.
-- The throwaway extension is uninstalled (VSIXInstaller refuses with exit 2004 while any VS is open).
-- Not run: a package run over 60 s.
