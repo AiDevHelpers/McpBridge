@@ -89,4 +89,6 @@ Results (2026-12-22), extension add still open:
 - Passed on a throwaway CPM solution with a net48 project: VS closed (opened it), VS already open, VS Code open, ide=VsCode, package filter, noNewMajor, stale plan refused, one failing item reported while the rest applied. Only Directory.Packages.props changed.
 - Found and fixed: a solution with a .NET Framework project threw on the gzip NuGet registration reply.
 - Changed at the user's request: the extension add prompt shows name and description and offers only Allow or Deny. `ApprovalSubject` gives any tool the same prompt.
-- Not run: extension add end to end (the approval prompt timed out twice; one earlier try with VS running failed to connect to an instance that was still loading), uninstall, and a run over 60 s.
+- Extension add passed with VS closed (started VS empty) and already open: 1.0.0 installed, then updated to 1.1.0, both applied after VS closed. A hand-zipped VSIX is refused as invalid.
+- With several instances the tool asks for instancePid. An instance that does not answer the bridge in time fails the add.
+- Not done: uninstall of the throwaway McpBridgeE2e.Throwaway.7f3a (VSIXInstaller exit 2004 while another VS was open), and a run over 60 s.
