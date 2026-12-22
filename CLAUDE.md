@@ -2,16 +2,16 @@
 
 ## Branches
 
-All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch into local `wip`, with no pull request, unless the user asks for one. Pushing `wip` to the remote only when the user explicitly says to push to the remote. Do not branch from or merge into `main` or `dev` unless the user approves that step.
+All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch into local `wip`, with no pull request, unless the user asks for one. Do not branch from or merge into `main` or `dev` unless the user approves that step.
 
 If the main checkout (the repo's base folder) is on `wip`, the merge into `wip` may be run there, fast-forward preferred; the worktree rule does not block it.
 
-When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into local `wip`, without asking and without a PR. Push the unit's own branch too; do not push `wip` to the remote unless the user explicitly says to.
+When implementing an approved plan and a unit finishes (lite gate green), merge that unit's branch into local `wip`, without asking and without a PR. Push the unit's own branch too.
 
 
 Branch cleanup (on request, or a sweep of stale branches): use the git tools (`git_plan` then `git_confirm`: merge, delete_branch, worktree_remove). For each local branch with commits not in `wip`, merge it into local `wip` (no push), stopping on a conflict. Then delete branches that are in `wip` and whose worktree is clean. Raw `git` only when the tool errors, logged in dogfood.md. Remote branch deletes still need the user's yes.
 
-Before testing a build (installing the shim, service, tray or an extension), get the change into local `wip` (no remote push unless the user says so), then build and install from `wip`, not from a feature branch or a local build output.
+Before testing a build (installing the shim, service, tray or an extension), get the change into local `wip`, then build and install from `wip`, not from a feature branch or a local build output.
 
 The folder a chat opens on is the repo's base (its main worktree). Do not switch it to another branch; make work branches with `git_plan` `worktree_add` (no `path`), which puts them under the configured worktree root (`worktreeRoot` in `.aidevhelpers/repo-rules.json`, else `worktree.root` in the global settings). A base-folder branch change asks at High.
 
