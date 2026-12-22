@@ -83,7 +83,7 @@ internal sealed class SourceControlTools
     }
 
     /// <summary>A reply that holds a second worktree_add while this chat has an open worktree, or null when it may be planned.</summary>
-    private static string? SecondWorktreeRefusalReply(string? session, bool approved)
+    internal static string? SecondWorktreeRefusalReply(string? session, bool approved)
     {
         if (session is null || Owners.SecondWorktreeRefusal(session, approved, Directory.Exists) is not { } existing)
         {
