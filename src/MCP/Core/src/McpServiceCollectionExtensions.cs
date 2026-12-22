@@ -177,6 +177,22 @@ public static class McpServiceCollectionExtensions
                 ideBridge,
                 opener.OpenAsync);
         });
+        services.AddSingleton(sp =>
+        {
+            var opener = new IdeSolutionOpener(
+                new DevenvSolutionLauncher(sp.GetService<IElevRunner>()),
+                solution => ideBridge.ListRunning().FirstOrDefault(i => i.Ide == "VisualStudio" && string.Equals(i.SolutionPath, solution, StringComparison.OrdinalIgnoreCase)),
+                IdeSolutionOpener.PipeAnswers,
+                (delay, ct) => Task.Delay(delay, ct),
+                () => DateTime.UtcNow,
+                TimeSpan.FromSeconds(60));
+            return new ExtensionInstallCoordinator(
+                ExtensionTools.Service.Value,
+                ideBridge,
+                opener.OpenAsync,
+                _ => Task.FromResult(AiDevHelpers.MCP.Core.Services.DevenvLauncher.OpenEmpty()),
+                (delay, ct) => Task.Delay(delay, ct));
+        });
         services.AddSingleton<IElevVerifier>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevScanner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         services.AddSingleton<IElevInstaller>(sp => sp.GetRequiredService<ProcessElevRunner>());

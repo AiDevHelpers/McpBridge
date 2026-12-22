@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace AiDevHelpers.Helpers.ExtensionsHelper;
@@ -14,19 +15,16 @@ public sealed class ExtensionsService
     private readonly ICommandRunner _runner;
     private readonly IMarketplaceClient _market;
     private readonly string _vsCodeExtensionsRoot;
-    private readonly Func<string?> _locateVsixInstaller;
     private readonly ConcurrentDictionary<string, PendingAdd> _pending = new();
 
     public ExtensionsService(
         ICommandRunner runner,
         IMarketplaceClient market,
-        string vsCodeExtensionsRoot,
-        Func<string?> locateVsixInstaller)
+        string vsCodeExtensionsRoot)
     {
         _runner = runner;
         _market = market;
         _vsCodeExtensionsRoot = vsCodeExtensionsRoot;
-        _locateVsixInstaller = locateVsixInstaller;
     }
 
     /// <summary>Lists VS Code extensions from the code CLI (id@version lines).</summary>
@@ -86,26 +84,39 @@ public sealed class ExtensionsService
     public Task<ExtensionInfo?> GetVisualStudioInfoAsync(string id, CancellationToken ct = default) =>
         Map(_market.FindAsync(id, ct));
 
-    /// <summary>Plans an add. Runs nothing for VS Code; for Visual Studio it only checks the Marketplace.</summary>
+    /// <summary>The IDE of a planned add that has not run yet, or null.</summary>
+    public ExtensionIde? IdeOf(string token) => _pending.TryGetValue(token, out var pending) ? pending.Ide : null;
+
+    /// <summary>
+    /// Plans an add. Runs nothing. For Visual Studio the id is a Marketplace id, or the path of a local .vsix whose content is
+    /// recorded so a changed file is refused later.
+    /// </summary>
     public async Task<PendingAdd> PlanAddAsync(ExtensionIde ide, string id, CancellationToken ct = default)
     {
         if (ide == ExtensionIde.VsCode)
         {
-            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id}", null));
+            // --force also updates an extension that is already installed.
+            return Store(new PendingAdd(string.Empty, ide, id, $"code --install-extension {id} --force", null));
+        }
+
+        if (id.EndsWith(".vsix", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!File.Exists(id))
+            {
+                throw new ArgumentException(Strings.Format("VsixFileMissing", id), nameof(id));
+            }
+
+            var full = Path.GetFullPath(id);
+            return Store(new PendingAdd(string.Empty, ide, full, Strings.Format("VsixBridgeInstallStep", full), null, Hash(full)));
         }
 
         var ext = await _market.FindAsync(id, ct)
             ?? throw new ArgumentException(Strings.Format("VisualStudioExtensionNotFound", id), nameof(id));
-        return Store(new PendingAdd(
-            string.Empty,
-            ide,
-            id,
-            Strings.Format("VsixManualInstallStep", ext.VsixUrl),
-            ext));
+        return Store(new PendingAdd(string.Empty, ide, id, Strings.Format("VsixBridgeInstallStep", ext.VsixUrl), ext));
     }
 
-    /// <summary>Runs a planned add once. An unknown or reused token is refused.</summary>
-    public async Task<AddResult> ConfirmAddAsync(string token, CancellationToken ct = default)
+    /// <summary>Runs a planned add once. An unknown or reused token is refused. A Visual Studio add needs <paramref name="visualStudio"/>.</summary>
+    public async Task<AddResult> ConfirmAddAsync(string token, IExtensionIde? visualStudio = null, CancellationToken ct = default)
     {
         if (!_pending.TryRemove(token, out var pending))
         {
@@ -114,20 +125,34 @@ public sealed class ExtensionsService
 
         if (pending.Ide == ExtensionIde.VsCode)
         {
-            var run = await _runner.RunAsync("code", ["--install-extension", pending.Id], ct);
+            var run = await _runner.RunAsync("code", ["--install-extension", pending.Id, "--force"], ct);
             return new AddResult(run.ExitCode == 0, run.ExitCode, run.Stdout + run.Stderr);
         }
 
-        var installer = _locateVsixInstaller();
-        if (installer is null)
+        if (visualStudio is null)
         {
-            return new AddResult(false, -1, Strings.Get("VsixInstallerNotFound"));
+            return new AddResult(false, -1, Strings.Get("VisualStudioNeeded"));
         }
 
-        var destination = Path.Combine(Path.GetTempPath(), VsixDirName, pending.Id + ".vsix");
-        await _market.DownloadAsync(pending.Extension!.VsixUrl, destination, ct);
-        var install = await _runner.RunAsync(installer, [destination, "/q"], ct);
-        return new AddResult(install.ExitCode == 0, install.ExitCode, install.Stdout + install.Stderr);
+        var path = pending.Id;
+        if (pending.Extension is { } extension)
+        {
+            path = Path.Combine(Path.GetTempPath(), VsixDirName, pending.Id + ".vsix");
+            await _market.DownloadAsync(extension.VsixUrl, path, ct);
+        }
+        else if (!File.Exists(path) || Hash(path) != pending.Hash)
+        {
+            return new AddResult(false, -1, Strings.Format("VsixChanged", path));
+        }
+
+        var reply = await visualStudio.InstallAsync(path, ct);
+        return new AddResult(reply.Ok, reply.Ok ? 0 : -1, reply.Error ?? string.Empty, reply.Pending, reply.RestartRequired);
+    }
+
+    private static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private PendingAdd Store(PendingAdd plan)

@@ -55,16 +55,17 @@ Files: PackageHelper/src/PackageApplyService.cs, IPackageIde.cs, Strings.resx.
 Done: PackageHelper tests green; only Common referenced.
 
 ### Unit 5: MCP: package_update_plan and package_update_confirm
-Status: in progress
+Status: done
 Review: model=sonnet prompt=1327b96f24ca
 Sonnet review, folded: [high] SelfTest.md method names; FindBySolution can return VS Code. [medium] Opener returns before restore and as JSON; injection seams and token store; preference read from root. [low] More error-case tests; token binds root and target.
+Commit: 6dbbef4f
 
 Failing tests first through injectable seams (bridge, launcher, long-lived token store; PackageTools is static today): plan returns items and token and edits nothing; token binds root and target; target is ide argument, else the preference read from root (not the server cwd), else VisualStudio; only VisualStudio instances count (FindBySolution can return VS Code, VsInstanceRegistry.cs:83) and calls pass ide=VisualStudio; no instance opens the solution with IdeSolutionOpener (parse its JSON ok, filtered to VS) then calls the action; open failure returns the error and runs no dotnet; VsCode never opens VS; unknown ide, no or several solutions, two matching instances, bridge timeout; unrestored solution names package_restore.
 Files: MCP/Core PackageTools.cs, IdeSolutionOpener.cs (VS filter), adapter, Strings.resx, registration and tags (confirm is DangerousTool), PackageHelper/src/SelfTest.md (both method names), docs/ide-bridge.md, mcp-tools.md.
 Done: MCP.Core tests green including DocsMatchCodeTests and SelfTestCoverageTests.
 
 ### Unit 6: Extension add through the bridge
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=a08612f41667
 Sonnet review, folded: [high] No root and no VS (person: start VS empty); confirm must be DangerousTool. [medium] --force test, local path handling and hash, several instances (person: one, chosen), old tests and strings. [low] restartRequired field.
 

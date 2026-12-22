@@ -99,6 +99,19 @@ internal static class DevenvLauncher
         public string? ChannelId { get; set; }
     }
 
+    /// <summary>Starts the default devenv with no solution. Returns an error message, or null when the launch started.</summary>
+    public static string? OpenEmpty()
+    {
+        var devenv = Find();
+        if (devenv is null)
+        {
+            return Strings.Get("DevenvNotFound");
+        }
+
+        using var started = Process.Start(new ProcessStartInfo(devenv) { UseShellExecute = false });
+        return null;
+    }
+
     /// <summary>Starts devenv with the solution. Returns an error message, or null when the launch started.</summary>
     public static string? Open(string solutionPath) => Open(solutionPath, out _);
 

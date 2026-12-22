@@ -274,6 +274,8 @@ Rules:
   <data name="WatchExitedEarly" xml:space="preserve"><value>dotnet watch test exited at once with code {0}.</value></data>
   <data name="PackagePlanFailed" xml:space="preserve"><value>Could not list the packages: {0} Run package_restore first.</value></data>
   <data name="PackageSeveralInstances" xml:space="preserve"><value>Several Visual Studio instances have this solution open (pids {0}). Close all but one.</value></data>
+  <data name="ExtensionNoInstance" xml:space="preserve"><value>No running Visual Studio has process id {0}.</value></data>
+  <data name="ExtensionSeveralInstances" xml:space="preserve"><value>Several Visual Studio instances are running (pids {0}). Pass instancePid.</value></data>
   <data name="NoSolutionIn" xml:space="preserve"><value>No .slnx or .sln file in {0}.</value></data>
   <data name="ElevatedOpenFailed" xml:space="preserve"><value>The elevated open failed (exit {0}): {1}</value></data>
   <data name="OpenBridgeNotReady" xml:space="preserve"><value>devenv started, but the bridge did not answer in time. Check ide_list_instances and ide_bridge_health before retrying; do not open the solution again.</value></data>
