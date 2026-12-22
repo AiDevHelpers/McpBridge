@@ -11,7 +11,8 @@ public sealed record WorktreeScan(
     bool Locked,
     bool Dirty,
     bool MergedIntoWip,
-    IReadOnlyList<SubmoduleState> Submodules);
+    IReadOnlyList<SubmoduleState> Submodules,
+    bool TopLevelDirty = false);
 
 /// <summary>The read-only cleanup scan. Changes nothing.</summary>
 public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
@@ -35,8 +36,11 @@ public static class CleanupScanner
                 merged = ancestor.Ok;
             }
 
+            var topLevel = await git.RunAsync(block.Path, ["status", "--porcelain", "--ignore-submodules=all"], ct);
+            var topLevelDirty = topLevel.Output.Trim().Length > 0;
+
             var submodules = await SubmodulesAsync(git, block.Path, ct);
-            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules));
+            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty));
         }
 
         return new CleanupScan(worktrees);
