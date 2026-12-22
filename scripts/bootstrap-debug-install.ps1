@@ -86,6 +86,20 @@ try {
     }
     Write-Log "copy done: $failed failed"
     if ($failed -gt 0) { throw "$failed file(s) could not be copied; see $LogFile" }
+    # service-repair.ps1 copies back whatever differs from the repair copy, so it must hold the files just installed. Only
+    # Administrators and SYSTEM may write there, because repair runs elevated and copies from it (as in service-install.ps1).
+    $repairRoot = Join-Path $env:ProgramData 'AiDevHelpers\repair'
+    if (Test-Path -LiteralPath $repairRoot) { Remove-Item -LiteralPath $repairRoot -Recurse -Force -ErrorAction Stop }
+    New-Item -ItemType Directory -Path $repairRoot | Out-Null
+    $repairAcl = Get-Acl -LiteralPath $repairRoot
+    $repairAcl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in @('S-1-5-32-544', 'S-1-5-18')) {
+        $repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    }
+    $repairAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new((New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-545'), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    Set-Acl -LiteralPath $repairRoot -AclObject $repairAcl -ErrorAction Stop
+    Copy-Item -Path (Join-Path $source '*') -Destination $repairRoot -Recurse -Force -ErrorAction Stop
+    Write-Log "repair copy refreshed: $repairRoot"
     Start-Service -Name AiDevHelpers
     $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
     Write-Log "bootstrapped: $source -> $target; service $($service.Status)"
