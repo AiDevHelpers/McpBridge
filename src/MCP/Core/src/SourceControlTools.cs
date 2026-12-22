@@ -426,6 +426,76 @@ internal sealed class SourceControlTools
         return Json(new { ok = false, error = Strings.Get("PlanToolUnknown") });
     }
 
+    [McpServerTool]
+    [SafeTool]
+    [Description("Read only: the linked worktrees of a repo for branch cleanup, each with its branch, state, prunable flag, owner (and whether that chat is active), and submodule state (dirty, branch, unpushed commits, pointer mismatch). Changes nothing.")]
+    public static async Task<string> CleanupScan(
+        [Description("Repo folder")] string repoPath,
+        [Description("Base branch that cleanup merges into. Default wip.")] string baseBranch = "wip",
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
+    {
+        var session = SessionOf(context);
+        var scan = await Service.ScanCleanupAsync(repoPath, baseBranch, session, ct);
+        return CleanupScanReply(scan);
+    }
+
+    [McpServerTool]
+    [SafeTool]
+    [Description("Plan a branch cleanup of the given linked worktrees: publish dirty submodules, merge into the base, remove each worktree and delete its branch. One token covers every accepted worktree; run it with git_confirm. Refused worktrees (main checkout, locked, detached, prunable, unmerged, unpushed submodule commits, owned by another active chat) are listed and left out. Nothing runs until git_confirm.")]
+    public static async Task<string> CleanupPlan(
+        [Description("Repo folder")] string repoPath,
+        [Description("Linked worktree folders to clean up")] string[] worktrees,
+        [Description("Base branch that cleanup merges into. Default wip.")] string baseBranch = "wip",
+        CancellationToken ct = default,
+        RequestContext<CallToolRequestParams>? context = null)
+    {
+        var session = SessionOf(context);
+        var outcome = await Service.PlanCleanupAsync(repoPath, worktrees, baseBranch, ct, session);
+        return CleanupPlanReply(outcome, session);
+    }
+
+    internal static string CleanupScanReply(CleanupScan scan) => Json(new
+    {
+        ok = true,
+        worktrees = scan.Worktrees.Select(w => new
+        {
+            path = w.Path,
+            branch = w.Branch,
+            detached = w.Detached,
+            locked = w.Locked,
+            prunable = w.Prunable,
+            dirty = w.Dirty,
+            top_level_dirty = w.TopLevelDirty,
+            merged_into_base = w.MergedIntoWip,
+            head = w.Head,
+            owner = w.Owner,
+            owner_active = w.OwnerActive,
+            submodules = w.Submodules.Select(s => new
+            {
+                path = s.Path,
+                depth = s.Depth,
+                dirty = s.Dirty,
+                branch = s.Branch,
+                unpushed = s.Unpushed,
+                pointer_mismatch = s.PointerMismatch,
+                on_worktree_branch = s.OnWorktreeBranch,
+            }),
+        }),
+    });
+
+    internal static string CleanupPlanReply(CleanupOutcome outcome, string? chatId)
+    {
+        var refusals = outcome.Refusals.Select(r => new { target = r.Target, reason = r.Reason }).ToList();
+        if (outcome.Sequence is not { } sequence)
+        {
+            return Json(new { ok = false, refusals });
+        }
+
+        BindToken(sequence.Token, chatId);
+        return Json(new { ok = true, token = sequence.Token, description = sequence.Description, refusals });
+    }
+
     /// <summary>Run a planned write, git or gh, by its token. Unknown tokens are refused by the git service.</summary>
     internal static Task<string> ConfirmToken(string token, CancellationToken ct, RequestContext<CallToolRequestParams>? context = null) =>
         GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : ConfirmGitInSession(token, SessionOf(context));

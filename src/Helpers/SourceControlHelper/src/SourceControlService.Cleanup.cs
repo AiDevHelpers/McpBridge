@@ -71,6 +71,10 @@ public sealed partial class SourceControlService
         return new CleanupOutcome(sequence, refusals);
     }
 
+    /// <summary>The worktrees of a repo for branch cleanup, read-only. Owner activity is judged for the calling chat.</summary>
+    public Task<CleanupScan> ScanCleanupAsync(string repoPath, string baseBranch = "wip", string? chatId = null, CancellationToken ct = default) =>
+        CleanupScanner.ScanAsync(git, repoPath, baseBranch, ct, _owners, chatId);
+
     private static WorktreeScan? Find(CleanupScan scan, string path) =>
         scan.Worktrees.FirstOrDefault(w => string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase));
 

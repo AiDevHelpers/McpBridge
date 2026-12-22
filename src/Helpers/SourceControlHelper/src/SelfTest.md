@@ -1,6 +1,6 @@
 # SourceControlHelper self test
 
-Tools: `GitStatus`, `GitDiff`, `GitReleaseReady`, `DiffSummarize`, `GitPlan`, `GitConfirm`, `PrChecks`, `CiFailure`.
+Tools: `GitStatus`, `GitDiff`, `GitReleaseReady`, `DiffSummarize`, `GitPlan`, `GitConfirm`, `CleanupScan`, `CleanupPlan`, `PrChecks`, `CiFailure`.
 
 ## Full self test
 
