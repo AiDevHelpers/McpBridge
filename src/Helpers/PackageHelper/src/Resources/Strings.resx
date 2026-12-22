@@ -16,6 +16,12 @@
   <data name="NoLockfile" xml:space="preserve"><value>No lockfile next to package.json. npm ci needs one.</value></data>
   <data name="DotnetNotFound" xml:space="preserve"><value>dotnet was not found, or is not on PATH.</value></data>
   <data name="PackageListFailed" xml:space="preserve"><value>dotnet list package failed (exit {0}): {1}</value></data>
+  <data name="UnknownOrUsedToken" xml:space="preserve"><value>This token is unknown or was already used. Plan the update again.</value></data>
+  <data name="PackagePlanStale" xml:space="preserve"><value>The projects or versions changed since the plan. Plan the update again.</value></data>
+  <data name="PackagePerFrameworkVersions" xml:space="preserve"><value>The project pins a different version per target framework, which an update would merge into one. Edit it by hand.</value></data>
+  <data name="PackageNewMajorSkipped" xml:space="preserve"><value>{0} is a new major version.</value></data>
+  <data name="PackageCentralConflict" xml:space="preserve"><value>Projects sharing this central version allow {0}; {1} is the highest they all allow.</value></data>
+  <data name="PackageNoSolution" xml:space="preserve"><value>No .slnx or .sln in '{0}'.</value></data>
   <data name="PackageListAuthFailed" xml:space="preserve"><value>A package feed refused the request (401 Unauthorized). Check the feed token: AIDEVHELPERS_NUGET_TOKEN or SPERRYDEV_NUGET_TOKEN.</value></data>
   <data name="UpdateCapped" xml:space="preserve"><value>Latest {0} needs .NET {1}; this project targets .NET {2}, so {3} is the newest allowed.</value></data>
   <data name="UpdateNothingAllowed" xml:space="preserve"><value>Latest {0} needs .NET {1}; no newer version up to {2}.x exists, so the package stays.</value></data>

@@ -34,9 +34,10 @@ Bump the submodule pointer in this unit (the docs test is in the superproject).
 Done: tests green and the VSIX builds. The real-instance check is in unit 7.
 
 ### Unit 3: IdeHelpers: extensionInstall action
-Status: in progress
+Status: done
 Review: model=sonnet prompt=c08e33b0cdf8
 Sonnet review, folded: [high] Reply must cover a pending VSIXInstaller result (person accepts pending). [medium] Own extension id, per-machine and license cases, lower version, 60 s limit. [low] Installer-throws and update tests.
+Commit: c0b6da80
 
 Failing tests first through an installer seam: missing or non-.vsix path, installer throws, already installed or lower version, per-machine or license-prompt case returns an error, updating an existing extension, and the bridge's own extension id is reported as needing VS to close (never uninstalled from under itself).
 Files: IdeHelpers.Vs/ExtensionActions.cs, IdeActions.cs, BridgeHost.cs if async is needed, csproj, docs/ide-bridge.md.
@@ -44,7 +45,7 @@ Reply {ok, pending, restartRequired, error} with the API from unit 1; pending co
 Bump the submodule pointer. Done: tests green and the VSIX builds.
 
 ### Unit 4: PackageHelper: plan and apply behind an IDE seam
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=9f21c22100f5
 Sonnet review, folded: [high] CPM version conflicts across .NET majors; multi-target duplicate items. [medium] CPM file effect checked in unit 7; stale plan recheck; partial failure. [low] Skipped items returned; dotnet list fallback. Person chose: all packages with filters.
 
