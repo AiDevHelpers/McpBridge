@@ -58,7 +58,7 @@ public sealed record PointerOnOrigin(string Folder, string Commit, string Branch
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
 /// <param name="WorktreePaths">The worktrees the sequence removes; confirm refuses when one of their owning chats is active. Null when none.</param>
-public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null);
+public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null, CleanupSnapshot? Snapshot = null);
 
 /// <summary>
 /// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
@@ -1201,6 +1201,19 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             if (_owners?.IsActive(path) == true && _owners.OwnerOf(path) != chatId)
             {
                 return new GitResult(false, -1, Strings.Format("WorktreeOwnerActive", path));
+            }
+        }
+
+        if (sequence.Snapshot is { } snapshot)
+        {
+            var fresh = (await CleanupScanner.ScanAsync(git, snapshot.RepoPath, snapshot.BaseBranch, ct, _owners, chatId)).Worktrees
+                .ToDictionary(w => w.Path, WorktreeFingerprint.Of, StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, print) in snapshot.Fingerprints)
+            {
+                if (!fresh.TryGetValue(path, out var now) || now != print)
+                {
+                    return new GitResult(false, -1, Strings.Format("CleanupChangedSincePlan", path));
+                }
             }
         }
 

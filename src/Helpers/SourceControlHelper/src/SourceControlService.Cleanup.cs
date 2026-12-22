@@ -58,11 +58,15 @@ public sealed partial class SourceControlService
             return new CleanupOutcome(null, refusals);
         }
 
+        var fingerprints = scan.Worktrees
+            .Where(w => selected.Contains(w.Path, StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(w => w.Path, WorktreeFingerprint.Of, StringComparer.OrdinalIgnoreCase);
         var sequence = new PendingSequence(
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
             Description: string.Join(" && ", steps.Select(s => s.Description)),
-            WorktreePaths: plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target).ToList());
+            WorktreePaths: plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target).ToList(),
+            Snapshot: new CleanupSnapshot(repoPath, baseBranch, fingerprints));
         _sequences[sequence.Token] = sequence;
         return new CleanupOutcome(sequence, refusals);
     }

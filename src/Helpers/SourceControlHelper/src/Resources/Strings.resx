@@ -133,4 +133,5 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="PublishUnknownStep" xml:space="preserve"><value>Unknown publish step '{0}'.</value></data>
   <data name="PublishWipOnly" xml:space="preserve"><value>Refusing to publish from '{0}': the helper pushes wip only.</value></data>
   <data name="PublishBumpPointer" xml:space="preserve"><value>Bump {0} to its pushed wip</value></data>
+  <data name="CleanupChangedSincePlan" xml:space="preserve"><value>{0} changed since planning; nothing was removed. Plan the cleanup again.</value></data>
 </root>

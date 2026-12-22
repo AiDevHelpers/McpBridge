@@ -14,10 +14,22 @@ public sealed record WorktreeScan(
     IReadOnlyList<SubmoduleState> Submodules,
     bool TopLevelDirty = false,
     string? Owner = null,
-    bool OwnerActive = false);
+    bool OwnerActive = false,
+    string? Head = null);
 
 /// <summary>The read-only cleanup scan. Changes nothing.</summary>
 public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
+
+/// <summary>What a cleanup plan saw of its worktrees: each one's fingerprint at plan time, and the repo and base it was scanned from.</summary>
+public sealed record CleanupSnapshot(string RepoPath, string BaseBranch, IReadOnlyDictionary<string, string> Fingerprints);
+
+/// <summary>The git state of one worktree as a comparable string. Owner fields are left out: the owner check covers them.</summary>
+public static class WorktreeFingerprint
+{
+    public static string Of(WorktreeScan w) =>
+        string.Join('|', w.Branch ?? "", w.Detached, w.Locked, w.Dirty, w.TopLevelDirty, w.MergedIntoWip, w.Head ?? "",
+            string.Join(';', w.Submodules.OrderBy(s => s.Path, StringComparer.Ordinal).Select(s => $"{s.Path}:{s.Dirty}:{s.Branch ?? ""}")));
+}
 
 /// <summary>Reads worktree, branch and submodule state for the branch cleanup. Runs git read-only commands only.</summary>
 public static class CleanupScanner
@@ -43,7 +55,9 @@ public static class CleanupScanner
 
             var submodules = await SubmodulesAsync(git, block.Path, ct);
             var owner = owners?.OwnerOf(block.Path);
-            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty, owner, (owners?.IsActive(block.Path) ?? false) && owner != chatId));
+            var headRun = await git.RunAsync(block.Path, ["rev-parse", "HEAD"], ct);
+            var head = headRun.Ok ? headRun.Output.Trim() : null;
+            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty, owner, (owners?.IsActive(block.Path) ?? false) && owner != chatId, head));
         }
 
         return new CleanupScan(worktrees);
