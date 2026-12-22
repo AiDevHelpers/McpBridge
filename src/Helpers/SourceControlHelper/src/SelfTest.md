@@ -41,6 +41,18 @@ Run these in the scratch repo after the full self test. Each plan goes through `
 
 Record each as PASS or FAIL with the exact arguments and reply. Use a scratch repo only.
 
+## Worktree ownership and the second-worktree hold
+
+Run these in the scratch repo with `origin` and `main`, from one chat (one MCP session). A plan that holds returns no token; a plan that goes ahead returns one.
+
+- `GitPlan` (action = worktree_add, branch = `feat/one`, path = a new folder, from = `main`): PASS when `ok` is true and a token is returned. After `GitConfirm`, the folder exists.
+- `GitPlan` (action = worktree_add, branch = `feat/two`, path = another new folder, from = `main`, no approval): PASS when `ok` is false, `needs_chat_approval` is true, `existing_worktree` is the first folder's full path, `error` says to ask the person in chat, and no token is returned. The second folder must not exist.
+- `GitPlan` (same as above, `secondWorktreeApproved` = true): PASS when `ok` is true and a token is returned. After `GitConfirm`, the second folder exists.
+- `GitPlan` (action = worktree_add, same chat, after the first folder was removed by `GitPlan` worktree_remove and `GitConfirm`): PASS when `ok` is true with no approval, because the first worktree no longer exists.
+- `GitPlan` (action = worktree_add, from a second chat with no open worktree, no approval): PASS when `ok` is true with a token.
+
+Record each as PASS or FAIL with the exact arguments and reply. Run the second chat in a new MCP session, not the same one.
+
 ## PrChecks and CiFailure
 
 These read GitHub through `gh`, so they need `gh` signed in and a repo with a pull request.
