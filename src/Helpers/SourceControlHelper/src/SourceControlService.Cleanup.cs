@@ -11,7 +11,7 @@ public sealed partial class SourceControlService
     /// </summary>
     public async Task<CleanupOutcome> PlanCleanupAsync(string repoPath, IReadOnlyList<string> worktreePaths, string baseBranch = "wip", CancellationToken ct = default)
     {
-        var scan = await CleanupScanner.ScanAsync(git, repoPath, baseBranch, ct);
+        var scan = await CleanupScanner.ScanAsync(git, repoPath, baseBranch, ct, _owners);
         var refusals = new List<CleanupRefusal>();
         var selected = new List<string>();
         foreach (var path in worktreePaths)
@@ -61,7 +61,8 @@ public sealed partial class SourceControlService
         var sequence = new PendingSequence(
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
-            Description: string.Join(" && ", steps.Select(s => s.Description)));
+            Description: string.Join(" && ", steps.Select(s => s.Description)),
+            WorktreePaths: plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target).ToList());
         _sequences[sequence.Token] = sequence;
         return new CleanupOutcome(sequence, refusals);
     }
@@ -83,17 +84,17 @@ public sealed partial class SourceControlService
         {
             if (IsNested(entry, sub))
             {
-                return $"nested submodule '{sub.Path}' has uncommitted work; publishing nested submodules is not supported yet";
+                return Strings.Format("PublishNestedRefused", sub.Path);
             }
 
             if (sub.Branch is null or "HEAD")
             {
-                return $"submodule '{sub.Path}' is detached and cannot be published";
+                return Strings.Format("PublishDetachedRefused", sub.Path);
             }
 
             if (sub.Branch is "main" or "dev")
             {
-                return $"submodule '{sub.Path}' is on '{sub.Branch}', which the helper never publishes";
+                return Strings.Format("PublishProtectedRefused", sub.Path, sub.Branch);
             }
         }
 
@@ -103,7 +104,7 @@ public sealed partial class SourceControlService
     private async Task<IReadOnlyList<PendingWrite>> PublishStepsAsync(WorktreeScan entry, SubmoduleState sub, CancellationToken ct)
     {
         var folder = Path.Combine(entry.Path, sub.Path);
-        var plan = SubmodulePublishPlanner.Plan(folder, entry.Path, sub.Branch!, sub.Path, $"Publish {sub.Path} for branch cleanup");
+        var plan = SubmodulePublishPlanner.Plan(folder, entry.Path, sub.Branch!, sub.Path, Strings.Format("PublishCommitMessage", sub.Path));
         var pending = new List<PendingWrite>();
         foreach (var step in plan)
         {
@@ -124,7 +125,7 @@ public sealed partial class SourceControlService
             "switch" => ("switch", null, null, a[1]),
             "merge" => ("merge", null, null, a[^1]),
             "push" => ("push", null, null, a[2]),
-            _ => throw new ArgumentException($"Unknown publish step '{a[0]}'.", nameof(step)),
+            _ => throw new ArgumentException(Strings.Format("PublishUnknownStep", a[0]), nameof(step)),
         };
         var overridden = await CheckRulesAsync(step.Folder, action, branch, ct);
         return BuildPending(step.Folder, action, paths, message, branch, overridden);

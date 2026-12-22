@@ -415,3 +415,5 @@ MCP.Core|server control closing
 MCP.Core|test host stop
 MCP.Core|test run cleanup
 
+# git worktree --porcelain field prefix; parsed, not shown to the user.
+SourceControlHelper|branch refs/heads/

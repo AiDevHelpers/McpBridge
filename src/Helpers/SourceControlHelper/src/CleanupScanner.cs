@@ -12,7 +12,9 @@ public sealed record WorktreeScan(
     bool Dirty,
     bool MergedIntoWip,
     IReadOnlyList<SubmoduleState> Submodules,
-    bool TopLevelDirty = false);
+    bool TopLevelDirty = false,
+    string? Owner = null,
+    bool OwnerActive = false);
 
 /// <summary>The read-only cleanup scan. Changes nothing.</summary>
 public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
@@ -20,7 +22,7 @@ public sealed record CleanupScan(IReadOnlyList<WorktreeScan> Worktrees);
 /// <summary>Reads worktree, branch and submodule state for the branch cleanup. Runs git read-only commands only.</summary>
 public static class CleanupScanner
 {
-    public static async Task<CleanupScan> ScanAsync(IGitRunner git, string repoPath, string baseBranch = "wip", CancellationToken ct = default)
+    public static async Task<CleanupScan> ScanAsync(IGitRunner git, string repoPath, string baseBranch = "wip", CancellationToken ct = default, WorktreeOwners? owners = null)
     {
         var listed = await git.RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct);
         var worktrees = new List<WorktreeScan>();
@@ -40,7 +42,8 @@ public static class CleanupScanner
             var topLevelDirty = topLevel.Output.Trim().Length > 0;
 
             var submodules = await SubmodulesAsync(git, block.Path, ct);
-            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty));
+            var owner = owners?.OwnerOf(block.Path);
+            worktrees.Add(new WorktreeScan(block.Path, block.Branch, block.Detached, block.Locked, dirty, merged, submodules, topLevelDirty, owner, owners?.IsActive(block.Path) ?? false));
         }
 
         return new CleanupScan(worktrees);

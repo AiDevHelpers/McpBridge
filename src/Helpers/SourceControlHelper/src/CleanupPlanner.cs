@@ -34,7 +34,7 @@ public static class CleanupPlanner
             var entry = scan.Worktrees.FirstOrDefault(w => string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase));
             if (entry is null)
             {
-                refusals.Add(new CleanupRefusal(path, "not a linked worktree in this scan"));
+                refusals.Add(new CleanupRefusal(path, Strings.Get("CleanupNotLinked")));
                 continue;
             }
 
@@ -64,33 +64,38 @@ public static class CleanupPlanner
     {
         if (string.Equals(entry.Path, mainCheckoutPath, StringComparison.OrdinalIgnoreCase))
         {
-            yield return "this is the main checkout";
+            yield return Strings.Get("CleanupMainCheckout");
         }
 
         if (entry.Locked)
         {
-            yield return "the worktree is locked";
+            yield return Strings.Get("CleanupLocked");
         }
 
         if (entry.Detached)
         {
-            yield return "detached HEAD: its commits cannot be checked against a branch";
+            yield return Strings.Get("CleanupDetached");
         }
 
         if (entry.TopLevelDirty)
         {
-            yield return "uncommitted files in the worktree itself";
+            yield return Strings.Get("CleanupTopLevelDirty");
+        }
+
+        if (entry.OwnerActive)
+        {
+            yield return Strings.Format("CleanupOwnerActive", entry.Owner);
         }
 
         if (entry.Branch is not null && (entry.Branch == baseBranch || ProtectedBranches.Contains(entry.Branch, StringComparer.Ordinal)))
         {
-            yield return $"branch '{entry.Branch}' is protected and cannot be deleted";
+            yield return Strings.Format("CleanupProtectedBranch", entry.Branch);
         }
 
         // A worktree with dirty submodules is merged into wip by its publish chain, so it need not be merged yet.
         if (entry.Branch is not null && !entry.MergedIntoWip && !entry.Submodules.Any(s => s.Dirty))
         {
-            yield return $"branch '{entry.Branch}' is not merged into wip";
+            yield return Strings.Format("CleanupNotMerged", entry.Branch);
         }
     }
 }

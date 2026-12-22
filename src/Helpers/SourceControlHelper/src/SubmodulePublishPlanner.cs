@@ -12,7 +12,7 @@ public static class SubmodulePublishPlanner
     {
         if (ForbiddenBranches.Contains(workBranch, StringComparer.Ordinal))
         {
-            throw new ArgumentException($"Refusing to publish from '{workBranch}': the helper pushes wip only.", nameof(workBranch));
+            throw new ArgumentException(Strings.Format("PublishWipOnly", workBranch), nameof(workBranch));
         }
 
         var steps = new List<PublishStep>
@@ -29,7 +29,7 @@ public static class SubmodulePublishPlanner
 
         steps.Add(new(submodulePath, ["push", "origin", "wip"]));
         steps.Add(new(parentPath, ["add", submoduleRelativePath]));
-        steps.Add(new(parentPath, ["commit", "-m", $"Bump {submoduleRelativePath} to its pushed wip"]));
+        steps.Add(new(parentPath, ["commit", "-m", Strings.Format("PublishBumpPointer", submoduleRelativePath)]));
         return steps;
     }
 }

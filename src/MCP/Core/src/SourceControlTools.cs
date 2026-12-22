@@ -54,7 +54,13 @@ internal sealed class SourceControlTools
 
     internal static IIdeBridge Bridge => s_bridge ?? throw new InvalidOperationException(Strings.Get("IdeBridgeNotBound"));
 
-    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot);
+    /// <summary>Chats this server has seen, by MCP session id. A chat counts as active until this server restarts; a closed chat is not detected yet.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> SeenChats = new(StringComparer.Ordinal);
+
+    /// <summary>Which chat opened each worktree. Cleanup refuses a worktree whose chat is active.</summary>
+    internal static readonly WorktreeOwners Owners = new(chat => SeenChats.ContainsKey(chat));
+
+    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot, Owners);
 
     /// <summary>The session that planned each git token. A token confirms only in the session that planned it; tokens are in memory, so a restart refuses them as unknown.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> TokenOwners = new(StringComparer.Ordinal);
@@ -65,7 +71,27 @@ internal sealed class SourceControlTools
     internal static string? OwnerRefusal(string token, string? sessionId) =>
         TokenOwners.TryGetValue(token, out var owner) && owner != (sessionId ?? string.Empty) ? Strings.Get("TokenOtherSession") : null;
 
-    private static string? SessionOf(RequestContext<CallToolRequestParams>? context) => context?.Server?.SessionId;
+    private static string? SessionOf(RequestContext<CallToolRequestParams>? context)
+    {
+        var session = context?.Server?.SessionId;
+        if (session is not null)
+        {
+            SeenChats.TryAdd(session, 0);
+        }
+
+        return session;
+    }
+
+    /// <summary>A reply that holds a second worktree_add while this chat has an open worktree, or null when it may be planned.</summary>
+    private static string? SecondWorktreeRefusalReply(string? session, bool approved)
+    {
+        if (session is null || Owners.SecondWorktreeRefusal(session, approved, Directory.Exists) is not { } existing)
+        {
+            return null;
+        }
+
+        return Json(new { ok = false, needs_chat_approval = true, existing_worktree = existing, error = Strings.Format("SecondWorktreeNeedsChatYes", existing) });
+    }
 
     private static void BindPlannedToken(string reply, RequestContext<CallToolRequestParams>? context)
     {
@@ -348,11 +374,17 @@ internal sealed class SourceControlTools
         [Description("git: revision to tag, for tag. Default HEAD.")] string? rev = null,
         [Description("gh: workflow inputs as key and value, for workflow run. A tag input makes the run High.")] Dictionary<string, string>? inputs = null,
         [Description("git: start ref for worktree_add. The new branch starts there.")] string? from = null,
+        [Description("git: set true only after the person says yes in chat to a second open worktree for this chat")] bool secondWorktreeApproved = false,
         CancellationToken ct = default,
         RequestContext<CallToolRequestParams>? context = null)
     {
         if (tool == "git")
         {
+            if (action == "worktree_add" && SecondWorktreeRefusalReply(SessionOf(context), secondWorktreeApproved) is { } held)
+            {
+                return held;
+            }
+
             var reply = await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
             BindPlannedToken(reply, context);
             return reply;
@@ -370,8 +402,33 @@ internal sealed class SourceControlTools
     internal static Task<string> ConfirmToken(string token, CancellationToken ct, RequestContext<CallToolRequestParams>? context = null) =>
         GitHubTools.Writes.Knows(token) ? GitHubTools.GhConfirm(token, ct) : ConfirmGitInSession(token, SessionOf(context));
 
-    private static async Task<string> ConfirmGitInSession(string token, string? sessionId) =>
-        OwnerRefusal(token, sessionId) is { } refusal ? Json(new { ok = false, error = refusal }) : await ConfirmGit(token);
+    private static async Task<string> ConfirmGitInSession(string token, string? sessionId)
+    {
+        if (OwnerRefusal(token, sessionId) is { } refusal)
+        {
+            return Json(new { ok = false, error = refusal });
+        }
+
+        var steps = Service.WorktreeStepsOf(token);
+        var reply = await ConfirmGit(token);
+        using var doc = JsonDocument.Parse(reply);
+        if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True)
+        {
+            foreach (var (action, path) in steps)
+            {
+                if (action == "worktree_add" && sessionId is not null)
+                {
+                    Owners.Record(path, sessionId);
+                }
+                else if (action == "worktree_remove")
+                {
+                    Owners.Forget(path);
+                }
+            }
+        }
+
+        return reply;
+    }
 
     [McpServerTool]
     [SafeTool]

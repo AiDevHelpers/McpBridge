@@ -339,6 +339,7 @@ Rules:
   <data name="FileEditReasonUnknown" xml:space="preserve"><value>the action is unknown</value></data>
   <data name="ToolsetPathRefused" xml:space="preserve"><value>'{0}' runs only on the Standalone toolset path, and this session uses {1}. Open the repo without an IDE toolset, or set toolsetPath to Standalone for this repo.</value></data>
   <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
+  <data name="SecondWorktreeNeedsChatYes" xml:space="preserve"><value>This chat already has an open worktree at {0}. Ask the person in chat whether to open another, and retry with secondWorktreeApproved only after a yes.</value></data>
   <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
   <data name="ApprovalRefusedFor" xml:space="preserve"><value>refused: {0} is a {1} tool and the person did not approve this call. Reason given: {2}. Nothing ran.</value></data>
   <data name="ApprovalNoReason" xml:space="preserve"><value>(none given)</value></data>

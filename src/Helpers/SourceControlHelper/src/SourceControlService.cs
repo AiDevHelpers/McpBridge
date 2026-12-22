@@ -57,7 +57,8 @@ public sealed record PointerOnOrigin(string Folder, string Commit, string Branch
 
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
-public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null);
+/// <param name="WorktreePaths">The worktrees the sequence removes; confirm refuses when one of their owning chats is active. Null when none.</param>
+public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null);
 
 /// <summary>
 /// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
@@ -73,8 +74,9 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null)
+public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null, WorktreeOwners? owners = null)
 {
+    private readonly WorktreeOwners? _owners = owners;
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
     private readonly ConcurrentDictionary<string, PendingSequence> _sequences = new();
     private readonly BasePolicy _base = new(git);
@@ -945,6 +947,24 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     /// Runs a planned write, or a planned sequence, once. An unknown or reused token is refused. The rules are checked again here,
     /// so a rule added between plan and confirm is seen; a write that was waived at plan time is not checked again.
     /// </summary>
+    /// <summary>The worktrees a planned token adds or removes, as (action, full path), read before confirm. Empty for other tokens.</summary>
+    public IReadOnlyList<(string Action, string Path)> WorktreeStepsOf(string token)
+    {
+        if (_sequences.TryGetValue(token, out var sequence))
+        {
+            return sequence.Steps.Select(StepWorktree).OfType<(string Action, string Path)>().ToList();
+        }
+
+        return _pending.TryGetValue(token, out var pending) && StepWorktree(pending) is { } one ? [one] : [];
+    }
+
+    private static (string Action, string Path)? StepWorktree(PendingWrite step) => step.Action switch
+    {
+        "worktree_add" => (step.Action, step.WorktreePath!),
+        "worktree_remove" => (step.Action, step.Arguments[^1]),
+        _ => null,
+    };
+
     public async Task<GitResult> ConfirmAsync(string token, CancellationToken ct = default)
     {
         if (_sequences.TryRemove(token, out var sequence))
@@ -1176,6 +1196,14 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     private async Task<GitResult> RunSequenceAsync(PendingSequence sequence, CancellationToken ct)
     {
         var log = new StringBuilder();
+        foreach (var path in sequence.WorktreePaths ?? [])
+        {
+            if (_owners?.IsActive(path) == true)
+            {
+                return new GitResult(false, -1, Strings.Format("WorktreeOwnerActive", path));
+            }
+        }
+
         if (sequence.PlannedState is { } planned && await ReadStateAsync(sequence.Steps[0].RepoPath, ct) != planned)
         {
             return new GitResult(false, -1, Strings.Get("HeadMovedBeforeConfirm"));
