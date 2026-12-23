@@ -53,6 +53,10 @@ public sealed class ScriptClient
     public Task<ClientResult> OpenAsync(string projectRoot, string solutionPath, string edition, TimeSpan timeout) =>
         SubmitAsync(new BrokerRequestFile(projectRoot, string.Empty, [solutionPath, edition], BrokerRequest.OpenKind), timeout);
 
+    /// <summary>Asks the broker to run a program with a secret. The request names it; no value is sent or returned.</summary>
+    public Task<ClientResult> UseSecretAsync(string projectRoot, string secret, string executable, string host, string delivery, IReadOnlyList<string> args, TimeSpan timeout) =>
+        SubmitAsync(new BrokerRequestFile(projectRoot, secret, [executable, host, delivery, .. args], BrokerRequest.SecretKind), timeout);
+
     private async Task<ClientResult> SubmitAsync(BrokerRequestFile request, TimeSpan timeout)
     {
         switch (_ping.Check(PingTimeout))

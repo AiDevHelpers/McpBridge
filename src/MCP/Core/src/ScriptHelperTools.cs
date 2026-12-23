@@ -64,7 +64,7 @@ public interface IElevInstaller
 }
 
 /// <summary>Starts scripthelper.exe from the MCP server's folder and collects what it prints.</summary>
-internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScanner, IElevInstaller, IElevVisibleRunner, IElevOpener
+internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScanner, IElevInstaller, IElevVisibleRunner, IElevOpener, IElevSecretRunner
 {
     public Task<ElevRunResult> OpenSolutionAsync(string repo, string solution, string edition, CancellationToken ct) =>
         RunElevAsync(["open", repo, solution, edition], ct);
@@ -83,6 +83,9 @@ internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScann
 
     public Task<ElevRunResult> ApplyAsync(string repoRoot, string decisionsJson, CancellationToken ct) =>
         RunElevAsync(["repo-apply", repoRoot, decisionsJson], ct);
+
+    public Task<ElevRunResult> RunSecretAsync(string projectRoot, string secret, string executable, string host, string delivery, IReadOnlyList<string> args, CancellationToken ct) =>
+        RunElevAsync(["secret-run", projectRoot, secret, executable, host, delivery, .. args], ct);
 
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(10);
 

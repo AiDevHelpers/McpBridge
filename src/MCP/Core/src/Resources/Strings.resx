@@ -221,6 +221,7 @@ Rules:
   <data name="ElevNotFound" xml:space="preserve"><value>scripthelper.exe not found next to the MCP server ({0}).</value></data>
   <data name="ElevDidNotStart" xml:space="preserve"><value>scripthelper.exe did not start.</value></data>
   <data name="ElevTimedOut" xml:space="preserve"><value>scripthelper.exe did not finish within the time limit.</value></data>
+  <data name="SecretRunNeedsArgs" xml:space="preserve"><value>Error: secret_run needs projectRoot, secret, executable, host and delivery.</value></data>
   <data name="ScriptHelperNeedsArgs" xml:space="preserve"><value>Error: runElevatedScript needs projectRoot and script.</value></data>
   <data name="ScriptHelperError" xml:space="preserve"><value>Error: {0}</value></data>
   <data name="SolutionFileMissing" xml:space="preserve"><value>Solution file not found.</value></data>

@@ -16,6 +16,9 @@ public sealed record BrokerRequest(string ProjectRoot, string Script, IReadOnlyL
 
     /// <summary>Opens a solution in an edition: Args are the solution path and the edition (Normal or Insiders).</summary>
     public const string OpenKind = "open";
+
+    /// <summary>Runs a program with a secret: Script is the secret's name; Args are the program path, the host, the delivery and then its arguments.</summary>
+    public const string SecretKind = "secret";
 }
 
 /// <summary>Starts a Visual Studio solution in an edition, through the installed AiDevHelpers.OpenSolution.exe. Only the broker calls it.</summary>
@@ -90,6 +93,7 @@ public sealed class RequestHandler
     private readonly Action<string> _audit;
     private readonly IVisibleScriptRunner? _visible;
     private readonly IOpenSolutionRunner? _openRunner;
+    private readonly Func<string, SecretUseService>? _secrets;
 
     public RequestHandler(
         ProjectRegistry registry,
@@ -102,8 +106,10 @@ public sealed class RequestHandler
         string stagingRoot,
         Action<string> audit,
         IVisibleScriptRunner? visible = null,
-        IOpenSolutionRunner? openRunner = null)
+        IOpenSolutionRunner? openRunner = null,
+        Func<string, SecretUseService>? secrets = null)
     {
+        _secrets = secrets;
         _visible = visible;
         _openRunner = openRunner;
         _registry = registry;
@@ -124,6 +130,9 @@ public sealed class RequestHandler
 
         if (request.Kind == BrokerRequest.OpenKind)
             return Open(request);
+
+        if (request.Kind == BrokerRequest.SecretKind)
+            return UseSecret(request);
 
         if (request.Kind != BrokerRequest.RunKind && request.Kind != BrokerRequest.InteractiveKind)
             return Deny(request, "unknown request kind");
@@ -178,6 +187,21 @@ public sealed class RequestHandler
         var result = _openRunner.Open(solution, edition);
         _audit($"open {solution} {edition} exit={result.ExitCode}");
         return new BrokerResponse(result.ExitCode == 0, result.ExitCode == 0 ? "opened" : "open failed", result.ExitCode, result.Stdout, result.Stderr);
+    }
+
+    private BrokerResponse UseSecret(BrokerRequest request)
+    {
+        var project = _registry.FindOrAdopt(request.ProjectRoot, request.RequesterSid);
+        if (project is null)
+            return Deny(request, "project is not registered");
+
+        if (string.IsNullOrWhiteSpace(request.RequesterSid)
+            || !string.Equals(project.OwnerSid, request.RequesterSid, StringComparison.OrdinalIgnoreCase))
+        {
+            return Deny(request, "requester is not the project owner");
+        }
+
+        return _secrets is null ? Deny(request, "secret use is not available in this broker") : _secrets(request.RequesterSid).Handle(project, request.Script, request.Args);
     }
 
     // Read-only: reports the approval status of every allowlisted file and runs nothing. Exit code 0 means all are approved.

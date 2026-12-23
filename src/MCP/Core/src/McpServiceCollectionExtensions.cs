@@ -152,6 +152,7 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();
         services.AddSingleton<IElevRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
+        services.AddSingleton<IElevSecretRunner>(sp => sp.GetRequiredService<ProcessElevRunner>());
         // The one production bridge. The static git tools cannot take constructor injection, so the same instance is bound to them here.
         // One caller per MCP session: the chat id is made once here; the worktree is the repo root of the server's folder.
         var callerIdentity = new CallerIdentity(
@@ -476,6 +477,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<ServerControlTools>()
             .WithTools<TerminalSessionTools>()
             .WithTools<ScriptHelperTools>()
+            .WithTools<SecretRunTools>()
             .WithTools<RepoSetupTools>()
             .WithTools<ScriptRunTools>()
             .WithTools<ToolInstallTools>()

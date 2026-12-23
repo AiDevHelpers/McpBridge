@@ -12,7 +12,7 @@ public static class ApprovalScope
     /// <summary>Tools that run code, processes or containers. They always ask, whatever paths they name.</summary>
     public static readonly string[] CodeExecution =
     [
-        "script_run", "run_elevated_script", "container_exec", "container_start", "process_kill", "terminal_session", "wsl_do", "wsl_run",
+        "script_run", "run_elevated_script", "secret_run", "container_exec", "container_start", "process_kill", "terminal_session", "wsl_do", "wsl_run",
         "run_tests", "test_affected", "test_watch", "live_test_start", "build_watch", "build_env", "ide_start_debugging", "ide_evaluate",
     ];
 

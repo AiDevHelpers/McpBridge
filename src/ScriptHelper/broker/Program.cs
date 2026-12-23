@@ -45,6 +45,19 @@ var registry = new ProjectRegistry(
     elevation,
     new DriveVolumeInfo(),
     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+var secretPaths = SecretsPaths.Under(config.DataRoot);
+var tray = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AiDevHelpers", "AiDevHelpers.Tray.exe");
+var scanner = new AiDevHelpers.Helpers.CodeIndexHelper.SecretScanner();
+SecretUseService Secrets(string requesterSid) => new(
+    () => SecretVault.Open(secretPaths.Vault, mode.Value == ProtectionMode.Tpm ? new TpmKeyProtector() : new DpapiKeyProtector()),
+    secretPaths.Approvals,
+    signer,
+    new VersionCounter(config.VersionsDirectory),
+    new WindowsExecutablePinner(),
+    new DeElevatedLauncher(),
+    new SecretPromptAsker(SecretPromptWire.PipeNamePrefix + requesterSid, TimeSpan.FromMinutes(2), tray).Ask,
+    scanner.Redact,
+    Audit);
 var handler = new RequestHandler(
     registry,
     signer,
@@ -56,7 +69,8 @@ var handler = new RequestHandler(
     config.StagingDirectory,
     Audit,
     new ProcessVisibleRunner(),
-    new OpenSolutionProcessRunner(Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.OpenSolution.exe"), TimeSpan.FromMinutes(1)));
+    new OpenSolutionProcessRunner(Path.Combine(AppContext.BaseDirectory, "AiDevHelpers.OpenSolution.exe"), TimeSpan.FromMinutes(1)),
+    Secrets);
 var loop = new BrokerLoop(queue, handler.Handle, ex => Audit($"request failed inside the broker: {ex}"));
 
 Audit($"broker started (pid {Environment.ProcessId}, mode {mode.Value})");

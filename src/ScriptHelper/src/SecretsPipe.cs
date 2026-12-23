@@ -90,6 +90,10 @@ public static class SecretsPipe
         }
     }
 
+    /// <summary>True when the pipe's server process is the program at <paramref name="image"/>.</summary>
+    public static bool IsServer(NamedPipeClientStream pipe, string image) =>
+        GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server) && IsProgram(server, image);
+
     private static bool IsProgram(int processId, string image)
     {
         try
