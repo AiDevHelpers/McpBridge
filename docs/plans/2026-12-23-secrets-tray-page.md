@@ -31,14 +31,17 @@ Commit: ad57ee23
 Export: fresh salt and nonce, header (version, iterations) as AAD, passphrase of 12 or more characters; restore caps iterations and size; passphrase-sealed entries are copied as ciphertext. The helper returns the encrypted blob over the pipe and the tray saves it; restore sends the blob the same way. Migrate from user secrets deletes the plaintext entry (user secrets are looked up first), refuses reparse points, and has the plaintext warning text. Failing tests first.
 
 ### Unit 4: Elevated helper verbs and the value pipe
-Status: in progress
+Status: done
 Review: model=sonnet prompt=b5f00854e0b0
 Whole-plan Sonnet review: confirm action, secret and target in the elevated window; verify the pipe server image; installed copy only in an admin-only folder, startup hooks off; refuse when already elevated by the caller; keep the child handle open; one instance, FirstPipeInstance, Identification; refuse a non-admin user before prompting. Folded into the unit.
+Commit: HEAD
 
 Verbs elev secrets put|remove|approve|revoke|export|restore|migrate|refresh. Only the installed copy under Program Files in an admin-only folder is run, no dev-folder fallback, with startup hooks disabled in the elevated exe. Verbs refuse to run when already elevated in the caller's process. The elevated window shows action, secret and target and asks to confirm, so a pipe hosted by another process cannot silently feed values. Pipe: helper verifies the server process image is the installed tray, keeps the handle open, one instance, FirstPipeInstance, Identification level, timeout, size cap; tray checks client PID. Values never in argv, environment or files. Non-admin user (over-the-shoulder UAC) is detected before prompting and refused. Failing tests first.
 
 ### Unit 5: Secrets tab and view model
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=a3d025404b7c
+Whole-plan Sonnet review: repo- and audit-derived strings pass SecretPromptText.Clean; refuse a non-admin user before prompting; the tray keeps the helper process handle open and checks the client PID. Migrate deletes the plaintext entry from the unelevated tray.
 
 Tray tab and SecretsViewModel following IndexerViewModel: names, mode, allowlist entries with approval status, recent audit lines; add or replace (password box), remove, rotate, revoke, approve, export, restore, migrate, refresh. Repo- and audit-derived strings pass SecretPromptText.Clean. Strings from resources. View model tests first, including no canary left in view model text.
 

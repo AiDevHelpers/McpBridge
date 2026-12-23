@@ -163,6 +163,8 @@ public sealed class TrayApp : IDisposable
                 Environment.UserName,
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             () => recentRepos.All());
+        var secretsIndex = SecretsPaths.Under(AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper.DataRoot).Index;
+        _window.InitializeSecretsTab(new SecretsViewModel(new ElevatedSecretsHelper(packageFolder), () => SecretsIndex.Read(secretsIndex)));
         _window.PolicyApplied += () => _ = RefreshPolicyAsync();
         StartPolicyPolling();
         StartIndexerPolling();

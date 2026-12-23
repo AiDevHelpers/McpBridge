@@ -315,6 +315,63 @@
         <TextBlock Grid.Row="4" x:Name="IndexerMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </Grid>
     </TabItem>
+    <TabItem x:Name="SecretsTab">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="8">
+          <TextBlock x:Name="SecretsModeText" FontWeight="Bold" TextWrapping="Wrap"/>
+          <DataGrid x:Name="SecretsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="80" MaxHeight="160" Margin="0,4,0,8" SelectionChanged="SecretsGrid_SelectionChanged">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:Name="SecretsNameColumn" Binding="{Binding Name}"/>
+              <DataGridTextColumn x:Name="SecretsProtectionColumn" Binding="{Binding Protection}"/>
+            </DataGrid.Columns>
+          </DataGrid>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock x:Name="SecretsNameLabel" Width="100" VerticalAlignment="Center"/>
+            <TextBox x:Name="SecretsNameBox" Width="320"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock x:Name="SecretsValueLabel" Width="100" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="SecretsValueBox" Width="320"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="SecretsPassphraseLabel" Width="100" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="SecretsPassphraseBox" Width="320"/>
+          </StackPanel>
+          <TextBlock x:Name="SecretsPassphraseHint" Margin="100,2,0,4" TextWrapping="Wrap"/>
+          <WrapPanel Margin="0,0,0,8">
+            <Button x:Name="SecretsSaveButton" Click="SecretsSave_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsRemoveButton" Click="SecretsRemove_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsExportButton" Click="SecretsExport_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsRestoreButton" Click="SecretsRestore_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsRefreshButton" Click="SecretsRefresh_Click" Padding="10,3"/>
+          </WrapPanel>
+          <TextBlock x:Name="SecretsPlaintextNote" TextWrapping="Wrap"/>
+          <WrapPanel Margin="0,4,0,8">
+            <TextBlock x:Name="SecretsMigrateIdLabel" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="SecretsMigrateIdBox" Width="220" Margin="0,0,8,0"/>
+            <TextBlock x:Name="SecretsMigrateKeyLabel" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="SecretsMigrateKeyBox" Width="160" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsMigrateButton" Click="SecretsMigrate_Click" Padding="10,3"/>
+          </WrapPanel>
+          <DataGrid x:Name="SecretsUsesGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="80" MaxHeight="180">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:Name="SecretsProjectColumn" Binding="{Binding Project}"/>
+              <DataGridTextColumn x:Name="SecretsUseSecretColumn" Binding="{Binding Secret}"/>
+              <DataGridTextColumn x:Name="SecretsProgramColumn" Binding="{Binding Executable}"/>
+              <DataGridTextColumn x:Name="SecretsArgumentsColumn" Binding="{Binding Arguments}"/>
+              <DataGridTextColumn x:Name="SecretsHostsColumn" Binding="{Binding Hosts}"/>
+              <DataGridTextColumn x:Name="SecretsStatusColumn" Binding="{Binding Status}"/>
+            </DataGrid.Columns>
+          </DataGrid>
+          <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+            <Button x:Name="SecretsApproveButton" Click="SecretsApprove_Click" Padding="10,3" Margin="0,0,8,0"/>
+            <Button x:Name="SecretsRevokeButton" Click="SecretsRevoke_Click" Padding="10,3"/>
+          </StackPanel>
+          <ListBox x:Name="SecretsAuditList" MinHeight="60" MaxHeight="140"/>
+          <TextBlock x:Name="SecretsMessage" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
     <TabItem x:Name="ModelsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">

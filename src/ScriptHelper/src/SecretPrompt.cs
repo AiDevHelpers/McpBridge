@@ -40,7 +40,7 @@ public static class SecretPromptText
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    internal static string Clean(string text)
+    public static string Clean(string text)
     {
         var builder = new StringBuilder(Math.Min(text.Length, MaxFieldChars + 1));
         foreach (var c in text)
