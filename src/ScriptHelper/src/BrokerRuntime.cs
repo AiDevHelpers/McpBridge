@@ -198,6 +198,8 @@ public sealed class BrokerHost
     public async Task<string> RunAsync()
     {
         var lastActivity = _utcNow();
+        // A stop asked for before this broker started was meant for an earlier one, such as the install's when none was running.
+        File.Delete(_stopPath);
         Beat();
         // On its own task: a request can wait on a person for minutes, and a silent heartbeat would look like a dead broker.
         using var stop = new CancellationTokenSource();
