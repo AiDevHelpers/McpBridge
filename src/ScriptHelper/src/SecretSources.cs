@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AiDevHelpers.ScriptHelper.Core;
 
@@ -76,6 +77,42 @@ public sealed class UserSecretsSource(string secretsFilePath) : ISecretSource
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Deletes a key once it is in the vault, so the plaintext does not stay on disk or keep winning over the vault. Run it unelevated,
+    /// as the user who owns the file. False when the file does not hold the name.
+    /// </summary>
+    public bool Remove(string secretName)
+    {
+        if (!File.Exists(secretsFilePath) || (File.GetAttributes(secretsFilePath) & FileAttributes.ReparsePoint) != 0)
+            return false;
+
+        if (JsonNode.Parse(File.ReadAllText(secretsFilePath), documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) is not JsonObject root
+            || !RemoveKey(root, string.Empty, secretName))
+        {
+            return false;
+        }
+
+        var temporary = secretsFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temporary, secretsFilePath, overwrite: true);
+        return true;
+    }
+
+    private static bool RemoveKey(JsonObject node, string prefix, string wanted)
+    {
+        var removed = false;
+        foreach (var (name, child) in node.ToList())
+        {
+            var key = prefix.Length == 0 ? name : prefix + ":" + name;
+            if (string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase) && child is not JsonObject)
+                removed = node.Remove(name);
+            else if (child is JsonObject nested)
+                removed |= RemoveKey(nested, key, wanted);
+        }
+
+        return removed;
     }
 
     private static string? Find(JsonElement element, string prefix, string wanted)
