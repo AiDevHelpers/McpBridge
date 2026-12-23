@@ -7,15 +7,6 @@ using System.Text.Json;
 namespace AiDevHelpers.Helpers.CodeIndexHelper;
 
 /// <summary>
-/// Second opinion on an ambiguous secret candidate. True means a secret, false means not a secret, null means unknown.
-/// Only the answer false can release a candidate; true, null and a thrown exception all keep it redacted.
-/// </summary>
-public interface ISecretTriage
-{
-    bool? IsSecret(string candidate, string? name);
-}
-
-/// <summary>
 /// Asks a local model (an Ollama-style <c>/api/generate</c> endpoint on a literal loopback address) whether a candidate is a secret.
 /// Only the candidate span and its name are sent, never the surrounding source. The answer must be exactly <c>{"secret": true|false}</c>;
 /// anything else is unknown. Answers are cached by hash, and repeated failures open a circuit breaker for a while.

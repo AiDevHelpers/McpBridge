@@ -71,6 +71,9 @@
     <Project Path="src/Helpers/Data/Core/tests/AiDevHelpers.Data.Core.Tests.csproj" />
     <Project Path="src/Helpers/Data/Database.Sqlite/tool/AiDevHelpers.Data.Database.Tool.csproj" />
   </Folder>
+  <Folder Name="/Helpers/SecretScanHelper/">
+    <Project Path="src/Helpers/SecretScanHelper/src/AiDevHelpers.Helpers.SecretScanHelper.csproj" />
+  </Folder>
   <Folder Name="/Helpers/CodeIndexHelper/">
     <Project Path="src/Helpers/CodeIndexHelper/src/AiDevHelpers.Helpers.CodeIndexHelper.csproj" />
     <Project Path="src/Helpers/CodeIndexHelper/tests/AiDevHelpers.Helpers.CodeIndexHelper.Tests.csproj" />

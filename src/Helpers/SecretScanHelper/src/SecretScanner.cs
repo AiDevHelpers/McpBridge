@@ -139,34 +139,6 @@ public sealed partial class SecretScanner(ISecretTriage? triage = null)
         return builder.Append(text, position, text.Length - position).ToString();
     }
 
-    /// <summary>The egress pass: nothing secret-like leaves in a response, whatever the index held.</summary>
-    public QueryResult Redact(QueryResult result) =>
-        result with
-        {
-            Hits = result.Hits
-                .Select(h => h with
-                {
-                    Key = Redact(h.Key),
-                    Name = Redact(h.Name),
-                    Signature = Redact(h.Signature),
-                    Summary = h.Summary is null ? null : Redact(h.Summary),
-                    FilePath = Redact(h.FilePath),
-                })
-                .ToList(),
-        };
-
-    /// <summary>The egress pass for a context entry.</summary>
-    public ContextEntry Redact(ContextEntry entry) =>
-        entry with
-        {
-            Key = Redact(entry.Key),
-            Name = Redact(entry.Name),
-            Signature = Redact(entry.Signature),
-            Summary = entry.Summary is null ? null : Redact(entry.Summary),
-            FilePath = Redact(entry.FilePath),
-            Why = entry.Why.Select(Redact).ToList(),
-        };
-
     private static void AddGroups(List<SecretFinding> found, Regex pattern, string text, string rule)
     {
         foreach (Match match in pattern.Matches(text))

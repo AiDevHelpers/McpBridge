@@ -39,14 +39,17 @@ Commit: HEAD
 Verbs elev secrets put|remove|approve|revoke|export|restore|migrate|refresh. Only the installed copy under Program Files in an admin-only folder is run, no dev-folder fallback, with startup hooks disabled in the elevated exe. Verbs refuse to run when already elevated in the caller's process. The elevated window shows action, secret and target and asks to confirm, so a pipe hosted by another process cannot silently feed values. Pipe: helper verifies the server process image is the installed tray, keeps the handle open, one instance, FirstPipeInstance, Identification level, timeout, size cap; tray checks client PID. Values never in argv, environment or files. Non-admin user (over-the-shoulder UAC) is detected before prompting and refused. Failing tests first.
 
 ### Unit 5: Secrets tab and view model
-Status: in progress
+Status: done
 Review: model=sonnet prompt=a3d025404b7c
 Whole-plan Sonnet review: repo- and audit-derived strings pass SecretPromptText.Clean; refuse a non-admin user before prompting; the tray keeps the helper process handle open and checks the client PID. Migrate deletes the plaintext entry from the unelevated tray.
+Commit: HEAD
 
 Tray tab and SecretsViewModel following IndexerViewModel: names, mode, allowlist entries with approval status, recent audit lines; add or replace (password box), remove, rotate, revoke, approve, export, restore, migrate, refresh. Repo- and audit-derived strings pass SecretPromptText.Clean. Strings from resources. View model tests first, including no canary left in view model text.
 
 ### Unit 6: Broker secret-use request and caller
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=14bfccf70f4b
+Whole-plan Sonnet review: verify the prompt pipe server is the installed tray; no stdin template or working directory in the request; deny cut fields; hold the executable from pin to launch; heartbeat on its own task; audit IO errors; reject reparse points in user secrets; scanner inside the runner before the cut, in a small project. Folded into the unit.
 
 New request kind running SecretUseRunner. The request carries no stdin template and no working directory (neither is bound to the approval); stdin delivery sends the value alone. The asker verifies the prompt pipe server is the installed tray. Any use whose displayed field would be cut is denied; the prompt shows the full executable path and warns when it is user-writable. A deny-write handle is held from pin to process creation. The broker heartbeat runs on its own task so a prompt does not look like a dead broker. IOException and UnauthorizedAccessException are audited. User-secrets reads reject reparse points. SecretScanner moves to a small project with no Roslyn or SQLite and scans output inside the runner before the 64 KiB cut. The broker reopens the vault per request and refreshes the index after a use. Client verb and MCP tool, listed in docs/ide-bridge.md and mcp-tools.md. Failing tests first with a canary. Recorded as not done: passphrase-sealed secrets cannot be used through the broker; same-user code injection into the tray can still answer a prompt.
 

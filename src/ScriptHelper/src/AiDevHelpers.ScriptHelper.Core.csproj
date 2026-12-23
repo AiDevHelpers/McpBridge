@@ -17,4 +17,7 @@
     <Using Include="AiDevHelpers.Common.Contracts" />
     <Using Include="AiDevHelpers.Core" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Helpers\SecretScanHelper\src\AiDevHelpers.Helpers.SecretScanHelper.csproj" />
+  </ItemGroup>
 </Project>
