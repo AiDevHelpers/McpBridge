@@ -80,4 +80,46 @@ public sealed class InstallerScriptTests
     [Fact]
     public void ThePackage_HoldsTheDatabaseTool() =>
         Assert.Contains(@"'src\Helpers\Data\Database.Sqlite\tool\AiDevHelpers.Data.Database.Tool.csproj'", Read(Path.Combine("scripts", "build-package.ps1")), StringComparison.Ordinal);
+
+    // Runs the script's own Get-PathValue in pwsh, so the machine PATH edit is checked without touching the machine.
+    private static string PathValue(string script, string value, bool remove)
+    {
+        var function = System.Text.RegularExpressions.Regex.Match(Read(Path.Combine("scripts", script)), @"(?ms)^function Get-PathValue.*?^\}").Value;
+        Assert.NotEmpty(function);
+        var start = new System.Diagnostics.ProcessStartInfo("pwsh") { RedirectStandardOutput = true, CreateNoWindow = true };
+        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-Command", function + "\nGet-PathValue '" + value + "' 'C:\\Program Files\\AiDevHelpers'" + (remove ? " -Remove" : string.Empty) })
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd().Trim();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+        return output;
+    }
+
+    [Fact]
+    public void ServiceInstall_AddsTheFolderToPathOnce()
+    {
+        const string Added = @"%SystemRoot%\system32;C:\Program Files\AiDevHelpers";
+
+        Assert.Equal(Added, PathValue("service-install.ps1", @"%SystemRoot%\system32;", remove: false));
+        Assert.Equal(Added, PathValue("service-install.ps1", Added, remove: false));
+    }
+
+    [Fact]
+    public void ServiceUninstall_RemovesOnlyItsFolder() =>
+        Assert.Equal(@"%SystemRoot%\system32;C:\Other", PathValue("service-uninstall.ps1", @"%SystemRoot%\system32;c:\program files\aidevhelpers\;C:\Other", remove: true));
+
+    [Fact]
+    public void BothScripts_WriteThePathWithItsVariablesKept()
+    {
+        foreach (var script in new[] { "service-install.ps1", "service-uninstall.ps1" })
+        {
+            var text = Read(Path.Combine("scripts", script));
+            Assert.Contains("DoNotExpandEnvironmentNames", text, StringComparison.Ordinal);
+            Assert.Contains("ExpandString", text, StringComparison.Ordinal);
+        }
+    }
 }
