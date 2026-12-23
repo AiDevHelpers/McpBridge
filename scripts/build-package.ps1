@@ -21,7 +21,8 @@ $projects = @(
     'src\Tray\MCP.Http\src\AiDevHelpers.MCP.Http.csproj',
     'src\Tray\Tray\src\AiDevHelpers.Tray.csproj',
     'src\ScriptHelper\client\AiDevHelpers.ScriptHelper.Client.csproj',
-    'src\MCP\Shim\src\AiDevHelpers.MCP.Shim.csproj'
+    'src\MCP\Shim\src\AiDevHelpers.MCP.Shim.csproj',
+    'src\Helpers\Data\Database.Sqlite\tool\AiDevHelpers.Data.Database.Tool.csproj'
 )
 foreach ($p in $projects) {
     dotnet publish (Join-Path $repo $p) -c $Configuration -o $out "-p:Version=$Version"
