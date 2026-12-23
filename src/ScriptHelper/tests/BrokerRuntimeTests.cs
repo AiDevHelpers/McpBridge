@@ -135,14 +135,31 @@ public sealed class BrokerRuntimeTests : IDisposable
         var heartbeat = Path_("heartbeat.json");
         var stop = Path_("broker.stop");
         var loop = new BrokerLoop(new RequestQueue(Path_("queue"), Path_("results")), _ => throw new InvalidOperationException());
-        File.WriteAllText(stop, "");
         var host = new BrokerHost(loop, heartbeat, stop, TimeSpan.FromMinutes(5), () => Now, _ => { }, 4242, ProtectionMode.Tpm);
 
-        var reason = await host.RunAsync();
+        var running = host.RunAsync();
+        File.WriteAllText(stop, "");
+        var reason = await running.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal("stopped", reason);
         Assert.False(File.Exists(stop), "the stop file is consumed");
         Assert.True(BrokerHeartbeat.IsAlive(heartbeat, Now, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public async Task Host_clears_a_stop_file_left_from_before_it_started()
+    {
+        var stop = Path_("broker.stop");
+        var loop = new BrokerLoop(new RequestQueue(Path_("queue"), Path_("results")), _ => throw new InvalidOperationException());
+        File.WriteAllText(stop, "");
+        var tick = 0;
+        var host = new BrokerHost(loop, Path_("heartbeat.json"), stop, TimeSpan.FromMinutes(10),
+            () => Now.AddMinutes(6 * tick++), _ => { }, 4242, ProtectionMode.Tpm);
+
+        var reason = await host.RunAsync();
+
+        Assert.Equal("idle timeout", reason);
+        Assert.False(File.Exists(stop), "the stale stop file is removed");
     }
 
     [Fact]
