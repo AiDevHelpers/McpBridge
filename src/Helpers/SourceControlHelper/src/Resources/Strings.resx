@@ -19,7 +19,7 @@
   <data name="PushDetachedHead" xml:space="preserve"><value>HEAD is detached: name the branch to push, or check one out first.</value></data>
   <data name="FromNeedsWorktreeAdd" xml:space="preserve"><value>from is the start ref for worktree_add only.</value></data>
   <data name="FromRefInvalid" xml:space="preserve"><value>from is not a valid git ref name.</value></data>
-  <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits ahead of its upstream.</value></data>
+  <data name="PushNothingNew" xml:space="preserve"><value>Nothing to push: the branch has no commits beyond its upstream, its origin copy or the base branch.</value></data>
   <data name="WorktreeDetachNeedsFrom" xml:space="preserve"><value>A detached worktree needs the start ref, given as from.</value></data>
   <data name="FetchNeedsBranch" xml:space="preserve"><value>fetch needs a branch name.</value></data>
   <data name="CreateBranchFromHead" xml:space="preserve"><value> from HEAD ({0})</value></data>
