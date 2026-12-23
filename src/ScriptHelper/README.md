@@ -15,7 +15,7 @@ All shared data lives under `%ProgramData%\AiDevHelpers\script-helper`, which Ad
 and SYSTEM control. Users can read it but not change it. Per-user queue and results folders are
 owner-only.
 
-## Project manifest: `.elevated.json`
+## Project manifest: `.aidevhelpers/elevated.json`
 
 Put this in the project root. Only listed scripts can run, and only with listed arguments.
 
@@ -67,13 +67,13 @@ scripthelper allow-script C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
 ```
 
 - `verify` is read only. It prints the status as JSON (exit 0 all approved, 1 some are not, 2 no
-  answer) and never starts a broker. The MCP server runs it when a repo with an `.elevated.json`
+  answer) and never starts a broker. The MCP server runs it when a repo with an `.aidevhelpers/elevated.json`
   is opened in an IDE and pushes a warning naming the unapproved files.
-- `review` lists every file the repo's `.elevated.json` allowlist lists with its approval status for this machine: Approved, Unsigned
+- `review` lists every file the repo's `.aidevhelpers/elevated.json` allowlist lists with its approval status for this machine: Approved, Unsigned
   (never approved), Changed (edited since approval) or AllowlistChanged (the team edited the allowlist). It then asks per file whether to
   approve the ones that are not. A teammate can update the committed lists freely; each user re-approves on their own machine.
 - `scan-launch` reads `Properties/launchSettings.json`, `.vscode/launch.json` and `.vscode/tasks.json` for scripts they run (`.ps1`, `.cmd`,
-  `.bat`, `.sh` inside the repo) and asks per script whether to add it to `.elevated.json`. Adding changes the allowlist, so run `review`
+  `.bat`, `.sh` inside the repo) and asks per script whether to add it to `.aidevhelpers/elevated.json`. Adding changes the allowlist, so run `review`
   afterwards.
 - `allow-all` is for a registered repo whose `.aidevhelpers/settings.json` contains `"allowAll": true`. It asks two separate confirmations
   (the second repeats the repo path), then writes a signed approval to the admin-only data root, bound to the project, the checkout and the
@@ -102,10 +102,10 @@ scripthelper run C:\path\to\repo scripts/debug/attach.ps1 -Port 5000
 
 - It registers the repo (administrator step).
 - It starts the broker (one UAC prompt).
-- If the script is not in the repo's `.elevated.json` and allow-all is off, it asks "add it to your allowed scripts?". On yes it records a
+- If the script is not in the repo's `.aidevhelpers/elevated.json` and allow-all is off, it asks "add it to your allowed scripts?". On yes it records a
   user allow (see User allows). The repo is not changed. The yes is typed by the person in the elevated console; an assistant or chat
   session must not answer it, and must not start the elevated step without the person's yes first.
-- A script listed in `.elevated.json` but not yet approved is approved, with the console showing what is approved.
+- A script listed in `.aidevhelpers/elevated.json` but not yet approved is approved, with the console showing what is approved.
 
 The first run of a session starts the broker for you: `scripthelper` checks the heartbeat, and if the broker is silent it starts the installed
 broker hidden with one UAC prompt, waits for it to answer, and reuses it afterwards. A declined prompt is not repeated for a minute, and a
@@ -138,7 +138,7 @@ Stops are recorded in `script-helper\logs\audit.log`.
 
 ## User allows
 
-A user allow lets one script run for this user without an entry in the repo's `.elevated.json`.
+A user allow lets one script run for this user without an entry in the repo's `.aidevhelpers/elevated.json`.
 It is a per-user signed allow file in the admin-only data root. Only `scripthelper` writes it, and only
 after a yes from the user: from `scripthelper run` (the prompt above) or from `scripthelper allow-script`. Both need
 administrator rights.
@@ -146,7 +146,7 @@ administrator rights.
 The entry pins the script's fingerprint and its exact arguments. The broker consults it when the
 manifest does not allow a script, and refuses the run if neither the manifest nor a user allow
 matches. A changed script has a different fingerprint, so it needs allowing again. The repo and
-its `.elevated.json` are not changed, and the entry covers only this user, this script and these
+its `.aidevhelpers/elevated.json` are not changed, and the entry covers only this user, this script and these
 arguments.
 
 ## Threat model
@@ -188,8 +188,8 @@ still approves each script with `scripthelper approve`.
 ## Fewer prompts (worktrees and `approve-all`)
 
 - **Worktrees.** The broker registers a linked worktree of a registered repo on its first request, with no prompt, when the main repo's own `.git\worktrees\<name>\gitdir` file names the worktree's `.git` file and the requester is the main repo's owner. It reads files only (no git is run), and refuses a clone, a submodule, a forged `.git` file, and any path through a junction or symbolic link. The worktree gets its own project id: approvals are not shared, so each script still needs approving in a new worktree (see `approve-all`).
-- **`scripthelper approve-all <repo> --approved-in-chat`** approves every script in the repo's `.elevated.json` that is not approved, in one elevated step (one UAC prompt). List the scripts for the person and get the yes in chat first; the status of each script (including `Changed` since its last approval) is printed before the approvals are written.
-- **`gate-tpm.ps1`** is listed in `.elevated.json` (`-Root *`): through the broker it runs with no extra prompt, and it fails when the elevated run did not happen or ran no tests.
+- **`scripthelper approve-all <repo> --approved-in-chat`** approves every script in the repo's `.aidevhelpers/elevated.json` that is not approved, in one elevated step (one UAC prompt). List the scripts for the person and get the yes in chat first; the status of each script (including `Changed` since its last approval) is printed before the approvals are written.
+- **`gate-tpm.ps1`** is listed in `.aidevhelpers/elevated.json` (`-Root *`): through the broker it runs with no extra prompt, and it fails when the elevated run did not happen or ran no tests.
 - A setup step that did not finish names the command to run after the person agrees in chat.
 
 ## Secrets

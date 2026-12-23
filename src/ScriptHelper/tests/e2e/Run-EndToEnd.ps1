@@ -55,7 +55,8 @@ try {
     [IO.File]::WriteAllText((Join-Path $project 'scripts/debug/hello.ps1'),
         "param([string]`$Port)`nWrite-Output 'hello from elevated'`nexit 7`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $project 'scripts/evil.ps1'), "Write-Output 'evil'`n", $utf8)
-    [IO.File]::WriteAllText((Join-Path $project '.elevated.json'),
+    New-Item -ItemType Directory -Force -Path (Join-Path $project '.aidevhelpers') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $project '.aidevhelpers\elevated.json'),
         '{"scripts":[{"path":"scripts/debug/hello.ps1","args":["-Port","*"]}]}', $utf8)
 
     # Setup: register, then the two-step approval the way an AI caller does it.

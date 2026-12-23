@@ -160,7 +160,7 @@ public sealed class RunFlowTests
     [Theory]
     [InlineData("script is not in the allowlist", false, RunStep.AllowScript)]
     [InlineData("arguments do not match any allowed entry", true, RunStep.AllowScript)]
-    [InlineData(".elevated.json cannot be read", false, RunStep.AllowScript)]
+    [InlineData(".aidevhelpers/elevated.json cannot be read", false, RunStep.AllowScript)]
     [InlineData("script is not approved", true, RunStep.Approve)]
     [InlineData("approvals file missing; approve the script first", true, RunStep.Approve)]
     [InlineData("script changed; re-approval needed", true, RunStep.Approve)]

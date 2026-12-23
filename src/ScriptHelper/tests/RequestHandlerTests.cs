@@ -161,7 +161,7 @@ public sealed class RequestHandlerTests : IDisposable
         _registry = new ProjectRegistry(_config.RegistryPath, _elevation, _volumes, @"C:\Users\tester", currentUserSid: () => Owner);
         _versions = new VersionCounter(_config.VersionsDirectory);
 
-        WriteFile(".elevated.json", """{ "scripts": [ { "path": "scripts/debug/*.ps1" } ] }""");
+        WriteFile(ManifestParser.FileName, """{ "scripts": [ { "path": "scripts/debug/*.ps1" } ] }""");
         WriteFile(Script, Approved);
         WriteFile("scripts/debug/other.ps1", "Write-Output 'other'");
     }
@@ -192,7 +192,7 @@ public sealed class RequestHandlerTests : IDisposable
         _projectId = reg.ProjectId!;
 
         var fp = FingerprintBuilder.Build(_root, script, _interpreter, _inspector);
-        var allowHash = Fingerprint.Sha256Hex(File.ReadAllBytes(Path.Combine(_root, ".elevated.json")));
+        var allowHash = Fingerprint.Sha256Hex(File.ReadAllBytes(ManifestParser.PathIn(_root)));
         var version = _versions.Get(_projectId) + 1;
         ApprovalStore.Save(
             _config.ApprovalsPath(_projectId),
@@ -585,7 +585,7 @@ public sealed class RequestHandlerTests : IDisposable
     [Fact]
     public void UserAllow_WorksWithoutAnyElevatedJsonInTheRepo()
     {
-        File.Delete(Path.Combine(_root, ".elevated.json"));
+        File.Delete(ManifestParser.PathIn(_root));
         AllowForUser();
 
         Assert.True(Handler().Handle(Request(Mine)).Ok);

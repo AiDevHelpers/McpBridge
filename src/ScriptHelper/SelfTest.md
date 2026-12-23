@@ -11,7 +11,7 @@ Window check: `src/ScriptHelper/tests/e2e/Test-ForegroundTerminal.ps1`. Run `-Mo
 - Foreground terminal, not elevated: Snapshot, then `TerminalSession` (action = open, launchMode = InteractiveUser, elevated = false), then Check with `-Kind Standard`. PASS when the check prints PASS for a new window that is visible, has a size, is on the user's desktop session and is not elevated.
 - Foreground terminal, elevated: Snapshot, then `TerminalSession` (action = open, launchMode = InteractiveUser, elevated = true), the operator accepts UAC, then Check with `-Kind Elevated`. PASS when the check prints PASS for a new window that is visible, has a size, is on the user's desktop session and is elevated. NOT RUN when the operator does not accept UAC.
 - `TerminalSession` (action = close, sessionId) for each opened session: PASS when its window is gone.
-- `RunElevatedScript` (projectRoot = a folder without `.elevated.json`, script = `x.ps1`): PASS when the reply is a refusal or error text and no script ran.
+- `RunElevatedScript` (projectRoot = a folder without `.aidevhelpers/elevated.json`, script = `x.ps1`): PASS when the reply is a refusal or error text and no script ran.
 - `RunElevatedScript` (projectRoot = empty): PASS when the reply says projectRoot and script are needed.
 - End-to-end broker test: `pwsh src/ScriptHelper/tests/e2e/Run-EndToEnd.ps1` from an elevated shell. PASS when it ends with "All end-to-end checks passed".
 - Unit tests: `dotnet test src/ScriptHelper/tests/AiDevHelpers.ScriptHelper.Core.Tests.csproj`. PASS when every test passes (Tpm tests excluded unless elevated).

@@ -47,7 +47,7 @@ public static class RunPlanner
         if (reason.Contains("not allowed by the repo or by this user", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("not in the allowlist", StringComparison.OrdinalIgnoreCase)
             || reason.Contains("arguments do not match", StringComparison.OrdinalIgnoreCase)
-            || reason.Contains(".elevated.json", StringComparison.OrdinalIgnoreCase))
+            || reason.Contains("elevated.json", StringComparison.OrdinalIgnoreCase))
         {
             return RunStep.AllowScript;
         }
@@ -70,7 +70,7 @@ public interface IRunHost
     /// <summary>Makes sure the broker answers (one UAC prompt if it must be started), sends the request and waits for the answer.</summary>
     Task<ClientResult> SendAsync(CancellationToken ct);
 
-    /// <summary>True when the repo's .elevated.json lists the script (so approving it is enough).</summary>
+    /// <summary>True when the repo's .aidevhelpers/elevated.json lists the script (so approving it is enough).</summary>
     bool ScriptInManifest();
 
     /// <summary>Asks the person a yes or no question in the console. Must return false when no person can answer.</summary>

@@ -26,7 +26,7 @@ internal sealed class RunHost(string repo, string script, string[] scriptArgs, b
     {
         try
         {
-            var parsed = ManifestParser.Parse(File.ReadAllText(Path.Combine(repo, ".elevated.json")));
+            var parsed = ManifestParser.Parse(File.ReadAllText(ManifestParser.PathIn(repo)));
             return parsed.Ok && Allowlist.IsPathListed(parsed.Entries, script);
         }
         catch (Exception)

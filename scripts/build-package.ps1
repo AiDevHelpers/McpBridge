@@ -53,7 +53,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vs-extension.ps1') -Des
 Copy-Item -LiteralPath (Join-Path $repo 'scripts\install-vscode-extension.ps1') -Destination $out -Force
 
 # The Services page runs the service scripts from the package root, elevated through scripthelper. Each one checks its own pin in
-# the same folder, and the root .elevated.json is the manifest scripthelper reads for this folder.
+# the same folder, and .aidevhelpers\elevated.json is the manifest scripthelper reads for this folder.
 $elevated = 'service-install.ps1', 'service-uninstall.ps1', 'sms-uninstall.ps1', 'service-reinstall.ps1'
 foreach ($name in $elevated) {
     $pin = [IO.Path]::ChangeExtension($name, '.sha256')
@@ -70,7 +70,8 @@ $manifest = [ordered]@{
         [ordered]@{ path = 'sms-uninstall.ps1'; pins = @('sms-uninstall.sha256') }
     )
 }
-Set-Content -LiteralPath (Join-Path $out '.elevated.json') -Value ($manifest | ConvertTo-Json -Depth 5) -Encoding ascii
+New-Item -ItemType Directory -Path (Join-Path $out '.aidevhelpers') -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $out '.aidevhelpers\elevated.json') -Value ($manifest | ConvertTo-Json -Depth 5) -Encoding ascii
 $vsix = Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix'
 if (-not (Test-Path -LiteralPath $vsix)) { throw "missing VSIX: $vsix (run scripts/build-vs-extension-vsix.ps1 first)" }
 Copy-Item -LiteralPath $vsix -Destination $vsixOut -Force

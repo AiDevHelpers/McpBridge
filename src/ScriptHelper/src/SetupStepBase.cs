@@ -18,7 +18,7 @@ public sealed record SetupDeps(
 /// <summary>Base for the setup command groups: holds the shared services and the common failure helpers.</summary>
 public abstract class SetupStepBase
 {
-    protected const string ManifestName = ".elevated.json";
+    protected const string ManifestName = ManifestParser.FileName;
     protected const string NotRegisteredReason = "project is not registered; run register first";
 
     protected readonly ScriptHelperConfig _config;

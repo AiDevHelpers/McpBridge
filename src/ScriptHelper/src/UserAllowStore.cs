@@ -18,7 +18,7 @@ public sealed record UserAllowDocument(string ProjectId, string ProjectRoot, lon
 
 /// <summary>
 /// Scripts a user allowed for a repo without editing the repo, kept signed in the admin-only data root. The repo's
-/// <c>.elevated.json</c> says what the team allows; this says what this user allowed on this machine. Only the elevated setup step
+/// <c>.aidevhelpers/elevated.json</c> says what the team allows; this says what this user allowed on this machine. Only the elevated setup step
 /// writes it, after a console yes. The broker consults it when the repo manifest does not allow a script.
 /// </summary>
 public static class UserAllowStore

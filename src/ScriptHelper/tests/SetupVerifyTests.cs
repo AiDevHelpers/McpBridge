@@ -35,7 +35,7 @@ public sealed class SetupVerifyTests : IDisposable
         new ScriptHelperConfig(_data), new FakeElevation(true), new FakeVolumes(), new FakeInspector(), new FakeInterpreter(),
         _signer, _confirmer, @"C:\Users\tester", p => Directory.CreateDirectory(p));
 
-    private void WriteManifest(string json) => File.WriteAllText(Path.Combine(_root, ".elevated.json"), json);
+    private void WriteManifest(string json) => File.WriteAllText(Directory.CreateDirectory(Path.GetDirectoryName(ManifestParser.PathIn(_root))!).FullName + "\\elevated.json", json);
 
     private void WriteScript(string rel, string text)
     {

@@ -20,7 +20,7 @@ public interface IVerifyCommands
     /// <summary>Finds the scripts the repo's launch and debug configuration runs and whether the allowlist already lists them.</summary>
     ScanReport Scan(string root);
 
-    /// <summary>Adds each unlisted script the confirm function accepts to the repo's .elevated.json. Approval is a separate step.</summary>
+    /// <summary>Adds each unlisted script the confirm function accepts to the repo's .aidevhelpers/elevated.json. Approval is a separate step.</summary>
     IReadOnlyList<SetupResult> AddToAllowlist(string root, Func<string, bool> confirm);
 }
 

@@ -339,11 +339,11 @@ public sealed class RequestHandler
         allowed = false;
         try
         {
-            bytes = File.ReadAllBytes(Path.Combine(root, ".elevated.json"));
+            bytes = File.ReadAllBytes(ManifestParser.PathIn(root));
         }
         catch (IOException)
         {
-            return ".elevated.json cannot be read";
+            return ".aidevhelpers/elevated.json cannot be read";
         }
 
         var manifest = ManifestParser.Parse(System.Text.Encoding.UTF8.GetString(bytes));

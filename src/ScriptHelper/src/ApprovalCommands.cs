@@ -49,7 +49,7 @@ public sealed class ApprovalCommands(SetupDeps deps) : SetupStepBase(deps)
         string text;
         try
         {
-            text = File.ReadAllText(Path.Combine(project.Root, ManifestName));
+            text = File.ReadAllText(ManifestParser.PathIn(project.Root));
         }
         catch (IOException)
         {
@@ -63,7 +63,7 @@ public sealed class ApprovalCommands(SetupDeps deps) : SetupStepBase(deps)
     }
 
     /// <summary>
-    /// Adds each script the confirm function accepts to the project's .elevated.json. The edit changes the allowlist, so every
+    /// Adds each script the confirm function accepts to the project's .aidevhelpers/elevated.json. The edit changes the allowlist, so every
     /// script needs approving again afterwards (setup verify). Scripts already listed are never offered.
     /// </summary>
     public IReadOnlyList<SetupResult> AddToAllowlist(string root, Func<string, bool> confirm)
@@ -72,7 +72,7 @@ public sealed class ApprovalCommands(SetupDeps deps) : SetupStepBase(deps)
         if (!report.Ok)
             return [Fail(report.Reason)];
 
-        var manifestPath = Path.Combine(_registry.Find(root)!.Root, ManifestName);
+        var manifestPath = ManifestParser.PathIn(_registry.Find(root)!.Root);
         var results = new List<SetupResult>();
         foreach (var script in report.Scripts.Where(s => !s.Listed))
         {
@@ -159,7 +159,7 @@ public sealed class ApprovalCommands(SetupDeps deps) : SetupStepBase(deps)
         byte[] manifestBytes;
         try
         {
-            manifestBytes = File.ReadAllBytes(Path.Combine(project.Root, ManifestName));
+            manifestBytes = File.ReadAllBytes(ManifestParser.PathIn(project.Root));
         }
         catch (FileNotFoundException)
         {
