@@ -128,10 +128,6 @@
     <Project Path="src/MCP/Shim/src/AiDevHelpers.MCP.Shim.csproj" />
     <Project Path="src/MCP/Shim/tests/AiDevHelpers.MCP.Shim.Tests.csproj" />
   </Folder>
-  <Folder Name="/MCP/Server/">
-    <Project Path="src/MCP/Server/src/AiDevHelpers.MCP.csproj" />
-    <Project Path="src/MCP/Server/tests/AiDevHelpers.MCP.Tests.csproj" />
-  </Folder>
   <Folder Name="/Installers/" />
   <Folder Name="/Installers/Vs2026/" />
   <Folder Name="/Installers/Vs2026/Core/">

@@ -25,16 +25,6 @@ public static class McpServiceCollectionExtensions
         configuration.AddJsonFile(Services.IndexerSettingsFile.DefaultPath(), optional: true, reloadOnChange: false);
 
     /// <summary>
-    /// Adds the bridge MCP server with a stdio transport (what the AiDevHelpers.MCP exe uses).
-    /// </summary>
-    public static IHostApplicationBuilder AddAiDevHelpersMcp(this IHostApplicationBuilder builder)
-    {
-        builder.Configuration.AddIndexerSettings();
-        builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithStdioServerTransport();
-        return builder;
-    }
-
-    /// <summary>
     /// Adds the bridge tools, resources and terminal services and returns the MCP builder without a transport,
     /// so another MCP host can choose its own transport and add its own tools.
     /// </summary>

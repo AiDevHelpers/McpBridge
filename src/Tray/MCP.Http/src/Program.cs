@@ -11,7 +11,7 @@ using TokenSaver.AgentHelpers.Core.Services;
 // (a stdio client, a double click) opens no listener and says what to run instead.
 if (!ServeSwitch.IsRequested(args))
 {
-    Console.Error.WriteLine("AiDevHelpers.MCP.Http runs the HTTP server only with --serve (the service passes it at logon). For stdio, run AiDevHelpers.MCP.");
+    Console.Error.WriteLine("AiDevHelpers.MCP.Http runs the HTTP server only with --serve (the service passes it at logon). For stdio, run AiDevHelpers.MCP.Shim.");
     return 2;
 }
 

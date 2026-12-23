@@ -33,7 +33,7 @@ Record exit status and reported test counts for each. The bridge test project co
 
 ## 3. MCP protocol and inventory
 
-Start the built server `src/MCP/Server/src/bin/Release/net10.0-windows/AiDevHelpers.MCP.exe` (build `src/MCP/Server/src/AiDevHelpers.MCP.csproj` first) using its normal stdio transport and an MCP client. Confirm:
+Start the built shim `src/MCP/Shim/src/bin/Release/net10.0-windows/AiDevHelpers.MCP.Shim.exe` (build `src/MCP/Shim/src/AiDevHelpers.MCP.Shim.csproj` first; the HTTP host must be running) using its stdio transport and an MCP client. Confirm:
 
 1. The stdio initialize handshake completes and the server responds to `tools/list`.
 2. The list includes all currently registered tools: about 124 at the time of writing (75 `ide_*`, plus git, gate, lint, test, bookmark, error, extension, config, server, self-test, terminal and the rest). Compare the names with `docs://ide-bridge/mcp-tools` and use the live schemas as authority. A count that differs from the documented one is a finding, not an automatic failure.
