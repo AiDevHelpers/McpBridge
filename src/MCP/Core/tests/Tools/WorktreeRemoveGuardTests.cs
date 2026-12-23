@@ -71,4 +71,18 @@ public sealed class WorktreeRemoveGuardTests : IDisposable
 
         Assert.NotNull(SourceControlTools.WorktreeRemoveOwnerRefusal([mine, theirs], caller));
     }
+
+    [Fact]
+    public void AllowedOnceTheOwnerSessionHasEnded()
+    {
+        var owner = NewSession();
+        SourceControlTools.NoteChat(owner);
+        var folder = Path.Combine(_root, "closed");
+        SourceControlTools.Owners.Record(folder, owner);
+        Assert.NotNull(SourceControlTools.WorktreeRemoveOwnerRefusal([folder], NewSession()));
+
+        SourceControlTools.ForgetChat(owner);
+
+        Assert.Null(SourceControlTools.WorktreeRemoveOwnerRefusal([folder], NewSession()));
+    }
 }

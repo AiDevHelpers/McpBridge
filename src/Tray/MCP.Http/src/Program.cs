@@ -82,6 +82,7 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
             if (server.SessionId is { } endedSession)
             {
                 owners.Forget(endedSession);
+                AiDevHelpers.MCP.Core.Services.ChatSessionEnd.Ended(endedSession);
             }
         }
     };
