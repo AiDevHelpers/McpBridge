@@ -1,6 +1,6 @@
 # AiDevHelpers.McpBridge MCP Tools
 
-The stdio MCP server exposes the tools below. Read the live `tools/list` schemas before calling a tool; this guide explains intent, while the schemas define current parameters. IDE tools target Visual Studio instances and accept `solutionPath` where applicable. When multiple instances are open, pass `solutionPath` to select the intended instance.
+The MCP server exposes the tools below, reached through the shim over stdio. Read the live `tools/list` schemas before calling a tool; this guide explains intent, while the schemas define current parameters. IDE tools target Visual Studio instances and accept `solutionPath` where applicable. When multiple instances are open, pass `solutionPath` to select the intended instance.
 
 ## IDE (Visual Studio and VS Code)
 
