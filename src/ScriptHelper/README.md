@@ -191,3 +191,19 @@ still approves each script with `scripthelper approve`.
 - **`scripthelper approve-all <repo> --approved-in-chat`** approves every script in the repo's `.elevated.json` that is not approved, in one elevated step (one UAC prompt). List the scripts for the person and get the yes in chat first; the status of each script (including `Changed` since its last approval) is printed before the approvals are written.
 - **`gate-tpm.ps1`** is listed in `.elevated.json` (`-Root *`): through the broker it runs with no extra prompt, and it fails when the elevated run did not happen or ran no tests.
 - A setup step that did not finish names the command to run after the person agrees in chat.
+
+## Secrets
+
+A repo lists the allowed uses of a secret in `.aidevhelpers/secrets.json` (names only, no values):
+
+```json
+{ "secrets": [ { "secret": "nuget-key", "executable": "nuget.exe", "pin": "signer",
+                 "args": ["push", "{{arg}}"], "hosts": ["api.nuget.org"], "delivery": "stdin" } ] }
+```
+
+- Values are managed on the tray's **Secrets** tab. Each change runs the installed `scripthelper.exe` with one administrator prompt; the window names the action and asks before it takes the value.
+- The vault is `vault\` under the script-helper data folder, readable by Administrators and SYSTEM only. The tray reads `secrets-index.json` (names, approvals, audit lines, never values).
+- `scripthelper secret-run`, or the MCP tool `secret_run`, asks the broker to run a program with a secret. A use that is not approved asks in the tray, and the answer counts once.
+- The host list is a declaration: it is compared with the request and is not enforced on the network.
+- Not supported: a secret with its own passphrase cannot be used through the broker, and the broker does not read .NET user secrets (move them into the vault).
+- Same-user code injected into the tray could still answer a prompt.
