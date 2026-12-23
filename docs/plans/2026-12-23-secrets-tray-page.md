@@ -47,14 +47,16 @@ Commit: HEAD
 Tray tab and SecretsViewModel following IndexerViewModel: names, mode, allowlist entries with approval status, recent audit lines; add or replace (password box), remove, rotate, revoke, approve, export, restore, migrate, refresh. Repo- and audit-derived strings pass SecretPromptText.Clean. Strings from resources. View model tests first, including no canary left in view model text.
 
 ### Unit 6: Broker secret-use request and caller
-Status: in progress
+Status: done
 Review: model=sonnet prompt=14bfccf70f4b
 Whole-plan Sonnet review: verify the prompt pipe server is the installed tray; no stdin template or working directory in the request; deny cut fields; hold the executable from pin to launch; heartbeat on its own task; audit IO errors; reject reparse points in user secrets; scanner inside the runner before the cut, in a small project. Folded into the unit.
+Commit: HEAD
 
 New request kind running SecretUseRunner. The request carries no stdin template and no working directory (neither is bound to the approval); stdin delivery sends the value alone. The asker verifies the prompt pipe server is the installed tray. Any use whose displayed field would be cut is denied; the prompt shows the full executable path and warns when it is user-writable. A deny-write handle is held from pin to process creation. The broker heartbeat runs on its own task so a prompt does not look like a dead broker. IOException and UnauthorizedAccessException are audited. User-secrets reads reject reparse points. SecretScanner moves to a small project with no Roslyn or SQLite and scans output inside the runner before the 64 KiB cut. The broker reopens the vault per request and refreshes the index after a use. Client verb and MCP tool, listed in docs/ide-bridge.md and mcp-tools.md. Failing tests first with a canary. Recorded as not done: passphrase-sealed secrets cannot be used through the broker; same-user code injection into the tray can still answer a prompt.
 
 ### Unit 7: Move the elevation manifest into .aidevhelpers
-Status: pending
+Status: held
+Questions: yes
 
 User decision 2026-12-23: .elevated.json becomes .aidevhelpers/elevated.json. One path constant for every reader and writer (RequestHandler, Allowlist.PinsFor, AllowlistVerifier, ApprovalCommands, RunHost, InstallToolFiles, SetupStepBase, RepoOpenService), build-package.ps1, build-installer.ps1 (create the folder first; do not overwrite the other manifest or drop sms-uninstall), package.elevated.json target, tool text, docs, SKILL.md, tests and the e2e script; .gitignore negation. No fallback to the old path. The installed broker reads only the old path, so this unit ends with the person reinstalling the broker and rerunning setup tools; check projects.json for other registered repos to move. Failing test first: the new path is read, the old one ignored.
 
