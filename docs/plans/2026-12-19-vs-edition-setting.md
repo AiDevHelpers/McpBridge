@@ -1,4 +1,6 @@
 # Choose Visual Studio normal or Insiders, global and per repo
+
+> Update 2026-12-23: edition resolution, the tray controls and the per-call edition argument are on wip; the unit statuses below are stale. Unit 8, the live check, is open.
 State: implementing
 Change: Review findings and the user's answers: fall back to the other installed edition when the chosen one is missing; global value in the tray's config (outside ~/.claude); repo overrides in <repo root>\.aidevhelpers; the tray has no open-solution path, so the sentence about it is removed.
 Change: Second review and the user's answers: repo overrides, including preferredIde and eventFilter, move to <repo root>\.aidevhelpers\settings.json (committed; a tray write changes that file's hash, so the repo's allow-all approval must be re-granted, and this is accepted); global value in %ProgramData%\AiDevHelpers, written through the service pipe so the LocalSystem service sees it; brokered launch receives the resolved edition as an argument.
