@@ -51,6 +51,24 @@ public static class SecretApprovalStore
         versions.Bump(key, versions.Get(key) + 1);
     }
 
+    /// <summary>True when the entry has a signed, current approval for this project and checkout. The executable is not looked at.</summary>
+    public static bool IsApproved(string directory, IApprovalSigner signer, VersionCounter versions, string projectId, string projectRoot, string entryHash)
+    {
+        try
+        {
+            var info = new FileInfo(PathFor(directory, projectId, entryHash));
+            if (!info.Exists || info.Length > MaxBytes)
+                return false;
+
+            var pin = JsonSerializer.Deserialize<SecretApproval>(File.ReadAllBytes(info.FullName))?.ExecutablePin;
+            return pin is not null && Check(directory, signer, versions, projectId, projectRoot, entryHash, pin).Allowed;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static Decision Check(string directory, IApprovalSigner signer, VersionCounter versions, string projectId, string projectRoot, string entryHash, string currentPin)
     {
         SecretApproval? doc;

@@ -231,6 +231,8 @@ public static class AuditLog
     public static void Append(string path, DateTime utcNow, string line)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.AppendAllText(path, $"{utcNow.ToUniversalTime():O} {line}\n");
+        // A logged field may come from a request; without its control characters it cannot start a line of its own.
+        var clean = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
+        File.AppendAllText(path, $"{utcNow.ToUniversalTime():O} {clean}\n");
     }
 }

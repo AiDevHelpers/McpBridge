@@ -7,14 +7,17 @@ Worktree: F:\source\McpBridge-wt\secrets-page
 ## Units
 
 ### Unit 1: Load the secrets manifest from the repo
-Status: in progress
+Status: done
 Review: model=sonnet prompt=3d90a7a609e2
 Whole-plan Sonnet review: reject reparse points on folder and file (PathRules is string-only), read once with a size cap. {{arg}} accepts URLs with an unenforced host, so note that in docs. Folded into the unit.
+Commit: bf100801
 
 A loader reads .aidevhelpers/secrets.json with SecretManifestParser. Absent means no entries; oversize or malformed is an error naming no value. PathRules is string-only, so reject reparse points on both the folder and the file, and read once with a size cap. .gitignore changes from `.aidevhelpers/` to `.aidevhelpers/*` with a negation for secrets.json. Failing tests first.
 
 ### Unit 2: Private vault ACL, admin core and index
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=dfe74299f28f
+Whole-plan Sonnet review: AdminOnlyDirectory lets Users read, so the vault needs an Administrators+SYSTEM-only ACL and check; index in DataRoot written atomically; sanitize AuditLog.Append; approve takes the entry hash seen; cross-process mutex and unique temp names; broker reopens the vault per request. Folded into the unit.
 
 The vault folder gets a protected Administrators+SYSTEM only ACL with a matching 'private' check (AdminOnlyDirectory lets Users read, and DPAPI is LocalMachine, so today any local user could decrypt). SecretsAdmin over SecretVault and SecretApprovalStore: put or rotate, remove, approve (takes the entry hash the person saw; refuses if the manifest now differs), revoke, mode. Vault writes take a cross-process mutex with unique temp names. The names-and-audit index lives in DataRoot (admin write, user read), written atomically, never a value. AuditLog.Append strips control characters so a logged field cannot forge lines. Failing tests first, with a canary.
 

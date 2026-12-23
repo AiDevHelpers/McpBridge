@@ -62,6 +62,30 @@ public static class AdminOnlyDirectory
         return true;
     }
 
+    /// <summary>For the vault: Administrators and SYSTEM only, no read for anyone else, nothing inherited.</summary>
+    public static DirectorySecurity BuildPrivateSecurity()
+    {
+        var security = BuildSecurity();
+        security.PurgeAccessRules(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null));
+        return security;
+    }
+
+    /// <summary>True when the folder is owned by, and grants anything only to, Administrators and SYSTEM.</summary>
+    public static bool IsPrivate(string path) => Directory.Exists(path) && IsPrivate(new DirectoryInfo(path).GetAccessControl());
+
+    public static bool IsPrivate(DirectorySecurity security)
+    {
+        bool Trusted(IdentityReference? who) => who is SecurityIdentifier sid
+            && (sid.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || sid.IsWellKnown(WellKnownSidType.LocalSystemSid));
+
+        return Trusted(security.GetOwner(typeof(SecurityIdentifier)))
+            && security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+                .All(rule => rule.AccessControlType != AccessControlType.Allow || Trusted(rule.IdentityReference));
+    }
+
+    /// <summary>Creates the directory with the private ACL. Needs an elevated process.</summary>
+    public static void EnsurePrivate(string path) => Directory.CreateDirectory(path).SetAccessControl(BuildPrivateSecurity());
+
     /// <summary>Creates the directory and applies the ACL. Needs an elevated process.</summary>
     public static void Ensure(string path)
     {

@@ -14,7 +14,7 @@ public sealed class VaultException(string message) : Exception(message);
 /// so it stays sealed until that passphrase is given. The secret's name and kind are bound into the ciphertext, so an entry moved to
 /// another name does not decrypt. Files: <c>vault.key</c>, <c>vault.json</c> and <c>mode</c> (the protection mode last used).
 /// Names are not secret; values and passphrases never appear in a file, an exception message or a name list.
-/// The folder must be Administrators-only (<see cref="AdminOnlyDirectory"/>); a caller that creates it applies that ACL first.
+/// The folder must be private to Administrators and SYSTEM (<see cref="AdminOnlyDirectory"/>); a caller that creates it applies that ACL first.
 /// </summary>
 public sealed partial class SecretVault
 {
@@ -61,7 +61,7 @@ public sealed partial class SecretVault
     /// Opens the vault in <paramref name="directory"/>. Refused when the folder is not Administrators-only, when the machine once ran
     /// with a TPM and this protector is not one (no silent downgrade), or when the stored key was not wrapped on this machine.
     /// </summary>
-    /// <param name="isAdminOnly">The ACL check; the default is <see cref="AdminOnlyDirectory.IsAdminOnly"/>.</param>
+    /// <param name="isAdminOnly">The ACL check; the default is <see cref="AdminOnlyDirectory.IsPrivate(string)"/>.</param>
     /// <param name="upgradeFrom">
     /// The protector that wrapped the key before, for moving an ACL-only vault to a TPM protector: the key is unwrapped with it, rewrapped
     /// with <paramref name="protector"/> and the TPM mode recorded. Used only when the vault was recorded as ACL-only and
@@ -70,7 +70,7 @@ public sealed partial class SecretVault
     public static SecretVault Open(string directory, IKeyProtector protector, Func<string, bool>? isAdminOnly = null, IKeyProtector? upgradeFrom = null)
     {
         Directory.CreateDirectory(directory);
-        if (!(isAdminOnly ?? AdminOnlyDirectory.IsAdminOnly)(directory))
+        if (!(isAdminOnly ?? AdminOnlyDirectory.IsPrivate)(directory))
             throw new VaultException("The vault folder is not restricted to administrators. Create it with the administrators-only ACL first.");
 
         var modePath = Path.Combine(directory, "mode");
@@ -118,6 +118,7 @@ public sealed partial class SecretVault
 
         lock (_gate)
         {
+            using var shared = CrossProcessLock();
             var document = ReadDocument();
             var kind = passphrase is null ? KindDataKey : KindPassphrase;
             var salt = passphrase is null ? null : RandomNumberGenerator.GetBytes(SaltBytes);
@@ -194,6 +195,7 @@ public sealed partial class SecretVault
         CheckName(name);
         lock (_gate)
         {
+            using var shared = CrossProcessLock();
             var document = ReadDocument();
             if (!document.Entries.Remove(name))
                 return false;
@@ -270,10 +272,47 @@ public sealed partial class SecretVault
         if (_dataKey is not null)
             return _dataKey;
 
+        // Another process may have created the key since this vault was opened.
+        LoadDataKey();
+        if (_dataKey is not null)
+            return _dataKey;
+
         var key = RandomNumberGenerator.GetBytes(KeyBytes);
         WriteAtomic(_keyPath, _protector.Protect(key));
         _dataKey = key;
         return key;
+    }
+
+    /// <summary>One writer at a time across processes, so two changes cannot overwrite each other or create two data keys.</summary>
+    private HeldMutex CrossProcessLock() =>
+        new("Global\\AiDevHelpers.SecretVault." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_keyPath.ToUpperInvariant())))[..32]);
+
+    private sealed class HeldMutex : IDisposable
+    {
+        private readonly Mutex _mutex;
+
+        public HeldMutex(string name)
+        {
+            _mutex = new Mutex(false, name);
+            try
+            {
+                if (!_mutex.WaitOne(TimeSpan.FromSeconds(10)))
+                {
+                    _mutex.Dispose();
+                    throw new VaultException("The vault is busy.");
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+                // The owner died; the files are replaced atomically, so they are whole.
+            }
+        }
+
+        public void Dispose()
+        {
+            _mutex.ReleaseMutex();
+            _mutex.Dispose();
+        }
     }
 
     private Document ReadDocument()
@@ -299,7 +338,7 @@ public sealed partial class SecretVault
 
     private static void WriteAtomic(string path, byte[] content)
     {
-        var temporary = path + ".tmp";
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllBytes(temporary, content);
         File.Move(temporary, path, overwrite: true);
     }
