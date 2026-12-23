@@ -12,9 +12,13 @@ if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
 
 # The service scripts travel with the package. Each keeps its own committed pin, so the copies must match the pinned files.
 $pkg = Join-Path $repo 'artifacts\package'
-foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'service-repair.ps1', 'service-repair.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256', 'open-solution.sha256') {
+foreach ($name in 'service-install.ps1', 'service-install.sha256', 'service-uninstall.ps1', 'service-uninstall.sha256', 'service-repair.ps1', 'service-repair.sha256', 'script-helper-install.ps1', 'script-helper-install.sha256') {
     Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
 }
+
+# The broker setup checks OpenSolution.exe against this pin. The exe differs with every commit, so the pin is of the exe packaged here.
+$openSolution = Join-Path $pkg 'broker\AiDevHelpers.OpenSolution.exe'
+Set-Content -LiteralPath (Join-Path $pkg 'open-solution.sha256') -Value (Get-FileHash -Algorithm SHA256 -LiteralPath $openSolution).Hash -Encoding ascii
 
 # The extension install scripts run as the signed-in user from the tray's Services page, with prebuilt VSIX files beside them. They are not
 # elevated, so they have no pin. The VS Code package step builds, lints and tests the extension; -NoPackageInstall stops before installing it.

@@ -49,9 +49,6 @@ Name: "vscode"; Description: "AiDevHelpers IDE Bridge for VS Code"; Types: full 
 [Files]
 Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ignoreversion deleteafterinstall
 
-[Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\pkg\service-install.ps1"" -SourceFolder ""{tmp}\pkg"""; StatusMsg: "Installing the AiDevHelpers service..."; Flags: runhidden waituntilterminated
-
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
 
@@ -489,6 +486,22 @@ begin
   end;
 end;
 
+// Runs one of the package's elevated setup scripts and waits. A failure is shown with the log's path: a [Run] entry would hide it.
+function RunSetupScript(Script, Args, Status: String): Boolean;
+var
+  ResultCode: Integer;
+  LogFile: String;
+begin
+  WizardForm.StatusLabel.Caption := Status;
+  ForceDirectories(ExpandConstant('{commonappdata}\AiDevHelpers\logs'));
+  LogFile := ExpandConstant('{commonappdata}\AiDevHelpers\logs\setup-') + Script + '.log';
+  if not Exec(ExpandConstant('{cmd}'), '/c ""' + FindPwsh() + '" -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\pkg\') + Script + '" ' + Args + ' > "' + LogFile + '" 2>&1"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+  Result := not (ResultCode <> 0);
+  if not Result then
+    MsgBox(Status + ' failed (exit code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 + 'The installation is not complete. Output: ' + LogFile, mbError, MB_OK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Key: String;
@@ -500,6 +513,10 @@ begin
 
   if CurStep = ssPostInstall then
   begin
+    // The broker setup needs the files the service install copies, so it runs only after that succeeded.
+    if RunSetupScript('service-install.ps1', '-SourceFolder "' + ExpandConstant('{tmp}\pkg') + '"', 'Installing the AiDevHelpers service...') then
+      RunSetupScript('script-helper-install.ps1', '', 'Setting up the elevation broker...');
+
     Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}_is1';
     RegWriteDWordValue(HKLM, Key, 'NoRepair', 0);
     RegWriteStringValue(HKLM, Key, 'RepairPath', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{commonpf}') + '\AiDevHelpers\service-repair.ps1"');
