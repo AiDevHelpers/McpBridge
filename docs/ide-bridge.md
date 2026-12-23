@@ -38,7 +38,7 @@ Every MCP tool's schema has an optional `reason` argument. Dangerous tools (`[Da
 | --- | --- | --- |
 | Low | `file_edit`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
 | High | `run_tests`, `self_test_run_all`, `register_mcp_providers` | Always asks |
-| Critical | `run_elevated_script`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
+| Critical | `run_elevated_script`, `secret_run`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
 
 High and Critical calls need a non-blank `reason`, and the schema lists it as required for them. A refused call says the tool, its level and the reason given.
 
@@ -138,6 +138,7 @@ High and Critical calls need a non-blank `reason`, and the schema lists it as re
 | `process_list`, `process_kill` | ManagedProcessRegistry (MCP Core, ManagedProcessTools) | Lists the processes this server started (test runs, dev commands, IDE launches) with label, age and responsiveness. `process_kill` kills one of those by pid and its child processes; it refuses any pid the server did not start. |
 | `dotnet_diag` | (MCP only) | Wraps the .NET diagnostic global tools (dotnet-dump, dotnet-stack, dotnet-counters, dotnet-gcdump, dotnet-trace, dotnet-symbol). `action`: `status` (each tool's path, version, or install command), `processes`, `stack`, `dump`, `gcdump`, `counters`, `trace`, `symbols`. Takes `pid`, `seconds` (1 to 300) or an absolute `path`; never a command line. Output files go to `%TEMP%\aidev-diag` unless `path` is given. Installs nothing; see `docs/prereqs.md`. |
 | `run_elevated_script` | (MCP only) | Runs an approved script elevated through the Script Helper broker (`scripthelper.exe`, next to the server). Needs `projectRoot`, `script` and optional `args`. Returns the exit code and output, or a refusal. The script must be in the project's `.elevated.json` and approved by a person. |
+| `secret_run` | (MCP only) | Runs a program with a vault secret through the Script Helper broker without showing the value. Needs `projectRoot`, `secret`, `executable`, `host`; `delivery` is `stdin` or `env:NAME`. An unapproved use asks in the tray. |
 
 **Members with a method.** `ide_edit_method`, `ide_add_method`, `ide_add_overload` and `ide_tdd_add_test` take an optional `members` list (the same entries as `ide_add_member`). The members are added to the method's type first and the method is planned on top, so one plan, one apply and one undo cover both. Diagnostics are compared against the solution before either change, so the members' own warnings are reported too. The reply lists them as `members_added`.
 

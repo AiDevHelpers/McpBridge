@@ -29,6 +29,10 @@ public static class SecretPromptText
         Clean(request.Host),
         Clean(request.Delivery));
 
+    /// <summary>True when a field of the request would be cut in the prompt, so the person could not see all of it.</summary>
+    public static bool WouldCut(SecretUseRequest request) =>
+        new[] { request.Secret, request.ExecutablePath, string.Join(' ', request.Args), request.Host, request.Delivery }.Any(f => f.Length > MaxFieldChars);
+
     /// <summary>Cleans a display that came off the wire. The tray shows and hashes this, never the raw fields.</summary>
     public static SecretPromptDisplay Sanitize(SecretPromptDisplay display) =>
         new(Clean(display.Secret), Clean(display.Executable), Clean(display.Arguments), Clean(display.Host), Clean(display.Delivery));
@@ -40,7 +44,7 @@ public static class SecretPromptText
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    internal static string Clean(string text)
+    public static string Clean(string text)
     {
         var builder = new StringBuilder(Math.Min(text.Length, MaxFieldChars + 1));
         foreach (var c in text)
@@ -132,7 +136,7 @@ public static class SecretPromptWire
 /// The broker's side of the prompt: asks the tray whether to allow one secret use. Use <see cref="Ask"/> as the runner's ask callback.
 /// No tray, no answer, a wrong nonce or digest, a malformed reply, a timeout and "no" are all a denial.
 /// </summary>
-public sealed class SecretPromptAsker(string pipeName, TimeSpan timeout)
+public sealed class SecretPromptAsker(string pipeName, TimeSpan timeout, string? expectedServerImage = null)
 {
     public bool Ask(SecretUseRequest request)
     {
@@ -151,6 +155,10 @@ public sealed class SecretPromptAsker(string pipeName, TimeSpan timeout)
         using var limit = new CancellationTokenSource(timeout);
         await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         await pipe.ConnectAsync(limit.Token).ConfigureAwait(false);
+        // Another process of this user could hold the name and answer its own request.
+        if (expectedServerImage is not null && !SecretsPipe.IsServer(pipe, expectedServerImage))
+            return false;
+
         var display = SecretPromptText.Display(request);
         var asked = new SecretPromptRequest(Guid.NewGuid().ToString("N"), display, DateTime.UtcNow + timeout);
         using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };

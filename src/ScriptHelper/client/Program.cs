@@ -242,6 +242,37 @@ var elevatedStep = Verb("elevated-step", "Runs one setup step in an elevated pro
 }), passUnmatched: true);
 elevatedStep.Hidden = true;
 
+var secretsPipe = new Argument<string>("pipe") { Description = "The tray's one-shot pipe." };
+var secrets = Verb("secrets", "Change the secrets vault (administrator). Started by the tray; the values come over its pipe.", Sync(pr =>
+    SecretsHost.Run(pr.GetRequiredValue(secretsPipe), pr.UnmatchedTokens.ToArray())), passUnmatched: true);
+secrets.Add(secretsPipe);
+
+var secretName = new Argument<string>("secret");
+var secretExe = new Argument<string>("executable");
+var secretHost = new Argument<string>("host");
+var secretDelivery = new Argument<string>("delivery");
+var secretRun = Verb("secret-run", "Run a program with a vault secret through the broker. Extra tokens are the program's arguments.", async (pr, ct) =>
+{
+    var link = Broker.Link();
+    var ensured = await Broker.EnsureAsync(link, ct);
+    if (!ensured.Ok)
+    {
+        Console.Error.WriteLine($"refused: {ensured.Reason}");
+        return 1;
+    }
+
+    return Broker.Print(await link.Client.UseSecretAsync(
+        Path.GetFullPath(pr.GetRequiredValue(repo)), pr.GetRequiredValue(secretName), pr.GetRequiredValue(secretExe), pr.GetRequiredValue(secretHost),
+        pr.GetRequiredValue(secretDelivery), pr.UnmatchedTokens.ToArray(), TimeSpan.FromMinutes(9)));
+}, passUnmatched: true);
+secretRun.Add(repo);
+secretRun.Add(secretName);
+secretRun.Add(secretExe);
+secretRun.Add(secretHost);
+secretRun.Add(secretDelivery);
+
+root.Add(secretRun);
+root.Add(secrets);
 root.Add(run);
 root.Add(verify);
 root.Add(installTool);

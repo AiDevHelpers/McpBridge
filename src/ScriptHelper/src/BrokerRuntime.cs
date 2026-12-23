@@ -164,6 +164,7 @@ public sealed class BrokerLock : IDisposable
 public sealed class BrokerHost
 {
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan BeatEvery = TimeSpan.FromSeconds(1);
 
     private readonly BrokerLoop _loop;
     private readonly string _heartbeatPath;
@@ -197,10 +198,48 @@ public sealed class BrokerHost
     public async Task<string> RunAsync()
     {
         var lastActivity = _utcNow();
+        Beat();
+        // On its own task: a request can wait on a person for minutes, and a silent heartbeat would look like a dead broker.
+        using var stop = new CancellationTokenSource();
+        var beating = Task.Run(() => BeatUntilAsync(stop.Token));
+        try
+        {
+            return await ServeAsync(lastActivity).ConfigureAwait(false);
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await beating.ConfigureAwait(false);
+        }
+    }
+
+    private void Beat() => BrokerHeartbeat.Write(_heartbeatPath, _pid, _mode, _utcNow(), Environment.ProcessPath ?? string.Empty);
+
+    private async Task BeatUntilAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(BeatEvery, ct).ConfigureAwait(false);
+                Beat();
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (IOException)
+            {
+                // A reader held the file; the next beat writes it.
+            }
+        }
+    }
+
+    private async Task<string> ServeAsync(DateTime lastActivity)
+    {
         while (true)
         {
             var now = _utcNow();
-            BrokerHeartbeat.Write(_heartbeatPath, _pid, _mode, now, Environment.ProcessPath ?? string.Empty);
 
             if (File.Exists(_stopPath))
             {
@@ -231,6 +270,8 @@ public static class AuditLog
     public static void Append(string path, DateTime utcNow, string line)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.AppendAllText(path, $"{utcNow.ToUniversalTime():O} {line}\n");
+        // A logged field may come from a request; without its control characters it cannot start a line of its own.
+        var clean = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
+        File.AppendAllText(path, $"{utcNow.ToUniversalTime():O} {clean}\n");
     }
 }

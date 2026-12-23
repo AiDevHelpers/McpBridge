@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- This exe runs elevated; a DOTNET_STARTUP_HOOKS variable the user can set must not load code into it. -->
+    <StartupHookSupport>false</StartupHookSupport>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>

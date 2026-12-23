@@ -45,6 +45,9 @@ public sealed class SecretUseAuthorizer(SecretManifest manifest, string approval
         if (request.Args.Any(a => a.Contains("{{secret", StringComparison.OrdinalIgnoreCase)))
             return Deny("a secret never goes in an argument");
 
+        if (SecretPromptText.WouldCut(request))
+            return Deny("a field is too long to be shown in full, so it cannot be approved");
+
         var entry = manifest.Entries.FirstOrDefault(e => e.Secret == request.Secret && e.Matches(fileName, request.Args, request.Host, request.Delivery));
         if (entry is null)
             return new SecretUseDecision(SecretUseKind.Ask, "no manifest entry covers this secret, program, arguments, host and delivery");

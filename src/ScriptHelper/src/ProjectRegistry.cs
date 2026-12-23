@@ -87,6 +87,9 @@ public sealed class ProjectRegistry
         return new SetupResult(true, "registered", entry.Id);
     }
 
+    /// <summary>Every registered project; empty when the registry cannot be read.</summary>
+    public IReadOnlyList<ProjectEntry> All() => TryLoad(out var projects, out _) ? projects.ToList() : [];
+
     public ProjectEntry? Find(string root)
     {
         if (!TryLoad(out var projects, out _))

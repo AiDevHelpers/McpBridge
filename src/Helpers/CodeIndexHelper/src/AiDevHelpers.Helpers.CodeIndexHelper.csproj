@@ -19,7 +19,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <ProjectReference Include="..\..\Data\Database.Sqlite\src\AiDevHelpers.Data.Database.Sqlite.csproj" />
-    <PackageReference Include="Microsoft.Security.Utilities.Core" />
+    <ProjectReference Include="..\..\SecretScanHelper\src\AiDevHelpers.Helpers.SecretScanHelper.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />

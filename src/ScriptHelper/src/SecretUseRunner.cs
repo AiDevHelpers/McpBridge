@@ -18,7 +18,7 @@ public sealed record SecretRunResult(SecretRunOutcome Outcome, string Reason, in
 /// argument), then scrub everything that comes back before it is cut or returned, including on the timeout and failure paths.
 /// A use that is not covered by an approval asks <paramref name="ask"/>; no answer or "no" is a denial, and a "yes" is for this run only.
 /// </summary>
-public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, SecretResolver resolver, IChildLauncher launcher, Func<SecretUseRequest, bool> ask, Action<string>? audit = null)
+public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, SecretResolver resolver, IChildLauncher launcher, Func<SecretUseRequest, bool> ask, Action<string>? audit = null, Func<string, string>? redact = null)
 {
     [GeneratedRegex("\\{\\{secret:([A-Za-z0-9._-]+)\\}\\}")]
     private static partial Regex Placeholder();
@@ -26,6 +26,8 @@ public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, Secr
     /// <param name="stdinTemplate">Text for the child's stdin, where <c>{{secret:NAME}}</c> is replaced by the value. Defaults to the value alone for stdin delivery; must be null or free of placeholders for environment delivery.</param>
     public SecretRunResult Run(SecretUseRequest request, string? stdinTemplate, TimeSpan timeout, string? workingDirectory = null)
     {
+        // Held from before the pin is checked until the program has run, so the file that was checked is the file that starts.
+        using var held = Hold(request.ExecutablePath);
         var decision = authorizer.Authorize(request);
         if (decision.Kind == SecretUseKind.Deny)
             return Refused(request, decision, "denied", SecretRunOutcome.Denied, decision.Reason);
@@ -49,7 +51,7 @@ public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, Secr
         {
             secret = resolver.Resolve(request.Secret);
         }
-        catch (VaultException ex)
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
         {
             return Refused(request, decision, "not-found", SecretRunOutcome.NotFound, ex.Message);
         }
@@ -64,9 +66,9 @@ public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, Secr
             var environment = isStdin ? null : new Dictionary<string, string> { [request.Delivery[4..]] = secret.Value };
             var child = launcher.Run(request.ExecutablePath, request.Args, workingDirectory, stdin, timeout, environment);
             Log(request, decision, decisionWord, scrubber, $"source={secret.Source} exit={child.ExitCode}{(child.TimedOut ? " timed-out" : string.Empty)}");
-            return new SecretRunResult(SecretRunOutcome.Ran, "ran", child.ExitCode, Cut(scrubber.Scrub(child.StdOut)), Cut(scrubber.Scrub(child.StdErr)), child.TimedOut, secret.Source);
+            return new SecretRunResult(SecretRunOutcome.Ran, "ran", child.ExitCode, Cut(Clean(scrubber, child.StdOut)), Cut(Clean(scrubber, child.StdErr)), child.TimedOut, secret.Source);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             var reason = scrubber.Scrub(ex.Message);
             Log(request, decision, "failed", scrubber, $"source={secret.Source} reason={reason}");
@@ -93,6 +95,25 @@ public sealed partial class SecretUseRunner(SecretUseAuthorizer authorizer, Secr
     {
         Log(request, decision, word, null, $"reason={reason}");
         return new SecretRunResult(outcome, reason, -1, string.Empty, string.Empty, false, null);
+    }
+
+    private string Clean(SecretScrubber scrubber, string output)
+    {
+        var scrubbed = scrubber.Scrub(output);
+        return redact is null ? scrubbed : redact(scrubbed);
+    }
+
+    private static FileStream? Hold(string path)
+    {
+        try
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Nothing to hold: the pin check or the start fails on its own.
+            return null;
+        }
     }
 
     private bool AskOnce(SecretUseRequest request)
