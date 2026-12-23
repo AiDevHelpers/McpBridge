@@ -832,9 +832,25 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     private async Task RequireBranchHasCommitsAsync(string repoPath, string branch, CancellationToken ct)
     {
         var ahead = await git.RunAsync(repoPath, ["rev-list", "--count", $"{branch}@{{u}}..{branch}"], ct);
-        if (ahead.Ok && int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+        if (ahead.Ok)
         {
-            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+            if (int.TryParse(ahead.Output.Trim(), out var count) && count == 0)
+            {
+                throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+            }
+
+            return;
+        }
+
+        // No upstream yet (a plain "git push origin <branch>" sets none): compare with origin/<branch> when it exists.
+        var remote = "refs/remotes/origin/" + branch;
+        if ((await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", remote], ct)).Ok)
+        {
+            var notOnRemote = await git.RunAsync(repoPath, ["rev-list", "--count", branch, "--not", remote], ct);
+            if (notOnRemote.Ok && int.TryParse(notOnRemote.Output.Trim(), out var missing) && missing == 0)
+            {
+                throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+            }
         }
     }
 

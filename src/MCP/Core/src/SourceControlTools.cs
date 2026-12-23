@@ -106,6 +106,10 @@ internal sealed class SourceControlTools
         return null;
     }
 
+    /// <summary>True when a worktree_add names a folder and a branch or a start ref, so the second-worktree hold can judge it. Otherwise the service reports the missing argument.</summary>
+    internal static bool WorktreeAddHasEnoughArguments(string? path, string? branch, string? from) =>
+        !string.IsNullOrWhiteSpace(path) && (!string.IsNullOrWhiteSpace(branch) || !string.IsNullOrWhiteSpace(from));
+
     /// <summary>A reply that holds a second worktree_add while this chat has an open worktree, or null when it may be planned.</summary>
     internal static string? SecondWorktreeRefusalReply(string? session, bool approved)
     {
@@ -406,7 +410,7 @@ internal sealed class SourceControlTools
         if (tool == "git")
         {
             var session = SessionOf(context);
-            if (action == "worktree_add" && SecondWorktreeRefusalReply(session, secondWorktreeApproved) is { } held)
+            if (action == "worktree_add" && WorktreeAddHasEnoughArguments(path, branch, from) && SecondWorktreeRefusalReply(session, secondWorktreeApproved) is { } held)
             {
                 return held;
             }

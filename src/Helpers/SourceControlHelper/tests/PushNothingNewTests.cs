@@ -33,6 +33,27 @@ public sealed class PushNothingNewTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "feat/x"));
     }
 
+    private sealed class NoUpstreamRunner(string remoteCount) : IGitRunner
+    {
+        // No upstream is set, as after a plain "git push origin main"; origin/<branch> exists and holds the same commit.
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            Task.FromResult(arguments switch
+            {
+                ["rev-list", "--count", var range] when range.Contains("@{u}", StringComparison.Ordinal) => new GitResult(false, 128, "no upstream"),
+                ["rev-parse", "--verify", "-q", "refs/remotes/origin/feat/x"] => new GitResult(true, 0, "abc\n"),
+                ["rev-list", "--count", "feat/x", "--not", "refs/remotes/origin/feat/x"] => new GitResult(true, 0, remoteCount),
+                _ => new GitResult(true, 0, string.Empty),
+            });
+    }
+
+    [Fact]
+    public async Task BranchWithNoUpstreamButNothingNewOnOrigin_IsRefused()
+    {
+        var service = new SourceControlService(new NoUpstreamRunner("0\n"), new Rules(_repo));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "feat/x"));
+    }
+
     [Fact]
     public async Task ExplicitBranchWithCommits_IsPlanned()
     {
