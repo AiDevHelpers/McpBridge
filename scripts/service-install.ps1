@@ -157,6 +157,25 @@ if (-not $sddl.Contains($grant)) {
 }
 
 
+# The folder goes on the machine PATH so scripthelper and aidev-db run by name. Only administrators can write the folder.
+function Get-PathValue([string]$Value, [string]$Folder, [switch]$Remove) {
+    $parts = @($Value -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $Folder.TrimEnd('\') })
+    if (-not $Remove) { $parts += $Folder }
+    $parts -join ';'
+}
+function Set-MachinePath([string]$Folder, [switch]$Remove) {
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $true)
+    try {
+        # Read unexpanded and written back as ExpandString, so entries such as %SystemRoot% stay variables.
+        $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $new = Get-PathValue $current $Folder -Remove:$Remove
+        if ($new -ne $current) { $key.SetValue('Path', $new, [Microsoft.Win32.RegistryValueKind]::ExpandString) }
+    }
+    finally { $key.Close() }
+    # Clearing a variable that does not exist tells running programs the environment changed.
+    [Environment]::SetEnvironmentVariable('AiDevHelpersPathChanged', $null, 'Machine')
+}
+Set-MachinePath $target
 & sc.exe start $serviceName | Out-Null
 $verb = if ($existing) { 'updated' } else { 'installed' }
 Write-ActionResult $true "$verb $serviceName at $target"

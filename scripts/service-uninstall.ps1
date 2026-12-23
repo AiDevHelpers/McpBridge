@@ -74,6 +74,25 @@ $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 # The per-user Run value for the user this script runs as. The tray also removes its own value before it starts this script.
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AiDevHelpers' -ErrorAction SilentlyContinue
 
+# The folder goes on the machine PATH so scripthelper and aidev-db run by name. Only administrators can write the folder.
+function Get-PathValue([string]$Value, [string]$Folder, [switch]$Remove) {
+    $parts = @($Value -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $Folder.TrimEnd('\') })
+    if (-not $Remove) { $parts += $Folder }
+    $parts -join ';'
+}
+function Set-MachinePath([string]$Folder, [switch]$Remove) {
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $true)
+    try {
+        # Read unexpanded and written back as ExpandString, so entries such as %SystemRoot% stay variables.
+        $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $new = Get-PathValue $current $Folder -Remove:$Remove
+        if ($new -ne $current) { $key.SetValue('Path', $new, [Microsoft.Win32.RegistryValueKind]::ExpandString) }
+    }
+    finally { $key.Close() }
+    # Clearing a variable that does not exist tells running programs the environment changed.
+    [Environment]::SetEnvironmentVariable('AiDevHelpersPathChanged', $null, 'Machine')
+}
+Set-MachinePath $target -Remove
 if (Test-Path -LiteralPath $target) {
     # A file still open in this folder cannot be deleted until it closes.
     Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
