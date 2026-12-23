@@ -5,7 +5,7 @@ using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.MCP.Core;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.MCP.Http;
-using TokenSaver.AgentHelpers.Core.Services;
+using AiDevHelpers.AgentHelpers.Core.Services;
 
 // The HTTP server starts only when it is asked to serve: the service passes --serve at logon. A program launched any other way
 // (a stdio client, a double click) opens no listener and says what to run instead.
@@ -190,6 +190,14 @@ app.MapPost("/register", async (HttpContext c, CancellationToken ct) =>
     }
 
     return HttpAdapter.ToResult(c, result);
+});
+// The chat behind each request, as its shim names it; it flows with the request into the tool call.
+app.Use(async (context, next) =>
+{
+    AiDevHelpers.MCP.Core.Services.ChatRequest.Current = AiDevHelpers.MCP.Core.Services.ChatRequest.FromHeaders(
+        context.Request.Headers[AiDevHelpers.MCP.Core.Services.ChatRequest.SessionHeader].FirstOrDefault(),
+        context.Request.Headers[AiDevHelpers.MCP.Core.Services.ChatRequest.FolderHeader].FirstOrDefault());
+    await next(context);
 });
 app.MapMcp("/mcp");
 try

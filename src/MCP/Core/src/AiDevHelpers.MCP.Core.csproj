@@ -48,7 +48,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AiDevHelpers.AgentHelpers" />
+    <!-- From source: the published package lacks ClaudeSessionInfo. -->
+    <ProjectReference Include="..\..\..\..\external\AgentHelpers\src\AiDevHelpers.AgentHelpers.Core\AiDevHelpers.AgentHelpers.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\external\AgentHelpers\src\AiDevHelpers.AgentHelpers.Anthropic\AiDevHelpers.AgentHelpers.Anthropic.csproj" />
+    <ProjectReference Include="..\..\..\..\external\AgentHelpers\src\AiDevHelpers.AgentHelpers.DeepSeek\AiDevHelpers.AgentHelpers.DeepSeek.csproj" />
+    <ProjectReference Include="..\..\..\..\external\AgentHelpers\src\AiDevHelpers.AgentHelpers.OpenSource\AiDevHelpers.AgentHelpers.OpenSource.csproj" />
+    <ProjectReference Include="..\..\..\..\external\AgentHelpers\src\AiDevHelpers.AgentHelpers.Qwen\AiDevHelpers.AgentHelpers.Qwen.csproj" />
     <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
