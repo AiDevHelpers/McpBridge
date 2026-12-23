@@ -242,6 +242,12 @@ var elevatedStep = Verb("elevated-step", "Runs one setup step in an elevated pro
 }), passUnmatched: true);
 elevatedStep.Hidden = true;
 
+var secretsPipe = new Argument<string>("pipe") { Description = "The tray's one-shot pipe." };
+var secrets = Verb("secrets", "Change the secrets vault (administrator). Started by the tray; the values come over its pipe.", Sync(pr =>
+    SecretsHost.Run(pr.GetRequiredValue(secretsPipe), pr.UnmatchedTokens.ToArray())), passUnmatched: true);
+secrets.Add(secretsPipe);
+
+root.Add(secrets);
 root.Add(run);
 root.Add(verify);
 root.Add(installTool);

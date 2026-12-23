@@ -102,6 +102,20 @@ public sealed class SecretsAdmin(
         return new Decision(true, "revoked");
     }
 
+    public byte[] Export(string passphrase)
+    {
+        var blob = vault.Export(passphrase);
+        Changed("export");
+        return blob;
+    }
+
+    public int Restore(byte[] blob, string passphrase)
+    {
+        var count = vault.Import(blob, passphrase);
+        Changed($"restore count={count}");
+        return count;
+    }
+
     public SecretsIndex WriteIndex()
     {
         var secrets = vault.Names().Select(n => new SecretsIndexSecret(n, vault.RequiresPassphrase(n))).ToList();

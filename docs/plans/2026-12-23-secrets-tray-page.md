@@ -23,14 +23,17 @@ Commit: 79d4be28
 The vault folder gets a protected Administrators+SYSTEM only ACL with a matching 'private' check (AdminOnlyDirectory lets Users read, and DPAPI is LocalMachine, so today any local user could decrypt). SecretsAdmin over SecretVault and SecretApprovalStore: put or rotate, remove, approve (takes the entry hash the person saw; refuses if the manifest now differs), revoke, mode. Vault writes take a cross-process mutex with unique temp names. The names-and-audit index lives in DataRoot (admin write, user read), written atomically, never a value. AuditLog.Append strips control characters so a logged field cannot forge lines. Failing tests first, with a canary.
 
 ### Unit 3: Recovery export, restore and migrate
-Status: in progress
+Status: done
 Review: model=sonnet prompt=98f2cb251043
 Whole-plan Sonnet review: fresh salt and nonce, header as AAD, capped iterations and size; copy passphrase entries as ciphertext; the elevated helper writes no user-chosen path; migrate must delete the plaintext entry. So the plaintext entry is removed by the unelevated tray after the elevated put succeeds, not by the helper.
+Commit: ad57ee23
 
 Export: fresh salt and nonce, header (version, iterations) as AAD, passphrase of 12 or more characters; restore caps iterations and size; passphrase-sealed entries are copied as ciphertext. The helper returns the encrypted blob over the pipe and the tray saves it; restore sends the blob the same way. Migrate from user secrets deletes the plaintext entry (user secrets are looked up first), refuses reparse points, and has the plaintext warning text. Failing tests first.
 
 ### Unit 4: Elevated helper verbs and the value pipe
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=b5f00854e0b0
+Whole-plan Sonnet review: confirm action, secret and target in the elevated window; verify the pipe server image; installed copy only in an admin-only folder, startup hooks off; refuse when already elevated by the caller; keep the child handle open; one instance, FirstPipeInstance, Identification; refuse a non-admin user before prompting. Folded into the unit.
 
 Verbs elev secrets put|remove|approve|revoke|export|restore|migrate|refresh. Only the installed copy under Program Files in an admin-only folder is run, no dev-folder fallback, with startup hooks disabled in the elevated exe. Verbs refuse to run when already elevated in the caller's process. The elevated window shows action, secret and target and asks to confirm, so a pipe hosted by another process cannot silently feed values. Pipe: helper verifies the server process image is the installed tray, keeps the handle open, one instance, FirstPipeInstance, Identification level, timeout, size cap; tray checks client PID. Values never in argv, environment or files. Non-admin user (over-the-shoulder UAC) is detected before prompting and refused. Failing tests first.
 
