@@ -58,6 +58,7 @@ Remote branch deletes keep PlanRemoteDeletesAsync and its own High approval. The
 Register the scan and plan tools in src/MCP/Core/src/SourceControlTools.cs, list them in src/Common/src/Resources/mcp-tools.md and docs/ide-bridge.md (DocsMatchCodeTests must pass), and update src/Helpers/SourceControlHelper/SKILL.md with the cleanup and submodule publish rules.
 
 ## Unit 7: Cleanup skill
+Status: done 2026-12-23. Skill in a7a3ae36, merged into wip 6bdb16ea. Lite gate passed without the IDE: changed files only docs, no affected tests, lint and project audit clean, build via Framework MSBuild.
 
 - [ ] Write the failing test and record the red run.
 - [ ] Implement until the test passes.
