@@ -8,12 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
-using TokenSaver.AgentHelpers.Anthropic;
-using TokenSaver.AgentHelpers.Core.Extensions;
-using TokenSaver.AgentHelpers.Core.Services;
-using TokenSaver.AgentHelpers.DeepSeek;
-using TokenSaver.AgentHelpers.OpenSource;
-using TokenSaver.AgentHelpers.Qwen;
+using AiDevHelpers.AgentHelpers.Anthropic;
+using AiDevHelpers.AgentHelpers.Core.Extensions;
+using AiDevHelpers.AgentHelpers.Core.Services;
+using AiDevHelpers.AgentHelpers.DeepSeek;
+using AiDevHelpers.AgentHelpers.OpenSource;
+using AiDevHelpers.AgentHelpers.Qwen;
 
 namespace AiDevHelpers.MCP.Core;
 
@@ -148,7 +148,8 @@ public static class McpServiceCollectionExtensions
         var callerIdentity = new CallerIdentity(
             () => AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory()),
             () => null,
-            () => null);
+            () => null,
+            () => ChatRequest.Current);
         var ideBridge = new IdeInstanceBridge(caller: () => callerIdentity.Current);
         SourceControlTools.BindBridge(ideBridge);
         services.AddSingleton<IIdeBridge>(ideBridge);

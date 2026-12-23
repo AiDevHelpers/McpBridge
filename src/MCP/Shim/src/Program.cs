@@ -13,7 +13,10 @@ var vaults = new ClientVaults(Path.Combine(localAppData, "AiDevHelpers", "shim")
 ShimLog.Write($"start pid={Environment.ProcessId} parent={parentExe} server={serverUrl}");
 using var http = new HttpClient();
 var authorizer = new ShimAuthorizer(http, serverUrl, vaults);
-var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer);
+var chatSession = Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID");
+var chatFolder = Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR") ?? Environment.CurrentDirectory;
+ShimLog.Write($"chat id {(chatSession is null ? "not given by the client" : "given")}");
+var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer, chatSession, chatFolder);
 
 var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
 using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));

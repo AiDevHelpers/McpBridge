@@ -160,10 +160,17 @@ internal sealed class BridgeSettingsService(IOptions<IdeToolsOptions> options, I
 /// The caller of one MCP session. The id is made once per instance (one MCP session), so two chats never share it.
 /// Title, worktree and branch are read on each call, so a renamed chat or a switched branch shows up at once.
 /// </summary>
-public sealed class CallerIdentity(Func<string?> worktree, Func<string?> branch, Func<string?> title)
+public sealed class CallerIdentity(Func<string?> worktree, Func<string?> branch, Func<string?> title, Func<ChatRequestInfo?>? chat = null)
 {
     private readonly string _id = Guid.NewGuid().ToString("N");
 
     /// <summary>The caller to send with the next call.</summary>
-    public ChatCaller Current => new(_id, title(), worktree(), branch());
+    public ChatCaller Current => chat?.Invoke() is { } request ? From(request) : new(_id, title(), worktree(), branch());
+
+    private static ChatCaller From(ChatRequestInfo request)
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var root = AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(request.Folder);
+        return new ChatCaller(request.SessionId, ChatFacts.Title(request.Folder, request.SessionId, home), root ?? request.Folder, root is null ? null : ChatFacts.Branch(root));
+    }
 }

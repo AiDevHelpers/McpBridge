@@ -23,7 +23,7 @@ public interface ITokenSource
 /// Relays one JSON-RPC line to the HTTP MCP server and returns the reply lines. Carries the bearer token and the session id. A 401 runs
 /// the approval again once. A request that cannot be answered gets a JSON-RPC error with its own id; a notification gets nothing.
 /// </summary>
-public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
+public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens, string? chatSession = null, string? chatFolder = null)
 {
     private static readonly string[] NoLines = Array.Empty<string>();
 
@@ -191,6 +191,13 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens)
         if (OwnerKey is not null)
         {
             request.Headers.Add("X-Timer-Owner", OwnerKey);
+        }
+
+        // Which chat this shim serves, so the shared server can say who is calling. The folder is base64: a header holds ASCII only.
+        if (chatSession is not null && chatFolder is not null)
+        {
+            request.Headers.Add("X-AiDev-Chat", chatSession);
+            request.Headers.Add("X-AiDev-Folder", Convert.ToBase64String(Encoding.UTF8.GetBytes(chatFolder)));
         }
 
         // Headers first: the event stream is read as it arrives, not after the whole call has finished.
