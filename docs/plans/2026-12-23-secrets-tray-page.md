@@ -55,13 +55,23 @@ Commit: HEAD
 New request kind running SecretUseRunner. The request carries no stdin template and no working directory (neither is bound to the approval); stdin delivery sends the value alone. The asker verifies the prompt pipe server is the installed tray. Any use whose displayed field would be cut is denied; the prompt shows the full executable path and warns when it is user-writable. A deny-write handle is held from pin to process creation. The broker heartbeat runs on its own task so a prompt does not look like a dead broker. IOException and UnauthorizedAccessException are audited. User-secrets reads reject reparse points. SecretScanner moves to a small project with no Roslyn or SQLite and scans output inside the runner before the 64 KiB cut. The broker reopens the vault per request and refreshes the index after a use. Client verb and MCP tool, listed in docs/ide-bridge.md and mcp-tools.md. Failing tests first with a canary. Recorded as not done: passphrase-sealed secrets cannot be used through the broker; same-user code injection into the tray can still answer a prompt.
 
 ### Unit 7: Move the elevation manifest into .aidevhelpers
-Status: in progress
+Status: done
 Review: model=sonnet prompt=e18dda946dac
 Whole-plan Sonnet review: the installed broker reads only the old path, so reinstall with the move; also ApprovalCommands, AllowlistVerifier, build-package, build-installer (create the folder, keep sms-uninstall), tool text, tests, e2e; repos ignoring .aidevhelpers/ must unignore elevated.json. Folded into the unit.
+Commit: f57196b1
 
 User decision 2026-12-23: .elevated.json becomes .aidevhelpers/elevated.json. One path constant for every reader and writer (RequestHandler, Allowlist.PinsFor, AllowlistVerifier, ApprovalCommands, RunHost, InstallToolFiles, SetupStepBase, RepoOpenService), build-package.ps1, build-installer.ps1 (create the folder first; do not overwrite the other manifest or drop sms-uninstall), package.elevated.json target, tool text, docs, SKILL.md, tests and the e2e script; .gitignore negation. No fallback to the old path. The installed broker reads only the old path, so this unit ends with the person reinstalling the broker and rerunning setup tools; check projects.json for other registered repos to move. Failing test first: the new path is read, the old one ignored.
 
 ### Unit 8: Close out
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=401657698713
+Whole-plan Sonnet review: the elevated 9c tests and the TPM gate never ran; run or record them before calling secret use usable. Recorded as not run.
 
 README, SKILL.md, SelfTest updates; lite gate; run or record the never-run elevated 9c tests and the TPM gate before calling secret use usable; note what is unverified (memory-dump scan, live tray). Update the parent plan's unit 13 status. Commit, push the branch, merge into local wip.
+
+## Not verified (2026-12-23)
+
+- Secrets tab, its administrator prompt, the value pipe to the installed tray and a real secret_run: not run live.
+- Elevated DeElevatedLauncher tests and scripts/gate-tpm.ps1: not run. Do both before relying on secret use.
+- Memory-dump canary scan: not feasible, not done.
+- Install verified 2026-12-23: files, broker, tools, aidev-db and machine PATH.
