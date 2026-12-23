@@ -25,11 +25,11 @@ dotnet test src/Helpers/LogHelper/tests/AiDevHelpers.Helpers.LogHelper.Tests.csp
 dotnet test src/Bridge/tests/AiDevHelpers.Bridge.Tests.csproj -c Release
 dotnet test src/Helpers/TerminalControl/tests/AiDevHelpers.Helpers.TerminalControl.Tests.csproj -c Release
 dotnet test src/MCP/Core/tests/AiDevHelpers.MCP.Core.Tests.csproj -c Release
-dotnet test src/MCP/Server/tests/AiDevHelpers.MCP.Tests.csproj -c Release
+dotnet test src/MCP/Shim/tests/AiDevHelpers.MCP.Shim.Tests.csproj -c Release
 dotnet test src/Installers/Vs2026/Core/tests/AiDevHelpers.Installers.Vs2026.Core.Tests.csproj -c Release
 ```
 
-Record exit status and reported test counts for each. The bridge test project covers the shared conformance fixtures (`conformance/fixtures.json`) and the event queue. The MCP Core project covers the tool services, the instance check, the reply size guard, and the self-test and docs-match gates (`SelfTestCoverageTests`, `DocsMatchCodeTests`). The MCP Server test project has one smoke test, so tool coverage also comes from the inventory check in section 3; TerminalControl covers session, pipe, and wrapper behavior; LogHelper covers log processing. Run the VS Code tests too (`npm run test` in `src/Installers/VsCode/Core/AiDevTools.VsCode.Core`, and build, lint and test in `src/Installers/VsCode/Installer/AiDevTools.VsCode`) after `npm ci`.
+Record exit status and reported test counts for each. The bridge test project covers the shared conformance fixtures (`conformance/fixtures.json`) and the event queue. The MCP Core project covers the tool services, the instance check, the reply size guard, and the self-test and docs-match gates (`SelfTestCoverageTests`, `DocsMatchCodeTests`). The shim test project covers the relay to the HTTP host; tool coverage also comes from the inventory check in section 3; TerminalControl covers session, pipe, and wrapper behavior; LogHelper covers log processing. Run the VS Code tests too (`npm run test` in `src/Installers/VsCode/Core/AiDevTools.VsCode.Core`, and build, lint and test in `src/Installers/VsCode/Installer/AiDevTools.VsCode`) after `npm ci`.
 
 ## 3. MCP protocol and inventory
 

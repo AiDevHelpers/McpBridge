@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Library: the bridge's MCP logic and setup. Packed as a NuGet so another MCP host can reference it.
-       The runnable server is AiDevHelpers.MCP (src/MCP/Server). -->
+       The runnable server is the HTTP host (src/Tray/MCP.Http); clients reach it through the shim (src/MCP/Shim). -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>

@@ -6,7 +6,7 @@
 # A chat reconnects to a fresh server by itself (in Claude Code: /mcp reconnect).
 param(
     [string]$Message = 'updating aidevtools',
-    [string]$UpdateCommand = 'dotnet build src/MCP/Server/src/AiDevHelpers.MCP.csproj -c Release',
+    [string]$UpdateCommand = 'dotnet build src/MCP/Shim/src/AiDevHelpers.MCP.Shim.csproj -c Release',
     [int]$PauseSeconds = 10,
     [int]$CloseTimeoutSeconds = 60,
     # Skip the wait on error (for unattended runs).
