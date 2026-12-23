@@ -1,4 +1,6 @@
 # Show which chat controls a VS instance
+
+> Update 2026-12-23: MCP Core now builds AgentHelpers from source, and the shim sends each chat's session id and folder, so title, worktree and branch are per chat. Unit 6 (two-chat live check) needs the new server installed. Whether Claude gives the shim CLAUDE_CODE_SESSION_ID is not yet verified (see the shim log line "chat id").
 State: approved
 Change: Review found the caller must be recorded before the health early return and stored in the instance record; the status write must marshal to the UI thread and be its own feed event; the envelope scope and per-MCP-session id were corrected; stale callers are cleared.
 Change: Chat title source found: the host writes it to <claude projects>\<project>\<session id>\custom-title.json (field customTitle), and as custom-title lines in the session transcript. The MCP reads it for its own session.

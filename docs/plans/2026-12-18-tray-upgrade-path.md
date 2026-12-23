@@ -1,5 +1,7 @@
 # Tray upgrade path (same as the MCP server)
 
+> Update 2026-12-23: the code is on wip (TrayUpdateControl). Unit 5, the live check, is open: the administrator prompt was declined on 2026-12-23. Signed Debug packages 1.0.21 and 1.0.22 are in F:\scratch\upgrade.
+
 Status: draft, not started. Needs your go-ahead to implement.
 
 ## What exists
