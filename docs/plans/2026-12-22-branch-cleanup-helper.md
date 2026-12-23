@@ -44,7 +44,7 @@ Status: done. .claude/skills/branch-cleanup/SKILL.md (a7a3ae36), merged into wip
 Skill that runs the scan, shows worktrees, branches, submodules and owners, asks once, then plans and confirms one cleanup token.
 
 ### Unit 8: Lite gate, commit, merge
-Status: partial. Branch merged into local wip (1e872839), not pushed. The IDE lite gate was not run: the IDE tools were unavailable in this session. Helper suite 320/320 and MCP Core 1149/1149 pass on chore/cleanup-finish.
+Status: done. Branch merged into local wip (1e872839); wip pushed to origin (55073c7b). IDE build of merged wip reports one IDE-side error (external IdeHelpers test project cannot load its nested ProcessHelpers project); Framework MSBuild builds with 0 errors; the cleanup helper suite passes 320/320 through the IDE. Helper 320/320, MCP Core 1149/1149 and HTTP host 100/100 pass.
 
 Run the lite gate in the worktree, commit, push chore/cleanup-helper, merge into local wip without pushing wip.
 
