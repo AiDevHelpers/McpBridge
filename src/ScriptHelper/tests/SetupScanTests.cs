@@ -14,7 +14,7 @@ public sealed class SetupScanTests : IDisposable
         _data = Path.Combine(_base, "data");
         _root = Path.Combine(_base, "repo");
         Directory.CreateDirectory(_root);
-        Write(".elevated.json", """{ "scripts": [ { "path": "scripts/listed.ps1" } ] }""");
+        Write(ManifestParser.FileName, """{ "scripts": [ { "path": "scripts/listed.ps1" } ] }""");
         Write("scripts/listed.ps1", "x");
         Write("scripts/new.ps1", "x");
         Write(".vscode/launch.json", """{ "configurations": [ { "program": "scripts/listed.ps1" }, { "program": "scripts/new.ps1" } ] }""");
@@ -68,7 +68,7 @@ public sealed class SetupScanTests : IDisposable
         var results = c.AddToAllowlist(_root, path => path == "scripts/new.ps1");
 
         Assert.Single(results, r => r.Ok);
-        var manifest = ManifestParser.Parse(File.ReadAllText(Path.Combine(_root, ".elevated.json")));
+        var manifest = ManifestParser.Parse(File.ReadAllText(ManifestParser.PathIn(_root)));
         Assert.Contains(manifest.Entries, e => e.Path == "scripts/new.ps1");
     }
 
@@ -76,12 +76,12 @@ public sealed class SetupScanTests : IDisposable
     public void AddToAllowlist_DeclinedAddsNothing()
     {
         var c = Registered();
-        var before = File.ReadAllText(Path.Combine(_root, ".elevated.json"));
+        var before = File.ReadAllText(ManifestParser.PathIn(_root));
 
         var results = c.AddToAllowlist(_root, _ => false);
 
         Assert.Empty(results);
-        Assert.Equal(before, File.ReadAllText(Path.Combine(_root, ".elevated.json")));
+        Assert.Equal(before, File.ReadAllText(ManifestParser.PathIn(_root)));
     }
 
     [Fact]

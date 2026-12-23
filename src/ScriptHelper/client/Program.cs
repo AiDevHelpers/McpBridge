@@ -168,11 +168,11 @@ approve.Add(prepare);
 approve.Add(confirm);
 approve.Add(approvedInChatForApprove);
 
-var approveAll = Verb("approve-all", "Approve every script in the repo's .elevated.json that is not approved, in one step (administrator, one UAC prompt). Needs --approved-in-chat after the person agreed in chat to the listed scripts.", Sync(pr =>
+var approveAll = Verb("approve-all", "Approve every script in the repo's .aidevhelpers/elevated.json that is not approved, in one step (administrator, one UAC prompt). Needs --approved-in-chat after the person agreed in chat to the listed scripts.", Sync(pr =>
 {
     if (!pr.GetValue(approvedInChat))
     {
-        return Refuse($"refused: approve-all needs the person's yes in chat first. List the scripts in the .elevated.json of {pr.GetRequiredValue(repo)} for the person, then run it again with --approved-in-chat.");
+        return Refuse($"refused: approve-all needs the person's yes in chat first. List the scripts in the .aidevhelpers/elevated.json of {pr.GetRequiredValue(repo)} for the person, then run it again with --approved-in-chat.");
     }
 
     return ElevatedSetup.Run(["approve-all", pr.GetRequiredValue(repo), "--approved-in-chat"], pr.GetValue(allowNoTpm));

@@ -23,7 +23,7 @@ internal sealed class RepoOpenService(IElevVerifier verifier, IElevScanner scann
             OpenSolutions,
             verifier,
             RepoSettings.FindRepoRoot,
-            root => File.Exists(Path.Combine(root, ".elevated.json")),
+            root => File.Exists(Path.Combine(root, ".aidevhelpers", "elevated.json")),
             notice => _ = PushAsync(notice));
 
         // A repo with no .aidevhelpers folder is scanned once per server session, on its own task so a slow scan never delays the tick.

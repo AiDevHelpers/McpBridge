@@ -9,7 +9,7 @@ public sealed record RepoVerifyNotice(string RepoRoot, IReadOnlyList<string> Una
 /// <summary>
 /// Looks at the open IDE solutions. Each time a repo shows up that was not open on the previous look, it asks the broker whether
 /// every file in the repo's allowlist has this user's approval and raises a notice for the files that do not. A repo is checked
-/// once per time it is opened. Repos outside git, and repos without an <c>.elevated.json</c> allowlist, are skipped.
+/// once per time it is opened. Repos outside git, and repos without an <c>.aidevhelpers/elevated.json</c> allowlist, are skipped.
 /// </summary>
 public sealed class RepoOpenChecker
 {

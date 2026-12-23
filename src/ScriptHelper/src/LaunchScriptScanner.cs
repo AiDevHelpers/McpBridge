@@ -190,14 +190,14 @@ public static class LaunchScriptScanner
     }
 }
 
-/// <summary>Adds script entries to a project's .elevated.json text.</summary>
+/// <summary>Adds script entries to a project's .aidevhelpers/elevated.json text.</summary>
 public static class ManifestEditor
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     public static string AddScript(string manifestJson, string path)
     {
-        var root = JsonNode.Parse(manifestJson)?.AsObject() ?? throw new JsonException(".elevated.json is not an object");
+        var root = JsonNode.Parse(manifestJson)?.AsObject() ?? throw new JsonException(".aidevhelpers/elevated.json is not an object");
         var scripts = root["scripts"]?.AsArray() ?? new JsonArray();
         root["scripts"] = scripts;
 

@@ -118,7 +118,7 @@ public sealed class SetupApproveTests : IDisposable
             Directory.CreateDirectory(p);
         });
 
-    private void WriteManifest(string json) => File.WriteAllText(Path.Combine(_root, ".elevated.json"), json);
+    private void WriteManifest(string json) => File.WriteAllText(Directory.CreateDirectory(Path.GetDirectoryName(ManifestParser.PathIn(_root))!).FullName + "\\elevated.json", json);
 
     private void WriteScript(string rel, string text)
     {
@@ -134,7 +134,7 @@ public sealed class SetupApproveTests : IDisposable
         return r.ProjectId!;
     }
 
-    private string ManifestHash() => Fingerprint.Sha256Hex(File.ReadAllBytes(Path.Combine(_root, ".elevated.json")));
+    private string ManifestHash() => Fingerprint.Sha256Hex(File.ReadAllBytes(ManifestParser.PathIn(_root)));
 
     private Decision Authorize(SetupCommands c, string id, string script = Script, long lastSeen = 0, string? allowHash = null)
     {
@@ -199,12 +199,12 @@ public sealed class SetupApproveTests : IDisposable
     {
         var c = Commands();
         RegisterProject(c);
-        File.Delete(Path.Combine(_root, ".elevated.json"));
+        File.Delete(ManifestParser.PathIn(_root));
 
         var r = c.Approve(_root, Script);
 
         Assert.False(r.Ok);
-        Assert.Contains(".elevated.json", r.Reason, StringComparison.Ordinal);
+        Assert.Contains(".aidevhelpers/elevated.json", r.Reason, StringComparison.Ordinal);
     }
 
     [Fact]

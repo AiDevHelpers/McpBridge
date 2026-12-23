@@ -8,7 +8,7 @@ namespace AiDevHelpers.ScriptHelper.Core;
 /// </summary>
 public static class AllowlistVerifier
 {
-    private const string ManifestName = ".elevated.json";
+    private const string ManifestName = ManifestParser.FileName;
     private const int MaxFiles = 20000;
     private static readonly string[] SkippedFolders = [".git", ".vs", "bin", "obj", "node_modules"];
 
@@ -23,7 +23,7 @@ public static class AllowlistVerifier
         byte[] manifestBytes;
         try
         {
-            manifestBytes = File.ReadAllBytes(Path.Combine(project.Root, ManifestName));
+            manifestBytes = File.ReadAllBytes(ManifestParser.PathIn(project.Root));
         }
         catch (IOException)
         {

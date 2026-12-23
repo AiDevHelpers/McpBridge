@@ -120,7 +120,7 @@ internal sealed class ProcessElevRunner : IElevRunner, IElevVerifier, IElevScann
 
 /// <summary>
 ///     MCP surface for Script Helper: runs an allowlisted script elevated through the running broker.
-///     The script must be listed in the project's .elevated.json and approved by a person.
+///     The script must be listed in the project's .aidevhelpers/elevated.json and approved by a person.
 /// </summary>
 [ToolCategory("process-exec")]
 [McpServerToolType]
@@ -141,7 +141,7 @@ internal sealed class ScriptHelperTools
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run an approved debug script elevated through the Script Helper broker. projectRoot is the folder with " +
-        "the .elevated.json manifest; script is the path relative to it; args are passed to the script in order. " +
+        "the .aidevhelpers/elevated.json manifest; script is the path relative to it; args are passed to the script in order. " +
         "Returns the exit code and output, or a refusal reason.")]
     public async Task<string> RunElevatedScript(
         string projectRoot,

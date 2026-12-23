@@ -33,14 +33,14 @@ public static class Allowlist
     }
 
     /// <summary>
-    /// The pins the repo's .elevated.json declares for a script, or null when there are none or the manifest does not parse. Read from the
+    /// The pins the repo's .aidevhelpers/elevated.json declares for a script, or null when there are none or the manifest does not parse. Read from the
     /// project root, never from a staged copy, so the fingerprint is the same at approval, at staging and at the staged check.
     /// </summary>
     public static IReadOnlyList<string>? PinsFor(string projectRoot, string relativePath)
     {
         try
         {
-            var manifest = ManifestParser.Parse(File.ReadAllText(Path.Combine(projectRoot, ".elevated.json")));
+            var manifest = ManifestParser.Parse(File.ReadAllText(ManifestParser.PathIn(projectRoot)));
             if (!manifest.Ok)
                 return null;
 

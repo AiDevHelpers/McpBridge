@@ -6,7 +6,7 @@ using System.IO;
 namespace AiDevHelpers.Tray;
 
 /// <summary>
-/// The scripthelper.exe command line for one script (unit 8.3). scripthelper runs only scripts the project's .elevated.json lists and a person approved.
+/// The scripthelper.exe command line for one script (unit 8.3). scripthelper runs only scripts the project's .aidevhelpers/elevated.json lists and a person approved.
 /// The tray never runs a script itself and never asks for administrator rights.
 /// </summary>
 public static class ElevCommand

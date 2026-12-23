@@ -34,7 +34,7 @@ public interface IToolCommands
 public static class InstallToolFiles
 {
     public const string ScriptName = "install-tool.ps1";
-    public const string ManifestName = ".elevated.json";
+    public const string ManifestName = ManifestParser.FileName;
     public const string FolderName = "tools";
 
     public static string ToolsRoot(ScriptHelperConfig config) => Path.Combine(config.InstallDirectory, FolderName);
@@ -72,6 +72,7 @@ public static class InstallToolFiles
     {
         Directory.CreateDirectory(toolsRoot);
         File.WriteAllText(Path.Combine(toolsRoot, ScriptName), Script(), new UTF8Encoding(false));
-        File.WriteAllText(Path.Combine(toolsRoot, ManifestName), Manifest(), new UTF8Encoding(false));
+        Directory.CreateDirectory(Path.GetDirectoryName(ManifestParser.PathIn(toolsRoot))!);
+        File.WriteAllText(ManifestParser.PathIn(toolsRoot), Manifest(), new UTF8Encoding(false));
     }
 }

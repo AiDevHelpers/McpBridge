@@ -4,9 +4,14 @@ namespace AiDevHelpers.ScriptHelper.Core;
 
 public sealed record ManifestResult(bool Ok, IReadOnlyList<AllowlistEntry> Entries, string Reason);
 
-/// <summary>Parses a project's .elevated.json into allowlist entries. Fails closed on anything unexpected.</summary>
+/// <summary>Parses a project's .aidevhelpers/elevated.json into allowlist entries. Fails closed on anything unexpected.</summary>
 public static class ManifestParser
 {
+    /// <summary>The manifest's place in a repo, as messages name it.</summary>
+    public const string FileName = ".aidevhelpers/elevated.json";
+
+    public static string PathIn(string root) => Path.Combine(root, ".aidevhelpers", "elevated.json");
+
     public static ManifestResult Parse(string json)
     {
         try
@@ -17,7 +22,7 @@ public static class ManifestParser
                 || !doc.RootElement.TryGetProperty("scripts", out var scripts)
                 || scripts.ValueKind != JsonValueKind.Array)
             {
-                return Fail(".elevated.json needs a \"scripts\" array");
+                return Fail(".aidevhelpers/elevated.json needs a \"scripts\" array");
             }
 
             var entries = new List<AllowlistEntry>();
@@ -82,7 +87,7 @@ public static class ManifestParser
         }
         catch (JsonException)
         {
-            return Fail(".elevated.json is malformed");
+            return Fail(".aidevhelpers/elevated.json is malformed");
         }
     }
 
