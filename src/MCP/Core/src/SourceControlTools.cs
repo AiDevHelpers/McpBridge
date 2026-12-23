@@ -85,6 +85,9 @@ internal sealed class SourceControlTools
     /// <summary>Marks a chat as seen by this server, so it counts as active.</summary>
     internal static void NoteChat(string session) => SeenChats.TryAdd(session, 0);
 
+    /// <summary>The chat's MCP session has ended: it no longer counts as active, so its worktrees can be cleaned up.</summary>
+    internal static void ForgetChat(string session) => SeenChats.TryRemove(session, out _);
+
     /// <summary>
     /// The refusal when a worktree to remove is owned by a different chat that is still active, or null when the caller may remove it.
     /// A chat may remove its own worktree; a worktree with no recorded owner, or an owner that ended, is not held.
