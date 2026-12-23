@@ -4,7 +4,7 @@ Audited against `wip` on 2026-12-07. Each row links to its plan in `docs/plans/`
 
 | Plan | Status | Open items |
 |---|---|---|
-| [2026-11-20-script-helper](plans/2026-11-20-script-helper.md) | In progress | Broker: hidden-window and non-admin ACL checks. Phase 7 docs to confirm. |
+| [2026-11-20-script-helper](plans/archived/2026-11-20-script-helper.md) | Done | Open broker checks moved to 2026-11-24-single-helper-exe unit 5. |
 | [2026-11-24-single-helper-exe](plans/2026-11-24-single-helper-exe.md) | In progress | Unit 5: live checks for dogfood rows 18-20. |
 | [2026-11-25-backlog-fixes](plans/2026-11-25-backlog-fixes.md) | Not started (not approved) | Units 1-9 not started. Answered 2026-12-07: Q2, Q3, Q5 (cancel item dropped), Q6, Q7, Q8. |
 | [2026-11-25-project-scaffolding-impl](plans/2026-11-25-project-scaffolding-impl.md) | In progress | U13: live elevated workload install. `scripts/workload-install.ps1` missing. |
