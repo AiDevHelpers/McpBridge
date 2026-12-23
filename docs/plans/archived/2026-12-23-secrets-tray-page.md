@@ -1,5 +1,5 @@
 # Tray secrets page and secret-use wiring (unit 13 of 2026-11-30-code-context-index-and-secrets)
-State: implementing
+State: archived
 Change: Folded in the Sonnet security review: private vault ACL, pipe and prompt server checks, request fields bound to the approval, installed-only elevated helper; the manifest move goes late because the installed broker reads only the old path.
 Branch: feat/secrets-tray-page
 Worktree: F:\source\McpBridge-wt\secrets-page
@@ -63,9 +63,10 @@ Commit: f57196b1
 User decision 2026-12-23: .elevated.json becomes .aidevhelpers/elevated.json. One path constant for every reader and writer (RequestHandler, Allowlist.PinsFor, AllowlistVerifier, ApprovalCommands, RunHost, InstallToolFiles, SetupStepBase, RepoOpenService), build-package.ps1, build-installer.ps1 (create the folder first; do not overwrite the other manifest or drop sms-uninstall), package.elevated.json target, tool text, docs, SKILL.md, tests and the e2e script; .gitignore negation. No fallback to the old path. The installed broker reads only the old path, so this unit ends with the person reinstalling the broker and rerunning setup tools; check projects.json for other registered repos to move. Failing test first: the new path is read, the old one ignored.
 
 ### Unit 8: Close out
-Status: in progress
+Status: done
 Review: model=sonnet prompt=401657698713
 Whole-plan Sonnet review: the elevated 9c tests and the TPM gate never ran; run or record them before calling secret use usable. Recorded as not run.
+Commit: HEAD
 
 README, SKILL.md, SelfTest updates; lite gate; run or record the never-run elevated 9c tests and the TPM gate before calling secret use usable; note what is unverified (memory-dump scan, live tray). Update the parent plan's unit 13 status. Commit, push the branch, merge into local wip.
 
