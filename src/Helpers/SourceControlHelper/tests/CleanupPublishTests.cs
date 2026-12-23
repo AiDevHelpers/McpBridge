@@ -67,4 +67,31 @@ public sealed class CleanupPublishTests
         Assert.Null(outcome.Sequence);
         Assert.Contains(outcome.Refusals, r => r.Reason.Contains("detached"));
     }
+
+    [Fact]
+    public async Task CleanupRemovalPlansNoPointerSyncBecausePublishRecordsThePointers()
+    {
+        // The publish chain commits the new pointer in the worktree before its removal, so nothing is left moved for confirm to record.
+        var service = new SourceControlService(new Git(Base(" 1111 external/A (heads/feat/s)\n")));
+
+        var outcome = await service.PlanCleanupAsync(Repo, [Wt]);
+
+        var remove = outcome.Sequence!.Steps.Single(s => s.Action == "worktree_remove");
+        Assert.Empty(remove.PointerSync);
+    }
+
+    [Fact]
+    public async Task CleanupTokenNeverDeletesARemoteBranch()
+    {
+        // Remote deletes stay in PlanRemoteDeletesAsync with their own approval. The cleanup token pushes wip only.
+        var service = new SourceControlService(new Git(Base(" 1111 external/A (heads/feat/s)\n")));
+
+        var outcome = await service.PlanCleanupAsync(Repo, [Wt]);
+
+        Assert.NotNull(outcome.Sequence);
+        var steps = outcome.Sequence!.Steps;
+        Assert.DoesNotContain(steps, s => s.Action == "delete_remote_branches");
+        Assert.DoesNotContain(steps, s => s.Arguments.Any(a => a.StartsWith(':')));
+        Assert.All(steps.Where(s => s.Action == "push"), s => Assert.Equal("wip", s.Branch));
+    }
 }
