@@ -76,4 +76,8 @@ public sealed class InstallerScriptTests
         Assert.Contains("Join-Path $pkg 'broker\\AiDevHelpers.OpenSolution.exe'", build, StringComparison.Ordinal);
         Assert.DoesNotContain("'script-helper-install.sha256', 'open-solution.sha256'", build, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ThePackage_HoldsTheDatabaseTool() =>
+        Assert.Contains(@"'src\Helpers\Data\Database.Sqlite\tool\AiDevHelpers.Data.Database.Tool.csproj'", Read(Path.Combine("scripts", "build-package.ps1")), StringComparison.Ordinal);
 }
