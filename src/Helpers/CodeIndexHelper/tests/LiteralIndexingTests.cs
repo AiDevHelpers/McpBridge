@@ -102,6 +102,19 @@ public sealed class LiteralIndexingTests
     }
 
     [Fact]
+    public async Task GitIgnoredAnswersForMoreFilesThanThePipesHold()
+    {
+        using var repo = new TempGitRepo();
+        repo.Commit("init", (".gitignore", "*.g.cs\n"));
+        var files = Enumerable.Range(0, 20_000).Select(i => Path.Combine(repo.RepoPath, "src", $"Generated{i}.g.cs")).ToList();
+
+        // git writes each ignored path back while it is still reading, so both pipes fill when only one side is served.
+        var ignored = await Task.Run(() => IndexFilter.GitIgnored(files, repo.RepoPath)).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(files.Count, ignored.Count);
+    }
+
+    [Fact]
     public void GitIgnoredFilesAreNotIndexed()
     {
         using var repo = new TempGitRepo();

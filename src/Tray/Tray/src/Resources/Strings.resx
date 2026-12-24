@@ -97,6 +97,17 @@
   <data name="McpServiceSection"><value>MCP Service</value></data>
   <data name="ExtensionsSection"><value>Extensions</value></data>
   <data name="RepairSection"><value>Services</value></data>
+  <data name="BrokerSection"><value>Elevation broker</value></data>
+  <data name="BrokerAnswering"><value>Answering</value></data>
+  <data name="BrokerSilent"><value>Not answering</value></data>
+  <data name="BrokerUntrusted"><value>Untrusted install (not in the admin-only folder)</value></data>
+  <data name="BrokerUnknown"><value>Checking...</value></data>
+  <data name="BrokerDetail"><value>Process {0}, last heartbeat {1}</value></data>
+  <data name="BrokerNoPid"><value>unknown</value></data>
+  <data name="BrokerStart"><value>Start broker</value></data>
+  <data name="BrokerStarted"><value>Broker started.</value></data>
+  <data name="BrokerStop"><value>Stop broker</value></data>
+  <data name="BrokerRestart"><value>Restart broker</value></data>
   <data name="TrayServiceSection"><value>Tray Service</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>
   <data name="ActionNotAllowed"><value>{0} is not allowed while the service is {1}.</value></data>

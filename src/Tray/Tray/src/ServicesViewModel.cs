@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Windows.Media;
+using AiDevHelpers.ScriptHelper.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AiDevHelpers.Tray;
@@ -21,6 +23,9 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly string _scriptsFolder;
     private readonly Func<ServiceStartType?>? _startType;
     private readonly IElevatedRunner? _elevated;
+    private readonly Func<BrokerStatusReport>? _broker;
+    private readonly Func<CancellationToken, Task<BrokerSessionResult>>? _brokerStart;
+    private BrokerStatusReport? _brokerReport;
 
     public ServicesViewModel(
         Func<ServiceState> state,
@@ -31,8 +36,12 @@ public sealed class ServicesViewModel : ObservableObject
         IScriptRunner? scripts = null,
         string? scriptsFolder = null,
         Func<ServiceStartType?>? startType = null,
-        IElevatedRunner? elevated = null)
+        IElevatedRunner? elevated = null,
+        Func<BrokerStatusReport>? broker = null,
+        Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null)
     {
+        _brokerStart = brokerStart;
+        _broker = broker;
         _elevated = elevated;
         _startType = startType;
         _state = state;
@@ -175,6 +184,151 @@ public sealed class ServicesViewModel : ObservableObject
             OnPropertyChanged(nameof(StartType));
         }
     }
+
+    /// <summary>The elevation broker's section heading on the Services page.</summary>
+    public string BrokerTitle => Strings.Get("BrokerSection");
+
+    /// <summary>Re-reads the broker's heartbeat (read-only; starts and stops nothing). Called on a timer by the tray.</summary>
+    public void RefreshBroker()
+    {
+        _brokerReport = _broker?.Invoke();
+        OnPropertyChanged(nameof(BrokerStateText));
+        OnPropertyChanged(nameof(BrokerDetailText));
+        OnPropertyChanged(nameof(BrokerStateBrush));
+        OnPropertyChanged(nameof(BrokerStartLabel));
+        OnPropertyChanged(nameof(CanStartBroker));
+        OnPropertyChanged(nameof(BrokerStopLabel));
+        OnPropertyChanged(nameof(CanStopBroker));
+        OnPropertyChanged(nameof(BrokerRestartLabel));
+        OnPropertyChanged(nameof(CanRestartBroker));
+    }
+
+    /// <summary>The Start button's label on the broker section.</summary>
+    public string BrokerStartLabel => Strings.Get("BrokerStart");
+
+    /// <summary>True when Start is offered: the broker is not answering, nothing else is running, and the tray was given a way to start it.</summary>
+    public bool CanStartBroker => !IsBusy && _brokerStart is not null && _brokerReport?.State != BrokerState.Answering;
+
+    /// <summary>The Stop button's label on the broker section.</summary>
+    public string BrokerStopLabel => Strings.Get("BrokerStop");
+
+    /// <summary>True when Stop is offered: the broker is answering, nothing else is running, and an elevated runner is available.</summary>
+    public bool CanStopBroker => !IsBusy && _elevated is not null && _brokerReport?.State == BrokerState.Answering;
+
+    /// <summary>
+    /// Stops the broker through the pinned stop-broker.ps1, elevated (one UAC prompt, through scripthelper). The result goes to the status line.
+    /// </summary>
+    public async Task StopBrokerAsync()
+    {
+        if (!CanStopBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>The Restart button's label on the broker section.</summary>
+    public string BrokerRestartLabel => Strings.Get("BrokerRestart");
+
+    /// <summary>True when Restart is offered: the broker is answering, nothing else is running, and both the stop and the start are available.</summary>
+    public bool CanRestartBroker => CanStopBroker && _brokerStart is not null;
+
+    /// <summary>
+    /// Restarts the broker: the pinned stop script, then the start. Two UAC prompts, one for each step. The result goes to the status line.
+    /// </summary>
+    public async Task RestartBrokerAsync()
+    {
+        if (!CanRestartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var stopped = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            if (stopped.ExitCode != 0)
+            {
+                StatusLine = Strings.Format("ActionExit", stopped.ExitCode, stopped.Message);
+                return;
+            }
+
+            var started = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = started.Ok ? Strings.Get("BrokerStarted") : started.Reason;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>
+    /// Starts the elevated broker. One UAC prompt, and only when it is not already answering. The result goes to the status line.
+    /// </summary>
+    public async Task StartBrokerAsync()
+    {
+        if (!CanStartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.Ok ? Strings.Get("BrokerStarted") : result.Reason;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>The broker's state as text: answering, not answering, or installed outside the admin-only folder.</summary>
+    public string BrokerStateText => _brokerReport?.State switch
+    {
+        BrokerState.Answering => Strings.Get("BrokerAnswering"),
+        BrokerState.UntrustedInstall => Strings.Get("BrokerUntrusted"),
+        BrokerState.Silent => Strings.Get("BrokerSilent"),
+        _ => Strings.Get("BrokerUnknown"),
+    };
+
+    /// <summary>The process id and the last heartbeat time; empty when no heartbeat was ever read.</summary>
+    public string BrokerDetailText
+    {
+        get
+        {
+            var report = _brokerReport;
+            if (report?.LastBeatUtc is not DateTime beat)
+            {
+                return string.Empty;
+            }
+
+            var pid = report.Pid is int id ? id.ToString(CultureInfo.InvariantCulture) : Strings.Get("BrokerNoPid");
+            return Strings.Format("BrokerDetail", pid, beat.ToLocalTime().ToString("g", CultureInfo.CurrentUICulture));
+        }
+    }
+
+    /// <summary>The state's color, for the status ball beside the broker's state.</summary>
+    public Brush BrokerStateBrush => _brokerReport?.State switch
+    {
+        BrokerState.Answering => Brushes.SeaGreen,
+        BrokerState.UntrustedInstall => Brushes.Firebrick,
+        _ => Brushes.Gray,
+    };
 
     /// <summary>Called when the service state changes, so the page re-reads the rules and enables the right buttons.</summary>
     public void Refresh()

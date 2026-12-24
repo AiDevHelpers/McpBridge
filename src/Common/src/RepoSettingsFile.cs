@@ -69,37 +69,10 @@ public static class GlobalEdition
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "settings.json");
 
     /// <summary>The saved global edition, or null when none is saved.</summary>
-    public static string? Read(string path)
-    {
-        try
-        {
-            if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject root
-                && root[EditionKey] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var edition))
-            {
-                return edition;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        {
-            // Unusable: no global edition.
-        }
-
-        return null;
-    }
+    public static string? Read(string path) => JsonObjectFile.ReadString(path, EditionKey);
 
     /// <summary>Saves the global edition, keeping other keys.</summary>
-    public static void Write(string path, string edition)
-    {
-        System.Text.Json.Nodes.JsonObject root = new();
-        if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject existing)
-        {
-            root = existing;
-        }
-
-        root[EditionKey] = edition;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, root.ToJsonString());
-    }
+    public static void Write(string path, string edition) => JsonObjectFile.WriteString(path, EditionKey, edition);
 }
 
 /// <summary>
@@ -113,47 +86,10 @@ public static class RepoOverrides
     public static string PathFor(string repoRoot) => Path.Combine(repoRoot, ".aidevhelpers", "settings.json");
 
     /// <summary>The saved Visual Studio edition for the repo, or null when none is saved.</summary>
-    public static string? ReadEdition(string repoRoot)
-    {
-        var path = PathFor(repoRoot);
-        try
-        {
-            if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject root
-                && root[EditionKey] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var edition))
-            {
-                return edition;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        {
-            // Unusable: no override.
-        }
-
-        return null;
-    }
+    public static string? ReadEdition(string repoRoot) => JsonObjectFile.ReadString(PathFor(repoRoot), EditionKey);
 
     /// <summary>Saves the edition for the repo, keeping other keys. A null edition removes the override.</summary>
-    public static void WriteEdition(string repoRoot, string? edition)
-    {
-        var path = PathFor(repoRoot);
-        System.Text.Json.Nodes.JsonObject root = new();
-        if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject existing)
-        {
-            root = existing;
-        }
-
-        if (edition is null)
-        {
-            root.Remove(EditionKey);
-        }
-        else
-        {
-            root[EditionKey] = edition;
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, root.ToJsonString());
-    }
+    public static void WriteEdition(string repoRoot, string? edition) => JsonObjectFile.WriteString(PathFor(repoRoot), EditionKey, edition);
 }
 
 public static class RepoSettingsFile

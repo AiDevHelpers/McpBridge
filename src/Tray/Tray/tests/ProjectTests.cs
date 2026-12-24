@@ -63,14 +63,14 @@ public sealed class ProjectTests
         Assert.Equal(ServiceState.NotInstalled, ServiceStatus.Map(null));
     }
 
-    // Fails only on the GitHub runner: returns Disconnected although the status string holds "state":"portConflict". Passes locally.
-    // Skipped until the cause is found; the port-conflict display is still covered by StatusViewModelTests.APortConflictIsVisibleAndNamesThePort.
-    [Fact(Skip = "Fails only on CI, see tracked issue")]
+    // The poller only trusts a portConflict status while something holds the port. This test injects that answer; without the
+    // injection it read the real port 5058, which is free on a CI runner (so the test reported Disconnected) and busy on a dev machine.
+    [Fact]
     public async Task APortConflictIsVisibleEvenWhenNothingAnswers()
     {
         var status = "{\"ok\":false,\"state\":\"portConflict\",\"port\":5058,\"cause\":\"address already in use\"}";
 
-        var snapshot = await HealthPoller.ReadOnceAsync(new Unreachable(), Health, () => status, CancellationToken.None);
+        var snapshot = await HealthPoller.ReadOnceAsync(new Unreachable(), Health, () => status, CancellationToken.None, port => port == Health.Port);
 
         // The message carries the inputs, so a CI-only failure shows what the poller saw.
         Assert.True(
