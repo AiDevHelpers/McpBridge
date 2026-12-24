@@ -103,5 +103,5 @@ public sealed class ToolInstallService(IElevInstaller installer, ITerminalProbe 
         return Strings.Format("InstallOffer", tool.Display, tool.Name);
     }
 
-    private static string Tail(string text) => text.Length <= 2000 ? text : text[^2000..];
+    private static string Tail(string text) => TextLimit.Tail(text, 2000);
 }

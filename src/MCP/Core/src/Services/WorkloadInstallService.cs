@@ -63,5 +63,5 @@ public sealed class WorkloadInstallService(IElevInstaller installer, Func<DateTi
         return new WorkloadOutcome(false, null, Strings.Format("WorkloadFailed", result.ExitCode, Tail(result.Output)), plan, result.ExitCode, Tail(result.Output));
     }
 
-    private static string Tail(string text) => text.Length <= 2000 ? text : text[^2000..];
+    private static string Tail(string text) => TextLimit.Tail(text, 2000);
 }

@@ -69,5 +69,5 @@ public sealed class ProcessVisibleRunner : IVisibleScriptRunner
         return new ScriptRunResult(timedOut ? -1 : process.ExitCode, text, string.Empty, timedOut);
     }
 
-    private static string Tail(string text) => text.Length <= MaxOutputChars ? text : "[output truncated]\n" + text[^MaxOutputChars..];
+    private static string Tail(string text) => TextLimit.Tail(text, MaxOutputChars, "[output truncated]\n");
 }

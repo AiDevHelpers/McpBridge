@@ -214,5 +214,5 @@ public sealed class ScriptRunService(
     private static ScriptRunReport Failed(string error) =>
         new(false, error, null, false, false, null, null, null, null, ScriptFlag.None, null, null);
 
-    private static string Tail(string text) => text.Length <= TailChars ? text : text[^TailChars..];
+    private static string Tail(string text) => TextLimit.Tail(text, TailChars);
 }
