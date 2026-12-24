@@ -1,5 +1,5 @@
 # Indexer: one database per solution, and index only what active chats work in
-State: implementing
+State: done
 Change: User, 2026-12-24: the Indexer page must list every solution immediately, with total files, indexed files and status.
 Change: Sonnet review folded in; user decided: delete stale data, one row per solution, a chat idle 30 minutes is inactive, index everything when no active chat has a solution.
 Branch: feat/indexer-per-solution
@@ -55,7 +55,7 @@ Files: CodeIndexHelper (interface), MCP/Core (service, registration), MCP/Shim, 
 Done: tests pass.
 
 ### Unit 4: Index only what active chats work in
-Status: in progress
+Status: done
 Review: model=sonnet prompt=14b268c1a350
 [high] Keep a per-solution dirty entry with its force set until that solution is indexed. [medium] Resume and the active-folder change must drain the queue. [medium] With no active source, behaviour is unchanged; with one, calls return when eligible solutions are done. [low] The new dependency is optional on the service and coordinator.
 
