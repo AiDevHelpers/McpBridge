@@ -163,7 +163,7 @@ public static class RepoSettingsFile
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
-        File.Move(temp, path, overwrite: true);
+        HeldFile.Replace(temp, path);
         EnsureUserFileGitIgnored(repoRoot);
     }
 

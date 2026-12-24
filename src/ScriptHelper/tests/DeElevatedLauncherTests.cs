@@ -56,6 +56,15 @@ public sealed class DeElevatedLauncherTests
     }
 
     [RequiresInteractiveShellFact]
+    public void OutputIsKeptWhenAnotherProcessStillHoldsThePipe()
+    {
+        // The background ping inherits the child's stdout, so end of file never comes while it runs.
+        var result = _launcher.Run(Tool("cmd.exe"), ["/c", "echo kept-output& start /b ping -n 10 127.0.0.1 >nul"], null, null, TimeSpan.FromSeconds(20));
+
+        Assert.Contains("kept-output", result.StdOut, StringComparison.Ordinal);
+    }
+
+    [RequiresInteractiveShellFact]
     public void TheExitCodeComesBack()
     {
         var result = _launcher.Run(Tool("findstr.exe"), ["no-such-text"], null, "abc\r\n", TimeSpan.FromSeconds(20));

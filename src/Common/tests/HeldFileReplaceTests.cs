@@ -11,6 +11,19 @@ public sealed class HeldFileReplaceTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
+    public async Task UpdateUserFile_WaitsOutABriefHoldOnTheFile()
+    {
+        RepoSettingsFile.UpdateUserFile(_dir, root => root["first"] = 1);
+        var held = new FileStream(RepoSettingsFile.UserFilePath(_dir), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(300).ContinueWith(_ => held.Dispose(), TaskScheduler.Default);
+
+        RepoSettingsFile.UpdateUserFile(_dir, root => root["second"] = 2);
+
+        await release;
+        Assert.Contains("second", File.ReadAllText(RepoSettingsFile.UserFilePath(_dir)));
+    }
+
+    [Fact]
     public async Task Register_WaitsOutABriefHoldOnTheFile()
     {
         var path = Path.Combine(_dir, "terminals.json");
