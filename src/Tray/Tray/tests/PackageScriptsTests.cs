@@ -27,5 +27,6 @@ public sealed class PackageScriptsTests
 
         Assert.Contains(PackageScripts.ServiceInstall, listed);
         Assert.Contains(PackageScripts.ServiceUninstall, listed);
+        Assert.Contains("sms-uninstall.ps1", listed);
     }
 }
