@@ -368,7 +368,7 @@ public static class ProjectFixer
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private static string Tail(string text) => text.Length <= 2000 ? text : text[^2000..];
+    private static string Tail(string text) => TextLimit.Tail(text, 2000);
 
     private static FixConfirmResult Fail(string error) => new(false, error, [], null);
 }

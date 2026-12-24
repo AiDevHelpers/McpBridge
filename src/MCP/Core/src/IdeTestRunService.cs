@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System;
 using System.Collections.Generic;
 using AiDevHelpers.Common.Processes;
@@ -179,6 +180,5 @@ internal static class IdeTestRunService
         return new { total, passed, failed, skipped, failures };
     }
 
-    private static string Tail(string text, int maxChars) =>
-        text.Length <= maxChars ? text : text[^maxChars..];
+    private static string Tail(string text, int maxChars) => TextLimit.Tail(text, maxChars);
 }

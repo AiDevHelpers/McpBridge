@@ -383,7 +383,7 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true)
 
     private static int CountLines(string s) => s.Count(c => c == '\n') + 1;
 
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
+    private static string Truncate(string s, int max) => TextLimit.Truncate(s, max);
 
     private static EditResult Fail(EditOperation op, string error, string? backup = null) =>
         new(false, error, op.FilePath, 0, false, backup, op.Description);

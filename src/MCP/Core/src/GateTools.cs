@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using System.ComponentModel;
 using System.Text.Json;
 using AiDevHelpers.Common.Processes;
@@ -83,7 +84,7 @@ internal sealed class GateTools
         }
     }
 
-    private static string Tail(string output) => output.Length <= 4000 ? output : output[^4000..];
+    private static string Tail(string text) => TextLimit.Tail(text, 4000);
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
 }

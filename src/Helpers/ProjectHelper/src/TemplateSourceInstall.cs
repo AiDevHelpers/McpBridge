@@ -119,5 +119,5 @@ public static class TemplateSourceInstall
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    private static string Tail(string text) => text.Length <= 2000 ? text : text[^2000..];
+    private static string Tail(string text) => TextLimit.Tail(text, 2000);
 }
