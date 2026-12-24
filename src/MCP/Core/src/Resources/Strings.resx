@@ -403,7 +403,8 @@ Write the complete contents of the file {1}, created from the item template {2}.
   <data name="CodeWorkMethodEmpty" xml:space="preserve"><value>Step '{0}' has a method with no text.</value></data>
   <data name="CodeWorkNoClass" xml:space="preserve"><value>The file {0} declares no class, struct, record or interface to add methods to.</value></data>
   <data name="CodeWorkMethodFailed" xml:space="preserve"><value>A method for step '{0}' was not added.</value></data>
-  <data name="NoEmptyVsInstance" xml:space="preserve"><value>No running Visual Studio instance has no solution open. Launch one with no solution, then try again.</value></data>
+  <data name="VsWillBeLaunched" xml:space="preserve"><value>No empty Visual Studio instance is running, so confirm will launch one.</value></data>
+  <data name="VsCodeWillBeLaunched" xml:space="preserve"><value>No VS Code window is running, so confirm will open one on the new folder.</value></data>
   <data name="VsBackendSlnOnly" xml:space="preserve"><value>The vs backend creates the sln template only.</value></data>
   <data name="VsSolutionNotCreated" xml:space="preserve"><value>Visual Studio did not create the solution.</value></data>
   <data name="VsSolutionNotWritten" xml:space="preserve"><value>Visual Studio reported success, but the solution file was not written.</value></data>

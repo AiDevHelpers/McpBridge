@@ -11,8 +11,14 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Project templates, project audit, and the add and fix tools for .NET projects. Writes are two-step and need approval.</summary>
 [ToolCategory("other")]
 [McpServerToolType]
-internal sealed class ProjectTools(IIdeBridge bridge)
+internal sealed class ProjectTools(
+    IIdeBridge bridge,
+    ISolutionIdeStarter? starter = null,
+    Func<AiDevHelpers.IdeHelpers.Core.VsInstance, bool>? bridgeAnswers = null,
+    TimeSpan? readyTimeout = null)
 {
+    private ISolutionIdeStarter Starter => starter ?? new SolutionIdeStarter();
+
     // Backend per solution_new token, set at plan time and used once at confirm: the backend name and, for vs, the instance pid.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Backend, int? Pid)> PendingBackends = new();
 
@@ -222,7 +228,7 @@ internal sealed class ProjectTools(IIdeBridge bridge)
         [Description("Repo-relative folder; see the tool description for the default")] string? folder = null,
         [Description("sln (default) or a short name from project_types_list type solution")] string template = "sln",
         [Description("slnx (default) or sln; only for the sln template")] string format = "slnx",
-        [Description("auto (default: the repo, then the global preferredIde, else dotnet), dotnet, vs or vscode. vs and vscode need the sln template and a running IDE with no solution open.")] string backend = "auto",
+        [Description("auto (default: the repo, then the global preferredIde, else dotnet), dotnet, vs or vscode. vs and vscode need the sln template; an IDE that is not running is launched at confirm.")] string backend = "auto",
         CancellationToken ct = default)
     {
         var repoPreferred = AiDevHelpers.IdeHelpers.Core.PreferredIdeFile.Read(Path.Combine(root, ".claude", "aidevhelpers.json"));
@@ -246,6 +252,7 @@ internal sealed class ProjectTools(IIdeBridge bridge)
         }
 
         int? vsPid = null;
+        string? launchNote = null;
         if (choice.Backend == "vs")
         {
             if (!string.Equals(template, "sln", StringComparison.OrdinalIgnoreCase))
@@ -253,13 +260,8 @@ internal sealed class ProjectTools(IIdeBridge bridge)
                 return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("VsBackendSlnOnly") }, notes = Array.Empty<string>(), backend = (string?)null });
             }
 
-            var empty = bridge.ListRunning().Where(i => string.IsNullOrWhiteSpace(i.SolutionPath)).ToList();
-            if (empty.Count == 0)
-            {
-                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { Strings.Get("NoEmptyVsInstance") }, notes = Array.Empty<string>(), backend = (string?)null });
-            }
-
-            vsPid = empty[0].Pid;
+            vsPid = bridge.ListRunning().FirstOrDefault(i => string.IsNullOrWhiteSpace(i.SolutionPath))?.Pid;
+            launchNote = vsPid is null ? Strings.Get("VsWillBeLaunched") : null;
         }
 
         if (choice.Backend == "vscode")
@@ -270,12 +272,8 @@ internal sealed class ProjectTools(IIdeBridge bridge)
             }
 
             var pick = AiDevHelpers.IdeHelpers.Core.VsCodeTarget.Pick(bridge.ListRunning());
-            if (pick.Error is not null)
-            {
-                return Json(new { ok = false, token = (string?)null, solutionPath = (string?)null, folder = (string?)null, errors = new[] { pick.Error }, notes = Array.Empty<string>(), backend = (string?)null });
-            }
-
             vsPid = pick.Pid;
+            launchNote = pick.Pid is null ? Strings.Get("VsCodeWillBeLaunched") : null;
         }
 
         var plan = await SolutionCreator.PlanAsync(new SolutionRequest(root, name, folder, template, format), CommandSeam.Default, ct);
@@ -288,7 +286,7 @@ internal sealed class ProjectTools(IIdeBridge bridge)
             }
         }
 
-        var notes = choice.Note is null ? plan.Notes : plan.Notes.Append(choice.Note).ToList();
+        var notes = plan.Notes.Concat(new[] { choice.Note, launchNote }.OfType<string>()).ToList();
         return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes, backend = choice.Backend });
     }
 
@@ -305,7 +303,10 @@ internal sealed class ProjectTools(IIdeBridge bridge)
         ISolutionBackend backend = customForConfirm is not null ? new CustomSolutionBackend(customForConfirm) : backendName switch
         {
             "vs" when vsPid is int vsId => new VsSolutionBackend(bridge, vsId),
+            "vs" => new LaunchingVsSolutionBackend(
+                bridge, Starter, bridgeAnswers ?? Tools.IdeSolutionOpener.PipeAnswers, readyTimeout ?? TimeSpan.FromMinutes(3)),
             "vscode" when vsPid is int codeId => new VsCodeSolutionBackend(bridge, codeId, new DotnetSolutionBackend(CommandSeam.Default)),
+            "vscode" => new LaunchingVsCodeSolutionBackend(Starter, new DotnetSolutionBackend(CommandSeam.Default)),
             _ => new DotnetSolutionBackend(CommandSeam.Default),
         };
         var result = await SolutionCreator.ConfirmAsync(root, token, CommandSeam.Default, backend, ct);
