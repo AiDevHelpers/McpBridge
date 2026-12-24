@@ -56,14 +56,17 @@ $extensionId = "AiDevHelpers.Installers.Vs2026.Installer.A2CE85F0-DEB4-4524-93AE
 foreach ($instance in $instances) {
     $remover = Join-Path $instance.installationPath "Common7\IDE\VsixInstaller.exe"
     if (Test-Path -LiteralPath $remover) {
-        Start-Process -FilePath $remover -ArgumentList @("/quiet", "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -Wait | Out-Null
+        $removal = Start-Process -FilePath $remover -ArgumentList @("/quiet", "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -PassThru
+        $removal.WaitForExit()
     }
 }
 
 # Headless: one VsixInstaller run, quiet, naming every VS 18 instance by id. No dialog to tick.
 $ids = ($instances | ForEach-Object { $_.instanceId }) -join ","
 Write-Host "Installing the AiDevHelpers IDE Bridge into $($instances.Count) Visual Studio 18 instance(s), quietly..." -ForegroundColor Cyan
-$process = Start-Process -FilePath $installer -ArgumentList @("/quiet", "/instanceIds:$ids", "`"$Vsix`"") -Wait -PassThru
+$process = Start-Process -FilePath $installer -ArgumentList @("/quiet", "/instanceIds:$ids", "`"$Vsix`"") -PassThru
+$null = $process.Handle
+$process.WaitForExit()
 if ($process.ExitCode -ne 0) {
     throw "VsixInstaller exited with code $($process.ExitCode)."
 }

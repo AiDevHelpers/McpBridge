@@ -49,7 +49,9 @@ foreach ($instance in $instances) {
     if ($Mode -eq 'Repair') { break }
     $remover = Join-Path $instance.installationPath 'Common7\IDE\VsixInstaller.exe'
     if (Test-Path -LiteralPath $remover) {
-        Start-Process -FilePath $remover -ArgumentList @('/quiet', "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -Wait | Out-Null
+        # Not Start-Process -Wait: that also waits for every process the installer leaves running, which hung Setup.
+        $removal = Start-Process -FilePath $remover -ArgumentList @('/quiet', "/instanceIds:$($instance.instanceId)", "/uninstall:$extensionId") -PassThru
+        $removal.WaitForExit()
     }
 }
 
@@ -60,7 +62,10 @@ if ($Quiet) {
     $installArgs = @('/quiet') + $installArgs
     $startOptions.WindowStyle = 'Hidden'
 }
-$process = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru @startOptions
+$process = Start-Process -FilePath $installer -ArgumentList $installArgs -PassThru @startOptions
+# Read the handle before the process ends, or ExitCode comes back empty.
+$null = $process.Handle
+$process.WaitForExit()
 # Exit 1001 means this version is already installed. For Repair that is the answer, not a failure.
 if ($Mode -eq 'Repair' -and $process.ExitCode -eq 1001) {
     Write-Output "The AiDevHelpers IDE Bridge is already up to date in $($instances.Count) Visual Studio 18 instance(s)."
