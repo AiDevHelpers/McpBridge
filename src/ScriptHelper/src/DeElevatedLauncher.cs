@@ -115,8 +115,11 @@ public sealed class DeElevatedLauncher : IChildLauncher
 
             // The readers own their pipe handles now and close them when they finish. Run must not close them: a reader that has
             // not started yet would otherwise read a closed handle.
-            var output = Task.Run(() => ReadCapped(outRead));
-            var error = Task.Run(() => ReadCapped(errRead));
+            // Each reader has its own thread: a busy thread pool could start it after the wait below has given up.
+            var outText = new StringBuilder();
+            var errText = new StringBuilder();
+            var output = Task.Factory.StartNew(() => ReadCapped(outRead, outText), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var error = Task.Factory.StartNew(() => ReadCapped(errRead, errText), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             handles.Remove(outRead);
             handles.Remove(errRead);
             // The writer closes its end; closing it again here could close whatever was opened in between under that number.
@@ -134,7 +137,8 @@ public sealed class DeElevatedLauncher : IChildLauncher
             CloseHandle(process.Process);
             output.Wait(TimeSpan.FromSeconds(3));
             error.Wait(TimeSpan.FromSeconds(3));
-            return new ChildResult(exitCode, output.IsCompletedSuccessfully ? output.Result : string.Empty, error.IsCompletedSuccessfully ? error.Result : string.Empty, !finished);
+            // Another process can hold the write end open past the child, so take what has arrived, not only what reached end of file.
+            return new ChildResult(exitCode, Snapshot(outText), Snapshot(errText), !finished);
         }
         finally
         {
@@ -243,27 +247,33 @@ public sealed class DeElevatedLauncher : IChildLauncher
         }
     }
 
-    /// <summary>Reads a child's pipe to its end and closes the handle. A read that fails returns what was read, never an exception.</summary>
-    private static string ReadCapped(IntPtr handle)
+    private static string Snapshot(StringBuilder text)
+    {
+        lock (text)
+            return text.ToString();
+    }
+
+    /// <summary>Reads a child's pipe into <paramref name="text"/> until its end and closes the handle. A read that fails keeps what was read and never throws.</summary>
+    private static void ReadCapped(IntPtr handle, StringBuilder text)
     {
         try
         {
             using var stream = new FileStream(new SafeFileHandle(handle, ownsHandle: false), FileAccess.Read, 4096, isAsync: false);
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            var text = new StringBuilder();
             var buffer = new char[4096];
             int read;
             while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
             {
-                if (text.Length < HardReadLimit)
-                    text.Append(buffer, 0, Math.Min(read, HardReadLimit - text.Length));
+                lock (text)
+                {
+                    if (text.Length < HardReadLimit)
+                        text.Append(buffer, 0, Math.Min(read, HardReadLimit - text.Length));
+                }
             }
-
-            return text.ToString();
         }
         catch (IOException)
         {
-            return string.Empty;
+            // The pipe broke; what arrived stays in the buffer.
         }
         finally
         {

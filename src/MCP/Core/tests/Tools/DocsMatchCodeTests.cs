@@ -74,7 +74,7 @@ public sealed partial class DocsMatchCodeTests
     public void EveryHelperProjectIsInTheSolution()
     {
         var solution = Read("AiDevHelpers.slnx");
-        var projects = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
+        var projects = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "*.csproj", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }) // other tests delete folders under bin while this walks
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Select(f => Path.GetRelativePath(RepoRoot(), f).Replace('\\', '/'))
             .Where(f => !f.Contains("/node_modules/"))
