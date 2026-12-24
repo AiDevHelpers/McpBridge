@@ -61,6 +61,28 @@ public sealed class CoordinatorAdminTests
     }
 
     [Fact]
+    public async Task CompletenessOfAnIndexedSolutionIsAnsweredWithoutTheDatabase()
+    {
+        var (fixture, sln) = Setup();
+        using var _ = fixture;
+        using var coordinator = Coordinator(fixture);
+        await coordinator.ReconcileAllAsync();
+
+        // The tray asks for every solution's counts while a pass is writing, so the answer must not open the database.
+        // Emptying the table behind the coordinator's back shows where the answer comes from.
+        var database = IndexLocator.DatabasePath(sln, Path.Combine(fixture.Root, "idx"), [fixture.Root]);
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM solution_files";
+            command.ExecuteNonQuery();
+        }
+
+        Assert.Equal(2, coordinator.Completeness(sln).FilesTotal);
+    }
+
+    [Fact]
     public async Task TheCompletenessOfASolutionComesFromItsIndex()
     {
         var (fixture, sln) = Setup();
