@@ -340,6 +340,6 @@ public sealed partial class SecretVault
     {
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllBytes(temporary, content);
-        File.Move(temporary, path, overwrite: true);
+        AiDevHelpers.Common.HeldFile.Replace(temporary, path);
     }
 }
