@@ -67,6 +67,41 @@ public sealed class BrokerRuntimeTests : IDisposable
     }
 
     [Fact]
+    public void Status_reader_reports_pid_and_beat_only_while_answering()
+    {
+        var path = Path_("heartbeat.json");
+        BrokerHeartbeat.Write(path, 4242, ProtectionMode.Tpm, Now, @"C:\ProgramData\AiDevHelpers\script-helper\bin\scripthelper-broker.exe");
+        var trusted = (Func<string, bool>)(exe => exe.StartsWith(@"C:\ProgramData", StringComparison.OrdinalIgnoreCase));
+        var maxAge = TimeSpan.FromSeconds(5);
+
+        var answering = BrokerStatusReader.Read(path, Now.AddSeconds(1), trusted, maxAge);
+        Assert.Equal(BrokerState.Answering, answering.State);
+        Assert.Equal(4242, answering.Pid);
+        Assert.Equal(Now, answering.LastBeatUtc);
+
+        var stale = BrokerStatusReader.Read(path, Now.AddMinutes(1), trusted, maxAge);
+        Assert.Equal(BrokerState.Silent, stale.State);
+        Assert.Null(stale.Pid);
+        Assert.Equal(Now, stale.LastBeatUtc);
+
+        var absent = BrokerStatusReader.Read(Path_("absent.json"), Now, trusted, maxAge);
+        Assert.Equal(new BrokerStatusReport(BrokerState.Silent, null, null), absent);
+    }
+
+    [Fact]
+    public void Status_reader_hides_pid_for_an_untrusted_broker()
+    {
+        var path = Path_("heartbeat.json");
+        BrokerHeartbeat.Write(path, 4242, ProtectionMode.Tpm, Now, @"C:\Users\someone\Downloads\scripthelper-broker.exe");
+
+        var report = BrokerStatusReader.Read(path, Now, _ => false, TimeSpan.FromSeconds(5));
+
+        Assert.Equal(BrokerState.UntrustedInstall, report.State);
+        Assert.Null(report.Pid);
+        Assert.Equal(Now, report.LastBeatUtc);
+    }
+
+    [Fact]
     public void A_fresh_heartbeat_from_a_broker_outside_the_install_folder_is_untrusted()
     {
         var path = Path_("heartbeat.json");
