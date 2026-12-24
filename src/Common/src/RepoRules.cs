@@ -60,7 +60,6 @@ public static class RepoRulesFile
     public const string FileName = "repo-rules.json";
 
     private const string LiveKey = "livePolicy";
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     public static string FilePath(string repoRoot) => Path.Combine(repoRoot, RepoSettingsFile.FolderName, FileName);
@@ -112,10 +111,7 @@ public static class RepoRulesFile
         Set(root, "gateCommands", rules.GateCommands);
         Set(root, "worktreeRoot", rules.WorktreeRoot);
 
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temp = file + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
-        File.Move(temp, file, overwrite: true);
+        JsonObjectFile.WriteAtomic(file, root);
     }
 
     public static LivePolicy? ReadLive(string repoRoot)

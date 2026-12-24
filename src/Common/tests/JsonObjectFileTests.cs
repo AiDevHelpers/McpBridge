@@ -69,4 +69,18 @@ public sealed class JsonObjectFileTests : IDisposable
         Assert.Null(JsonObjectFile.ReadString(PathFor(), "visualStudioEdition"));
         Assert.Equal("kept", JsonObjectFile.ReadString(PathFor(), "other"));
     }
+
+    [Fact]
+    public void WriteAtomic_ReplacesFileAndLeavesNoTempFile()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(PathFor(), "{\"old\":true}");
+        var root = new System.Text.Json.Nodes.JsonObject { ["new"] = "value" };
+
+        JsonObjectFile.WriteAtomic(PathFor(), root);
+
+        Assert.Equal("value", JsonObjectFile.ReadString(PathFor(), "new"));
+        Assert.Null(JsonObjectFile.TryReadObject(PathFor())!["old"]);
+        Assert.False(File.Exists(PathFor() + ".tmp"));
+    }
 }
