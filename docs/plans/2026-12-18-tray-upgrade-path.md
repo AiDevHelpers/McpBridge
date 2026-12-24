@@ -1,6 +1,6 @@
 # Tray upgrade path (same as the MCP server)
 
-> Update 2026-12-23: the code is on wip (TrayUpdateControl). Unit 5, the live check, is open: the administrator prompt was declined on 2026-12-23. Signed Debug packages 1.0.21 and 1.0.22 are in F:\scratch\upgrade.
+> Update 2026-12-23: the code is on wip (TrayUpdateControl). Unit 5 ran: Debug 1.0.21 installed, then 1.0.22 staged and applied by the Host (497 files written, 20 removed) with the tray running again afterwards. The Always allowed tab was not looked at.
 
 Status: draft, not started. Needs your go-ahead to implement.
 
