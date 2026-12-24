@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using AiDevHelpers.Core;
 
 namespace AiDevHelpers.ScriptHelper.Core;
 
@@ -60,6 +61,23 @@ public sealed class BrokerSession
     private readonly Func<TimeSpan, Task> _delay;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private DateTime? _declinedAt;
+
+    /// <summary>The session the tray and client use for the installed broker: one UAC prompt, 30 seconds to answer, a minute's cooldown after a decline.</summary>
+    public static BrokerSession ForInstall(ScriptHelperConfig config)
+    {
+        var ping = new HeartbeatPing(
+            config.HeartbeatPath,
+            () => DateTime.UtcNow,
+            exe => BrokerInstall.IsTrusted(exe, config.InstallDirectory, config.DataRoot));
+        return new BrokerSession(
+            ping,
+            new RunAsBrokerStarter(),
+            Path.Combine(config.InstallDirectory, "scripthelper-broker.exe"),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMinutes(1),
+            () => DateTime.UtcNow,
+            Task.Delay);
+    }
 
     public BrokerSession(
         IBrokerPing ping,
