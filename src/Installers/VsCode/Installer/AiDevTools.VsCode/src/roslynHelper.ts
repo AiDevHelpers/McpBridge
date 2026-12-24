@@ -113,6 +113,40 @@ export function startRoslynHelper(options: RoslynWiringOptions): RoslynWiring {
     };
 }
 
+export interface RoslynSupervisor {
+    /** Starts the helpers for the folder's solution. A folder already open keeps its helpers; a different one stops the old helpers first. */
+    openFolder(folder: string | undefined): RoslynWiring;
+    /** Stops the helpers, as on solution close. A later openFolder starts them again. */
+    close(): void;
+    readonly current: RoslynWiring | undefined;
+}
+
+/** Ties the helpers to the open folder: one set per folder, replaced when the folder changes and stopped on close. */
+export function createRoslynSupervisor(options: Omit<RoslynWiringOptions, "workspaceFolder">): RoslynSupervisor {
+    let current: RoslynWiring | undefined;
+    let openedFolder: string | undefined;
+    return {
+        openFolder(folder) {
+            if (current !== undefined && folder === openedFolder) {
+                return current;
+            }
+
+            current?.stop();
+            openedFolder = folder;
+            current = startRoslynHelper({ ...options, workspaceFolder: folder });
+            return current;
+        },
+        close() {
+            current?.stop();
+            current = undefined;
+            openedFolder = undefined;
+        },
+        get current() {
+            return current;
+        },
+    };
+}
+
 /** The real spawner: a child process with no console window and no attached stdio. */
 export const childProcessSpawner: HelperSpawner = {
     spawn(exe: string, args: string[]): HelperProcess {

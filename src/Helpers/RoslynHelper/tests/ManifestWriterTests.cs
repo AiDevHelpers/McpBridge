@@ -58,4 +58,40 @@ public class ManifestWriterTests : IDisposable
 
         Assert.Null(ManifestWriter.Read(_folder, deadPid));
     }
+
+    [Fact]
+    public void RemoveStale_deletes_manifests_of_dead_pids_and_keeps_live_ones()
+    {
+        var live = Environment.ProcessId;
+        const int deadPid = 2147483000;
+        ManifestWriter.Write(_folder, live, "AiDevHelpers.Roslyn.live", @"C:\repo\App.slnx");
+        File.WriteAllText(
+            Path.Combine(_folder, $"{deadPid}.json"),
+            $"{{\"pid\":{deadPid},\"pipeName\":\"AiDevHelpers.Roslyn.{deadPid}\",\"solutionPath\":\"C:\\\\repo\\\\App.slnx\"}}");
+
+        var removed = ManifestWriter.RemoveStale(_folder);
+
+        Assert.Equal(1, removed);
+        Assert.True(File.Exists(Path.Combine(_folder, $"{live}.json")));
+        Assert.False(File.Exists(Path.Combine(_folder, $"{deadPid}.json")));
+    }
+
+    [Fact]
+    public void RemoveStale_leaves_files_whose_name_is_not_a_pid()
+    {
+        Directory.CreateDirectory(_folder);
+        var other = Path.Combine(_folder, "notes.json");
+        File.WriteAllText(other, "{}");
+
+        var removed = ManifestWriter.RemoveStale(_folder);
+
+        Assert.Equal(0, removed);
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
+    public void RemoveStale_on_a_missing_folder_removes_nothing()
+    {
+        Assert.Equal(0, ManifestWriter.RemoveStale(_folder));
+    }
 }
