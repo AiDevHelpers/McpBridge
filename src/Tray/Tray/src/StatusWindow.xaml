@@ -125,6 +125,7 @@
             <WrapPanel Margin="0,4,0,0">
               <Button x:Name="BrokerStartButton" Click="BrokerStart_Click" Content="{Binding BrokerStartLabel}" IsEnabled="{Binding CanStartBroker}" Padding="10,3" Margin="0,0,6,6"/>
               <Button x:Name="BrokerStopButton" Click="BrokerStop_Click" Content="{Binding BrokerStopLabel}" IsEnabled="{Binding CanStopBroker}" Padding="10,3" Margin="0,0,6,6"/>
+              <Button x:Name="BrokerRestartButton" Click="BrokerRestart_Click" Content="{Binding BrokerRestartLabel}" IsEnabled="{Binding CanRestartBroker}" Padding="10,3" Margin="0,0,6,6"/>
             </WrapPanel>
           </StackPanel>
           </local:ServicePage.Details>

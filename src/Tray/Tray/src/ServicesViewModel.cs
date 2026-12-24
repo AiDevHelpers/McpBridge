@@ -199,6 +199,8 @@ public sealed class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanStartBroker));
         OnPropertyChanged(nameof(BrokerStopLabel));
         OnPropertyChanged(nameof(CanStopBroker));
+        OnPropertyChanged(nameof(BrokerRestartLabel));
+        OnPropertyChanged(nameof(CanRestartBroker));
     }
 
     /// <summary>The Start button's label on the broker section.</summary>
@@ -228,6 +230,42 @@ public sealed class ServicesViewModel : ObservableObject
         {
             var result = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
             StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>The Restart button's label on the broker section.</summary>
+    public string BrokerRestartLabel => Strings.Get("BrokerRestart");
+
+    /// <summary>True when Restart is offered: the broker is answering, nothing else is running, and both the stop and the start are available.</summary>
+    public bool CanRestartBroker => CanStopBroker && _brokerStart is not null;
+
+    /// <summary>
+    /// Restarts the broker: the pinned stop script, then the start. Two UAC prompts, one for each step. The result goes to the status line.
+    /// </summary>
+    public async Task RestartBrokerAsync()
+    {
+        if (!CanRestartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var stopped = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            if (stopped.ExitCode != 0)
+            {
+                StatusLine = Strings.Format("ActionExit", stopped.ExitCode, stopped.Message);
+                return;
+            }
+
+            var started = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = started.Ok ? Strings.Get("BrokerStarted") : started.Reason;
         }
         finally
         {
