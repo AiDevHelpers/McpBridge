@@ -31,6 +31,16 @@ public sealed class WorkloadParserTests
     }
 
     [Fact]
+    public void TheSearchFooterAfterTheTableIsNotAWorkload()
+    {
+        var text = "Installed Workload Id      Manifest Version         Installation Source\n----------------------------------------------------------------\nandroid                    37.2.31/11.0.100         SDK 11.0.100\n\nUse `dotnet workload search` to find additional workloads to install.\n";
+
+        var result = DotnetWorkloadParser.ParseInstalled(text);
+
+        Assert.Equal("android", Assert.Single(result.Items).Id);
+    }
+
+    [Fact]
     public void MissingInstalledHeaderIsAnError()
     {
         var result = DotnetWorkloadParser.ParseInstalled("something else entirely\n");

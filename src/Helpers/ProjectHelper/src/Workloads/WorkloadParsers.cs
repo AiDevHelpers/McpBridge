@@ -56,7 +56,8 @@ public static class DotnetWorkloadParser
         }
 
         var rows = new List<string[]>();
-        foreach (var line in lines.Skip(index + 2).Where(l => l.Trim().Length > 0))
+        // The table ends at the first blank line; the CLI prints hints after it.
+        foreach (var line in lines.Skip(index + 2).TakeWhile(l => l.Trim().Length > 0))
         {
             var cells = new string[columns];
             for (var c = 0; c < columns; c++)
