@@ -27,5 +27,5 @@ public static class InstallableWorkloads
     public static string TableText() => string.Join("\n", All.Select(w => w.Name)) + "\n";
 
     /// <summary>SHA-256 of <see cref="TableText"/>, upper-case hex. Compared with the pin file.</summary>
-    public static string TableHash() => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(TableText())));
+    public static string TableHash() => Sha256Hex.OfText(TableText());
 }

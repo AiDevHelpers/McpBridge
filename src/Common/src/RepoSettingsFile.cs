@@ -129,7 +129,7 @@ public static class RepoSettingsFile
         var bytes = File.ReadAllBytes(path);
         var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
         var text = Encoding.UTF8.GetString(bytes, start, bytes.Length - start).Replace("\r\n", "\n");
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        return Sha256Hex.OfText(text);
     }
 
     /// <summary>
