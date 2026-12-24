@@ -4,6 +4,55 @@ using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
 
+public sealed class ActiveChatsTests
+{
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public void AChatIsActiveFromItsFirstCallUntilItEndsOrIdles()
+    {
+        var clock = new Clock();
+        using var chats = new ActiveChats(TimeSpan.FromMinutes(30), clock);
+        var changes = 0;
+        chats.Changed += () => changes++;
+
+        chats.Touch("s1", null);
+        Assert.Empty(chats.Folders);
+
+        chats.Touch("s1", @"C:\work\a");
+        chats.Touch("s2", @"C:\work\a");
+        Assert.Equal([@"C:\work\a"], chats.Folders);
+        Assert.Equal(1, changes);
+
+        chats.End("s1");
+        Assert.Equal([@"C:\work\a"], chats.Folders);
+
+        clock.Now += TimeSpan.FromMinutes(31);
+        chats.Expire();
+        Assert.Empty(chats.Folders);
+        Assert.Equal(2, changes);
+
+        chats.Touch("s2", @"C:\work\b");
+        Assert.Equal([@"C:\work\b"], chats.Folders);
+    }
+
+    [Fact]
+    public void TheFolderHeaderCountsWithoutAChatId()
+    {
+        var folder = Path.GetTempPath().TrimEnd('\\');
+        var header = Convert.ToBase64String(Encoding.UTF8.GetBytes(folder));
+
+        Assert.Equal(folder, ChatRequest.FolderFromHeader(header));
+        Assert.Null(ChatRequest.FolderFromHeader(Convert.ToBase64String(Encoding.UTF8.GetBytes(@"\\server\share"))));
+        Assert.Null(ChatRequest.FolderFromHeader(null));
+    }
+}
+
 public sealed class ChatIdentityTests : IDisposable
 {
     private const string Session = "715174b5-79bd-4433-8788-953a203ae811";

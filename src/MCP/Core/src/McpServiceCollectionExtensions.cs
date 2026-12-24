@@ -233,6 +233,8 @@ public static class McpServiceCollectionExtensions
             {
                 // Remember this chat's server so a control change can be pushed to it, and refuse calls while not running.
                 AiDevHelpers.MCP.Core.Services.ControlSession.Remember(context.Server);
+                // Only tool calls count as activity: a ping keeps a session open but not a chat at work.
+                AiDevHelpers.MCP.Core.Services.ActiveChats.Shared.Touch(context.Server.SessionId, AiDevHelpers.MCP.Core.Services.ChatRequest.CurrentFolder);
                 var refusal = AiDevHelpers.MCP.Core.Services.ServerControlGate.Refusal(
                     context.Params?.Name,
                     AiDevHelpers.MCP.Core.Services.ServerControl.Read());

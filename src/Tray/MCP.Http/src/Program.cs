@@ -197,6 +197,8 @@ app.Use(async (context, next) =>
     AiDevHelpers.MCP.Core.Services.ChatRequest.Current = AiDevHelpers.MCP.Core.Services.ChatRequest.FromHeaders(
         context.Request.Headers[AiDevHelpers.MCP.Core.Services.ChatRequest.SessionHeader].FirstOrDefault(),
         context.Request.Headers[AiDevHelpers.MCP.Core.Services.ChatRequest.FolderHeader].FirstOrDefault());
+    AiDevHelpers.MCP.Core.Services.ChatRequest.CurrentFolder = AiDevHelpers.MCP.Core.Services.ChatRequest.FolderFromHeader(
+        context.Request.Headers[AiDevHelpers.MCP.Core.Services.ChatRequest.FolderHeader].FirstOrDefault());
     await next(context);
 });
 app.MapMcp("/mcp");

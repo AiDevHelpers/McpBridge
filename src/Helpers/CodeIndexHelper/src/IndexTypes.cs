@@ -35,6 +35,14 @@ public sealed record IndexRunResult(int FilesParsed, int FilesSkipped, int Files
 
 public sealed record SolutionRun(string Solution, IndexRunResult Result);
 
+/// <summary>The folders chats are working in now. While there are any, the indexer works only on their repositories.</summary>
+public interface IActiveFolders
+{
+    IReadOnlyCollection<string> Folders { get; }
+
+    event Action? Changed;
+}
+
 /// <summary>Where a solution stands in the indexer.</summary>
 public enum SolutionState
 {
