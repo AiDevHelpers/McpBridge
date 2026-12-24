@@ -136,6 +136,134 @@ public sealed class CoordinatorAdminTests
     }
 
     [Fact]
+    public async Task EverySolutionIsListedWithItsTotalBeforeTheFirstOneFinishes()
+    {
+        var (fixture, _) = Setup();
+        using var _f = fixture;
+        fixture.WriteSln("Other.sln", "src/App/App.csproj");
+        using var coordinator = Coordinator(fixture);
+        IReadOnlyList<SolutionProgress>? atFirst = null;
+        coordinator.Changed += e =>
+        {
+            if (e.Kind == IndexEventKind.SolutionIndexed)
+                atFirst ??= coordinator.Progress;
+        };
+
+        await coordinator.ReconcileAllAsync();
+
+        Assert.Equal(2, atFirst!.Count);
+        Assert.All(atFirst, p => Assert.Equal(2, p.FilesTotal));
+        Assert.Single(atFirst, p => p.State == SolutionState.Queued);
+        Assert.All(coordinator.Progress, p => Assert.Equal((SolutionState.Done, 2), (p.State, p.FilesIndexed)));
+    }
+
+    [Fact]
+    public async Task ASolutionThatCannotBeReadIsListedAsFailedAndTheRestAreIndexed()
+    {
+        var (fixture, _) = Setup();
+        using var _f = fixture;
+        fixture.Write("Bad.slnx", "<");
+        using var coordinator = Coordinator(fixture);
+
+        await coordinator.ReconcileAllAsync();
+
+        var states = coordinator.Progress.ToDictionary(p => Path.GetFileName(p.Solution), p => p.State);
+        Assert.Equal(SolutionState.Failed, states["Bad.slnx"]);
+        Assert.Equal(SolutionState.Done, states["App.sln"]);
+    }
+
+    private sealed class Chats : IActiveFolders
+    {
+        public List<string> Now { get; } = [];
+
+        public IReadOnlyCollection<string> Folders => Now.ToArray();
+
+        public event Action? Changed;
+
+        public void Tell() => Changed?.Invoke();
+    }
+
+    private static (FixtureSolution Fixture, string A, string B, string C) Three()
+    {
+        var fixture = new FixtureSolution();
+        string Solution(string folder)
+        {
+            fixture.WriteProject(folder + "/App/App.csproj");
+            fixture.Write(folder + "/App/A.cs", "namespace N { public class A { } }");
+            return fixture.WriteSln(folder + "/App.sln", "App/App.csproj");
+        }
+
+        return (fixture, Solution("a"), Solution("b"), Solution("c"));
+    }
+
+    private static List<string> Indexed(IndexCoordinator coordinator)
+    {
+        var order = new List<string>();
+        coordinator.Changed += e =>
+        {
+            if (e.Kind == IndexEventKind.SolutionIndexed)
+                order.Add(Path.GetFileName(Path.GetDirectoryName(e.Solution)!));
+        };
+        return order;
+    }
+
+    [Fact]
+    public async Task WhileAChatIsActiveOnlyItsFolderIsIndexedAndTheRestFollows()
+    {
+        var (fixture, a, _, _) = Three();
+        using var _f = fixture;
+        var chats = new Chats();
+        chats.Now.Add(Path.GetDirectoryName(a)!);
+        using var coordinator = new IndexCoordinator([fixture.Root], Path.Combine(fixture.Root, "idx"), TimeSpan.FromMilliseconds(10), active: chats);
+        var order = Indexed(coordinator);
+
+        await coordinator.ReconcileAllAsync();
+
+        Assert.Equal(["a"], order);
+        Assert.Equal(2, coordinator.Progress.Count(p => p.State == SolutionState.Waiting));
+
+        chats.Now.Clear();
+        await coordinator.DrainWaitingAsync();
+
+        Assert.Equal(["a", "b", "c"], order);
+        Assert.All(coordinator.Progress, p => Assert.Equal(SolutionState.Done, p.State));
+    }
+
+    [Fact]
+    public async Task AChatThatArrivesDuringAPassGoesNext()
+    {
+        var (fixture, _, _, c) = Three();
+        using var _f = fixture;
+        var chats = new Chats();
+        using var coordinator = new IndexCoordinator([fixture.Root], Path.Combine(fixture.Root, "idx"), TimeSpan.FromMilliseconds(10), active: chats);
+        var order = Indexed(coordinator);
+        coordinator.Changed += e =>
+        {
+            if (e.Kind == IndexEventKind.SolutionIndexed && chats.Now.Count == 0)
+                chats.Now.Add(Path.GetDirectoryName(c)!);
+        };
+
+        await coordinator.ReconcileAllAsync();
+
+        Assert.Equal(["a", "c"], order);
+    }
+
+    [Fact]
+    public async Task AChatInAFolderWithNoSolutionHoldsNothingBack()
+    {
+        var (fixture, _, _, _) = Three();
+        using var _f = fixture;
+        var chats = new Chats();
+        chats.Now.Add(Path.Combine(fixture.Root, "docs"));
+        using var coordinator = new IndexCoordinator([fixture.Root], Path.Combine(fixture.Root, "idx"), TimeSpan.FromMilliseconds(10), active: chats);
+        var order = Indexed(coordinator);
+
+        await coordinator.ReconcileAllAsync();
+
+        Assert.Equal(["a", "b", "c"], order);
+    }
+
+    [Fact]
     public async Task TheCompletenessOfASolutionComesFromItsIndex()
     {
         var (fixture, sln) = Setup();

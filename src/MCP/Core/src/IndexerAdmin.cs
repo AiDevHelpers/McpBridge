@@ -28,19 +28,18 @@ internal sealed class IndexerAdmin
             return new IndexerStatus(Environment.ProcessId, false, false, [], 0, null, null, []);
         }
 
-        var solutions = new List<IndexerSolutionStatus>();
-        foreach (var solution in coordinator.Solutions.OrderBy(s => s, StringComparer.OrdinalIgnoreCase))
-        {
-            try
+        // From memory only. The copies of a solution in several worktrees are one row under the main checkout's path,
+        // showing what needs attention first and then the main copy's numbers.
+        var solutions = coordinator.Progress
+            .GroupBy(p => IndexLocator.MainEquivalent(p.Solution), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
             {
-                var completeness = coordinator.Completeness(solution);
-                solutions.Add(new IndexerSolutionStatus(solution, completeness.Layer.ToString(), completeness.FilesIndexed, completeness.FilesTotal));
-            }
-            catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
-            {
-                solutions.Add(new IndexerSolutionStatus(solution, nameof(IndexLayer.None), 0, 0));
-            }
-        }
+                var shown = g.OrderByDescending(p => Attention(p.State)).ThenByDescending(p => string.Equals(p.Solution, g.Key, StringComparison.OrdinalIgnoreCase)).First();
+                var layer = shown.State == SolutionState.Done ? nameof(IndexLayer.L2) : nameof(IndexLayer.None);
+                return new IndexerSolutionStatus(g.Key, layer, shown.FilesIndexed, shown.FilesTotal, shown.State.ToString());
+            })
+            .ToList();
 
         string? error;
         lock (_gate)
@@ -81,10 +80,31 @@ internal sealed class IndexerAdmin
                 return IndexerAdminWire.EncodeAck(true);
             default:
                 var solution = IndexerAdminWire.DecodeSolution(line);
-                var run = string.IsNullOrWhiteSpace(solution) ? null : await coordinator.ReindexAsync(solution).ConfigureAwait(false);
-                return IndexerAdminWire.EncodeAck(run is not null);
+                var copy = string.IsNullOrWhiteSpace(solution) ? null : coordinator.Solutions.FirstOrDefault(s => SameSolution(s, solution));
+                if (copy is null)
+                {
+                    return IndexerAdminWire.EncodeAck(false);
+                }
+
+                // A pass may hold the indexer for minutes and this pipe serves one request at a time: acknowledge, then run.
+                await Task.Yield();
+                _ = coordinator.ReindexAsync(copy);
+                return IndexerAdminWire.EncodeAck(true);
         }
     }
+
+    private static bool SameSolution(string known, string asked) =>
+        string.Equals(known, asked, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(IndexLocator.MainEquivalent(known), asked, StringComparison.OrdinalIgnoreCase);
+
+    private static int Attention(SolutionState state) => state switch
+    {
+        SolutionState.Indexing => 4,
+        SolutionState.Failed => 3,
+        SolutionState.Queued => 2,
+        SolutionState.Waiting => 1,
+        _ => 0,
+    };
 
     /// <summary>Serves one request per connection until cancelled. A pipe that cannot be created leaves the tray without a page for this process.</summary>
     public async Task RunAsync(string pipeName, CancellationToken ct)

@@ -1,5 +1,5 @@
 # Indexer: one database per solution, and index only what active chats work in
-State: implementing
+State: done
 Change: User, 2026-12-24: the Indexer page must list every solution immediately, with total files, indexed files and status.
 Change: Sonnet review folded in; user decided: delete stale data, one row per solution, a chat idle 30 minutes is inactive, index everything when no active chat has a solution.
 Branch: feat/indexer-per-solution
@@ -8,7 +8,7 @@ Worktree: F:\source\McpBridge-wt\indexer-deadlock
 ## Units
 
 ### Unit 1: One database per repository and solution
-Status: in progress
+Status: done
 Review: model=sonnet prompt=941974775920
 [high] A pass must enumerate the index's own .db files to remove rows of gone solutions; delete the db when empty. [medium] Delete old per-root files with -wal, -shm, .bak-*; clear pools; tolerate IOException. [medium] Closing idle writers races with shared writer users. [medium] A git failure must not change a cached key; resolve submodules with --show-superproject-working-tree, nested too.
 
@@ -25,7 +25,7 @@ Failing tests first: two solutions under one root differ; worktree equals main; 
 Done: tests pass; a live pass writes one file per solution and the old file is gone.
 
 ### Unit 2: List every solution at once with total files, indexed files and status
-Status: pending
+Status: done
 Review: model=sonnet prompt=f27c4348aa70
 [high] Keep unknown-path re-index refused synchronously and update IndexerAdminTests for the queued run. [high] Keep Solutions as real paths; fold rows only in status, map back on re-index; show main's counts. [medium] A watcher-overflow reconcile must not reset known rows. [medium] CodeIndex needs a count method and a per-file progress callback. [medium] Decode new fields with TryGetProperty; default record parameters; keep version 1.
 
@@ -40,7 +40,7 @@ Files: IndexCoordinator.cs, CodeIndex.cs, IndexerAdminWire.cs, IndexerAdmin.cs, 
 Done: tests pass; live, the list is filled within seconds of a restart.
 
 ### Unit 3: Know which folders active chats work in
-Status: pending
+Status: done
 Review: model=sonnet prompt=86c965deeee2
 [high] Send and read X-AiDev-Folder on its own for activity; leave ChatRequest.FromHeaders unchanged. [medium] Idle expiry must raise the change event from a timer with TimeProvider; record activity in the CallTool filter. [medium] The interface returns raw folders; the coordinator resolves repositories.
 
@@ -55,7 +55,7 @@ Files: CodeIndexHelper (interface), MCP/Core (service, registration), MCP/Shim, 
 Done: tests pass.
 
 ### Unit 4: Index only what active chats work in
-Status: pending
+Status: done
 Review: model=sonnet prompt=14b268c1a350
 [high] Keep a per-solution dirty entry with its force set until that solution is indexed. [medium] Resume and the active-folder change must drain the queue. [medium] With no active source, behaviour is unchanged; with one, calls return when eligible solutions are done. [low] The new dependency is optional on the service and coordinator.
 

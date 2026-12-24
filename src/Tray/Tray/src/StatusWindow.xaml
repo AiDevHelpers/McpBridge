@@ -301,6 +301,7 @@
             <DataGridTextColumn x:Name="IndexerSolutionColumn" Binding="{Binding Solution}"/>
             <DataGridTextColumn x:Name="IndexerLayerColumn" Binding="{Binding Layer}"/>
             <DataGridTextColumn x:Name="IndexerFilesColumn" Binding="{Binding FilesText}"/>
+            <DataGridTextColumn x:Name="IndexerStateColumn" Binding="{Binding StateText}"/>
             <DataGridTemplateColumn x:Name="IndexerReindexColumn">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>

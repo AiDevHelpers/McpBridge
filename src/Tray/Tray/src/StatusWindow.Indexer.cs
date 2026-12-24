@@ -19,6 +19,7 @@ public partial class StatusWindow
         IndexerSolutionColumn.Header = Strings.Get("IndexerColSolution");
         IndexerLayerColumn.Header = Strings.Get("IndexerColLayer");
         IndexerFilesColumn.Header = Strings.Get("IndexerColFiles");
+        IndexerStateColumn.Header = Strings.Get("IndexerColState");
         IndexerRootsLabel.Text = Strings.Get("IndexerRootsLabel");
         IndexerAddRootButton.Content = Strings.Get("IndexerAddRoot");
         IndexerRemoveRootButton.Content = Strings.Get("IndexerRemoveRoot");

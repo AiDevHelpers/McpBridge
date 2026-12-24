@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>One solution's place in the index, for the tray.</summary>
-public sealed record IndexerSolutionStatus(string Solution, string Layer, int FilesIndexed, int FilesTotal);
+public sealed record IndexerSolutionStatus(string Solution, string Layer, int FilesIndexed, int FilesTotal, string State = "");
 
 /// <summary>
 /// What the background indexer of one MCP server process is doing. <see cref="Running"/> is false when the process has no roots
@@ -54,7 +54,7 @@ public static class IndexerAdminWire
         pending = status.Pending,
         current = status.Current,
         lastError = status.LastError,
-        solutions = status.Solutions.Select(s => new { solution = s.Solution, layer = s.Layer, filesIndexed = s.FilesIndexed, filesTotal = s.FilesTotal }),
+        solutions = status.Solutions.Select(s => new { solution = s.Solution, layer = s.Layer, filesIndexed = s.FilesIndexed, filesTotal = s.FilesTotal, state = s.State }),
     });
 
     public static string EncodeAck(bool ok, string? message = null) => JsonSerializer.Serialize(new { v = Version, kind = AckKind, ok, message });
@@ -95,7 +95,8 @@ public static class IndexerAdminWire
             s.GetProperty("solution").GetString() ?? string.Empty,
             s.GetProperty("layer").GetString() ?? string.Empty,
             s.GetProperty("filesIndexed").GetInt32(),
-            s.GetProperty("filesTotal").GetInt32())).ToList()));
+            s.GetProperty("filesTotal").GetInt32(),
+            s.TryGetProperty("state", out var state) ? state.GetString() ?? string.Empty : string.Empty)).ToList()));
 
     /// <summary>The answer to a pause, resume or re-index request: true when it was done. Anything unreadable is false (fail closed).</summary>
     public static bool DecodeAck(string line) => Read(line, AckKind, root => root.GetProperty("ok").GetBoolean());

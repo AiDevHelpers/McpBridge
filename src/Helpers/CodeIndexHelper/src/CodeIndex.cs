@@ -122,7 +122,7 @@ public sealed class CodeIndex : IDisposable
     }
 
     /// <summary>Registers the solution (layer 0), then parses files that are new or changed (layer 1). <paramref name="maxFiles"/> caps the files parsed in this run.</summary>
-    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue, IReadOnlySet<string>? force = null, ISymbolKeySource? keySource = null)
+    public IndexRunResult IndexSolution(string solutionPath, int maxFiles = int.MaxValue, IReadOnlySet<string>? force = null, ISymbolKeySource? keySource = null, Action<int, int>? progress = null)
     {
         var fullPath = Path.GetFullPath(solutionPath);
         if (!File.Exists(fullPath))
@@ -130,9 +130,11 @@ public sealed class CodeIndex : IDisposable
 
         var solutionId = RegisterSolution(fullPath);
 
-        int parsed = 0, skipped = 0, hashed = 0, reused = 0, bridged = 0;
-        foreach (var (fileId, path, knownHash, indexed, knownSize, knownTicks) in FilesOf(solutionId))
+        int parsed = 0, skipped = 0, hashed = 0, reused = 0, bridged = 0, seen = 0;
+        var listed = FilesOf(solutionId);
+        foreach (var (fileId, path, knownHash, indexed, knownSize, knownTicks) in listed)
         {
+            progress?.Invoke(seen++, listed.Count);
             FileInfo info;
             byte[] bytes;
             try

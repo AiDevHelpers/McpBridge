@@ -31,6 +31,9 @@ while ((line = await stdin.ReadLineAsync()) is not null)
     await relay.ForwardAsync(line, reply => stdout.WriteLineAsync(reply), CancellationToken.None);
 }
 
+using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+await relay.EndSessionAsync(closing.Token);
+
 /// <summary>The vault's protection: DPAPI for this Windows user, so only this user's logon can read the tokens.</summary>
 public sealed class DpapiVaultProtector : IVaultProtector
 {
