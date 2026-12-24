@@ -33,8 +33,12 @@ public sealed class IndexCoordinator : IDisposable
 
     /// <param name="keySource">Optional source of exact symbol keys (the Visual Studio bridge); null keeps the keys built from syntax.</param>
     /// <param name="triage">Optional second opinion for ambiguous secret candidates; null redacts every candidate.</param>
-    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null, ISymbolKeySource? keySource = null, ISecretTriage? triage = null)
+    public IndexCoordinator(IReadOnlyList<string> roots, string? indexDirectory, TimeSpan? debounce = null, ISymbolKeySource? keySource = null, ISecretTriage? triage = null, IActiveFolders? active = null)
     {
+        _active = active;
+        if (active is not null)
+            active.Changed += OnActiveChanged;
+
         _keySource = keySource;
         _triage = triage;
         _roots = roots.Select(Path.GetFullPath).ToList();
@@ -126,6 +130,15 @@ public sealed class IndexCoordinator : IDisposable
                     found.AddRange(RootScanner.FindSolutions(tree));
                 }
 
+                // A chat may work outside every root; its solutions are listed and indexed too.
+                foreach (var folder in ActiveTops().Where(t => !_roots.Any(r => IndexLocator.IsUnder(t, r)) && Directory.Exists(t)))
+                {
+                    Watch(folder);
+                    found.AddRange(RootScanner.FindSolutions(folder));
+                }
+
+                found = found.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
                 // Every solution is listed, then counted, before the first one is parsed. A known one keeps its numbers.
                 foreach (var solution in found)
                     _progress.TryAdd(solution, new SolutionProgress(solution, SolutionState.Queued, 0, -1));
@@ -134,11 +147,24 @@ public sealed class IndexCoordinator : IDisposable
                     Count(solution);
 
                 var runs = new List<SolutionRun>();
-                foreach (var solution in found)
+                var queue = found.ToList();
+                while (queue.Count > 0)
                 {
-                    RecordHead(solution);
-                    if (IndexOne(solution, null) is { } result)
-                        runs.Add(new SolutionRun(solution, result));
+                    // Asked again before each one, so a chat that arrives mid-pass goes next.
+                    var scopes = Scopes();
+                    var next = queue.FirstOrDefault(s => InScope(s, scopes));
+                    if (next is null)
+                    {
+                        foreach (var waiting in queue)
+                            Defer(waiting, []);
+
+                        break;
+                    }
+
+                    queue.Remove(next);
+                    RecordHead(next);
+                    if (IndexOne(next, TakeForced(next)) is { } result)
+                        runs.Add(new SolutionRun(next, result));
                 }
 
                 SweepDatabases();
@@ -182,6 +208,7 @@ public sealed class IndexCoordinator : IDisposable
     {
         _paused = false;
         Raise(new IndexEvent(IndexEventKind.Resumed, null, null, null));
+        _ = Task.Run(DrainWaitingAsync);
         lock (_gate)
         {
             if (_pending.Count + _headChanges.Count > 0)
@@ -289,6 +316,9 @@ public sealed class IndexCoordinator : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        if (_active is not null)
+            _active.Changed -= OnActiveChanged;
+
         foreach (var watcher in _watchers)
             watcher.Dispose();
 
@@ -421,11 +451,92 @@ public sealed class IndexCoordinator : IDisposable
         foreach (var head in heads)
             CollectHeadChange(head, solutions, force);
 
+        var scopes = Scopes();
         foreach (var solution in solutions)
         {
+            if (!InScope(solution, scopes))
+            {
+                Defer(solution, force);
+                continue;
+            }
+
             RecordHead(solution);
+            force.UnionWith(TakeForced(solution));
             IndexOne(solution, force);
         }
+    }
+
+    private readonly IActiveFolders? _active;
+
+    // Solutions no active chat works in, each with the files to parse again whatever their size and time say.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> _waiting = new(StringComparer.OrdinalIgnoreCase);
+
+    // The repository or worktree of each active chat.
+    private List<string> ActiveTops() =>
+        _active?.Folders.Select(f => (Directory.Exists(f) ? GitRepo.TopLevel(f) : null) ?? f).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
+
+    // Empty means everything: no chat is active, or none works where there is a solution.
+    private List<string> Scopes() => ActiveTops().Where(top => _progress.Keys.Any(s => IndexLocator.IsUnder(s, top))).ToList();
+
+    private static bool InScope(string solution, List<string> scopes) => scopes.Count == 0 || scopes.Any(s => IndexLocator.IsUnder(solution, s));
+
+    private void Defer(string solution, IReadOnlyCollection<string> force)
+    {
+        var held = _waiting.GetOrAdd(solution, _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        lock (held)
+            held.UnionWith(force);
+
+        var known = _progress.GetValueOrDefault(solution);
+        _progress[solution] = new SolutionProgress(solution, SolutionState.Waiting, known?.FilesIndexed ?? 0, known?.FilesTotal ?? -1);
+    }
+
+    private HashSet<string> TakeForced(string solution) =>
+        _waiting.TryRemove(solution, out var held) ? held : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Indexes what was waiting and is in scope now. Returns when that is done (immediately while paused).</summary>
+    public async Task DrainWaitingAsync()
+    {
+        if (_paused || _disposed || _waiting.IsEmpty)
+            return;
+
+        await _work.WaitAsync();
+        try
+        {
+            await Task.Run(() =>
+            {
+                while (!_paused && !_disposed)
+                {
+                    var scopes = Scopes();
+                    var next = _waiting.Keys.Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault(s => InScope(s, scopes));
+                    if (next is null)
+                        return;
+
+                    var force = TakeForced(next);
+                    RecordHead(next);
+                    IndexOne(next, force);
+                }
+            });
+        }
+        finally
+        {
+            _work.Release();
+        }
+    }
+
+    // A chat in a folder not scanned yet needs a scan; otherwise only what waits can be affected.
+    private void OnActiveChanged()
+    {
+        if (_disposed)
+            return;
+
+        var unscanned = ActiveTops().Any(t => Directory.Exists(t) && !_roots.Any(r => IndexLocator.IsUnder(t, r)) && !_progress.Keys.Any(s => IndexLocator.IsUnder(s, t)));
+        _ = Task.Run(async () =>
+        {
+            if (unscanned)
+                await ReconcileAllAsync();
+            else
+                await DrainWaitingAsync();
+        });
     }
 
     /// <summary>A branch switch or pull moved <c>HEAD</c>: index the files that differ, in every solution of that repository.</summary>

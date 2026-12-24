@@ -25,7 +25,7 @@ Failing tests first: two solutions under one root differ; worktree equals main; 
 Done: tests pass; a live pass writes one file per solution and the old file is gone.
 
 ### Unit 2: List every solution at once with total files, indexed files and status
-Status: in progress
+Status: done
 Review: model=sonnet prompt=f27c4348aa70
 [high] Keep unknown-path re-index refused synchronously and update IndexerAdminTests for the queued run. [high] Keep Solutions as real paths; fold rows only in status, map back on re-index; show main's counts. [medium] A watcher-overflow reconcile must not reset known rows. [medium] CodeIndex needs a count method and a per-file progress callback. [medium] Decode new fields with TryGetProperty; default record parameters; keep version 1.
 
@@ -40,7 +40,7 @@ Files: IndexCoordinator.cs, CodeIndex.cs, IndexerAdminWire.cs, IndexerAdmin.cs, 
 Done: tests pass; live, the list is filled within seconds of a restart.
 
 ### Unit 3: Know which folders active chats work in
-Status: pending
+Status: done
 Review: model=sonnet prompt=86c965deeee2
 [high] Send and read X-AiDev-Folder on its own for activity; leave ChatRequest.FromHeaders unchanged. [medium] Idle expiry must raise the change event from a timer with TimeProvider; record activity in the CallTool filter. [medium] The interface returns raw folders; the coordinator resolves repositories.
 
@@ -55,7 +55,7 @@ Files: CodeIndexHelper (interface), MCP/Core (service, registration), MCP/Shim, 
 Done: tests pass.
 
 ### Unit 4: Index only what active chats work in
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=14b268c1a350
 [high] Keep a per-solution dirty entry with its force set until that solution is indexed. [medium] Resume and the active-folder change must drain the queue. [medium] With no active source, behaviour is unchanged; with one, calls return when eligible solutions are done. [low] The new dependency is optional on the service and coordinator.
 

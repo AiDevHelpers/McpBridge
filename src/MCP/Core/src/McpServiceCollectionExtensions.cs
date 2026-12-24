@@ -51,6 +51,7 @@ public static class McpServiceCollectionExtensions
         });
         services.Configure<CodeIndexOptions>(configuration.GetSection("CodeIndex"));
         services.AddHostedService<ClaudeUserSettingsSeeder>();
+        services.AddSingleton<AiDevHelpers.Helpers.CodeIndexHelper.IActiveFolders>(AiDevHelpers.MCP.Core.Services.ActiveChats.Shared);
         services.AddSingleton<CodeIndexHostedService>();
         services.AddHostedService(sp => sp.GetRequiredService<CodeIndexHostedService>());
 
