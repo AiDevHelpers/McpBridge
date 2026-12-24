@@ -107,6 +107,8 @@ public sealed class DeElevatedLauncher : IChildLauncher
                 DestroyEnvironmentBlock(profileEnvironment);
             }
 
+            Track(process.Thread, process.Process);
+
             // The child owns its ends now; closing ours is what lets the readers see end of file.
             CloseHandle(process.Thread);
             Close(handles, inRead, outWrite, errWrite);
@@ -117,6 +119,8 @@ public sealed class DeElevatedLauncher : IChildLauncher
             var error = Task.Run(() => ReadCapped(errRead));
             handles.Remove(outRead);
             handles.Remove(errRead);
+            // The writer closes its end; closing it again here could close whatever was opened in between under that number.
+            handles.Remove(inWrite);
             Task.Run(() => WriteAndClose(inWrite, stdin));
 
             var finished = WaitForSingleObject(process.Process, (uint)Math.Min(int.MaxValue, (long)timeout.TotalMilliseconds)) == WaitObject0;
@@ -176,6 +180,8 @@ public sealed class DeElevatedLauncher : IChildLauncher
             if (!OpenProcessToken(GetCurrentProcess(), TokenDuplicate, out var own) || !DuplicateTokenEx(own, TokenForChild, IntPtr.Zero, SecurityImpersonation, TokenPrimary, out var copy))
                 throw new InvalidOperationException("The process token could not be duplicated: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
 
+            Track(own, copy);
+
             CloseHandle(own);
             return copy;
         }
@@ -191,6 +197,7 @@ public sealed class DeElevatedLauncher : IChildLauncher
 
         try
         {
+            Track(process);
             if (!OpenProcessToken(process, TokenDuplicate, out var shellToken))
                 throw new InvalidOperationException("The shell token could not be opened: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
 
@@ -198,6 +205,8 @@ public sealed class DeElevatedLauncher : IChildLauncher
             {
                 if (!DuplicateTokenEx(shellToken, TokenForChild, IntPtr.Zero, SecurityImpersonation, TokenPrimary, out var primary))
                     throw new InvalidOperationException("The shell token could not be duplicated: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
+
+                Track(shellToken, primary);
 
                 return primary;
             }
@@ -219,6 +228,7 @@ public sealed class DeElevatedLauncher : IChildLauncher
         if (!CreatePipe(out var read, out var write, ref attributes, 0))
             throw new InvalidOperationException("A pipe could not be created: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
 
+        Track(read, write);
         parentEnd = parentWrites ? write : read;
         SetHandleInformation(parentEnd, HandleFlagInherit, 0);
         return parentWrites ? read : write;
@@ -328,8 +338,26 @@ public sealed class DeElevatedLauncher : IChildLauncher
     [DllImport("kernel32.dll")]
     private static extern bool GetExitCodeProcess(IntPtr process, out int exitCode);
 
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
+    /// <summary>Told every handle this launcher closes, in the calling flow only; the tests use it to catch a second close.</summary>
+    internal static readonly AsyncLocal<Action<IntPtr>?> Closing = new();
+
+    /// <summary>Told every handle this launcher gets, because a closed number is soon reused.</summary>
+    internal static readonly AsyncLocal<Action<IntPtr>?> Opened = new();
+
+    private static void Track(params IntPtr[] handles)
+    {
+        foreach (var handle in handles)
+            Opened.Value?.Invoke(handle);
+    }
+
+    private static bool CloseHandle(IntPtr handle)
+    {
+        Closing.Value?.Invoke(handle);
+        return CloseNative(handle);
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "CloseHandle")]
+    private static extern bool CloseNative(IntPtr handle);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SecurityAttributes

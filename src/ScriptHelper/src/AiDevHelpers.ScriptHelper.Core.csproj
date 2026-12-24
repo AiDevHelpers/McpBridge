@@ -20,4 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Helpers\SecretScanHelper\src\AiDevHelpers.Helpers.SecretScanHelper.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiDevHelpers.ScriptHelper.Core.Tests" />
+  </ItemGroup>
 </Project>

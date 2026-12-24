@@ -91,7 +91,7 @@ public sealed class TerminalRegistry(string path)
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
-        File.Move(temp, path, overwrite: true);
+        AiDevHelpers.Common.HeldFile.Replace(temp, path);
     }
 
     private static void RemoveFrom(JsonObject root, string key, string id)

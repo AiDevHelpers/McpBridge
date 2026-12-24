@@ -34,6 +34,27 @@ public sealed class SecretRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task APutWaitsOutAReaderThatBrieflyHoldsTheFiles()
+    {
+        var vault = Vault("held");
+        vault.Put("first", "one");
+        // What a virus scanner does to a file just written: it is open without delete sharing, so it cannot be replaced yet.
+        var held = Directory.GetFiles(Path.Combine(_dir, "held")).Select(f => new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read)).ToList();
+        var release = Task.Delay(300).ContinueWith(_ => held.ForEach(s => s.Dispose()), TaskScheduler.Default);
+
+        try
+        {
+            vault.Put("second", "two");
+        }
+        finally
+        {
+            await release;
+        }
+
+        Assert.Equal("two", vault.Get("second"));
+    }
+
+    [Fact]
     public void AnExportRestoresOnAnotherMachine()
     {
         var blob = Export();
