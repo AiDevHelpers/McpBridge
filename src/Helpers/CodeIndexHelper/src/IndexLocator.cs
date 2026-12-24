@@ -12,33 +12,56 @@ public static class IndexLocator
     public static string DefaultDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "index");
 
-    /// <param name="solutionPath">Path of the .sln or .slnx file.</param>
+    // Main-checkout paths git has already answered for: a later git failure must not move a solution to another file.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> MainPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <param name="solutionPath">Path of the .sln or .slnx file. Each solution has its own database.</param>
     /// <param name="indexDirectory">The configured IndexDirectory, or null for the default.</param>
-    /// <param name="roots">The configured roots: a solution under one shares that root's database. Without a match the solution's own folder is the key.</param>
-    public static string DatabasePath(string solutionPath, string? indexDirectory, IReadOnlyList<string>? roots = null)
+    public static string DatabasePath(string solutionPath, string? indexDirectory)
     {
-        solutionPath = MainEquivalent(solutionPath);
-        var folder = roots?.Where(r => IsUnder(solutionPath, r)).OrderByDescending(r => r.Length).FirstOrDefault()
-            ?? Path.GetDirectoryName(solutionPath) ?? solutionPath;
-        return DatabasePathForFolder(folder, indexDirectory);
+        var main = MainEquivalent(solutionPath);
+        return FileFor(main, Path.GetFileNameWithoutExtension(main), indexDirectory);
     }
 
     /// <summary>
-    /// A solution in a linked worktree maps to the same file in the main worktree, so every worktree of a repository
-    /// shares one database and unchanged files are indexed once. Other paths come back unchanged.
+    /// A solution in a linked worktree maps to the same solution in the main checkout, so every worktree of a repository
+    /// shares its database. A submodule follows its superproject. Other paths come back unchanged.
     /// </summary>
     public static string MainEquivalent(string solutionPath)
     {
+        if (MainPaths.TryGetValue(solutionPath, out var known))
+            return known;
+
         var folder = Path.GetDirectoryName(solutionPath);
         if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
             return solutionPath;
 
         var top = GitRepo.TopLevel(folder);
-        var main = top is null ? null : GitRepo.MainWorktree(top);
-        if (top is null || main is null || string.Equals(Path.GetFullPath(top).TrimEnd('\\', '/'), main.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+        var main = top is null ? null : MainTopLevel(top);
+        if (top is null || main is null)
             return solutionPath;
 
-        return Path.GetFullPath(Path.Combine(main, Path.GetRelativePath(top, solutionPath)));
+        var result = Path.GetFullPath(Path.Combine(main, Path.GetRelativePath(top, solutionPath)));
+        MainPaths[solutionPath] = result;
+        return result;
+    }
+
+    // For a submodule `git worktree list` names its folder under .git, so it is placed inside the superproject's main checkout.
+    private static string? MainTopLevel(string top)
+    {
+        var parent = GitRepo.Superproject(top);
+        if (parent is null)
+            return GitRepo.MainWorktree(top);
+
+        var mainParent = MainTopLevel(parent);
+        return mainParent is null ? null : Path.GetFullPath(Path.Combine(mainParent, Path.GetRelativePath(parent, top)));
+    }
+
+    private static string FileFor(string key, string label, string? indexDirectory)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.TrimEnd('\\', '/').ToLowerInvariant())))[..HashLength].ToLowerInvariant();
+        var safe = new string(label.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
+        return Path.Combine(string.IsNullOrWhiteSpace(indexDirectory) ? DefaultDirectory : indexDirectory, $"{safe}-{hash}.db");
     }
 
     /// <summary>The database of a root (or any folder) directly.</summary>

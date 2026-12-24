@@ -161,8 +161,8 @@ public sealed class WorktreeTests : IDisposable
 
         Assert.Contains(coordinator.Solutions, s => s.Equals(Path.GetFullPath(WorktreeSln), StringComparison.OrdinalIgnoreCase));
         Assert.Equal(
-            IndexLocator.DatabasePath(MainSln, _dbDir, [_repo.RepoPath]),
-            IndexLocator.DatabasePath(WorktreeSln, _dbDir, [_repo.RepoPath]),
+            IndexLocator.DatabasePath(MainSln, _dbDir),
+            IndexLocator.DatabasePath(WorktreeSln, _dbDir),
             ignoreCase: true);
         Assert.Equal("AuthThing", coordinator.Query(WorktreeSln, "auth thing", 5).Hits.First(h => h.Kind == "class").Name);
     }

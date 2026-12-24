@@ -141,6 +141,7 @@ public sealed class IndexCoordinator : IDisposable
                     }
                 }
 
+                SweepDatabases();
                 return (IReadOnlyList<SolutionRun>)runs;
             });
         }
@@ -281,7 +282,7 @@ public sealed class IndexCoordinator : IDisposable
     /// <summary>Answers from a read connection of its own, so a running index pass never delays it.</summary>
     public QueryResult Query(string solutionPath, string text, int limit)
     {
-        using var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solutionPath), _indexDirectory, _roots), _triage);
+        using var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solutionPath), _indexDirectory), _triage);
         return index.Query(solutionPath, text, limit);
     }
 
@@ -297,6 +298,65 @@ public sealed class IndexCoordinator : IDisposable
             writer.Dispose();
 
         _work.Dispose();
+    }
+
+    // Removes what no longer serves anything: the old one-database-per-root files, the rows of solutions whose file is gone,
+    // and a database left with none.
+    private void SweepDatabases()
+    {
+        foreach (var root in _roots)
+            DeleteDatabase(IndexLocator.DatabasePathForFolder(root, _indexDirectory));
+
+        var folder = Path.GetDirectoryName(IndexLocator.DatabasePathForFolder("sweep", _indexDirectory))!;
+        if (!Directory.Exists(folder))
+            return;
+
+        foreach (var database in Directory.EnumerateFiles(folder, "*.db"))
+        {
+            try
+            {
+                if (CodeIndex.PruneMissingSolutions(database))
+                    DeleteDatabase(database);
+            }
+            catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+            {
+                // In use by another process or unreadable: the next pass tries again.
+                Raise(new IndexEvent(IndexEventKind.Error, null, null, ex.Message));
+            }
+        }
+
+        foreach (var (solution, _) in Snapshot())
+        {
+            if (File.Exists(solution))
+                continue;
+
+            ForgetSolution(solution);
+            _completeness.TryRemove(solution, out _);
+        }
+    }
+
+    private void DeleteDatabase(string database)
+    {
+        lock (_gate)
+        {
+            if (_writers.Remove(database, out var writer))
+                writer.Dispose();
+        }
+
+        if (!File.Exists(database))
+            return;
+
+        try
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var folder = Path.GetDirectoryName(database)!;
+            foreach (var file in Directory.EnumerateFiles(folder, Path.GetFileName(database) + "*").ToList())
+                File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Raise(new IndexEvent(IndexEventKind.Error, null, null, ex.Message));
+        }
     }
 
     private async Task ProcessPendingAsync()
@@ -434,7 +494,7 @@ public sealed class IndexCoordinator : IDisposable
 
     private CodeIndex WriterFor(string solution)
     {
-        var path = IndexLocator.DatabasePath(solution, _indexDirectory, _roots);
+        var path = IndexLocator.DatabasePath(solution, _indexDirectory);
         lock (_gate)
         {
             if (!_writers.TryGetValue(path, out var writer))

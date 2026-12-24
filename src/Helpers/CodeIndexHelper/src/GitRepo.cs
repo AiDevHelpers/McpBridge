@@ -7,6 +7,10 @@ internal static class GitRepo
 
     public static string? TopLevel(string folder) => Try(() => Path.GetFullPath(GitHistoryCaseBuilder.RunGit(folder, "rev-parse", "--show-toplevel").Trim()));
 
+    /// <summary>The work tree that holds this one as a submodule, or null when it is not a submodule.</summary>
+    public static string? Superproject(string folder) =>
+        Try(() => GitHistoryCaseBuilder.RunGit(folder, "rev-parse", "--show-superproject-working-tree").Trim()) is { Length: > 0 } path ? Path.GetFullPath(path) : null;
+
     /// <summary>Full paths of the files that differ between two commits, renames listed as a delete and an add.</summary>
     public static IReadOnlyList<string> ChangedFiles(string topLevel, string oldHead, string newHead)
     {

@@ -70,7 +70,7 @@ public sealed class CoordinatorAdminTests
 
         // The tray asks for every solution's counts while a pass is writing, so the answer must not open the database.
         // Emptying the table behind the coordinator's back shows where the answer comes from.
-        var database = IndexLocator.DatabasePath(sln, Path.Combine(fixture.Root, "idx"), [fixture.Root]);
+        var database = IndexLocator.DatabasePath(sln, Path.Combine(fixture.Root, "idx"));
         using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database};Pooling=False"))
         {
             connection.Open();
@@ -80,6 +80,59 @@ public sealed class CoordinatorAdminTests
         }
 
         Assert.Equal(2, coordinator.Completeness(sln).FilesTotal);
+    }
+
+    [Fact]
+    public async Task APassDeletesTheOldRootDatabaseAndThoseOfRemovedSolutions()
+    {
+        var (fixture, sln) = Setup();
+        using var _ = fixture;
+        var directory = Path.Combine(fixture.Root, "idx");
+        var other = fixture.WriteSln("Other.sln", "src/App/App.csproj");
+        var oldRootDatabase = IndexLocator.DatabasePathForFolder(fixture.Root, directory);
+        using (CodeIndex.Open(oldRootDatabase))
+        {
+        }
+
+        using var coordinator = Coordinator(fixture);
+        await coordinator.ReconcileAllAsync();
+        var removed = IndexLocator.DatabasePath(other, directory);
+        Assert.True(File.Exists(removed));
+        Assert.False(File.Exists(oldRootDatabase));
+
+        File.Delete(other);
+        await coordinator.ReconcileAllAsync();
+
+        Assert.False(File.Exists(removed));
+        Assert.True(File.Exists(IndexLocator.DatabasePath(sln, directory)));
+    }
+
+    [Fact]
+    public void ADatabaseIsInitializedOncePerProcess()
+    {
+        var (fixture, _) = Setup();
+        using var _f = fixture;
+        var database = Path.Combine(fixture.Root, "idx", "once.db");
+        using (CodeIndex.Open(database))
+        {
+        }
+
+        static long Tables(string database, string sql)
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database};Pooling=False");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return command.ExecuteScalar() is long count ? count : 0;
+        }
+
+        // ANALYZE waits on a running pass, so only the first open of a file may run it.
+        Tables(database, "DROP TABLE IF EXISTS sqlite_stat1");
+        using (CodeIndex.Open(database))
+        {
+        }
+
+        Assert.Equal(0, Tables(database, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_stat1'"));
     }
 
     [Fact]

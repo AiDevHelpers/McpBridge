@@ -277,7 +277,7 @@ Call shape: one package per bridge call, so a slow restore cannot exceed the 60 
   or xunit.v3. This repo's `Directory.Build.props` points `dotnet test` at `.runsettings`, which excludes `Category=Tpm`.
 - `CodeIndex` section in the MCP `appsettings.json`: `Roots` (folders scanned for `.sln` and `.slnx` files, indexed in the background and
   watched; empty means a solution is indexed on its first `code_context` call), `IndexDirectory` (default `%ProgramData%\AiDevHelpers\index`;
-  one database per root, or per solution folder outside any root), `DebounceMilliseconds` (default 1000) and `FirstQueryMaxFiles` (default 500).
+  one database per solution), `DebounceMilliseconds` (default 1000) and `FirstQueryMaxFiles` (default 500).
   A git `HEAD` change re-indexes the files that differ between the old and new commit; a reconcile pass on start recovers missed file events.
   Layer L2 (reported once every file is parsed) adds links between types: base lists, DI registrations (`AddScoped<IFoo, Foo>()`, the `typeof`
   forms, a factory lambda that constructs the type) and tests (a class with `[Fact]`, `[Test]` or `[TestMethod]` methods, or a name ending in
@@ -294,7 +294,7 @@ Call shape: one package per bridge call, so a slow restore cannot exceed the 60 
   that overlaps one, a value under a password-like name, or a candidate or name with steering words ("ignore", "instructions", "classify"...);
   those are not sent. The answer must be exactly `{"secret": false}`; any other answer, an error or a down model keeps the candidate redacted.
   Answers are cached by hash and three failures in a row pause calls for a minute.
-  Every worktree of a repository shares the main worktree's database, and a file whose content is already indexed is copied, not parsed.
+  Every worktree of a repository shares the main worktree's database for that solution (a submodule follows its superproject), and a file whose content is already indexed is copied, not parsed. A pass deletes the entries of solutions whose file is gone.
   The coordinator also indexes linked worktrees that sit outside the roots. `BaseRef` (default: the first that exists of `origin/HEAD`,
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.
   `UseEditorBuffers` (default true): before `code_context`, `get_symbol` and `code_refresh` answer, the server asks each running Visual Studio
