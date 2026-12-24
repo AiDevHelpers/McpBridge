@@ -24,6 +24,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly Func<ServiceStartType?>? _startType;
     private readonly IElevatedRunner? _elevated;
     private readonly Func<BrokerStatusReport>? _broker;
+    private readonly Func<CancellationToken, Task<BrokerSessionResult>>? _brokerStart;
     private BrokerStatusReport? _brokerReport;
 
     public ServicesViewModel(
@@ -36,8 +37,10 @@ public sealed class ServicesViewModel : ObservableObject
         string? scriptsFolder = null,
         Func<ServiceStartType?>? startType = null,
         IElevatedRunner? elevated = null,
-        Func<BrokerStatusReport>? broker = null)
+        Func<BrokerStatusReport>? broker = null,
+        Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null)
     {
+        _brokerStart = brokerStart;
         _broker = broker;
         _elevated = elevated;
         _startType = startType;
@@ -192,6 +195,106 @@ public sealed class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(BrokerStateText));
         OnPropertyChanged(nameof(BrokerDetailText));
         OnPropertyChanged(nameof(BrokerStateBrush));
+        OnPropertyChanged(nameof(BrokerStartLabel));
+        OnPropertyChanged(nameof(CanStartBroker));
+        OnPropertyChanged(nameof(BrokerStopLabel));
+        OnPropertyChanged(nameof(CanStopBroker));
+        OnPropertyChanged(nameof(BrokerRestartLabel));
+        OnPropertyChanged(nameof(CanRestartBroker));
+    }
+
+    /// <summary>The Start button's label on the broker section.</summary>
+    public string BrokerStartLabel => Strings.Get("BrokerStart");
+
+    /// <summary>True when Start is offered: the broker is not answering, nothing else is running, and the tray was given a way to start it.</summary>
+    public bool CanStartBroker => !IsBusy && _brokerStart is not null && _brokerReport?.State != BrokerState.Answering;
+
+    /// <summary>The Stop button's label on the broker section.</summary>
+    public string BrokerStopLabel => Strings.Get("BrokerStop");
+
+    /// <summary>True when Stop is offered: the broker is answering, nothing else is running, and an elevated runner is available.</summary>
+    public bool CanStopBroker => !IsBusy && _elevated is not null && _brokerReport?.State == BrokerState.Answering;
+
+    /// <summary>
+    /// Stops the broker through the pinned stop-broker.ps1, elevated (one UAC prompt, through scripthelper). The result goes to the status line.
+    /// </summary>
+    public async Task StopBrokerAsync()
+    {
+        if (!CanStopBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>The Restart button's label on the broker section.</summary>
+    public string BrokerRestartLabel => Strings.Get("BrokerRestart");
+
+    /// <summary>True when Restart is offered: the broker is answering, nothing else is running, and both the stop and the start are available.</summary>
+    public bool CanRestartBroker => CanStopBroker && _brokerStart is not null;
+
+    /// <summary>
+    /// Restarts the broker: the pinned stop script, then the start. Two UAC prompts, one for each step. The result goes to the status line.
+    /// </summary>
+    public async Task RestartBrokerAsync()
+    {
+        if (!CanRestartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var stopped = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            if (stopped.ExitCode != 0)
+            {
+                StatusLine = Strings.Format("ActionExit", stopped.ExitCode, stopped.Message);
+                return;
+            }
+
+            var started = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = started.Ok ? Strings.Get("BrokerStarted") : started.Reason;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
+    }
+
+    /// <summary>
+    /// Starts the elevated broker. One UAC prompt, and only when it is not already answering. The result goes to the status line.
+    /// </summary>
+    public async Task StartBrokerAsync()
+    {
+        if (!CanStartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.Ok ? Strings.Get("BrokerStarted") : result.Reason;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
     }
 
     /// <summary>The broker's state as text: answering, not answering, or installed outside the admin-only folder.</summary>

@@ -35,7 +35,6 @@ public static class ElevationFiles
     public const string FileName = "elevation.json";
 
     private const string UserBlock = "elevation";
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     public static string FilePath(string repoRoot) => Path.Combine(repoRoot, RepoSettingsFile.FolderName, FileName);
@@ -209,23 +208,5 @@ public static class ElevationFiles
         }
     }
 
-    private static void WriteAtomic(string path, JsonObject root)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(Indented) + "\n");
-        // Windows can refuse the rename for a moment while a scanner or indexer holds the new file; retry briefly.
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                File.Move(temp, path, overwrite: true);
-                return;
-            }
-            catch (UnauthorizedAccessException) when (attempt < 10)
-            {
-                Thread.Sleep(50);
-            }
-        }
-    }
+    private static void WriteAtomic(string path, JsonObject root) => JsonObjectFile.WriteAtomic(path, root);
 }

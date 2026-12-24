@@ -106,6 +106,7 @@ public sealed class TrayApp : IDisposable
         var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
         var serviceState = ServiceState.NotInstalled;
         var packageFolder = AppContext.BaseDirectory;
+        var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
         _services = new ServicesViewModel(
             () => serviceState,
             new ServiceActions(
@@ -121,7 +122,8 @@ public sealed class TrayApp : IDisposable
             packageFolder,
             startType: () => ServiceStatus.StartType(ServiceName),
             elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
-            broker: BrokerStatusSource(AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper));
+            broker: BrokerStatusSource(scriptHelper),
+            brokerStart: ct => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(ct));
         StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
