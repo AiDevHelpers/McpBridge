@@ -85,6 +85,28 @@ public sealed class PushNothingNewTests : IDisposable
         Assert.Equal("push", plan.Action);
     }
 
+    private sealed class NoWipRunner(string commitsNotOnMain) : IGitRunner
+    {
+        // The repo has no wip branch: only a comparison with main can show nothing is new.
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            Task.FromResult(arguments switch
+            {
+                ["rev-list", "--count", var range] when range.Contains("@{u}", StringComparison.Ordinal) => new GitResult(false, 128, "no upstream"),
+                ["rev-parse", "--verify", "-q", "refs/remotes/origin/feat/x"] => new GitResult(false, 1, string.Empty),
+                ["rev-list", "--count", "feat/x", "--not", "wip"] => new GitResult(false, 128, "unknown revision wip"),
+                ["rev-list", "--count", "feat/x", "--not", "main"] => new GitResult(true, 0, commitsNotOnMain),
+                _ => new GitResult(true, 0, string.Empty),
+            });
+    }
+
+    [Fact]
+    public async Task NeverPushedBranchWithNothingOnTopOfMain_WhenNoWip_IsRefused()
+    {
+        var service = new SourceControlService(new NoWipRunner("0\n"), new Rules(_repo));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "feat/x"));
+    }
+
     [Fact]
     public async Task ExplicitBranchWithCommits_IsPlanned()
     {
