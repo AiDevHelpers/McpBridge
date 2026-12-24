@@ -267,6 +267,9 @@ CodeIndexHelper|SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name
 CodeIndexHelper|PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;
 CodeIndexHelper|INSERT OR IGNORE INTO solutions(path) VALUES ($p)
 CodeIndexHelper|SELECT id FROM solutions WHERE path = $p
+CodeIndexHelper|SELECT path FROM solutions
+CodeIndexHelper|PRAGMA foreign_keys=ON;
+CodeIndexHelper|DELETE FROM solutions WHERE path = $p
 CodeIndexHelper|DELETE FROM projects WHERE solution_id = $s
 CodeIndexHelper|DELETE FROM solution_files WHERE solution_id = $s
 CodeIndexHelper|INSERT INTO projects(solution_id, path) VALUES ($s, $p)

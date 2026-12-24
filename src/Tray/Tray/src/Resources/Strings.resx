@@ -300,6 +300,12 @@
   <data name="IndexerColSolution"><value>Solution</value></data>
   <data name="IndexerColLayer"><value>Layer</value></data>
   <data name="IndexerColFiles"><value>Files indexed</value></data>
+  <data name="IndexerColState"><value>Status</value></data>
+  <data name="IndexerStateQueuedRow"><value>Queued</value></data>
+  <data name="IndexerStateIndexingRow"><value>Indexing</value></data>
+  <data name="IndexerStateDoneRow"><value>Done</value></data>
+  <data name="IndexerStateFailedRow"><value>Failed</value></data>
+  <data name="IndexerStateWaitingRow"><value>Waiting for a chat</value></data>
   <data name="IndexerRootsLabel"><value>Root folders</value></data>
   <data name="IndexerIndexDirLabel"><value>Index folder</value></data>
   <data name="IndexerBaseRefLabel"><value>Base ref</value></data>

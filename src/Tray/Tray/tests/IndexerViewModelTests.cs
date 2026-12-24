@@ -95,6 +95,20 @@ public sealed class IndexerViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ARowShowsItsCountsAndStateAndIndexingWinsOverDone()
+    {
+        var done = new IndexerSolutionStatus(@"C:\work\A.sln", "L2", 9, 9, "Done");
+        var indexing = new IndexerSolutionStatus(@"C:\work\A.sln", "L0", 3, 9, "Indexing");
+        var queued = new IndexerSolutionStatus(@"C:\work\B.sln", "None", 0, -1, "Queued");
+        var model = Model(new FakeClient(Status(1, solutions: [done, queued]), Status(2, solutions: [indexing])));
+
+        await model.RefreshAsync();
+
+        Assert.Equal(["3 of 9", "0 of ?"], model.Solutions.Select(r => r.FilesText));
+        Assert.Equal(["Indexing", "Queued"], model.Solutions.Select(r => r.StateText));
+    }
+
+    [Fact]
     public async Task PauseAndResumeCallTheServerThenRefresh()
     {
         var client = new FakeClient(Status());

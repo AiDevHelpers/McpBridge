@@ -118,27 +118,27 @@ public sealed class IndexCoordinator : IDisposable
             return await Task.Run(() =>
             {
                 Raise(new IndexEvent(IndexEventKind.ScanStarted, null, null, null));
-                var runs = new List<SolutionRun>();
-                foreach (var root in _roots)
-                {
-                    foreach (var solution in RootScanner.FindSolutions(root))
-                    {
-                        RecordHead(solution);
-                        if (IndexOne(solution, null) is { } result)
-                            runs.Add(new SolutionRun(solution, result));
-                    }
-                }
-
+                var found = _roots.SelectMany(RootScanner.FindSolutions).ToList();
                 // Worktrees of those repositories that live elsewhere share the database, so their unchanged files cost nothing.
-                foreach (var tree in OutsideWorktrees(runs.Select(r => r.Solution).ToList()))
+                foreach (var tree in OutsideWorktrees(found.ToList()))
                 {
                     Watch(tree);
-                    foreach (var solution in RootScanner.FindSolutions(tree))
-                    {
-                        RecordHead(solution);
-                        if (IndexOne(solution, null) is { } result)
-                            runs.Add(new SolutionRun(solution, result));
-                    }
+                    found.AddRange(RootScanner.FindSolutions(tree));
+                }
+
+                // Every solution is listed, then counted, before the first one is parsed. A known one keeps its numbers.
+                foreach (var solution in found)
+                    _progress.TryAdd(solution, new SolutionProgress(solution, SolutionState.Queued, 0, -1));
+
+                foreach (var solution in found)
+                    Count(solution);
+
+                var runs = new List<SolutionRun>();
+                foreach (var solution in found)
+                {
+                    RecordHead(solution);
+                    if (IndexOne(solution, null) is { } result)
+                        runs.Add(new SolutionRun(solution, result));
                 }
 
                 SweepDatabases();
@@ -325,13 +325,11 @@ public sealed class IndexCoordinator : IDisposable
             }
         }
 
-        foreach (var (solution, _) in Snapshot())
+        foreach (var solution in _progress.Keys.Where(s => !File.Exists(s)).ToList())
         {
-            if (File.Exists(solution))
-                continue;
-
             ForgetSolution(solution);
             _completeness.TryRemove(solution, out _);
+            _progress.TryRemove(solution, out _);
         }
     }
 
@@ -471,22 +469,51 @@ public sealed class IndexCoordinator : IDisposable
         }
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SolutionProgress> _progress = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every solution found so far with how far it is. Read from memory, so it answers while a pass runs.</summary>
+    public IReadOnlyList<SolutionProgress> Progress => _progress.Values.OrderBy(p => p.Solution, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static bool IsSolutionFailure(Exception ex) =>
+        ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException or System.Xml.XmlException;
+
+    private void Count(string solution)
+    {
+        if (_progress.TryGetValue(solution, out var known) && known.FilesTotal >= 0)
+            return;
+
+        try
+        {
+            var total = WriterFor(solution).FilesOfSolution(solution).Count;
+            _progress[solution] = new SolutionProgress(solution, SolutionState.Queued, 0, total);
+        }
+        catch (Exception ex) when (IsSolutionFailure(ex))
+        {
+            _progress[solution] = new SolutionProgress(solution, SolutionState.Failed, 0, -1);
+            Raise(new IndexEvent(IndexEventKind.Error, solution, null, ex.Message));
+        }
+    }
+
     private IndexRunResult? IndexOne(string solution, IReadOnlySet<string>? force)
     {
         try
         {
             var writer = WriterFor(solution);
-            var result = writer.IndexSolution(solution, int.MaxValue, force, _keySource);
+            var result = writer.IndexSolution(solution, int.MaxValue, force, _keySource, (done, total) => _progress[solution] = new SolutionProgress(solution, SolutionState.Indexing, done, total));
             ReapplyBuffers(solution, writer);
-            _completeness[Path.GetFullPath(solution)] = writer.Query(solution, string.Empty, 0).Completeness;
+            var completeness = writer.Query(solution, string.Empty, 0).Completeness;
+            _completeness[Path.GetFullPath(solution)] = completeness;
+            _progress[solution] = new SolutionProgress(solution, SolutionState.Done, completeness.FilesIndexed, completeness.FilesTotal);
             lock (_gate)
                 _projectFolders[solution] = SolutionReader.ReadProjects(solution).Select(p => Path.GetDirectoryName(p)!).Append(Path.GetDirectoryName(solution)!).ToList();
 
             Raise(new IndexEvent(IndexEventKind.SolutionIndexed, solution, result, null));
             return result;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        catch (Exception ex) when (IsSolutionFailure(ex))
         {
+            var last = _progress.GetValueOrDefault(solution);
+            _progress[solution] = new SolutionProgress(solution, SolutionState.Failed, last?.FilesIndexed ?? 0, last?.FilesTotal ?? -1);
             Raise(new IndexEvent(IndexEventKind.Error, solution, null, ex.Message));
             return null;
         }

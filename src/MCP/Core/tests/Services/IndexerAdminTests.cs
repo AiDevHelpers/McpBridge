@@ -84,7 +84,16 @@ public sealed class IndexerAdminTests : IDisposable
 
         Assert.True(IndexerAdminWire.DecodeAck((await admin.AnswerAsync(IndexerAdminWire.EncodeRequest(IndexerAdminWire.ReindexKind, _solution)))!));
 
+        // The acknowledgement comes first; the run follows.
+        while (Volatile.Read(ref parsed) == 0)
+        {
+            await Task.Delay(20);
+        }
+
         Assert.Equal(1, parsed);
+        var old = "{\"v\":1,\"kind\":\"indexer-status-reply\",\"pid\":1,\"running\":true,\"paused\":false,\"roots\":[],\"pending\":0,\"current\":null,\"lastError\":null,\"solutions\":[{\"solution\":\"A.sln\",\"layer\":\"L2\",\"filesIndexed\":1,\"filesTotal\":1}]}";
+        Assert.Equal(string.Empty, IndexerAdminWire.DecodeStatusReply(old)!.Solutions[0].State);
+        Assert.Equal("Done", admin.Status().Solutions.Single().State);
         Assert.False(IndexerAdminWire.DecodeAck((await admin.AnswerAsync(IndexerAdminWire.EncodeRequest(IndexerAdminWire.ReindexKind, Path.Combine(_root, "Other.sln"))))!));
     }
 

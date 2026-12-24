@@ -8,7 +8,7 @@ Worktree: F:\source\McpBridge-wt\indexer-deadlock
 ## Units
 
 ### Unit 1: One database per repository and solution
-Status: in progress
+Status: done
 Review: model=sonnet prompt=941974775920
 [high] A pass must enumerate the index's own .db files to remove rows of gone solutions; delete the db when empty. [medium] Delete old per-root files with -wal, -shm, .bak-*; clear pools; tolerate IOException. [medium] Closing idle writers races with shared writer users. [medium] A git failure must not change a cached key; resolve submodules with --show-superproject-working-tree, nested too.
 
@@ -25,7 +25,7 @@ Failing tests first: two solutions under one root differ; worktree equals main; 
 Done: tests pass; a live pass writes one file per solution and the old file is gone.
 
 ### Unit 2: List every solution at once with total files, indexed files and status
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=f27c4348aa70
 [high] Keep unknown-path re-index refused synchronously and update IndexerAdminTests for the queued run. [high] Keep Solutions as real paths; fold rows only in status, map back on re-index; show main's counts. [medium] A watcher-overflow reconcile must not reset known rows. [medium] CodeIndex needs a count method and a per-file progress callback. [medium] Decode new fields with TryGetProperty; default record parameters; keep version 1.
 

@@ -16,7 +16,7 @@ public enum IndexerState
 }
 
 /// <summary>One solution row, already formatted for display.</summary>
-public sealed record IndexerSolutionRow(string Solution, string Layer, string FilesText, string ReindexText);
+public sealed record IndexerSolutionRow(string Solution, string Layer, string FilesText, string ReindexText, string StateText = "");
 
 /// <summary>The tray's way to the indexers: reads each server's status and sends a command to all of them.</summary>
 public interface IIndexerClient
@@ -145,7 +145,13 @@ public sealed class IndexerViewModel : ObservableObject
         Replace(
             Solutions,
             best.Values.OrderBy(s => s.Solution, StringComparer.OrdinalIgnoreCase)
-                .Select(s => new IndexerSolutionRow(s.Solution, s.Layer, Strings.Format("IndexerFiles", s.FilesIndexed, s.FilesTotal), Strings.Get("IndexerReindex"))).ToList());
+                .Select(s => new IndexerSolutionRow(
+                    s.Solution,
+                    s.Layer,
+                    Strings.Format("IndexerFiles", s.FilesIndexed, s.FilesTotal < 0 ? "?" : s.FilesTotal),
+                    Strings.Get("IndexerReindex"),
+                    s.State.Length == 0 ? string.Empty : Strings.Get("IndexerState" + s.State + "Row")))
+                .ToList());
         Replace(Roots, running.SelectMany(s => s.Roots).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
@@ -206,12 +212,21 @@ public sealed class IndexerViewModel : ObservableObject
         }
     }
 
-    private static int Rank(IndexerSolutionStatus s) => (s.Layer switch { "L0" => 1, "L1" => 2, "L2" => 3, _ => 0 } * 1_000_000) + s.FilesIndexed;
+    // What needs attention wins over what is finished; then the most complete.
+    private static long Rank(IndexerSolutionStatus s) =>
+        (s.State switch { "Indexing" => 4, "Failed" => 3, "Done" => 2, "Queued" => 1, _ => 0 } * 10_000_000L)
+        + (s.Layer switch { "L0" => 1, "L1" => 2, "L2" => 3, _ => 0 } * 1_000_000) + s.FilesIndexed;
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static void Replace<T>(ObservableCollection<T> target, IReadOnlyList<T> items)
     {
+        // Refilling an unchanged grid every few seconds would lose the person's scroll and selection.
+        if (target.SequenceEqual(items))
+        {
+            return;
+        }
+
         target.Clear();
         foreach (var item in items)
         {

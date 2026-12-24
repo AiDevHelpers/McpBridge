@@ -35,6 +35,19 @@ public sealed record IndexRunResult(int FilesParsed, int FilesSkipped, int Files
 
 public sealed record SolutionRun(string Solution, IndexRunResult Result);
 
+/// <summary>Where a solution stands in the indexer.</summary>
+public enum SolutionState
+{
+    Queued,
+    Indexing,
+    Done,
+    Failed,
+    Waiting,
+}
+
+/// <summary>A solution the indexer knows and how far it is. <paramref name="FilesTotal"/> is -1 until its files have been counted.</summary>
+public sealed record SolutionProgress(string Solution, SolutionState State, int FilesIndexed, int FilesTotal);
+
 public enum IndexEventKind
 {
     ScanStarted,

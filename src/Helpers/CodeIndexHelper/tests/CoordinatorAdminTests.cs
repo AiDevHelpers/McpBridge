@@ -136,6 +136,43 @@ public sealed class CoordinatorAdminTests
     }
 
     [Fact]
+    public async Task EverySolutionIsListedWithItsTotalBeforeTheFirstOneFinishes()
+    {
+        var (fixture, _) = Setup();
+        using var _f = fixture;
+        fixture.WriteSln("Other.sln", "src/App/App.csproj");
+        using var coordinator = Coordinator(fixture);
+        IReadOnlyList<SolutionProgress>? atFirst = null;
+        coordinator.Changed += e =>
+        {
+            if (e.Kind == IndexEventKind.SolutionIndexed)
+                atFirst ??= coordinator.Progress;
+        };
+
+        await coordinator.ReconcileAllAsync();
+
+        Assert.Equal(2, atFirst!.Count);
+        Assert.All(atFirst, p => Assert.Equal(2, p.FilesTotal));
+        Assert.Single(atFirst, p => p.State == SolutionState.Queued);
+        Assert.All(coordinator.Progress, p => Assert.Equal((SolutionState.Done, 2), (p.State, p.FilesIndexed)));
+    }
+
+    [Fact]
+    public async Task ASolutionThatCannotBeReadIsListedAsFailedAndTheRestAreIndexed()
+    {
+        var (fixture, _) = Setup();
+        using var _f = fixture;
+        fixture.Write("Bad.slnx", "<");
+        using var coordinator = Coordinator(fixture);
+
+        await coordinator.ReconcileAllAsync();
+
+        var states = coordinator.Progress.ToDictionary(p => Path.GetFileName(p.Solution), p => p.State);
+        Assert.Equal(SolutionState.Failed, states["Bad.slnx"]);
+        Assert.Equal(SolutionState.Done, states["App.sln"]);
+    }
+
+    [Fact]
     public async Task TheCompletenessOfASolutionComesFromItsIndex()
     {
         var (fixture, sln) = Setup();
