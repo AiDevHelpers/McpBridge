@@ -1,3 +1,4 @@
+using AiDevHelpers.ScriptHelper.Core;
 using Xunit;
 
 namespace AiDevHelpers.Tray.Tests;
@@ -228,5 +229,26 @@ public sealed class ServicesViewModelTests
         vm.SetRunAtLogin(false);
         Assert.False(vm.RunAtLoginEnabled);
         Assert.Null(key.Value);
+    }
+
+    [Fact]
+    public void BrokerSectionShowsStateAndPidOnlyWhileAnswering()
+    {
+        var report = new BrokerStatusReport(BrokerState.Answering, 4242, new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc));
+        var vm = new ServicesViewModel(
+            () => ServiceState.Running,
+            new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
+            new RunAtLogin(new FakeRunKey(), TrayPath),
+            @"C:\pkg",
+            broker: () => report);
+
+        vm.RefreshBroker();
+        var answering = vm.BrokerStateText;
+        Assert.Contains("4242", vm.BrokerDetailText);
+
+        report = new BrokerStatusReport(BrokerState.Silent, null, new DateTime(2026, 12, 24, 11, 0, 0, DateTimeKind.Utc));
+        vm.RefreshBroker();
+        Assert.NotEqual(answering, vm.BrokerStateText);
+        Assert.DoesNotContain("4242", vm.BrokerDetailText);
     }
 }

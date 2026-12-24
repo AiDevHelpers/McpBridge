@@ -120,7 +120,9 @@ public sealed class TrayApp : IDisposable
             new PwshScriptRunner(),
             packageFolder,
             startType: () => ServiceStatus.StartType(ServiceName),
-            elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder));
+            elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
+            broker: BrokerStatusSource(AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper));
+        StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
         {
@@ -260,6 +262,23 @@ public sealed class TrayApp : IDisposable
             .ToList();
 
     /// <summary>Asks the MCP server for the client list and shows it in the Clients tab.</summary>
+    /// <summary>Reads the elevation broker's heartbeat for the Services page. Read-only: it never starts or stops the broker.</summary>
+    private static Func<BrokerStatusReport> BrokerStatusSource(AiDevHelpers.Core.ScriptHelperConfig config) =>
+        () => BrokerStatusReader.Read(
+            config.HeartbeatPath,
+            DateTime.UtcNow,
+            exe => BrokerInstall.IsTrusted(exe, config.InstallDirectory, config.DataRoot),
+            TimeSpan.FromSeconds(5));
+
+    /// <summary>Re-reads the broker state every 5 seconds while the tray runs.</summary>
+    private void StartBrokerPolling()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _services.RefreshBroker();
+        timer.Start();
+        _services.RefreshBroker();
+    }
+
     /// <summary>
     /// Keeps the Clients list current: the view model is refreshed on a short timer while the tray runs, and right after each change.
     /// A refresh that is still running is not started again.

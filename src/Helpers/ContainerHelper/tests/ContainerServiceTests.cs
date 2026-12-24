@@ -214,6 +214,20 @@ public class PreflightAndStatusTests
     }
 
     [Fact]
+    public async Task PodmanCommandsCarryTheUserProfileFolders()
+    {
+        FakeRuntimeCommands fake = FakeRuntimeCommands.HealthyPodman();
+        ContainerService service = new(fake);
+
+        await service.StatusAsync("web", "podman");
+
+        CommandRequest info = fake.Requests.Single(r => r.FileName == "podman" && r.Arguments[0] == "info");
+        Assert.NotNull(info.Environment);
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), info.Environment["APPDATA"]);
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), info.Environment["LOCALAPPDATA"]);
+    }
+
+    [Fact]
     public async Task MissingContainerIsReported()
     {
         FakeRuntimeCommands fake = new FakeRuntimeCommands()

@@ -104,6 +104,31 @@ public sealed class HeartbeatPing : IBrokerPing
     }
 }
 
+/// <summary>What the tray's Services page shows about the elevation broker. Pid and beat time are null unless the broker is answering.</summary>
+public sealed record BrokerStatusReport(BrokerState State, int? Pid, DateTime? LastBeatUtc);
+
+/// <summary>
+/// Read-only view of the broker for display. It reads the same heartbeat file as the client's ping and never starts or stops anything.
+/// </summary>
+public static class BrokerStatusReader
+{
+    public static BrokerStatusReport Read(string heartbeatPath, DateTime utcNow, Func<string, bool> isInstalledSafely, TimeSpan maxAge)
+    {
+        var snapshot = BrokerHeartbeat.TryRead(heartbeatPath);
+        if (snapshot is null)
+            return new BrokerStatusReport(BrokerState.Silent, null, null);
+
+        var age = utcNow.ToUniversalTime() - snapshot.Utc;
+        if (age < TimeSpan.Zero || age > maxAge)
+            return new BrokerStatusReport(BrokerState.Silent, null, snapshot.Utc);
+
+        var state = isInstalledSafely(snapshot.Exe) ? BrokerState.Answering : BrokerState.UntrustedInstall;
+        return state == BrokerState.Answering
+            ? new BrokerStatusReport(state, snapshot.Pid, snapshot.Utc)
+            : new BrokerStatusReport(state, null, snapshot.Utc);
+    }
+}
+
 /// <summary>
 /// A broker is trusted only when its binary sits directly in the admin-only install folder and
 /// that folder, and the Script Helper data root above it, cannot be written by ordinary users.

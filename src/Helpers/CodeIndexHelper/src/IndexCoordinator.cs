@@ -244,8 +244,14 @@ public sealed class IndexCoordinator : IDisposable
         }
     }
 
-    /// <summary>How complete the index is for a solution (read from its database).</summary>
-    public Completeness Completeness(string solutionPath) => Query(solutionPath, string.Empty, 0).Completeness;
+    // What the last pass over each solution left. Reading a database opens and migrates it, which waits on a running pass.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Completeness> _completeness = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// How complete the index is for a solution: from memory once a pass has indexed it, else read from its database.
+    /// </summary>
+    public Completeness Completeness(string solutionPath) =>
+        _completeness.TryGetValue(Path.GetFullPath(solutionPath), out var known) ? known : Query(solutionPath, string.Empty, 0).Completeness;
 
     /// <summary>
     /// Parses every file of an indexed solution again, whatever its size and time say. Null when the solution is not one the coordinator
@@ -412,6 +418,7 @@ public sealed class IndexCoordinator : IDisposable
             var writer = WriterFor(solution);
             var result = writer.IndexSolution(solution, int.MaxValue, force, _keySource);
             ReapplyBuffers(solution, writer);
+            _completeness[Path.GetFullPath(solution)] = writer.Query(solution, string.Empty, 0).Completeness;
             lock (_gate)
                 _projectFolders[solution] = SolutionReader.ReadProjects(solution).Select(p => Path.GetDirectoryName(p)!).Append(Path.GetDirectoryName(solution)!).ToList();
 
