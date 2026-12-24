@@ -28,7 +28,7 @@ public static class ClientConnectWire
     {
         var fields = new[] { clientName, redirectUri, codeChallenge, state, resource };
         var text = string.Join("\n", fields.Select(f => f.Length + ":" + f));
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        return AiDevHelpers.Common.Sha256Hex.OfText(text);
     }
 
     public static string Encode(ClientConnectRequest request) => JsonSerializer.Serialize(new
