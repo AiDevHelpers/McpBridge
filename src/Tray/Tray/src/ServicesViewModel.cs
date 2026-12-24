@@ -24,6 +24,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly Func<ServiceStartType?>? _startType;
     private readonly IElevatedRunner? _elevated;
     private readonly Func<BrokerStatusReport>? _broker;
+    private readonly Func<CancellationToken, Task<BrokerSessionResult>>? _brokerStart;
     private BrokerStatusReport? _brokerReport;
 
     public ServicesViewModel(
@@ -36,8 +37,10 @@ public sealed class ServicesViewModel : ObservableObject
         string? scriptsFolder = null,
         Func<ServiceStartType?>? startType = null,
         IElevatedRunner? elevated = null,
-        Func<BrokerStatusReport>? broker = null)
+        Func<BrokerStatusReport>? broker = null,
+        Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null)
     {
+        _brokerStart = brokerStart;
         _broker = broker;
         _elevated = elevated;
         _startType = startType;
@@ -192,6 +195,38 @@ public sealed class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(BrokerStateText));
         OnPropertyChanged(nameof(BrokerDetailText));
         OnPropertyChanged(nameof(BrokerStateBrush));
+        OnPropertyChanged(nameof(BrokerStartLabel));
+        OnPropertyChanged(nameof(CanStartBroker));
+    }
+
+    /// <summary>The Start button's label on the broker section.</summary>
+    public string BrokerStartLabel => Strings.Get("BrokerStart");
+
+    /// <summary>True when Start is offered: the broker is not answering, nothing else is running, and the tray was given a way to start it.</summary>
+    public bool CanStartBroker => !IsBusy && _brokerStart is not null && _brokerReport?.State != BrokerState.Answering;
+
+    /// <summary>
+    /// Starts the elevated broker. One UAC prompt, and only when it is not already answering. The result goes to the status line.
+    /// Stopping the broker is not offered here: its stop file sits in the admin-only data root.
+    /// </summary>
+    public async Task StartBrokerAsync()
+    {
+        if (!CanStartBroker)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _brokerStart!(CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.Ok ? Strings.Get("BrokerStarted") : result.Reason;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshBroker();
+        }
     }
 
     /// <summary>The broker's state as text: answering, not answering, or installed outside the admin-only folder.</summary>
