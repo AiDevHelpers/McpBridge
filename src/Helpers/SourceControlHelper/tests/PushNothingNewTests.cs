@@ -54,6 +54,37 @@ public sealed class PushNothingNewTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "feat/x"));
     }
 
+    private sealed class NeverPushedRunner(string commitsNotOnBase) : IGitRunner
+    {
+        // No upstream and no origin copy: only the comparison with the base branch can show nothing is new.
+        public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            Task.FromResult(arguments switch
+            {
+                ["rev-list", "--count", var range] when range.Contains("@{u}", StringComparison.Ordinal) => new GitResult(false, 128, "no upstream"),
+                ["rev-parse", "--verify", "-q", "refs/remotes/origin/feat/x"] => new GitResult(false, 1, string.Empty),
+                ["rev-list", "--count", "feat/x", "--not", "wip"] => new GitResult(true, 0, commitsNotOnBase),
+                _ => new GitResult(true, 0, string.Empty),
+            });
+    }
+
+    [Fact]
+    public async Task NeverPushedBranchWithNothingOnTopOfBase_IsRefused()
+    {
+        var service = new SourceControlService(new NeverPushedRunner("0\n"), new Rules(_repo));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(_repo, "push", branch: "feat/x"));
+    }
+
+    [Fact]
+    public async Task NeverPushedBranchWithCommitsOnTopOfBase_IsPlanned()
+    {
+        var service = new SourceControlService(new NeverPushedRunner("2\n"), new Rules(_repo));
+
+        var plan = await service.PlanAsync(_repo, "push", branch: "feat/x");
+
+        Assert.Equal("push", plan.Action);
+    }
+
     [Fact]
     public async Task ExplicitBranchWithCommits_IsPlanned()
     {

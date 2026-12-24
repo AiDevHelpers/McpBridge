@@ -851,6 +851,16 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             {
                 throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
             }
+
+            return;
+        }
+
+        // Never pushed: nothing is new when the branch has no commits on top of the base branch.
+        var baseBranch = rules?.For(repoPath)?.Rules.Committed.DefaultBranch ?? "wip";
+        var onBase = await git.RunAsync(repoPath, ["rev-list", "--count", branch, "--not", baseBranch], ct);
+        if (onBase.Ok && int.TryParse(onBase.Output.Trim(), out var fresh) && fresh == 0)
+        {
+            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
         }
     }
 
