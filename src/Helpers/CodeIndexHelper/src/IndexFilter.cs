@@ -48,10 +48,24 @@ public static class IndexFilter
         try
         {
             using var process = Process.Start(info)!;
+            // git answers while it is still reading, so both output pipes are drained before the input is written, and the
+            // write runs beside the wait so the timeout covers it too.
             var error = process.StandardError.ReadToEndAsync();
-            process.StandardInput.Write(string.Join('\0', files) + "\0");
-            process.StandardInput.Close();
             var output = process.StandardOutput.ReadToEndAsync();
+            var input = process.StandardInput;
+            var paths = string.Join('\0', files) + "\0";
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    input.Write(paths);
+                    input.Close();
+                }
+                catch (IOException)
+                {
+                    // git exited or was stopped before it read everything; its exit code tells the caller.
+                }
+            });
             if (!process.WaitForExit(GitTimeout))
             {
                 ProcessStopper.Kill(process, "git history read timed out");
