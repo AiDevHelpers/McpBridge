@@ -10,7 +10,7 @@ The AiDevHelpers MCP server can run over streamable HTTP as well as over stdio. 
 - Sessions are stateful and expire after 30 minutes without a request. A client that gets 404 for its session must start a new session.
 - The port is fixed at 5058 for now. If it is taken, the server writes the cause to
   `%ProgramData%\AiDevHelpers\mcp-http\status.json` and exits.
-- The stdio server still works for every client. Keep an existing stdio setup as it is.
+- Clients that only speak stdio use the shim, `AiDevHelpers.MCP.Shim.exe`, which relays to this endpoint.
 
 ## Per-client setup
 
@@ -21,8 +21,8 @@ Status below is what was checked. Only the HTTP endpoint itself was checked live
 | Claude Code | HTTP | Steps below, not yet verified |
 | VS Code (GitHub Copilot) | HTTP | Steps below, not yet verified |
 | Cursor | HTTP | Steps below, not yet verified |
-| Visual Studio | Stdio only, for now | HTTP support is not verified |
-| Claude Desktop | Stdio only | Use the stdio server, or `mcp-remote` to bridge to HTTP |
+| Visual Studio | Shim (stdio), for now | HTTP support is not verified |
+| Claude Desktop | Shim (stdio) | Use the shim, or `mcp-remote` to bridge to HTTP |
 
 ### Claude Code
 
@@ -51,11 +51,11 @@ Status below is what was checked. Only the HTTP endpoint itself was checked live
 
 ### Visual Studio
 
-Keep the stdio server for now. Visual Studio's HTTP MCP support has not been checked, so HTTP stays opt-in until it is.
+Use the shim (stdio) for now. Visual Studio's HTTP MCP support has not been checked, so HTTP stays opt-in until it is.
 
 ### Claude Desktop
 
-Claude Desktop only runs stdio servers. Keep the stdio entry, or bridge to HTTP with `mcp-remote`:
+Claude Desktop only runs stdio servers. Use the shim's stdio entry, or bridge to HTTP with `mcp-remote`:
 
     {
       "mcpServers": {
@@ -75,5 +75,5 @@ Claude Desktop only runs stdio servers. Keep the stdio entry, or bridge to HTTP 
 
 ## Shared state
 
-Sessions over HTTP and the stdio server are separate processes. They share the server control state, terminal registry and
+Each HTTP client session and each shim process is separate. They share the server control state, terminal registry and
 the IDE manifests, but event buffers and the static state listed in the plan are per process.
