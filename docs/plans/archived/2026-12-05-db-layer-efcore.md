@@ -135,3 +135,7 @@ None.
 
 - Each unit gate above. Full gate (`.claude/reference/full-gate.md`) before any PR, though units merge to `wip` directly.
 - No `Data.*` reference from any host project other than the composition root.
+
+## Live checks, 2026-12-24
+
+DB-5: `index_repo` embedded 4 of 4 chunks with `qwen3-embedding:0.6b`; `semantic_grep` and `index_status` answered. DB-6 tools are wired (the status above was stale). Done.

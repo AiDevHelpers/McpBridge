@@ -76,3 +76,7 @@ Status (2026-12-06, audited against wip): IN_PROGRESS. U1-U8 done (760d582, 18b2
 ## Rules
 - Each unit: failing test, implement, build, test, commit, push branch. No PR unless the user asks.
 - Code edits go through AiDevHelpers `edit_file`; new files need Write (edit_file cannot create files, logged in the dogfood gaps).
+
+## Live checks, 2026-12-24
+
+`container status` on a running container, `wsl status` and `wsl run` (kali-linux) pass. Podman is not installed: NOT RUN. Done.

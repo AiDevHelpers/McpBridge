@@ -29,3 +29,7 @@ Rule (2026-11-27): at the end of each unit, fetch and merge `origin/wip` into th
 
 ## Open
 - Confirm the VS MSBuild is installed on this machine before U3 starts.
+
+## Live checks, 2026-12-24
+
+The Visual Studio MSBuild gate (U3) and U5 gates passed with the installer build and full gate. Done.

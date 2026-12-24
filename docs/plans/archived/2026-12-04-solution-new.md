@@ -40,3 +40,7 @@ Findings 1, 2, 3 and 5 are applied above. Finding 4 is the first step of unit 3.
 
 - Which VS API creates `.slnx` (the DTE `SaveAs` extension may only write `.sln` in the installed VS 18 build): to be confirmed in unit 3 by trying it in a live VS; if only `.sln` is possible, the VS backend creates `.slnx` by `dotnet new sln --format slnx` and opens it.
 - Whether the VS Code backend should depend on the C# Dev Kit.
+
+## Live checks, 2026-12-24
+
+With no IDE running, `solution_new` launched Visual Studio (registered the new solution path; a second plan did not reuse that instance) and, for `vscode`, created the solution and opened VS Code. Done.
