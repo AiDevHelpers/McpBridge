@@ -856,11 +856,23 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         // Never pushed: nothing is new when the branch has no commits on top of the base branch.
-        var baseBranch = rules?.For(repoPath)?.Rules.Committed.DefaultBranch ?? "wip";
-        var onBase = await git.RunAsync(repoPath, ["rev-list", "--count", branch, "--not", baseBranch], ct);
-        if (onBase.Ok && int.TryParse(onBase.Output.Trim(), out var fresh) && fresh == 0)
+        // Without a configured default branch, try wip, then main, so a repo without wip is still checked.
+        var configured = rules?.For(repoPath)?.Rules.Committed.DefaultBranch;
+        var baseBranches = configured is null ? new[] { "wip", "main" } : new[] { configured };
+        foreach (var baseBranch in baseBranches)
         {
-            throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+            var onBase = await git.RunAsync(repoPath, ["rev-list", "--count", branch, "--not", baseBranch], ct);
+            if (!onBase.Ok)
+            {
+                continue;
+            }
+
+            if (int.TryParse(onBase.Output.Trim(), out var fresh) && fresh == 0)
+            {
+                throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+            }
+
+            return;
         }
     }
 
