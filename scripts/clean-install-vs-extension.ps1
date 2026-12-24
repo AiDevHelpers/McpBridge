@@ -56,7 +56,8 @@ foreach ($instance in $instances) {
     $remover = Join-Path $instance.installationPath "Common7\IDE\VsixInstaller.exe"
     if (Test-Path -LiteralPath $remover) {
         Write-Host "Removing from $($instance.displayName) $($instance.installationVersion)..."
-        Start-Process -FilePath $remover -ArgumentList @("/quiet", "/instanceIds:$($instance.instanceId)", "/uninstall:$ExtensionId") -Wait | Out-Null
+        $removal = Start-Process -FilePath $remover -ArgumentList @("/quiet", "/instanceIds:$($instance.instanceId)", "/uninstall:$ExtensionId") -PassThru
+        $removal.WaitForExit()
     }
 }
 
@@ -80,7 +81,9 @@ if (-not $installer) {
 }
 
 Write-Host "Installing; tick every Visual Studio instance in the dialog..." -ForegroundColor Cyan
-$process = Start-Process -FilePath $installer -ArgumentList @("`"$Vsix`"") -Wait -PassThru
+$process = Start-Process -FilePath $installer -ArgumentList @("`"$Vsix`"") -PassThru
+$null = $process.Handle
+$process.WaitForExit()
 if ($process.ExitCode -ne 0) {
     throw "VsixInstaller exited with code $($process.ExitCode)."
 }
