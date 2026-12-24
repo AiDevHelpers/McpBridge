@@ -64,6 +64,8 @@ Copy-Item -Path (Join-Path $brokerSource '*') -Destination $installDir -Recurse 
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-install.ps1 failed with $LASTEXITCODE."; exit 5 }
 & $scripthelper approve $Target 'service-uninstall.ps1' --approved-in-chat
 if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve service-uninstall.ps1 failed with $LASTEXITCODE."; exit 5 }
+& $scripthelper approve $Target 'stop-broker.ps1' --approved-in-chat
+if ($LASTEXITCODE -ne 0) { Write-Error "scripthelper approve stop-broker.ps1 failed with $LASTEXITCODE."; exit 5 }
 
 # The tools scripts (install a tool or a .NET workload) live in the broker's folder and are replaced with it.
 & $scripthelper tools --approved-in-chat

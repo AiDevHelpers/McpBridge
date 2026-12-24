@@ -82,6 +82,8 @@ public partial class StatusWindow : Window
 
     private void BrokerStart_Click(object sender, RoutedEventArgs e) => _ = _services.StartBrokerAsync();
 
+    private void BrokerStop_Click(object sender, RoutedEventArgs e) => _ = _services.StopBrokerAsync();
+
     /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
     private bool _startModeLoading;
 
