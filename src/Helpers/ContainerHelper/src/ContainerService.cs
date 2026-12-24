@@ -283,7 +283,17 @@ public sealed class ContainerService
     }
 
     private Task<CommandResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct) =>
-        _commands.RunAsync(new CommandRequest { FileName = fileName, Arguments = arguments, Timeout = timeout }, ct);
+        _commands.RunAsync(new CommandRequest { FileName = fileName, Arguments = arguments, Timeout = timeout, Environment = ProfileEnvironment(fileName) }, ct);
+
+    /// <summary>Podman keeps its machine connections under %APPDATA% and %LOCALAPPDATA%. A host process can start without those variables, so Podman then finds no machine. Pass the profile folders explicitly.</summary>
+    private static IReadOnlyDictionary<string, string?>? ProfileEnvironment(string fileName) =>
+        fileName != "podman"
+            ? null
+            : new Dictionary<string, string?>
+            {
+                ["APPDATA"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                ["LOCALAPPDATA"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            };
 
     private static ContainerStatusResult StatusFail(string error, string? runtime, string name) =>
         new(false, error, runtime, name, null, null, null, null);
