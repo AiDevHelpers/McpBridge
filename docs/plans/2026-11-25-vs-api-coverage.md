@@ -344,6 +344,5 @@ The aidevtools MCP is disconnected in this session. Until it is back, the live c
 
 Run over the bridge pipe against a scratch console solution (`ide_*` tools are hidden from MCP clients). Passed: threads, stack frames, exceptions and set/restore, breakpoint condition/enable/disable, attach/detachAll, documents, replace plan, undo group, dirty documents, semantic definition/references, rename, tasks add/list/clear, status, info bar (reply only), activity log, add/remove project item, close/open solution, events (build, break, document).
 Open:
-- `projectProperties` returns `TargetFramework` as a number (`720896`) and `""`, not `null`, for an unknown name.
-- `addProjectItem` for a file already linked in the project blocks on a dialog ("did not answer in time").
+- Fixed and checked live: `projectProperties` returns the framework moniker and `null` for an unknown name; `addProjectItem` refuses a file already in the project.
 - Info bar and status bar not checked by eye; `getSetting` checked only for `found:false`; Insiders not checked; 6.4 deferred.
