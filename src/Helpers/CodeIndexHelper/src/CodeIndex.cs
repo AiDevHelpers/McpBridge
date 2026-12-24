@@ -43,8 +43,13 @@ public sealed class CodeIndex : IDisposable
             DeleteDatabaseFiles(full);
 
         var options = SqliteContextFactory.Options(full);
-        var initializer = new DatabaseInitializer(SqliteContextFactory.Factory(full), new DatabaseLocation(full), NullLogger<DatabaseInitializer>.Instance);
-        initializer.InitializeAsync().GetAwaiter().GetResult();
+        // Migrations and ANALYZE need the write lock and take seconds on a large file: once per file in this process.
+        if (!File.Exists(full) || !Initialized.ContainsKey(full))
+        {
+            var initializer = new DatabaseInitializer(SqliteContextFactory.Factory(full), new DatabaseLocation(full), NullLogger<DatabaseInitializer>.Instance);
+            initializer.InitializeAsync().GetAwaiter().GetResult();
+            Initialized[full] = true;
+        }
 
         var db = new AiDevDbContext(options);
         // Raw SQL below runs on this connection directly, so it stays open for the index's lifetime.
@@ -52,6 +57,46 @@ public sealed class CodeIndex : IDisposable
         Execute((SqliteConnection)db.Database.GetDbConnection(), "PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
         return new CodeIndex(db, triage);
     }
+
+    /// <summary>
+    /// Removes the solutions whose file is gone, with the rows only they used. True when the database holds no solution that
+    /// still exists, so the caller can delete it. False when it does, and also when the file is not an index.
+    /// </summary>
+    public static bool PruneMissingSolutions(string databasePath)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
+        connection.Open();
+        if (Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'solutions'") == 0)
+            return false;
+
+        var paths = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT path FROM solutions";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                paths.Add(reader.GetString(0));
+        }
+
+        var missing = paths.Where(p => !File.Exists(p)).ToList();
+        if (missing.Count == paths.Count)
+            return true;
+
+        if (missing.Count == 0)
+            return false;
+
+        Execute(connection, "PRAGMA foreign_keys=ON;");
+        using var transaction = connection.BeginTransaction();
+        foreach (var path in missing)
+            Execute(connection, "DELETE FROM solutions WHERE path = $p", ("$p", path));
+
+        Execute(connection, "DELETE FROM symbols_fts WHERE rowid IN (SELECT id FROM symbols WHERE file_id NOT IN (SELECT file_id FROM solution_files))");
+        Execute(connection, "DELETE FROM files WHERE id NOT IN (SELECT file_id FROM solution_files)");
+        transaction.Commit();
+        return false;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Initialized = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>True when the file has the raw store's <c>solutions</c> table and no EF migration history.</summary>
     private static bool IsRawStore(string path)
