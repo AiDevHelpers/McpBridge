@@ -94,4 +94,5 @@ Each unit needs a failing test first and a verifiable done state.
 ## Live checks, 2026-12-24
 
 7b: `VsBridgeParityTests` ran with Visual Studio open (MCP Core 1166 passed, none skipped). 10: TPM tests 6/6. 11: `dirtyDocuments` returns unsaved text in Visual Studio; VS Code not checked.
-Open: 9c elevated-shell tests (need an elevated terminal), 11 in VS Code, 12 and 13 tray pages by eye.
+9c: `DeElevatedLauncherTests` run elevated with `sudo`, 10 of 10 passed.
+Open: 11 in VS Code, 12 and 13 tray pages by eye.
