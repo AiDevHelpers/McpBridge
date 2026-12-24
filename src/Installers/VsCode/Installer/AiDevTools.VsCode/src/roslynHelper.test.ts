@@ -1,7 +1,7 @@
 import * as path from "path";
 import { describe, expect, it } from "vitest";
 import type { HelperProcess, HelperSpawner } from "./vendor/core/index.js";
-import { classifyProject, helperExecutablePath, startRoslynHelper } from "./roslynHelper.js";
+import { classifyProject, createRoslynSupervisor, helperExecutablePath, startRoslynHelper } from "./roslynHelper.js";
 
 class FakeProcess implements HelperProcess {
     killed = false;
@@ -101,5 +101,69 @@ describe("Roslyn helper wiring in the VS Code extension", () => {
         wiring.stop();
 
         expect(spawner.spawned[0].process.killed).toBe(true);
+    });
+
+    describe("supervisor: helpers follow the open folder", () => {
+        const otherFolder = path.join("F:", "other");
+        const otherSolution = path.join(otherFolder, "Other.slnx");
+
+        it("opening a folder starts its solution's helper", () => {
+            const spawner = fakeSpawner();
+            const supervisor = createRoslynSupervisor({ extensionPath, spawner, findSolution: () => solution });
+
+            supervisor.openFolder(folder);
+
+            expect(spawner.spawned).toHaveLength(1);
+            expect(spawner.spawned[0].args).toEqual(["--solution", solution]);
+            expect(supervisor.current?.started).toBe(true);
+        });
+
+        it("opening the same folder again keeps the running helper", () => {
+            const spawner = fakeSpawner();
+            const supervisor = createRoslynSupervisor({ extensionPath, spawner, findSolution: () => solution });
+
+            supervisor.openFolder(folder);
+            supervisor.openFolder(folder);
+
+            expect(spawner.spawned).toHaveLength(1);
+            expect(spawner.spawned[0].process.killed).toBe(false);
+        });
+
+        it("changing to another folder stops the old helper and starts one for the new solution", () => {
+            const spawner = fakeSpawner();
+            const findSolution = (f: string) => (f === folder ? solution : otherSolution);
+            const supervisor = createRoslynSupervisor({ extensionPath, spawner, findSolution });
+
+            supervisor.openFolder(folder);
+            supervisor.openFolder(otherFolder);
+
+            expect(spawner.spawned[0].process.killed).toBe(true);
+            expect(spawner.spawned).toHaveLength(2);
+            expect(spawner.spawned[1].args).toEqual(["--solution", otherSolution]);
+        });
+
+        it("close stops the helper, and a later open starts it again", () => {
+            const spawner = fakeSpawner();
+            const supervisor = createRoslynSupervisor({ extensionPath, spawner, findSolution: () => solution });
+
+            supervisor.openFolder(folder);
+            supervisor.close();
+
+            expect(spawner.spawned[0].process.killed).toBe(true);
+            expect(supervisor.current).toBeUndefined();
+
+            supervisor.openFolder(folder);
+            expect(spawner.spawned).toHaveLength(2);
+        });
+
+        it("a folder with no solution starts nothing and says why", () => {
+            const spawner = fakeSpawner();
+            const supervisor = createRoslynSupervisor({ extensionPath, spawner, findSolution: () => undefined });
+
+            const wiring = supervisor.openFolder(folder);
+
+            expect(wiring.started).toBe(false);
+            expect(spawner.spawned).toHaveLength(0);
+        });
     });
 });
