@@ -41,3 +41,5 @@ Add a CallerSeen event on BridgeHost (BridgeHost.cs:114-118 publishes only feed 
 Status: not run: blocked on the user. The check needs the bridge build installed into a running VS instance (an install that changes the system, so it needs the user's yes), and two Claude chats driven by hand. The running VS instance for this worktree (pid 39152) did not answer the bridge during units 3 to 5, so it runs no bridge build from this branch.
 
 Run two chats against one Insiders instance. Check that ide_list_instances and the status bar name the chat that made the last call, and that the caller clears after the chat stops. Record the result in the plan.
+
+> Live check 2026-12-23: one chat verified through Visual Studio (session id, title, worktree, branch recorded in vs-instances; cleared after 60 s idle). The second-chat switch and the status bar text are not verified: no call from a second chat reached the server.
