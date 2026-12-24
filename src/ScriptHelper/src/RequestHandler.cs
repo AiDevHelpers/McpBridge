@@ -40,31 +40,22 @@ public sealed class OpenSolutionProcessRunner(string commandPath, TimeSpan timeo
             return new ScriptRunResult(-1, string.Empty, "AiDevHelpers.OpenSolution is not installed beside the broker.", false);
         }
 
-        var psi = new System.Diagnostics.ProcessStartInfo(commandPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        psi.ArgumentList.Add(solutionPath);
-        psi.ArgumentList.Add(edition);
+        // The shared runner passes each argument without a shell and stops the process tree on timeout.
+        var result = AiDevHelpers.Common.Processes.CommandRunner
+            .RunAsync(new AiDevHelpers.Common.Processes.CommandRequest
+            {
+                FileName = commandPath,
+                Arguments = [solutionPath, edition],
+                Timeout = timeout,
+            })
+            .GetAwaiter().GetResult();
 
-        using var process = System.Diagnostics.Process.Start(psi);
-        if (process is null)
+        if (!result.Launched)
         {
             return new ScriptRunResult(-1, string.Empty, "AiDevHelpers.OpenSolution did not start.", false);
         }
 
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(timeout))
-        {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            return new ScriptRunResult(-1, stdout.Result, stderr.Result, true);
-        }
-
-        return new ScriptRunResult(process.ExitCode, stdout.Result, stderr.Result, false);
+        return new ScriptRunResult(result.TimedOut ? -1 : result.ExitCode, result.StdOut, result.StdErr, result.TimedOut);
     }
 }
 
