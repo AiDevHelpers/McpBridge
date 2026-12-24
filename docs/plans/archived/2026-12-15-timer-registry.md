@@ -44,3 +44,7 @@ Branch `feat/timer-registry` from `wip`. Worktree `F:\source\McpBridge-wt\timer-
 
 - Resolved: `idleTtlMinutes` upper bound is 1440 (24 hours), user answer 2026-12-15.
 - Client-probe route (unit 0).
+
+## Live checks, 2026-12-24
+
+Cross-owner HTTP isolation test added (`TimerHttpIsolationTests`). `gate-tpm.ps1` passed 6/6. Nothing open: done.

@@ -90,3 +90,8 @@ Each unit needs a failing test first and a verifiable done state.
 - Unit 9b: pick the executable pin policy.
 - Consider a second review after units 9a to 9e are drafted in more detail, since they changed materially.
 - Nothing is committed. The plan file is uncommitted on branch `feat/mcp-http-auth-unit-b`; decide where it should be committed (a branch from `wip`) before any unit starts.
+
+## Live checks, 2026-12-24
+
+7b: `VsBridgeParityTests` ran with Visual Studio open (MCP Core 1166 passed, none skipped). 10: TPM tests 6/6. 11: `dirtyDocuments` returns unsaved text in Visual Studio; VS Code not checked.
+Open: 9c elevated-shell tests (need an elevated terminal), 11 in VS Code, 12 and 13 tray pages by eye.

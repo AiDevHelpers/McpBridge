@@ -249,3 +249,7 @@ Findings (verified 2026-11-25 on this machine, SDK 11.0.100, VS 18.12 Community;
 ## After merge (outside this repo)
 
 - Update the `tdd` skill with one line pointing at `project_add_test_plan`, through `instruction-placement`.
+
+## Live checks, 2026-12-24
+
+U13 not run: maui, android, ios and wasm-tools are already installed, so there is nothing to install. Found: `workload_list` returns the "Use `dotnet workload search`" footer as a workload.

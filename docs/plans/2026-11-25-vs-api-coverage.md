@@ -339,3 +339,11 @@ The aidevtools MCP is disconnected in this session. Until it is back, the live c
 - 0.3: coexist decision for the existing reference and definition actions. Decided 2026-12-07: coexist.
 - 6.1: Roslyn host. Decides whether phase 6 runs.
 - Pending spikes in section 4 are recorded as they are checked.
+
+## Live checks, 2026-12-24
+
+Run over the bridge pipe against a scratch console solution (`ide_*` tools are hidden from MCP clients). Passed: threads, stack frames, exceptions and set/restore, breakpoint condition/enable/disable, attach/detachAll, documents, replace plan, undo group, dirty documents, semantic definition/references, rename, tasks add/list/clear, status, info bar (reply only), activity log, add/remove project item, close/open solution, events (build, break, document).
+Open:
+- `projectProperties` returns `TargetFramework` as a number (`720896`) and `""`, not `null`, for an unknown name.
+- `addProjectItem` for a file already linked in the project blocks on a dialog ("did not answer in time").
+- Info bar and status bar not checked by eye; `getSetting` checked only for `found:false`; Insiders not checked; 6.4 deferred.

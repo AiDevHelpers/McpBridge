@@ -50,3 +50,7 @@ Facts from the code:
 - Live check of the post-install notice (S3), with an elevated install.
 - Confirm the SMS installer's silent switches and in-place upgrade behavior (see Facts).
 - Full gate before any PR to `dev` or `main`.
+
+## Live checks, 2026-12-24
+
+SimpleModelServer 1.0.0 is running and current. Open: the Services page Repair/Upgrade buttons and the post-install notice need a person at the tray.
