@@ -13,6 +13,7 @@ public partial class StatusWindow
     private ComboBox? _configStrategy;
     private TextBox? _configDraftModel;
     private TextBox? _configDifficultModel;
+    private TextBox? _configPlanOrchestratorModel;
     private TextBox? _configReviewPrompt;
     private TextBox? _configRequestTemplate;
     private TextBlock? _configFormStatus;
@@ -43,6 +44,7 @@ public partial class StatusWindow
             (ModelStrategies.Explicit, Strings.Get("ModelsStrategyExplicit")));
         _configDraftModel = TextField(Strings.Get("ConfigFormDraftModelType"));
         _configDifficultModel = TextField(Strings.Get("ConfigFormDifficultModelType"));
+        _configPlanOrchestratorModel = TextField(Strings.Get("ConfigFormPlanOrchestratorModelType"));
         _configReviewPrompt = TextArea(Strings.Get("ConfigFormReviewPrompt"));
         _configRequestTemplate = TextArea(Strings.Get("ConfigFormRequestTemplate"));
 
@@ -73,6 +75,7 @@ public partial class StatusWindow
         SelectChoice(_configStrategy!, draft.Strategy);
         _configDraftModel!.Text = draft.DraftModelType;
         _configDifficultModel!.Text = draft.DifficultModelType;
+        _configPlanOrchestratorModel!.Text = draft.PlanOrchestratorModelType;
         _configReviewPrompt!.Text = draft.ReviewPrompt;
         _configRequestTemplate!.Text = draft.RequestTemplate;
     }
@@ -91,6 +94,7 @@ public partial class StatusWindow
             ChoiceValue(_configStrategy!),
             _configDraftModel!.Text,
             _configDifficultModel!.Text,
+            _configPlanOrchestratorModel!.Text,
             _configReviewPrompt!.Text,
             _configRequestTemplate!.Text);
 
