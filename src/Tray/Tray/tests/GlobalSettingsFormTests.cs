@@ -35,6 +35,7 @@ public sealed class GlobalSettingsFormTests : IDisposable
         Assert.Equal(ModelStrategies.Failover, draft.Strategy);
         Assert.Equal(string.Empty, draft.DraftModelType);
         Assert.Equal(string.Empty, draft.DifficultModelType);
+        Assert.Equal(string.Empty, draft.PlanOrchestratorModelType);
     }
 
     [Fact]
@@ -97,6 +98,31 @@ public sealed class GlobalSettingsFormTests : IDisposable
 
         var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
         Assert.False(saved.ContainsKey(SettingKeys.CodeWorkDifficultModelType));
+    }
+
+    [Fact]
+    public void Plan_orchestrator_type_is_read_from_its_key()
+    {
+        File.WriteAllText(_path, """{ "plan.orchestratorModelType": "plan-orchestrator" }""");
+
+        var draft = new GlobalSettingsForm(_path).Load();
+
+        Assert.Equal("plan-orchestrator", draft.PlanOrchestratorModelType);
+    }
+
+    [Fact]
+    public void Plan_orchestrator_type_is_saved_and_a_blank_value_clears_it()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { PlanOrchestratorModelType = " planner " });
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.Equal("planner", saved["plan.orchestratorModelType"]!.GetValue<string>());
+
+        form.Save(form.Load() with { PlanOrchestratorModelType = "   " });
+        saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.False(saved.ContainsKey(SettingKeys.PlanOrchestratorModelType));
     }
 
     [Fact]
