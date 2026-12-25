@@ -22,6 +22,14 @@ public sealed class XamlLocalizationTests
     }
 
     [Fact]
+    public void TheServicesTabScrolls()
+    {
+        var window = File.ReadAllText(Path.Combine(SourceFolder(), "StatusWindow.xaml"));
+
+        Assert.Matches("<TabItem x:Name=\"ServicesTab\">\\s*<ScrollViewer VerticalScrollBarVisibility=\"Auto\">", window);
+    }
+
+    [Fact]
     public void NoXamlWindowHasALiteralUserText()
     {
         var offenders = new List<string>();
