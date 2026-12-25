@@ -60,7 +60,7 @@ internal sealed class SourceControlTools
     /// <summary>Which chat opened each worktree. Cleanup refuses a worktree whose chat is active.</summary>
     internal static readonly WorktreeOwners Owners = new(chat => SeenChats.ContainsKey(chat));
 
-    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot, Owners);
+    private static readonly SourceControlService Service = new(new ProcessGitRunner(), new AiDevHelpers.Common.FileRepoRulesSource(), new VsCodeGitRouter(), MachineWorktreeRoot, Owners, new IdeSwitchCloser(() => Bridge));
 
     /// <summary>The session that planned each git token. A token confirms only in the session that planned it; tokens are in memory, so a restart refuses them as unknown.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> TokenOwners = new(StringComparer.Ordinal);
@@ -211,7 +211,7 @@ internal sealed class SourceControlTools
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
-                 "and the first failure stops the rest. A push or merge on a checked-out branch that is behind origin first merges origin's branch (the plan fetches it and shows the step); a conflict is aborted and nothing later runs. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
+                 "and the first failure stops the rest. A push or merge on a checked-out branch that is behind origin first merges origin's branch (the plan fetches it and shows the step); a conflict is aborted and nothing later runs. action safe_switch changes branch (branch = target) without losing work: it closes the Visual Studio solution, commits changed files, merges the current branch into the main checkout's branch, switches, merges that branch into the target when it lacks it, and reopens the solution. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
     public static async Task<string> PlanGit(
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
@@ -254,6 +254,12 @@ internal sealed class SourceControlTools
             {
                 var batch = await Service.PlanRemoteDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
                 return Json(new { ok = true, token = batch.Token, sequence = branches, command = batch.Description });
+            }
+
+            if (action == "safe_switch")
+            {
+                var safeSwitch = await Service.PlanSafeSwitchAsync(repoPath, branch ?? string.Empty, ct);
+                return Json(new { ok = true, token = safeSwitch.Token, action, command = safeSwitch.Description });
             }
 
             // With initialized submodules, commit, push and merge cover them too, each on the superproject's branch (see
