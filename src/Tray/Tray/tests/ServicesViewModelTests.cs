@@ -127,6 +127,29 @@ public sealed class ServicesViewModelTests
         Assert.Equal("uninstalled", vm.StatusLine);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoppingTheBrokerDoesNotGoThroughTheBroker(bool restart)
+    {
+        // A script the broker runs cannot stop it: the broker waits for the script while the script waits for the broker to exit.
+        var throughBroker = new RecordingRunner();
+        var direct = new RecordingRunner();
+        var actions = new ServiceActions(new FakeControl(), throughBroker, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall, PackageScripts.ServiceReinstall);
+        var vm = new ServicesViewModel(
+            () => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg",
+            elevated: throughBroker,
+            broker: () => new BrokerStatusReport(BrokerState.Answering, 1, DateTime.UtcNow),
+            brokerStart: _ => Task.FromResult(new BrokerSessionResult(true, string.Empty)),
+            brokerStopper: direct);
+        vm.RefreshBroker();
+
+        await (restart ? vm.RestartBrokerAsync() : vm.StopBrokerAsync());
+
+        Assert.Empty(throughBroker.Scripts);
+        Assert.Equal([PackageScripts.StopBroker], direct.Scripts);
+    }
+
     private sealed class FakeProcesses(params string[] names) : IProcessList
     {
         public IReadOnlyList<string> RunningNames() => names;

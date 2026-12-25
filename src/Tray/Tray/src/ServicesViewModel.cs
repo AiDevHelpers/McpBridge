@@ -25,6 +25,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly IElevatedRunner? _elevated;
     private readonly Func<BrokerStatusReport>? _broker;
     private readonly Func<CancellationToken, Task<BrokerSessionResult>>? _brokerStart;
+    private readonly IElevatedRunner? _brokerStopper;
     private BrokerStatusReport? _brokerReport;
 
     public ServicesViewModel(
@@ -38,8 +39,10 @@ public sealed class ServicesViewModel : ObservableObject
         Func<ServiceStartType?>? startType = null,
         IElevatedRunner? elevated = null,
         Func<BrokerStatusReport>? broker = null,
-        Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null)
+        Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null,
+        IElevatedRunner? brokerStopper = null)
     {
+        _brokerStopper = brokerStopper;
         _brokerStart = brokerStart;
         _broker = broker;
         _elevated = elevated;
@@ -212,11 +215,12 @@ public sealed class ServicesViewModel : ObservableObject
     /// <summary>The Stop button's label on the broker section.</summary>
     public string BrokerStopLabel => Strings.Get("BrokerStop");
 
-    /// <summary>True when Stop is offered: the broker is answering, nothing else is running, and an elevated runner is available.</summary>
-    public bool CanStopBroker => !IsBusy && _elevated is not null && _brokerReport?.State == BrokerState.Answering;
+    /// <summary>True when Stop is offered: the broker is answering, nothing else is running, and a runner that does not use the broker is available.</summary>
+    public bool CanStopBroker => !IsBusy && _brokerStopper is not null && _brokerReport?.State == BrokerState.Answering;
 
     /// <summary>
-    /// Stops the broker through the pinned stop-broker.ps1, elevated (one UAC prompt, through scripthelper). The result goes to the status line.
+    /// Stops the broker through the pinned stop-broker.ps1, with its own UAC prompt: the broker cannot run the script that stops it,
+    /// because it would wait for the script while the script waits for it to exit. The result goes to the status line.
     /// </summary>
     public async Task StopBrokerAsync()
     {
@@ -228,8 +232,8 @@ public sealed class ServicesViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
-            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+            var result = await _brokerStopper!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? Strings.Get("BrokerStopped") : Strings.Format("ActionExit", result.ExitCode, Strings.Get("BrokerStopFailed"));
         }
         finally
         {
@@ -257,10 +261,10 @@ public sealed class ServicesViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var stopped = await _elevated!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
+            var stopped = await _brokerStopper!.RunAsync(PackageScripts.StopBroker, [], CancellationToken.None).ConfigureAwait(true);
             if (stopped.ExitCode != 0)
             {
-                StatusLine = Strings.Format("ActionExit", stopped.ExitCode, stopped.Message);
+                StatusLine = Strings.Format("ActionExit", stopped.ExitCode, Strings.Get("BrokerStopFailed"));
                 return;
             }
 
