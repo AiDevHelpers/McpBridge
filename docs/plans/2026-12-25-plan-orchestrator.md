@@ -47,9 +47,10 @@ The tool does not run git and does not start agents; the calling AI does both.
 Done when: the new and existing plan tests, the snapshot test and DocsMatchCodeTests pass, and the lite gate is green.
 
 ### Unit 3: Setting plan.maxConcurrentUnits and its tray dropdown
-Status: in progress
+Status: done
 Review: model=sonnet prompt=6061c687c442
 All folded in: [medium] a JSON number loads as 4 -- tested and documented; [low] SelectChoice needs a listed value -- the draft always holds 1 to 8; [low] saving 4 -- clears the key.
+Commit: c3fca69d
 
 Depends on unit 2 (same resx, docs and option files). Add the setting for how many plan units may run at the same time.
 
@@ -65,7 +66,7 @@ Files: src/Helpers/ConfigHelper/src/Settings/SettingKeys.cs (const PlanMaxConcur
 Done when: the new and existing tests pass and the lite gate is green.
 
 ### Unit 4: Review asks what can run concurrently, and next returns every unit that is ready
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=428c9c31f294
 All folded in: [high] Depends position would break review lines -- end of the metadata block; [high] revise while units run -- refused; [medium] implement cannot report on resume -- next reports it too; [medium] stale dependencies -- hash of all bodies; [medium] next fields and held dependencies -- defined; [low] own request text, duplicates, own unit in the limit -- defined.
 

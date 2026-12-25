@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +15,7 @@ public partial class StatusWindow
     private TextBox? _configDraftModel;
     private TextBox? _configDifficultModel;
     private TextBox? _configPlanOrchestratorModel;
+    private ComboBox? _configMaxUnits;
     private TextBox? _configReviewPrompt;
     private TextBox? _configRequestTemplate;
     private TextBlock? _configFormStatus;
@@ -45,6 +47,10 @@ public partial class StatusWindow
         _configDraftModel = TextField(Strings.Get("ConfigFormDraftModelType"));
         _configDifficultModel = TextField(Strings.Get("ConfigFormDifficultModelType"));
         _configPlanOrchestratorModel = TextField(Strings.Get("ConfigFormPlanOrchestratorModelType"));
+        _configMaxUnits = ChoiceBox(Strings.Get("ConfigFormMaxConcurrentUnits"),
+            Enumerable.Range(PlanConcurrency.Min, PlanConcurrency.Max - PlanConcurrency.Min + 1)
+                .Select(number => (number.ToString(CultureInfo.InvariantCulture), number.ToString(CultureInfo.InvariantCulture)))
+                .ToArray());
         _configReviewPrompt = TextArea(Strings.Get("ConfigFormReviewPrompt"));
         _configRequestTemplate = TextArea(Strings.Get("ConfigFormRequestTemplate"));
 
@@ -76,6 +82,7 @@ public partial class StatusWindow
         _configDraftModel!.Text = draft.DraftModelType;
         _configDifficultModel!.Text = draft.DifficultModelType;
         _configPlanOrchestratorModel!.Text = draft.PlanOrchestratorModelType;
+        SelectChoice(_configMaxUnits!, draft.MaxConcurrentUnits.ToString(CultureInfo.InvariantCulture));
         _configReviewPrompt!.Text = draft.ReviewPrompt;
         _configRequestTemplate!.Text = draft.RequestTemplate;
     }
@@ -95,6 +102,7 @@ public partial class StatusWindow
             _configDraftModel!.Text,
             _configDifficultModel!.Text,
             _configPlanOrchestratorModel!.Text,
+            int.Parse(ChoiceValue(_configMaxUnits!), CultureInfo.InvariantCulture),
             _configReviewPrompt!.Text,
             _configRequestTemplate!.Text);
 
