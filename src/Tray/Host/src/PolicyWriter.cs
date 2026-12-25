@@ -27,8 +27,6 @@ public static class PolicyWriter
 
     private static readonly string[] Modes = ["allow", "request", "deny"];
 
-    private static readonly object Gate = new();
-
     public static PolicyWriteResult Write(string folder, string changes, PolicyCaller caller)
     {
         if (!IsTrayCaller(caller))
@@ -36,7 +34,7 @@ public static class PolicyWriter
             return Refused("refused: only the installed tray in an active logon session may change the policy.");
         }
 
-        var wanted = new List<(string Category, string Mode)>();
+        var wanted = new List<(string Category, string? Mode)>();
         foreach (var pair in changes.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = pair.Split('=');
@@ -63,14 +61,83 @@ public static class PolicyWriter
             return Refused("refused: no changes given.");
         }
 
-        // One writer at a time: the read, merge and replace below must not interleave with another write, or a change is lost.
-        lock (Gate)
+        return Locked(folder, () => Apply(folder, wanted));
+    }
+
+    /// <summary>The plugins CLI's write, for an elevated administrator: one plugin's mode, or null to drop its entry.</summary>
+    public static PolicyWriteResult SetPlugin(string folder, string id, string? mode)
+    {
+        if (!PluginId.IsMatch(id))
         {
-            return Apply(folder, wanted);
+            return Refused($"refused: '{id}' is not a plugin id.");
+        }
+
+        if (mode is not null && !Modes.Contains(mode, StringComparer.Ordinal))
+        {
+            return Refused($"refused: unknown mode '{mode}'.");
+        }
+
+        return Locked(folder, () => Apply(folder, [(id, mode)]));
+    }
+
+    /// <summary>The stored entries; empty when there is no readable policy file.</summary>
+    public static IReadOnlyDictionary<string, string> Read(string folder)
+    {
+        var current = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            var path = Path.Combine(folder, "policy.json");
+            if (File.Exists(path))
+            {
+                ReadInto(path, current);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            current.Clear();
+        }
+
+        return current;
+    }
+
+    // One writer at a time, across processes: the service and the CLI must not interleave a read, merge and replace.
+    private static PolicyWriteResult Locked(string folder, Func<PolicyWriteResult> write)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "policy.lock");
+        for (var attempt = 0; ; attempt++)
+        {
+            FileStream held;
+            try
+            {
+                held = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (Exception ex) when (attempt < 500 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+                continue;
+            }
+
+            using (held)
+            {
+                return write();
+            }
         }
     }
 
-    private static PolicyWriteResult Apply(string folder, List<(string Category, string Mode)> wanted)
+    private static void ReadInto(string path, Dictionary<string, string> current)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        if (doc.RootElement.TryGetProperty("categories", out var existing) && existing.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var entry in existing.EnumerateObject())
+            {
+                current[entry.Name] = entry.Value.GetString() ?? "allow";
+            }
+        }
+    }
+
+    private static PolicyWriteResult Apply(string folder, List<(string Category, string? Mode)> wanted)
     {
         var path = Path.Combine(folder, "policy.json");
         var current = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -78,14 +145,7 @@ public static class PolicyWriter
         {
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(path));
-                if (doc.RootElement.TryGetProperty("categories", out var existing) && existing.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var entry in existing.EnumerateObject())
-                    {
-                        current[entry.Name] = entry.Value.GetString() ?? "allow";
-                    }
-                }
+                ReadInto(path, current);
             }
             catch (JsonException)
             {
@@ -95,7 +155,7 @@ public static class PolicyWriter
 
         foreach (var (category, mode) in wanted)
         {
-            if (mode == "allow" && !PluginId.IsMatch(category))
+            if (mode is null || (mode == "allow" && !PluginId.IsMatch(category)))
             {
                 current.Remove(category);
             }

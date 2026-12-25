@@ -29,5 +29,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+    <ProjectReference Include="..\..\..\..\external\Plugins\src\AiDevHelpers.Plugins.Loader\AiDevHelpers.Plugins.Loader.csproj" />
   </ItemGroup>
 </Project>

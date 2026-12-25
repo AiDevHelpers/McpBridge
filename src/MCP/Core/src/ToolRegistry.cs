@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 namespace AiDevHelpers.MCP.Core.Services;
 
 /// <summary>What the host knows about one tool: its name as the client calls it, the policy category, the danger level and the mode it starts in.</summary>
-public sealed record ToolDescriptor(string Name, string Category, DangerLevel Level, ToolMode DefaultMode, bool IsPlugin = false);
+public sealed record ToolDescriptor(string Name, string Category, DangerLevel Level, ToolMode DefaultMode, bool IsPlugin = false, bool ForceAsk = false);
 
 /// <summary>The single source of tool facts. The catalogs, the classification, the policy parser and the call filter all read it.</summary>
 public interface IToolRegistry

@@ -155,6 +155,7 @@ public sealed class ToolPolicy
         {
             ToolMode.Deny => PolicyDecision.Refuse,
             ToolMode.Request => PolicyDecision.Ask,
+            _ when found.ForceAsk => PolicyDecision.Ask,
             _ => _strict && found is { Level: > DangerLevel.None } ? PolicyDecision.Ask : PolicyDecision.Allow,
         };
     }

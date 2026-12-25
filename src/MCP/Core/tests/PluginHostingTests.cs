@@ -3,6 +3,7 @@ using System.IO.Pipelines;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using AiDevHelpers.Common;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
@@ -120,7 +121,7 @@ public sealed class PluginHostingTests : IDisposable
         Policy("allow");
         var registry = new ToolRegistry([]);
 
-        using var set = Add(new ServiceCollection(), registry, trust: trusted ? null : new BuiltInPluginTrust(_ => false), behavior: behavior);
+        using var set = Add(new ServiceCollection(), registry, trust: trusted ? null : new HostPluginTrust(_ => false, PluginStoreData.Empty), behavior: behavior);
 
         Assert.Equal(reason, Assert.Single(set.Plugins).Reason);
         Assert.Empty(registry.All);
@@ -137,6 +138,55 @@ public sealed class PluginHostingTests : IDisposable
 
         Assert.Equal(nameof(SkipReason.ToolNameTaken), Assert.Single(set.Plugins).Reason);
         Assert.Null(registry.Find("fixture_danger"));
+    }
+
+    [Fact]
+    public void ADevFolderPluginLoadsAndAlwaysAsks()
+    {
+        AddFixture();
+        Policy("allow");
+        var registry = new ToolRegistry([]);
+        var store = new ToolPolicyStore(PolicyFile);
+
+        using var set = PluginHosting.Add(new ServiceCollection(), new PluginHostingOptions(
+            Path.Combine(temp, "none"), Path.Combine(temp, "data"), store, new HostPluginTrust(_ => false, PluginStoreData.Empty),
+            registry, NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build())
+        {
+            DevFolders = [Plugins],
+        });
+
+        Assert.True(Assert.Single(set.Plugins).DevMode);
+        Assert.Equal(PolicyDecision.Ask, store.Current().Decide("fixture_echo", registry));
+    }
+
+    [Fact]
+    public void AUserPluginRunsOnlyWhenTrustedAtThisHash()
+    {
+        AddFixture();
+        Policy("allow");
+        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(Plugins, "Fixture", "plugin.xml"))));
+
+        foreach (var (stored, state) in new[] { (hash, "loaded"), ("00", "skipped") })
+        {
+            var data = new PluginStoreData(new Dictionary<string, string> { ["acme.fixture"] = stored }, []);
+            using var set = PluginHosting.Add(new ServiceCollection(), new PluginHostingOptions(
+                Path.Combine(temp, "none"), Path.Combine(temp, "data"), new ToolPolicyStore(PolicyFile), new HostPluginTrust(_ => true, data),
+                new ToolRegistry([]), NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build())
+            {
+                UserFolder = Plugins,
+            });
+
+            Assert.Equal(state, Assert.Single(set.Plugins).State);
+        }
+    }
+
+    [Fact]
+    public void AnUnprotectedPolicyFileEnablesNoPlugin()
+    {
+        Directory.CreateDirectory(temp);
+        Policy("allow");
+
+        Assert.Null(new ToolPolicyPluginPolicy(new ToolPolicyStore(PolicyFile), () => false).ModeFor("acme.fixture"));
     }
 
     [Fact]

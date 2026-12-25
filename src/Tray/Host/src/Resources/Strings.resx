@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.NetResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Usage"><value>usage: plugins list [--json] | enable &lt;id&gt; [--mode request|allow] | disable &lt;id&gt; | trust &lt;id&gt; [--approved-in-chat --hash &lt;sha256&gt;] | remove &lt;id&gt; | dev list | dev add &lt;folder&gt; | dev remove &lt;folder&gt;</value></data>
+  <data name="NoPlugin"><value>warning: no plugin {0} is installed.</value></data>
+  <data name="NotTrustedYet"><value>warning: {0} is not trusted; run 'plugins trust {0}'.</value></data>
+  <data name="NotUserPlugin"><value>{0} is not a user plugin; only those are trusted by hand.</value></data>
+  <data name="ManifestHash"><value>Manifest SHA-256: {0}</value></data>
+  <data name="NoCapabilities"><value>The manifest declares no capabilities. The plugin's code runs inside the server with your rights.</value></data>
+  <data name="WrongHash"><value>refused: the hash given is not this plugin's manifest hash.</value></data>
+  <data name="TrustQuestion"><value>Trust this plugin? (y/N) </value></data>
+  <data name="Declined"><value>not trusted.</value></data>
+  <data name="BuiltInKept"><value>{0} is built in and cannot be removed; use 'plugins disable {0}'.</value></data>
+  <data name="NotLocalPath"><value>refused: give a full path on a local drive.</value></data>
+  <data name="DevFolderMissing"><value>warning: {0} does not exist yet.</value></data>
+  <data name="DevWarning"><value>warning: code in a dev folder runs in the server at start, unchecked. Its tools always ask.</value></data>
+  <data name="DevAdded"><value>added {0}; restart the server.</value></data>
+  <data name="PolicySet"><value>{0}: {1}; restart the server.</value></data>
+  <data name="NeedsElevation"><value>refused: run this from an elevated terminal.</value></data>
+</root>

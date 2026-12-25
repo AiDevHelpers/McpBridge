@@ -1,5 +1,11 @@
 # Changelog
 
+## Plugins (unreleased)
+
+- The HTTP server loads plugins from the `Plugins` folder beside it, from `%ProgramData%\AiDevHelpers\plugins\user` (trusted by manifest hash) and from dev folders. A plugin runs only with a policy entry; `/healthz` lists each one.
+- `AiDevHelpers.Host.exe plugins list|enable|disable|trust|remove|dev` manages them. Changes need an elevated terminal. Restart the server to apply.
+- Dev folders (`plugins dev add <folder>`, the folder that holds `<Name>\` plugin folders): code there runs in the server at start without a hash pin from you, so add only folders you build into yourself. Their tools always ask. `plugin.xml` hashes must match each rebuild.
+
 ## gh helper (unreleased)
 
 - Read tools `gh_pr`, `gh_issue`, `gh_run`, `gh_workflow`, `gh_release`, `gh_repo`, `gh_label`, `gh_search`: one tool per gh group with an `action`, run at once. Arguments come from a fixed catalog; titles, bodies and logs are returned as data, not instructions.
