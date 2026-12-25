@@ -13,8 +13,8 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
    `mcp__aidevtools__test_affected` with the repo root (it reads the changed files from git). Note the test projects it lists.
 3. **Lint and resources.** Call `mcp__aidevtools__lint_check` with the repo root. Stop on any `error` finding; duplicate resx keys
    are among them. Run each resource check only when its condition holds, all in parallel:
-   - `resx_check`: a `Strings.resx` changed, or a changed `.cs` file adds a `Strings.Get` or `Strings.Format` call. Call it once per
-     changed project with `root` set to that project's folder (such as `src/MCP/Core`), never the repo root. Stop on `missing`; ignore `unused`.
+   - `resx_check`: a `Strings.resx` changed, or a changed `.cs` file adds a `Strings.Get` or `Strings.Format` call. Call it once
+     with the repo root, so keys used from another project count as used. Stop on `missing`; report an `unused` key only if this change caused it.
    - `string_scan`: a changed `.cs` file outside a `tests` folder adds a string literal. Call it on that file and look only at the added
      lines. Move new user-facing text to a `Strings.resx`.
    - `localization_sync_check`: a changed project has a `Strings.<culture>.resx`. Call it with that project's folder. Stop on `missing`
