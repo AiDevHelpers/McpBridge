@@ -488,7 +488,14 @@ Please implement this directly.</value></data>
   <data name="PolicyNeedsTray" xml:space="preserve"><value>{0} needs the person's yes on the tray, and this connection has no tray. Run it over HTTP, or set its category to allow.</value></data>
   <data name="PolicyLocked" xml:space="preserve"><value>The policy file is locked: {0}</value></data>
   <data name="IdeToolHidden" xml:space="preserve"><value>{0} is internal and is not offered to clients. Call the IDE-neutral tool instead: build, run_tests, get_build_diagnostics, get_test_results, go_to_definition or find_all_references.</value></data>
-  <data name="PlanUnknownAction" xml:space="preserve"><value>Unknown action '{0}'. Use create, read or set_status.</value></data>
+  <data name="PlanUnknownAction" xml:space="preserve"><value>Unknown action '{0}'. Use create, read, approve, next, revise, archive, implement, review, consult or set_status.</value></data>
+  <data name="PlanConsultNeedsQuestion" xml:space="preserve"><value>Consult needs a question: say what the orchestrator is stuck on and what it tried.</value></data>
+  <data name="PlanConsultEmpty" xml:space="preserve"><value>The difficult model returned no answer.</value></data>
+  <data name="PlanConsultRequest" xml:space="preserve"><value>A task orchestrator is stuck on unit {0} ({1}) of a plan. Answer its question so it can go on. Be specific, stay inside the unit, and say so if only the user can decide. Unit body: {2}
+
+Question: {3}</value></data>
+  <data name="PlanOrchestratorNotSet" xml:space="preserve"><value>plan.orchestratorModelType is not set, so no model can run the plan units. Set it to a chat type such as plan-orchestrator.</value></data>
+  <data name="PlanOrchestratorNotChat" xml:space="preserve"><value>The orchestrator type '{0}' is a router type; a router model has no tools and cannot run a unit; use a chat type.</value></data>
   <data name="PlanNeedsTitle" xml:space="preserve"><value>A plan needs a title.</value></data>
   <data name="PlanExists" xml:space="preserve"><value>A plan named '{0}' already exists. Pick another name or read it.</value></data>
   <data name="PlanNotFound" xml:space="preserve"><value>No plan named '{0}' at {1}.</value></data>
@@ -511,6 +518,7 @@ Please implement this directly.</value></data>
   <data name="PlanStepImplement" xml:space="preserve"><value>- [ ] Implement until the test passes.</value></data>
   <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Verify: run the lite gate for the touched projects.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
+  <data name="PlanStepMerge" xml:space="preserve"><value>- [ ] Merge the branch into the main checkout's branch and push the unit's branch, without asking. Never merge into main, dev or a protected branch.</value></data>
   <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>
