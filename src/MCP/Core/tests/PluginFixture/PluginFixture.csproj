@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A real plugin assembly the hosting tests copy into temporary plugin folders. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>PluginFixture</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <ProjectReference Include="..\..\..\..\..\external\Plugins\src\AiDevHelpers.Plugins.Abstractions\AiDevHelpers.Plugins.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Common\Fixture.Common.csproj" />
+  </ItemGroup>
+
+</Project>

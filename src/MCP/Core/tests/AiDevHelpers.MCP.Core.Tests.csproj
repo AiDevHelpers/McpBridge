@@ -30,9 +30,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="TestBackend\**" />
-    <None Remove="TestBackend\**" />
+    <Compile Remove="TestBackend\**;PluginFixture\**" />
+    <None Remove="TestBackend\**;PluginFixture\**" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="PluginFixture\PluginFixture.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyPluginFixture" AfterTargets="Build">
+    <ItemGroup>
+      <PluginFixtureDll Include="PluginFixture\bin\$(Configuration)\net10.0\PluginFixture.dll;PluginFixture\bin\$(Configuration)\net10.0\Fixture.Common.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFixtureDll)" DestinationFolder="$(OutDir)pluginfixture" />
+  </Target>
 
   <!-- The custom backend test runs a single-file copy of TestBackend. Publish it next to the test output. -->
   <Target Name="PublishTestBackend" AfterTargets="Build">

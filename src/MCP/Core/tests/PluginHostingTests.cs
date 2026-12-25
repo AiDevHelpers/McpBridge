@@ -1,0 +1,246 @@
+using Xunit;
+using System.IO.Pipelines;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.Plugins.Loader;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace AiDevHelpers.MCP.Core.Tests;
+
+/// <summary>Plugin tools go into the shared registry here, so this runs alone.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PluginHostingCollection
+{
+    public const string Name = "plugin hosting";
+}
+
+[Collection(PluginHostingCollection.Name)]
+public sealed class PluginHostingTests : IDisposable
+{
+    private readonly string temp = Path.Combine(Path.GetTempPath(), "plugin-hosting-" + Guid.NewGuid().ToString("N"));
+
+    private string Plugins => Path.Combine(temp, "Plugins");
+
+    private string PolicyFile => Path.Combine(temp, "policy.json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(temp))
+        {
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    private void AddFixture()
+    {
+        var folder = Path.Combine(Plugins, "Fixture");
+        Directory.CreateDirectory(folder);
+        string Copy(string name)
+        {
+            var target = Path.Combine(folder, name);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "pluginfixture", name), target, overwrite: true);
+            return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target)));
+        }
+
+        var common = Copy("Fixture.Common.dll");
+        var core = Copy("PluginFixture.dll");
+        File.WriteAllText(Path.Combine(folder, "README.md"), "# Fixture");
+        File.WriteAllText(Path.Combine(folder, "plugin.xml"), $"""
+            <Plugin xmlns="urn:aidevhelpers:plugin:1" SchemaVersion="1" Id="acme.fixture" Name="Fixture" DisplayNameKey="Plugin_Name"
+                    Version="1.0.0" ApiVersion="1" Type="Other" IsIdeBased="false">
+              <SupportedIdes />
+              <Assemblies><Common File="Fixture.Common.dll" Sha256="{common}" /><Core File="PluginFixture.dll" Sha256="{core}" /></Assemblies>
+              <Tools><Tool Name="fixture_echo" /><Tool Name="fixture_danger" /><Tool Name="fixture_greet" /></Tools>
+              <DataEntries />
+            </Plugin>
+            """);
+    }
+
+    private void Policy(string? mode) =>
+        File.WriteAllText(PolicyFile, mode is null ? "{}" : "{\"categories\":{\"acme.fixture\":\"" + mode + "\"}}");
+
+    private PluginSet Add(IServiceCollection services, ToolRegistry registry, ToolPolicyStore? store = null, IPluginTrustStore? trust = null, bool safeMode = false, string behavior = "") =>
+        PluginHosting.Add(services, new PluginHostingOptions(
+            Plugins,
+            Path.Combine(temp, "data"),
+            store ?? new ToolPolicyStore(PolicyFile),
+            trust ?? new AlwaysTrusted(),
+            registry,
+            NullLoggerFactory.Instance,
+            _ => new ConfigurationBuilder().AddInMemoryCollection([new("behavior", behavior)]).Build())
+        {
+            SafeMode = safeMode,
+        });
+
+    [Fact]
+    public void AnAllowedPluginRegistersItsToolsWithTheStricterLevel()
+    {
+        AddFixture();
+        Policy("allow");
+        var registry = new ToolRegistry([]);
+
+        using var set = Add(new ServiceCollection(), registry);
+
+        Assert.Equal("loaded", Assert.Single(set.Plugins).State);
+        Assert.Equal("acme.fixture", registry.Find("fixture_echo")!.Category);
+        Assert.True(registry.Find("fixture_echo")!.IsPlugin);
+        Assert.Equal(DangerLevel.High, registry.Find("fixture_danger")!.Level);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("deny")]
+    public void APluginWithoutAnAllowingEntryIsNotLoaded(string? mode)
+    {
+        AddFixture();
+        Policy(mode);
+        var registry = new ToolRegistry([]);
+        var services = new ServiceCollection();
+
+        using var set = Add(services, registry);
+
+        Assert.Equal(nameof(SkipReason.DeniedByPolicy), Assert.Single(set.Plugins).Reason);
+        Assert.Empty(registry.All);
+        Assert.Empty(services);
+    }
+
+    [Theory]
+    [InlineData(false, "", nameof(SkipReason.NotTrusted))]
+    [InlineData(true, "throw", nameof(SkipReason.SetupFailed))]
+    public void AnUntrustedOrFailingPluginIsSkipped(bool trusted, string behavior, string reason)
+    {
+        AddFixture();
+        Policy("allow");
+        var registry = new ToolRegistry([]);
+
+        using var set = Add(new ServiceCollection(), registry, trust: trusted ? null : new BuiltInPluginTrust(_ => false), behavior: behavior);
+
+        Assert.Equal(reason, Assert.Single(set.Plugins).Reason);
+        Assert.Empty(registry.All);
+    }
+
+    [Fact]
+    public void ATakenToolNameSkipsThePlugin()
+    {
+        AddFixture();
+        Policy("allow");
+        var registry = new ToolRegistry([new AiDevHelpers.MCP.Core.Services.ToolDescriptor("fixture_echo", "files", DangerLevel.None, ToolMode.Allow)]);
+
+        using var set = Add(new ServiceCollection(), registry);
+
+        Assert.Equal(nameof(SkipReason.ToolNameTaken), Assert.Single(set.Plugins).Reason);
+        Assert.Null(registry.Find("fixture_danger"));
+    }
+
+    [Fact]
+    public void SafeModeLoadsNothing()
+    {
+        AddFixture();
+        Policy("allow");
+
+        using var set = Add(new ServiceCollection(), new ToolRegistry([]), safeMode: true);
+
+        Assert.Equal(nameof(SkipReason.SafeMode), Assert.Single(set.Plugins).Reason);
+    }
+
+    [Fact]
+    public void ABadPolicyFileAllowsNoPlugin()
+    {
+        Directory.CreateDirectory(temp);
+        File.WriteAllText(PolicyFile, "not json");
+
+        Assert.Null(new ToolPolicyPluginPolicy(new ToolPolicyStore(PolicyFile)).ModeFor("acme.fixture"));
+    }
+
+    [Theory]
+    [InlineData("O:BAD:(A;;FA;;;BA)(A;;FA;;;SY)(A;;0x1200a9;;;BU)", true)]
+    [InlineData("O:BAD:(A;;FA;;;BA)(A;;0x1301bf;;;BU)", false)]
+    [InlineData("O:BAD:(A;;FA;;;BA)(A;OICIIO;GA;;;CO)", true)]
+    [InlineData("O:BUD:(A;;FA;;;BA)", false)]
+    public void OnlyAdministratorsMayWriteABuiltInPlugin(string sddl, bool expected)
+    {
+        var security = new DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm(sddl);
+
+        Assert.Equal(expected, PluginFolderGuard.OnlyAdminsCanWrite(security));
+    }
+
+    [Fact]
+    public void AFolderTheUserCreatedIsNotProtected()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+        {
+            return; // An elevated run creates admin-owned folders.
+        }
+
+        AddFixture();
+
+        Assert.False(PluginFolderGuard.IsProtected(Path.Combine(Plugins, "Fixture")));
+    }
+
+    [Fact]
+    public async Task ThroughTheServerAPluginToolFollowsThePolicy()
+    {
+        AddFixture();
+        Policy("allow");
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddAiDevHelpersMcp(new ConfigurationBuilder().Build());
+        var store = new ToolPolicyStore(PolicyFile);
+        services.AddSingleton(store);
+        var tray = new RefusingTray();
+        services.AddSingleton<IApprovalChannel>(tray);
+        using var set = Add(services, ToolRegistry.Default, store);
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+        builder.WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
+        await using var provider = services.BuildServiceProvider();
+        await using var server = provider.GetRequiredService<McpServer>();
+        using var stop = new CancellationTokenSource();
+        var running = server.RunAsync(stop.Token);
+        await using var client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()));
+
+        Assert.Contains(await client.ListToolsAsync(), t => t.Name == "fixture_greet");
+        Assert.Equal("hello you", Text(await client.CallToolAsync("fixture_greet", new Dictionary<string, object?> { ["name"] = "you" })));
+
+        // High: the person is asked, and a no refuses it.
+        var danger = await client.CallToolAsync("fixture_danger", new Dictionary<string, object?> { ["reason"] = "test" });
+        Assert.True(danger.IsError);
+        Assert.NotEqual("ran", Text(danger));
+        Assert.Equal(1, tray.Asked);
+
+        Policy("deny");
+        File.SetLastWriteTimeUtc(PolicyFile, DateTime.UtcNow.AddSeconds(5));
+        Assert.DoesNotContain(await client.ListToolsAsync(), t => t.Name == "fixture_greet");
+        Assert.True((await client.CallToolAsync("fixture_echo", new Dictionary<string, object?> { ["text"] = "x" })).IsError);
+
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+    }
+
+    private static string Text(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+
+    private sealed class RefusingTray : IApprovalChannel
+    {
+        public int Asked { get; private set; }
+
+        public Task<ApprovalReply?> RequestAsync(ApprovalRequest request, CancellationToken ct)
+        {
+            Asked++;
+            return Task.FromResult<ApprovalReply?>(null);
+        }
+    }
+
+    private sealed class AlwaysTrusted : IPluginTrustStore
+    {
+        public bool IsTrusted(DiscoveredPlugin plugin) => true;
+    }
+}

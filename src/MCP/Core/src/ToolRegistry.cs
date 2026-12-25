@@ -93,6 +93,16 @@ public sealed class ToolRegistry : IToolRegistry
         return RegistrationResult.Registered;
     }
 
+    /// <summary>Takes a plugin's tools out again, when it is unloaded.</summary>
+    public void Unregister(string pluginId)
+    {
+        lock (gate)
+        {
+            tools = tools.Where(t => !(t.Value.IsPlugin && t.Value.Category == pluginId)).ToDictionary(StringComparer.Ordinal);
+            pluginIds = new HashSet<string>(pluginIds.Where(id => id != pluginId), StringComparer.Ordinal);
+        }
+    }
+
     public static IReadOnlyList<ToolDescriptor> Scan(IEnumerable<Type> types)
     {
         var result = new List<ToolDescriptor>();
