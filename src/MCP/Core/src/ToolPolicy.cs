@@ -5,18 +5,6 @@ using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Services;
 
-/// <summary>What the server does with a category's tools. Set server-wide in the policy file, not per client.</summary>
-public enum ToolMode
-{
-    /// <summary>The tool runs; a dangerous one still follows the workspace-root scope rule and the code-execution rule.</summary>
-    Allow,
-
-    /// <summary>Every call asks the person on the tray, even inside the workspace roots.</summary>
-    Request,
-
-    /// <summary>The tools are hidden and a call is refused.</summary>
-    Deny,
-}
 
 /// <summary>The policy's answer for one call. <see cref="Allow"/> means "no policy objection": the existing scope rule still applies.</summary>
 public enum PolicyDecision
