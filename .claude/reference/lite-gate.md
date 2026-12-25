@@ -32,6 +32,7 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
    same npm commands as the full gate for the two projects, in a terminal:
    - `npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint` and `... run test`
    - `npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build`, `... run lint` and `... run test`
+7. **Plugin submodules, only when `external/Plugins*` or `scripts/gate-plugins.ps1` changed.** Run `pwsh -NoProfile -File scripts/gate-plugins.ps1`. It fails on a dirty plugin submodule or one built against a different `external/Plugins` commit than McpBridge pins, then builds each with `dotnet`.
 
 ## Not in the lite gate
 
