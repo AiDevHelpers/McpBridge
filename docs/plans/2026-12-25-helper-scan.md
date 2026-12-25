@@ -1,54 +1,76 @@
-# Helper and extension-member candidates (scan, no code changed)
+# Helper and extension-member candidates
 
-Status as of 2026-12-25 (wip defdf917). The ranked list below is the original scan and is partly out of date.
+Status as of 2026-12-25, checked against `wip` at defdf917. Paths are under `src/`.
 
-- Unit 1 (text helpers): done, `TextLimit` in Common.
-- Unit 2 (process runners): done. Most listed runners already used `CommandRunner`; only the OpenSolution runner moved. The LogHelper runner is kept because its contract differs.
-- Unit 3 (SHA-256): partly done. `Sha256Hex` is in Common; 29 direct calls remain outside tests.
-- Unit 4 (quoting): closed with no change. The "probable bug" below was wrong: the PowerShell escaping is correct and `TerminalTypes.Quote` only quotes fixed executable paths.
-- Unit 5 (shared test stand-ins): not started.
-- Added later: update the IdeHelpers and AgentHelpers submodule pins (not done).
+## Summary
 
-Scope: McpBridge (wip), AiDevHelpers.IdeHelpers (wip), AiDevHelpers.ProcessHelpers (wip), AgentHelpers (main), SimpleModelServer (main). Found by grep over method names, duplicated bodies and call sites, plus reading the bodies of the matches. Not a line-by-line read of every file. Paths are relative to each repo root.
+| # | Item | State |
+|---|------|-------|
+| 1 | Tail and truncate text helpers | Done |
+| 2 | Process runners onto `CommandRunner` | Done |
+| 3 | Shared SHA-256 hex helper | Partly done |
+| 4 | Argument quoting | Closed, no change needed |
+| 5 | Shared test stand-ins | Not started |
+| - | Update the IdeHelpers and AgentHelpers submodule pins | Not done |
+| - | Settings JSON helper (added during the work) | Done, read side open |
 
-## Ranked candidates
+## Done
 
-1. **Tail/truncate text helpers (10 private copies in McpBridge, plus 3 Truncate variants).** `MCP/Core/src/IdeTestRunService.cs:182`, `GateTools.cs:86`, `ScriptRunService.cs:217`, `ToolInstallService.cs:106`, `Services/WorkloadInstallService.cs:66`, `ScriptHelper/src/ProcessVisibleRunner.cs:72`, `Helpers/TestingHelper/src/CoverageService.cs:88`, `Helpers/ProjectHelper/src/ProjectFixer.cs:371`, `TemplateSourceInstall.cs:122`, `ProjectAdder.cs:394`. Truncate: `MCP/Core/src/Instructions/DocMetadataExtractor.cs:76`, `Helpers/FileEditHelper/src/FileEditEngine.cs:386`, `Helpers/CodeWorkHelper/src/Patching/PatchEngine.cs:481`. Limits differ (2000, 4000, a constant) and one adds a marker. **Move to:** Common, one `TextLimit.Tail(text, max, marker)` / `Truncate`. Low risk, mechanical.
+1. **Text helpers.** `Common/src/TextLimit.cs` holds `Tail` and `Truncate`. The old private methods are now one-line calls to it. Left alone: `PatchEngine.Truncate` (CodeWorkHelper does not reference Common), `DocMetadataExtractor.Truncate` and `CoverageService.Tail` (different logic).
+2. **Process runners.** Most of the runner classes already used `CommandRunner`. The original scan was wrong to call them duplicates. Only the OpenSolution runner moved. `Helpers/LogHelper/src/Sources/ProcessRunner.cs` is kept because it throws on a non-zero exit.
+- **Settings JSON.** `Common/src/JsonObjectFile.cs` is used by GlobalEdition, RepoOverrides, ElevationFiles, RepoRules and ConfigHelper's SettingsWriter. ConfigHelper now references Common.
 
-2. **Process runners (about 8 private runner classes, 30+ raw `Process.Start` sites).** `MCP/Core/src/GateTools.cs:92` (GateProcessRunner), `MCP/Core/src/LintTools.cs:81`, `Helpers/ExtensionsHelper/src/ICommandRunner.cs:12`, `Helpers/PackageHelper/src/EcosystemOutdated.cs:13`, `Helpers/TestingHelper/src/CoverageService.cs:15`, `ScriptHelper/src/RequestHandler.cs:34`, `Helpers/LogHelper/src/Sources/ProcessRunner.cs:8`. Raw Process.Start: `Tray/Tray/src/*` (about 9 files), `MCP/Core/src/DevenvLauncher.cs`, `IdeInstanceLifecycle.cs`, `IDELauncherService.cs`, `LaunchingSolutionBackends.cs`, `TestingTools.cs`, `ElevatedLaunch.cs`, `ScriptHelper/src/ProcessScriptRunner.cs`, `BrokerSession.cs`. **Move to:** the existing `AiDevHelpers.ProcessHelpers` `CommandRunner`/`CommandLine` (already a submodule that Common references). Medium effort; biggest payoff, but each site has its own timeout and output rules, so keep behavior tests with each move.
+## Closed
 
-3. **SHA-256 hex hashing (about 45 call sites, about 12 private wrappers).** Existing: `ScriptHelper/src/Fingerprint.cs:11` (Sha256Hex), `Tray/Tray/src/SimpleModelServerDownloader.cs:116`, `Common/src/RepoSettingsFile.cs:191`, `Helpers/ExtensionsHelper/src/ExtensionsService.cs:199`, `Helpers/LocalizationHelper/src/PseudoWriter.cs:82`, `MCP/Core/src/Instructions/InstructionOptimizerService.cs:437`, `ContextClean/Stages/03_CodeBlockCollapsingStage.cs:103`, `01_DeduplicationStage.cs:193`. IdeHelpers: `Engines/PlanHash.cs:38`, `tests/.../CustomBackendVerifierTests.cs:20`. **Move to:** Common `Hashing.Sha256Hex(string | byte[] | path)`. Caution: output formats differ (hex vs Base64 vs Base64url in `Tray/MCP.Http/src/AuthCodeStore.cs:105`, `MCP/Shim/src/ShimAuth.cs:26`), so keep each format explicit. Do not unify token hashes into one helper without a test for each.
+4. **Argument quoting.** The original scan called `TerminalTypes.Quote` a probable bug. That was wrong. It only quotes fixed executable paths, which cannot contain a quote mark. `InteractiveScriptRunner` uses correct PowerShell single-quote escaping.
 
-4. **Argument quoting, with a probable bug.** `MCP/Core/src/ElevatedLaunch.cs:56` escapes embedded quotes. `MCP/Core/src/InteractiveScriptRunner.cs:45` and `Common/src/Terminals/TerminalTypes.cs:217` do not, and TerminalTypes wraps the raw path in quotes with no escaping. `ScriptHelper/src/WindowsArguments.cs:9` already has a Quote. **Move to:** `WindowsArguments.Quote`, and check whether TerminalTypes needs the escaping fix. Treat it as a bug fix, not only a move.
+## Remaining
 
-5. **Test doubles repeated across test projects.**
-   - Identity `Protect`/`Unprotect` stub in 6 Shim/Http test files (`Tray/MCP.Http/tests/ClientTokenStoreTests.cs:156`, `MCP/Shim/tests/RogueShimClientTests.cs:48`, `MultiShimTests.cs:72`, `ShimRecoveryTests.cs:32`, `ShimAuthTests.cs:72`, `PathChangeTests.cs:28`).
-   - `TextOfAsync` in 7 `Installers/Vs2026/Core/tests` files.
-   - `IGitRunner` fakes in about 8 `Helpers/SourceControlHelper/tests` files.
-   - `WaitFor`/`Hold` in tray tests; `Quote` in 4 RoslynHelper tests.
-   **Move to:** one test-support project per area. Low risk.
+### 3. SHA-256 hex
 
-6. **Localization wrapper.** `Strings.Format` and `Get` are copied in about 27 files across McpBridge, IdeHelpers and SimpleModelServer. Each copy uses its own resx, so only the 2-line body is shared. **Move to:** a generic base in Common (or a source generator). Low value per file, cheap to do.
+`Common/src/Sha256Hex.cs` has `OfText` only (upper case). Three call sites use it: InstallableWorkloads, RepoSettingsFile and ClientConnectWire. 28 other lines outside tests still call `Convert.ToHexString(SHA256...)` or `ToHexStringLower`:
 
-7. **Result factories.** `Refused(...)` and `Fail(...)` private factories in about 15 classes (for example `Helpers/PackageHelper/src/PackageApplyService.cs:71`, `ScriptHelper/src/SecretUseService.cs:44`, `IdeHelpers/.../SolutionCreator.cs:100`). Each returns a different result type. **Option:** a shared `Result<T>` in Common. Ergonomics only; medium churn.
+- CodeIndexHelper: CodeIndex (2), IndexLocator (2), LocalModelTriage
+- Data/Core: SemanticIndexService
+- ExtensionsHelper: ExtensionsService
+- LocalizationHelper: CultureSyncWriter, PseudoWriter, StringExtractor, TranslationService
+- ProjectHelper: ProjectAdder, ProjectFixer, TemplateSourceInstall
+- MCP/Core: InstructionOptimizerService, PlanTools, ScriptRunTracker, ServerControlRuntime
+- MCP/Shim: ShimAuth, ShimLog
+- ScriptHelper: ExecutablePinner, Fingerprint, SecretManifest, SecretPrompt, SecretVault
+- Tray: SimpleModelServerDownloader
+- Updates: UpdateManifestWriter, UpdateReplayRecord
 
-8. **AgentHelpers context formatters.** `AgentHelpers/src/AiDevHelpers.AgentHelpers.{Anthropic,Qwen,DeepSeek,OpenSource}/…ContextFormatter.cs` each have a `Format` method. I read the Anthropic one: it builds the same sections (summary, requested files, dynamic suffix) with variant-specific preprocessing. **Move to:** a shared section builder in `AgentHelpers.Core`. Medium effort. I read only one of the four.
+Several need byte or stream overloads, lower case or truncation, and some projects may need a reference to Common. Keep every output format as it is. Leave the Base64 and Base64url hashes (ClientTokenStore, AuthCodeStore, ShimAuth.Challenge) alone.
 
-9. **JsonSerializerOptions.** 14 `new JsonSerializerOptions` in McpBridge. **Option:** shared instances where the settings match. Check settings first; I did not compare them.
+### 5. Test stand-ins
 
-10. **Path helpers.** `PathFor(...)` in about 10 classes (state files under `.aidevhelpers` and similar). Low value; mention only.
+The counts are higher than in the original scan.
 
-## Not covered or checked only by grep
+- `TextOfAsync`: 23 files in `Installers/Vs2026/Core/tests`.
+- `IGitRunner` fakes: about 33 classes, mostly in `Helpers/SourceControlHelper/tests`.
+- Identity `Protect` stubs: 12 files (5 in MCP/Shim tests, 6 in ScriptHelper tests, 1 in Tray/MCP.Http tests). Check they implement the same interface before sharing.
+- `Quote(string value)`: 7 files in `Helpers/RoslynHelper/tests`.
 
-- SimpleModelServer: 7 Process.Start sites (Server `Program.cs`, `SimpleModelPairApp.cs`, Config `GpuDetector.cs`, UI `GoldenSetRunner.cs`, Ollama `OllamaProcessManager.cs`, Evals `GitInfo.cs`). Candidate for one process helper, but I did not read the bodies.
-- AgentHelpers beyond the formatters, and AiDevHelpers.ProcessHelpers itself.
-- 293 `Dispose` matches in McpBridge were not reviewed; most are probably IDisposable boilerplate.
-- `RunAsync` (about 100 matches) was not reviewed.
-- Submodule copies in `external/` were not compared with the in-tree copies in `src/Helpers`.
+### Submodule pins
 
-## Repo state at scan time
+IdeHelpers is pinned at 6b21320b and AgentHelpers at 22cd81a4, both behind their repositories.
 
-- McpBridge checked out `wip` (fetched from origin; local clone had only `main`). Its `.gitmodules` points `external/IdeHelpers`, `external/AgentHelpers`, `external/ProcessHelpers` at the three helper repos.
-- AiDevHelpers.IdeHelpers and AiDevHelpers.ProcessHelpers: `wip`.
-- AgentHelpers and SimpleModelServer: `main` (did not check for a `wip` branch).
-- No code was changed and nothing was committed.
+### Also open
+
+- Read-side parsing in ElevationFiles and RepoRules. Error handling differs, so it was not merged.
+
+## Lower value, not approved as units
+
+- `Strings.Format` wrapper: copied in 25 files under `src/`.
+- `Refused` and `Fail` result factories: 25 private methods.
+- `new JsonSerializerOptions`: 14 lines.
+- `PathFor` helpers: 13 matches.
+
+Not rechecked since the 2026-12-24 scan: the AgentHelpers context formatters (only the Anthropic one was read) and the Process.Start sites in SimpleModelServer.
+
+## Verification
+
+- After units 1 and 2 (4fc1d58a), on Windows: solution build with 0 errors, Common 133/133, ConfigHelper 51/51, ScriptHelper core 726 passed and 1 skipped.
+- SHA-256 commits: no Windows result reported. On Linux the 2 `Sha256Hex` tests pass. The full Common project had 125 passed and 11 failed, in tests that appear to need Windows.
+- The aidevtools lint, resx and string checks have not been run on this work.
