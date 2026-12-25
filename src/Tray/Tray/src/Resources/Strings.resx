@@ -327,7 +327,7 @@
   <data name="ConfigFormSaved"><value>Saved.</value></data>
   <data name="ConfigFormFailed"><value>Could not save: {0}</value></data>
   <data name="ConfigFormDraftModelType"><value>Draft model type (code_work)</value></data>
-  <data name="ConfigFormDifficultModelType"><value>Difficult model type (code work and plan review)</value></data>
+  <data name="ConfigFormDifficultModelType"><value>Difficult model type (code work, plan review and plan questions)</value></data>
   <data name="ConfigFormPlanOrchestratorModelType"><value>Plan orchestrator model type (runs each plan unit)</value></data>
   <data name="ConfigFormReviewPrompt"><value>Review prompt (blank uses the default)</value></data>
   <data name="ConfigFormRequestTemplate"><value>Plan review request template ({0} prompt, {1} unit, {2} title, {3} body; all four required)</value></data>
