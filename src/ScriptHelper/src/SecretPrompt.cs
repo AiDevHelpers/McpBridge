@@ -41,7 +41,7 @@ public static class SecretPromptText
     public static string Digest(SecretPromptDisplay display)
     {
         var text = string.Concat(new[] { display.Secret, display.Executable, display.Arguments, display.Host, display.Delivery }.Select(f => f.Length + ":" + f + ";"));
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        return AiDevHelpers.Common.Sha256Hex.OfText(text);
     }
 
     public static string Clean(string text)

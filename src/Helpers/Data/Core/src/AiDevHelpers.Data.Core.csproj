@@ -8,6 +8,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Common\src\AiDevHelpers.Common.csproj" />
     <ProjectReference Include="..\..\Common\src\AiDevHelpers.Data.Common.csproj" />
     <ProjectReference Include="..\..\Database\src\AiDevHelpers.Data.Database.csproj" />
   </ItemGroup>

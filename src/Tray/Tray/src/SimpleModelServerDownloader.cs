@@ -116,7 +116,7 @@ public sealed class SimpleModelServerDownloader(HttpClient http, string owner = 
     public static string Sha256(string path)
     {
         using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+        return AiDevHelpers.Common.Sha256Hex.OfStream(stream).ToLowerInvariant();
     }
 
     /// <summary>Runs the installer silently with administrator rights (one UAC prompt) and returns its exit code.</summary>

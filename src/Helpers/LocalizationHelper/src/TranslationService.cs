@@ -193,5 +193,5 @@ public sealed class TranslationService(ITranslator translator, PlanStore<Transla
         return text.Contains('\n') && !item.Source.Contains('\n') ? "unexpected-line-break" : null;
     }
 
-    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    private static string Hash(string path) => AiDevHelpers.Common.Sha256Hex.OfFile(path);
 }

@@ -127,6 +127,6 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
         var target = WorkspacePathGuard.Resolve(filePath, root);
         return !target.Ok || !File.Exists(target.FullPath)
             ? string.Empty
-            : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(target.FullPath, ct)));
+            : Sha256Hex.OfBytes(await File.ReadAllBytesAsync(target.FullPath, ct));
     }
 }

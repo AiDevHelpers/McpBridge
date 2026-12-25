@@ -283,7 +283,7 @@ public sealed partial class StringExtractor(PlanStore<ExtractPlan> store)
         return starts;
     }
 
-    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    private static string Hash(string path) => AiDevHelpers.Common.Sha256Hex.OfFile(path);
 
     [GeneratedRegex(@"\G\$?""(?:[^""\\]|\\.)*""")]
     private static partial Regex SourceToken();

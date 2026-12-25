@@ -435,5 +435,5 @@ internal sealed partial class InstructionOptimizerService
     }
 
     private static string HashContent(string content) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+        AiDevHelpers.Common.Sha256Hex.OfText(content).ToLowerInvariant();
 }

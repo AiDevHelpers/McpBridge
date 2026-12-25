@@ -80,7 +80,7 @@ public sealed class ScriptRunTracker(Func<DateTime>? clock = null)
     public static string Key(string repoRoot, string scriptPath, IReadOnlyList<string> arguments)
     {
         var text = string.Join('\n', [repoRoot.TrimEnd('\\', '/').ToLowerInvariant(), scriptPath.Replace('\\', '/').ToLowerInvariant(), .. arguments]);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+        return AiDevHelpers.Common.Sha256Hex.OfText(text)[..16];
     }
 
     public void Record(string key, ScriptRunOutcome outcome)

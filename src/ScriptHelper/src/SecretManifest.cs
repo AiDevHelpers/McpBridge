@@ -43,7 +43,7 @@ public sealed record SecretUseEntry(string Secret, string Executable, PinKind Pi
 
         Field(writer, Delivery.ToLowerInvariant());
         writer.Flush();
-        return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
+        return AiDevHelpers.Common.Sha256Hex.OfBytes(stream.ToArray());
     }
 
     /// <summary>True only when the executable name, every argument, the destination host and the delivery all match this entry exactly.</summary>

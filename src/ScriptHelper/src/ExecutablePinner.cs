@@ -33,7 +33,7 @@ public sealed class WindowsExecutablePinner : IExecutablePinner
     private static string HashPin(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return "sha256:" + Convert.ToHexString(SHA256.HashData(stream));
+        return "sha256:" + AiDevHelpers.Common.Sha256Hex.OfStream(stream);
     }
 
     private static string? SignerPin(string path)
