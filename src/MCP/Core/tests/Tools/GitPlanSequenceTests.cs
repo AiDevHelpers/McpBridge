@@ -89,6 +89,10 @@ public sealed class GitPlanSequenceTests
 
             Assert.True(SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"" + deleteToken + "\"}"));
             Assert.False(SourceControlTools.ConfirmNeedsHigh("git_confirm", "{\"token\":\"" + stageToken + "\"}"));
+
+            // git_confirm is a safe tool, so the gate must still look at it when its token deletes.
+            Assert.True(AiDevHelpers.MCP.Core.Services.ApprovalScope.GateLooksAt("git_confirm", "{\"token\":\"" + deleteToken + "\"}"));
+            Assert.False(AiDevHelpers.MCP.Core.Services.ApprovalScope.GateLooksAt("git_confirm", "{\"token\":\"" + stageToken + "\"}"));
         }
         finally
         {
