@@ -8,7 +8,7 @@ public sealed record ResxFinding(string Resx, string Kind, string Key);
 /// <summary>
 /// Checks every Resources/Strings.resx under a folder against the code. "missing" compares the whole keys passed straight to Strings.Get and
 /// Strings.Format in the .cs files beside the resx. "unused" is wider, because a key may be picked by a condition, a switch or a table, built
-/// from a prefix, or used by another project: a key is unused only when no .cs file under the root, tests aside, names it and no prefix fits it.
+/// from a prefix, or used by another project: a key is unused only when no .cs or plugin.xml file under the root, tests aside, names it and no prefix fits it.
 /// </summary>
 public static partial class ResxChecker
 {
@@ -54,8 +54,11 @@ public static partial class ResxChecker
 
     private static List<SourceKeys> ReadSources(string fullRoot)
     {
+        // A plugin.xml names its display text by key (DisplayNameKey).
+        var files = Directory.EnumerateFiles(fullRoot, "*.cs", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(fullRoot, "plugin.xml", SearchOption.AllDirectories));
         var sources = new List<SourceKeys>();
-        foreach (var file in Directory.EnumerateFiles(fullRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in files)
         {
             var relative = Path.GetRelativePath(fullRoot, file);
             if (StringScanner.InBuildFolder(relative))
