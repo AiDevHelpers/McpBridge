@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class TestingTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Start watching a solution. While hot reload is active the server polls its TestResults folder and reports new failures " +
                  "(log notification and test_failures). ideHotReload is on, off or unknown; dotnetWatchRunning is true when dotnet watch runs.")]
@@ -34,7 +34,7 @@ internal sealed class TestingTools
         return Json(new { ok = true, watching = full, state = HotReloadState(ide, dotnetWatchRunning) });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Stop watching a solution.")]
     public static string TestUnwatch([Description("Full path of the .sln or its folder")] string solutionPath)
@@ -43,7 +43,7 @@ internal sealed class TestingTools
         return Json(new { ok = TestingState.Watches.TryRemove(full, out _), watching = full });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the test projects a change can affect, and the dotnet test command for each. A changed file affects its project and every project that references it. " +
                  "With no changedFiles, the files git reports as changed (working tree and untracked) are used. Nothing is run.")]
@@ -69,13 +69,10 @@ internal sealed class TestingTools
         }
     }
 
-    [McpServerTool]
-    [SafeTool]
-    [Description("Run 'dotnet test' in a folder. Returns PASS, or on failure a model summary of the failing tests together with " +
-                 "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
+    /// <summary>Runs <c>dotnet test</c> in a folder, for the self test. Not a tool: clients call <c>run_tests</c> in <see cref="IdeTools"/>.</summary>
     public static async Task<string> RunTests(
-        [Description("Folder with the solution or project to test")] string root,
-        [Description("Return only the raw output on failure, without a model summary")] bool verbose = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
+        string root,
+        bool verbose = false,
         CancellationToken ct = default)
     {
         if (!Directory.Exists(root))
@@ -141,7 +138,7 @@ internal sealed class TestingTools
         return result.StdOut + result.StdErr;
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Return test failures queued since the last call, then clear the queue.")]
     public static string TestFailures()
@@ -151,7 +148,7 @@ internal sealed class TestingTools
         return Json(new { ok = true, count = items.Count(), items });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Run code coverage for a solution. provider is Coverlet or VisualStudio. " +
                  "Default: Coverlet when the repo references it, otherwise VisualStudio (dotnet-coverage CLI).")]
@@ -189,7 +186,7 @@ internal sealed class TestingTools
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [DangerousTool]
     [Description("Start live testing for a solution with dotnet watch test. Works in Visual Studio Community, which has no Live Unit Testing. " +
                  "Each run writes TestResults/live.trx; failures are reported through test_failures and the error log.")]
@@ -278,7 +275,7 @@ internal sealed class TestingTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Stop live testing for a solution started by live_test_start.")]
     public static string LiveTestStop([Description("Full path of the .sln or its folder")] string solutionPath)

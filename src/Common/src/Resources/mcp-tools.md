@@ -288,7 +288,6 @@ These tools moved from AiDevHelpers. Names and arguments follow the code; a `ski
 | `process_list` | Processes this MCP server started that are still running, with label, age, and whether they respond. Gated by `skills.processTools`. |
 | `process_kill` | Kill a process this MCP server started, and its children. Refuses any pid the server did not start. Gated by `skills.processTools`. |
 | `build_watch` | Read lines appended to a build log since `sinceLine`; returns `new_lines` and `last_line`. Raw lines, no model summary. |
-| `run_tests` | Run `dotnet test` in a folder. Returns PASS, or on failure a model summary with the raw output (capped). `verbose` returns only the raw output. |
 | `lint_fix` | Run `dotnet format --verify-no-changes` in a folder and group the findings by rule. Returns the raw output, capped, when no model answers. |
 | `fix_code` | Automated fix: `enable-analysis` (writes the managed IDE0005 block into `.editorconfig`; plan unless `confirm`) or `format` (one file through the open Visual Studio instance; needs `path` and `confirm`). |
 | `diff_summarize` | Per-file added and deleted lines and totals for a git diff, with a model summary when `modelType` or `model` is given. Diffs over 15,000 characters are cut. `path` must stay inside the repo. |

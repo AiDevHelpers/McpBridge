@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class BookmarkTools(IIdeBridge bridge)
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List Visual Studio bookmarks. Visual Studio only in v1.")]
     public async Task<string> BookmarkList(CancellationToken ct = default)
@@ -27,7 +27,7 @@ internal sealed class BookmarkTools(IIdeBridge bridge)
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get one Visual Studio bookmark by id.")]
     public async Task<string> BookmarkGet([Description("Bookmark id")] string id, CancellationToken ct = default)
@@ -45,7 +45,7 @@ internal sealed class BookmarkTools(IIdeBridge bridge)
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Set a Visual Studio bookmark at a line. file must be a full path; line is 1-based; name is optional.")]
     public async Task<string> BookmarkSet(
@@ -65,7 +65,7 @@ internal sealed class BookmarkTools(IIdeBridge bridge)
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Remove a Visual Studio bookmark by id.")]
     public async Task<string> BookmarkRemove([Description("Bookmark id")] string id, CancellationToken ct = default)

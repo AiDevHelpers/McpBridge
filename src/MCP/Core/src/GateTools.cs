@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class GateTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Check NuGet, pip and npm package setup in a folder: nuget.config, Directory.Packages.props, xunit analyzers, " +
                  "pinned requirements, and npm lockfiles. When it finds issues, it also lists the outdated packages for NuGet, npm and pip. " +
@@ -35,7 +35,7 @@ internal sealed class GateTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Show the full gate steps for a repo without running them: the commands in .claude/reference/full-gate.md, or the steps detected from the stack.")]
     public static string GatePlan(
@@ -62,7 +62,7 @@ internal sealed class GateTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Run the full gate for a repo, step by step, and stop at the first failure. Runs build and test commands in the repo.")]
     public static async Task<string> GateRun(

@@ -12,7 +12,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class LintTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Check a folder's lint setup for mismatches: .editorconfig vs csproj NoWarn, tsconfig strict, ESLint flat config for TypeScript, deprecated TSLint, duplicate resource names. " +
                  "Set runDotnetFormat to also run 'dotnet format --verify-no-changes' on the root solution.")]
@@ -31,7 +31,7 @@ internal sealed class LintTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("Run 'dotnet format --verify-no-changes' in a folder and group what it reports by rule, so the output stays short. " +
                  "Returns a clean result when nothing is left. When no model answers, returns the raw output, capped.")]

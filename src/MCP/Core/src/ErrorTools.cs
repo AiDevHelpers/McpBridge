@@ -17,7 +17,7 @@ internal sealed class ErrorTools
     private static readonly Dictionary<string, ErrorService> Services = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description(
         "Reads lines appended to a build log since sinceLine and returns them as new_lines, with last_line to pass back " +
@@ -49,7 +49,7 @@ internal sealed class ErrorTools
         return Json(new { ok = true, new_lines = newLines, last_line = lines.Length });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Store build output (dotnet build or MSBuild text) so error_list and error_changes can answer from it. Replaces the previous output for the same solution.")]
     public static string ErrorIngest(
@@ -60,7 +60,7 @@ internal sealed class ErrorTools
         return Json(new { ok = true });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List diagnostics from the last ingested build. kind is errors, warnings or notices. " +
                  "codes and sources are optional comma-separated filters (sources: Compiler, CodeAnalysis, NuGet, Other).")]
@@ -87,14 +87,14 @@ internal sealed class ErrorTools
         return Json(new { ok = true, count = items.Count, items = items.Select(Project) });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Record the current diagnostics under a new snapshot id. Returns only the id; call error_changes with it later.")]
     public static string ErrorSnapshot(
         [Description("Optional: full path of the .sln")] string? solutionPath = null) =>
         Json(new { ok = true, snapshotId = For(solutionPath).TakeSnapshot() });
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List diagnostics that appeared after the given snapshot. Optional codes and sources filters as in error_list.")]
     public static string ErrorChanges(

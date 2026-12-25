@@ -33,7 +33,7 @@ internal sealed class AgentConfigTools(IOptions<ModelServerOptions> models)
     /// <summary>Model call used by the test action (prompt, token) to reply text. Tests replace it; null uses the draft model type.</summary>
     public static Func<string, CancellationToken, Task<string>>? TestModelCall { get; set; }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Manage the model server's per-agent settings. action: get returns the live config (agents section); update changes one agent's systemPrompt, temperature or topP through the server's admin endpoint, and the server persists it; save stages proposed prompts in .aidevhelpers/agent-prompts.json under the workspace root for review without applying them; test asks the setup questions first, then (with confirmed true) scores accuracy cases generated from the workspace's .cs and .ts code on the draft model and returns a report.")]
     public async Task<string> AgentConfig(

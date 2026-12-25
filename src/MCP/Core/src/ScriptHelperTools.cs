@@ -137,7 +137,7 @@ internal sealed class ScriptHelperTools
         _watch = watch?.Value ?? new ScriptWatchOptions();
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run an approved debug script elevated through the Script Helper broker. projectRoot is the folder with " +

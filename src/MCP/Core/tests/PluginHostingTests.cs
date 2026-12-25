@@ -206,6 +206,25 @@ public sealed class PluginHostingTests : IDisposable
     }
 
     [Fact]
+    public void HelpAndTheApprovalRequestNameThePlugin()
+    {
+        AddFixture();
+        Policy("request");
+        var registry = ToolRegistry.Default;
+
+        using (Add(new ServiceCollection(), registry))
+        {
+            Assert.Contains("\"name\":\"Fixture\",\"state\":\"loaded\"", new global::AiDevHelpers.MCP.Core.Tools.HelpTools().Help(), StringComparison.Ordinal);
+            var request = ApprovalGate.CreateRequest("fixture_danger", "{}", DateTime.UtcNow);
+            Assert.Equal("acme.fixture", request.Plugin);
+            Assert.Equal("acme.fixture", ApprovalWire.DecodeRequest(ApprovalWire.Encode(request))!.Plugin);
+            Assert.Equal("", ApprovalGate.CreateRequest("help", "{}", DateTime.UtcNow).Plugin);
+        }
+
+        Assert.DoesNotContain("Fixture", new global::AiDevHelpers.MCP.Core.Tools.HelpTools().Help(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SafeModeLoadsNothing()
     {
         AddFixture();
@@ -287,6 +306,49 @@ public sealed class PluginHostingTests : IDisposable
         File.SetLastWriteTimeUtc(PolicyFile, DateTime.UtcNow.AddSeconds(5));
         Assert.DoesNotContain(await client.ListToolsAsync(), t => t.Name == "fixture_greet");
         Assert.True((await client.CallToolAsync("fixture_echo", new Dictionary<string, object?> { ["text"] = "x" })).IsError);
+
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+    }
+
+    [Fact]
+    public async Task ThreeUnexpectedErrorsBlockThePluginUntilRestart()
+    {
+        AddFixture();
+        Policy("allow");
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddAiDevHelpersMcp(new ConfigurationBuilder().Build());
+        var store = new ToolPolicyStore(PolicyFile);
+        services.AddSingleton(store);
+        using var set = Add(services, ToolRegistry.Default, store);
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+        builder.WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
+        await using var provider = services.BuildServiceProvider();
+        await using var server = provider.GetRequiredService<McpServer>();
+        using var stop = new CancellationTokenSource();
+        var running = server.RunAsync(stop.Token);
+        await using var client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()));
+        async Task<CallToolResult> Greet(string name) =>
+            await client.CallToolAsync("fixture_greet", new Dictionary<string, object?> { ["name"] = name });
+
+        // A call the client got wrong is not the plugin's fault.
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True((await client.CallToolAsync("fixture_greet", new Dictionary<string, object?>())).IsError);
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("loaded", Assert.Single(ToolRegistry.Default.Plugins).State);
+            Assert.True((await Greet("crash")).IsError);
+        }
+
+        var blocked = await client.CallToolAsync("fixture_echo", new Dictionary<string, object?> { ["text"] = "x" });
+        Assert.True(blocked.IsError);
+        Assert.Contains("acme.fixture", Text(blocked), StringComparison.Ordinal);
+        Assert.Equal("RepeatedErrors", Assert.Single(ToolRegistry.Default.Plugins).Reason);
 
         await stop.CancelAsync();
         await Task.WhenAny(running);

@@ -6,7 +6,7 @@ Tools: `TestWatch`, `TestUnwatch`, `TestFailures`, `TestCoverage`, `TestAffected
 
 Fixture: a scratch solution with one passing and one failing xUnit test.
 
-- `RunTests` (root = fixture): PASS when `passed` is false while the fixture's failing test exists, and `raw` holds the failing test's name. Then RunTests on a fixture with the failing test removed: PASS when `passed` is true.
+- `RunTests` (`run_tests`, solutionPath = fixture, project = the test project): PASS when the failing test's name is reported while it exists. Then run it again with the failing test removed: PASS when no test fails.
 - `LiveTestStart` (solutionPath = fixture): PASS when `ok` is true and `dotnet watch test` is running.
 - `TestFailures`: PASS when the failing test appears within the watch timeout.
 - `TestWatch` (solutionPath = fixture, ideHotReload = off): PASS when `ok` is true and `watching` is set.

@@ -30,7 +30,7 @@ internal sealed class DebuggerAnalysisTools
     /// Get all captured errors and problems as JSON for analysis.
     /// Useful for code analysis, linting reports, and error tracking.
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get all captured errors and problems as JSON for code analysis and error tracking")]
     public string GetCapturedProblems(
@@ -63,7 +63,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Get problems grouped by file for code analysis and file-level reporting.
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get problems grouped by file for code analysis and file-level reporting")]
     public string GetProblemsByFile(
@@ -89,7 +89,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Get problems grouped by severity for prioritization.
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get problems grouped by severity for prioritization")]
     public string GetProblemsBySeverity(
@@ -114,7 +114,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Get a summary of captured problems for dashboard/monitoring.
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get a summary of captured problems for dashboard and monitoring")]
     public string GetProblemSummary()
@@ -142,7 +142,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Get captured debug events as JSON for analysis (tool calls, exceptions, state changes).
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get captured debug events as JSON for analysis")]
     public string GetDebugEvents(
@@ -210,7 +210,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Get high-priority issues (errors and critical warnings) for quick assessment.
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get high-priority issues (errors and critical warnings) for quick assessment")]
     public string GetHighPriorityIssues()
@@ -245,7 +245,7 @@ internal sealed class DebuggerAnalysisTools
     /// <summary>
     /// Clear all captured problems and events (for fresh analysis session).
     /// </summary>
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("Clear all captured problems and events for a fresh analysis session")]
     public string ClearAllDiagnostics([Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")

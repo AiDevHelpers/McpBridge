@@ -14,7 +14,7 @@ internal sealed class OutputTools(IIdeBridge bridge)
 {
     private readonly OutputService _service = new(new BridgeOutput(bridge));
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Store which IDE a named output channel writes to, in .claude/aidevhelpers.json next to the .sln.")]
     public static string OutputChannelSet(
@@ -33,7 +33,7 @@ internal sealed class OutputTools(IIdeBridge bridge)
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Write text to a named output channel. The IDE is the ide argument, or the one stored for the channel. " +
                  "Visual Studio and VS Code channels can be written; they cannot be read back through this tool.")]

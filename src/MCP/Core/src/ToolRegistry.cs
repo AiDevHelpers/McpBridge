@@ -40,7 +40,7 @@ public sealed class ToolRegistry : IToolRegistry
 
     public ToolRegistry(IEnumerable<ToolDescriptor> descriptors)
     {
-        // Two methods may share a tool name today (see Duplicates); the last one wins, as the old scans did.
+        // A repeated name is a bug (see Duplicates); here the last one wins.
         var list = descriptors.ToList();
         tools = new Dictionary<string, ToolDescriptor>(StringComparer.Ordinal);
         foreach (var descriptor in list)
@@ -52,7 +52,7 @@ public sealed class ToolRegistry : IToolRegistry
         builtIn = [.. tools.Where(t => !t.Value.IsPlugin).Select(t => t.Key)];
     }
 
-    /// <summary>Tool names that more than one method declares. A test pins the known ones so a new clash fails.</summary>
+    /// <summary>Tool names that more than one method declares. A test keeps it empty.</summary>
     public IReadOnlyList<string> Duplicates { get; }
 
     /// <summary>The registry of the core assembly's tools, plus whatever plugins register on it.</summary>
@@ -63,6 +63,9 @@ public sealed class ToolRegistry : IToolRegistry
     public ToolDescriptor? Find(string? name) => name is not null && tools.TryGetValue(name, out var descriptor) ? descriptor : null;
 
     public bool IsPluginId(string id) => pluginIds.Contains(id);
+
+    /// <summary>What became of each plugin folder, for the help tool.</summary>
+    public IReadOnlyList<PluginStatus> Plugins { get; set; } = [];
 
     /// <summary>Registers a plugin's tools under its id as their category. A built-in name or another plugin's name is refused; nothing is added then.</summary>
     public RegistrationResult Register(string pluginId, IEnumerable<ToolDescriptor> descriptors)
@@ -119,11 +122,11 @@ public sealed class ToolRegistry : IToolRegistry
 
                 var name = attribute.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
                 var category = method.GetCustomAttribute<ToolCategoryAttribute>(false)?.Name ?? typeCategory
-                    ?? throw new InvalidOperationException($"Tool {name} ({type.Name}.{method.Name}) has no [ToolCategory].");
+                    ?? throw new InvalidOperationException(Strings.Format("ToolNoCategory", name, type.Name, method.Name));
                 var danger = method.GetCustomAttribute<DangerousToolAttribute>(false);
                 if (danger is null && method.GetCustomAttribute<SafeToolAttribute>(false) is null)
                 {
-                    throw new InvalidOperationException($"Tool {name} ({type.Name}.{method.Name}) has neither [SafeTool] nor [DangerousTool].");
+                    throw new InvalidOperationException(Strings.Format("ToolNoDangerMarker", name, type.Name, method.Name));
                 }
 
                 result.Add(new ToolDescriptor(name, category, danger?.Level ?? DangerLevel.None, ToolMode.Allow));

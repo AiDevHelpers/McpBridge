@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class ManagedProcessTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the processes this MCP server started that are still running, with their label, age, and whether " +
                  "they respond. Use it to find hung test runs or launches.")]
@@ -23,7 +23,7 @@ internal sealed class ManagedProcessTools
         return JsonSerializer.Serialize(new { count = processes.Count, processes });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description("Kill a process this MCP server started, and its child processes. Refuses any pid the server did not start.")]
     public static string ProcessKill(

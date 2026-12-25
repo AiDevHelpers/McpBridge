@@ -125,11 +125,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "run_tests")]
+    [McpServerTool(Name = "run_tests", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
                  "(default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. " +
-                 "Pass solutionPath when several instances are open. Use IdeGetTestResults for the outcome. " +
+                 "Pass solutionPath when several instances are open. Use get_test_results for the outcome. " +
                  "Pass project (a .csproj path, relative to the solution or absolute) to run only that project; it always uses dotnet test, " +
                  "so it can run while a whole-solution Test Explorer run is going.")]
     public Task<string> IdeRunTests(
@@ -274,7 +274,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
             && result.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.True;
     }
 
-    [McpServerTool(Name = "go_to_definition")]
+    [McpServerTool(Name = "go_to_definition", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Go to the definition of the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. Moves the IDE's active document and caret. Returns the IDE state, not the target location. Visual Studio only.")]
     public Task<string> IdeGoToDefinition(
@@ -287,7 +287,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         CancellationToken ct = default) =>
         bridge.CallRawAsync("goToDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
-    [McpServerTool(Name = "find_all_references")]
+    [McpServerTool(Name = "find_all_references", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Find all references to the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. The results open in the IDE's Find All References window, which this tool does not read.")]
     public Task<string> IdeFindAllReferences(
@@ -301,7 +301,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "get_test_results")]
+    [McpServerTool(Name = "get_test_results", ReadOnly = true)]
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
                  "counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, " +
@@ -338,7 +338,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     {
         if (timeoutSeconds is { } seconds && (seconds < 1 || seconds > 300))
         {
-            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = "timeout_seconds must be 1 to 300" }));
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("TimeoutSecondsRange") }));
         }
 
         Task<string> ReadOnce() => ReadTestSummaryAsync(solutionPath, ide, instancePid, ct);
@@ -391,7 +391,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "build")]
+    [McpServerTool(Name = "build", ReadOnly = false, Destructive = false)]
     [DangerousTool(DangerLevel.Low)]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
                  "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
@@ -443,7 +443,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     }
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "get_build_diagnostics")]
+    [McpServerTool(Name = "get_build_diagnostics", ReadOnly = true)]
     [SafeTool]
     [Description("Read build errors and warnings from an IDE instance's Error List (the last build's results).")]
     public Task<string> IdeGetBuildDiagnostics(

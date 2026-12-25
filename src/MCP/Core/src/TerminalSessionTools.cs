@@ -37,7 +37,7 @@ internal sealed class TerminalSessionTools
             AiDevHelpers.Common.Terminals.TerminalRegistry.ForCurrentUser()).Scan());
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run commands in a terminal session. action: open (create a session with launchMode InteractiveUser " +

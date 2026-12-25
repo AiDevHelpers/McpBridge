@@ -1,11 +1,13 @@
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text.Json;
 using AiDevHelpers.Common;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -51,10 +53,11 @@ public sealed class PluginSet : IDisposable
     {
         this.report = report;
         this.registry = registry;
-        Plugins = plugins;
+        registry.Plugins = plugins;
     }
 
-    public IReadOnlyList<PluginStatus> Plugins { get; }
+    /// <summary>The current state of each plugin folder; a plugin blocked for repeated errors changes here.</summary>
+    public IReadOnlyList<PluginStatus> Plugins => registry.Plugins;
 
     public void Dispose()
     {
@@ -63,6 +66,7 @@ public sealed class PluginSet : IDisposable
             registry.Unregister(plugin.Info.Id);
         }
 
+        registry.Plugins = [];
         report?.Dispose();
     }
 }
@@ -270,9 +274,10 @@ public static class PluginHosting
                 return new PluginStatus(name, Skipped, nameof(SkipReason.ToolNameTaken), result.ToString(), false, []);
             }
 
+            var breaker = new PluginBreaker(plugin.Info.Id, () => MarkBlocked(registry, name));
             foreach (var tool in tools)
             {
-                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services));
+                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services, breaker));
             }
 
             return new PluginStatus(name, Loaded, null, null, plugin.IsSlow, [.. descriptors.Select(d => d.Name)]) { DevMode = devMode };
@@ -280,6 +285,44 @@ public static class PluginHosting
         catch (Exception ex)
         {
             return new PluginStatus(name, Skipped, nameof(SkipReason.SetupFailed), ex.Message, false, []);
+        }
+    }
+
+    private static void MarkBlocked(ToolRegistry registry, string name) =>
+        registry.Plugins = [.. registry.Plugins.Select(p => p.Name == name ? p with { State = "denied", Reason = "RepeatedErrors" } : p)];
+
+    /// <summary>
+    /// Three unexpected errors from one plugin within ten minutes block it until the server restarts. The server cannot write the
+    /// administrators' policy file, so the block is not stored.
+    /// </summary>
+    private sealed class PluginBreaker(string pluginId, Action blocked)
+    {
+        private const int Limit = 3;
+        private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
+        private readonly Lock gate = new();
+        private readonly Queue<DateTime> errors = new();
+
+        public string PluginId { get; } = pluginId;
+
+        public bool IsOpen { get; private set; }
+
+        public void RecordError()
+        {
+            lock (gate)
+            {
+                var now = DateTime.UtcNow;
+                errors.Enqueue(now);
+                while (now - errors.Peek() > Window)
+                {
+                    errors.Dequeue();
+                }
+
+                if (!IsOpen && errors.Count >= Limit)
+                {
+                    IsOpen = true;
+                    blocked();
+                }
+            }
         }
     }
 
@@ -300,12 +343,26 @@ public static class PluginHosting
     }
 
     /// <summary>A plugin's tool sees the plugin's own services for the call, not the host's.</summary>
-    private sealed class PluginTool(McpServerTool inner, IServiceProvider services) : DelegatingMcpServerTool(inner)
+    private sealed class PluginTool(McpServerTool inner, IServiceProvider services, PluginBreaker breaker) : DelegatingMcpServerTool(inner)
     {
-        public override ValueTask<CallToolResult> InvokeAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken = default)
+        public override async ValueTask<CallToolResult> InvokeAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken = default)
         {
+            if (breaker.IsOpen)
+            {
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = Strings.Format("PluginBlocked", breaker.PluginId) }] };
+            }
+
             request.Services = services;
-            return base.InvokeAsync(request, cancellationToken);
+            try
+            {
+                return await base.InvokeAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (McpException or OperationCanceledException or ArgumentException or JsonException))
+            {
+                // An error the tool reports on purpose, a cancel and a call with wrong arguments are not the plugin crashing.
+                breaker.RecordError();
+                throw;
+            }
         }
     }
 }
