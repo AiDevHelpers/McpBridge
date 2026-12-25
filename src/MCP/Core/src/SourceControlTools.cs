@@ -366,7 +366,7 @@ internal sealed class SourceControlTools
         [Description("git: revision to tag, for tag. Default HEAD.")] string? rev = null,
         [Description("gh: workflow inputs as key and value, for workflow run. A tag input makes the run High.")] Dictionary<string, string>? inputs = null,
         [Description("git: start ref for worktree_add. The new branch starts there.")] string? from = null,
-        [Description("git: set true only after the person says yes in chat to a second open worktree for this chat")] bool secondWorktreeApproved = false,
+        [Description("git: set true only after the person says yes in chat to a second open worktree for this chat, or when the person's standing yes covers the unit worktrees of an approved plan")] bool secondWorktreeApproved = false,
         CancellationToken ct = default,
         RequestContext<CallToolRequestParams>? context = null)
     {

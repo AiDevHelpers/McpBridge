@@ -485,7 +485,7 @@
     "Level": "None",
     "StandaloneOnly": false,
     "DescriptionHash": "CC01DA15B5D8412F",
-    "SchemaHash": "B678294743547982"
+    "SchemaHash": "C01E95D2B61A9E30"
   },
   {
     "Name": "git_release_ready",
@@ -1636,8 +1636,8 @@
     "Category": "planning",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "CF3FD9ACE7FC467D",
-    "SchemaHash": "96312391853CA241"
+    "DescriptionHash": "7688593FC8F4E64A",
+    "SchemaHash": "B0E2B2053EC7EFB0"
   },
   {
     "Name": "pr_checks",
