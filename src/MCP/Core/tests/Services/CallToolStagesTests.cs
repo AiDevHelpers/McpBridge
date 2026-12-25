@@ -33,6 +33,23 @@ public sealed class CallToolStagesTests
         Assert.Equal(error, result.IsError == true);
     }
 
+    [Theory]
+    [InlineData("workload_check", """{"ok":false,"missing":["maui"]}""", false)]
+    [InlineData("project_audit", """{"ok":false,"findings":[]}""", false)]
+    [InlineData("config_resolve", """{"ok":false,"kind":"AppSettings","path":"x","error":"not found"}""", false)]
+    [InlineData("bookmark_remove", """{"ok":false,"removed":false}""", false)]
+    [InlineData("workload_check", """{"ok":false,"error":"boom"}""", true)]
+    [InlineData("config_resolve", """{"ok":false,"error":"unknown kind"}""", true)]
+    [InlineData("git_status", """{"ok":false,"findings":[]}""", true)]
+    public void ANegativeAnswerIsNotAnError(string tool, string text, bool error)
+    {
+        var result = new CallToolResult { Content = [new TextContentBlock { Text = text }] };
+
+        CallToolStages.FlagError(result, tool);
+
+        Assert.Equal(error, result.IsError == true);
+    }
+
     [Fact]
     public void AnErrorStaysAnError()
     {

@@ -42,7 +42,7 @@ internal static class CallToolStages
 
     private static readonly (string Name, Action<CallState, CallToolResult> Run)[] AfterStages =
     [
-        ("error-flag", (_, result) => FlagError(result)),
+        ("error-flag", (state, result) => FlagError(result, state.Context.Params?.Name)),
         ("lock-warnings", LockWarnings),
         ("plan-ownership", PlanOwnershipRecord),
         ("format", Format),
@@ -236,15 +236,28 @@ internal static class CallToolStages
     /// Sets <c>IsError</c> on a reply whose text is a JSON object with <c>"ok": false</c>, so a client sees a failure without reading it.
     /// Runs before the lock warnings and the budget fit, while the tool's own text is still whole.
     /// </summary>
-    internal static void FlagError(CallToolResult result)
+    internal static void FlagError(CallToolResult result, string? toolName = null)
     {
-        if (result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Any(block => SaysNotOk(block.Text)))
+        var answer = toolName is null ? null : NegativeAnswers.GetValueOrDefault(toolName);
+        if (result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Any(block => SaysNotOk(block.Text, answer)))
         {
             result.IsError = true;
         }
     }
 
-    private static bool SaysNotOk(string text)
+    /// <summary>
+    /// Tools for which <c>"ok": false</c> can be the answer asked for. The value is the property that only an answered reply carries,
+    /// so their real failures (ok and error alone) are still marked.
+    /// </summary>
+    private static readonly Dictionary<string, string> NegativeAnswers = new(StringComparer.Ordinal)
+    {
+        ["bookmark_remove"] = "removed",
+        ["config_resolve"] = "kind",
+        ["project_audit"] = "findings",
+        ["workload_check"] = "missing",
+    };
+
+    private static bool SaysNotOk(string text, string? answer)
     {
         if (!text.AsSpan().TrimStart().StartsWith("{"))
         {
@@ -254,7 +267,8 @@ internal static class CallToolStages
         try
         {
             using var document = System.Text.Json.JsonDocument.Parse(text);
-            return document.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.False;
+            return document.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.False
+                && (answer is null || !document.RootElement.TryGetProperty(answer, out _));
         }
         catch (System.Text.Json.JsonException)
         {
