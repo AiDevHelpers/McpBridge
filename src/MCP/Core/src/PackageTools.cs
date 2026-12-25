@@ -51,7 +51,7 @@ internal sealed class PackageTools
 
     [McpServerTool(ReadOnly = false, Destructive = false)]
     [ToolCategory("build-test")]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Restore the NuGet packages of the solution at a folder (dotnet restore). Use it before a build, a format check or " +
                  "PackageOutdated when packages may be missing. Edits no project file. Returns ok, the exit code and the tail of the output.")]
     public static async Task<string> PackageRestore(
@@ -95,7 +95,7 @@ internal sealed class PackageTools
 
     [McpServerTool(ReadOnly = false, Destructive = true)]
     [ToolCategory("build-test")]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Apply a planned NuGet update. Visual Studio applies it (and is opened on the solution when no instance has it); for " +
                  "VS Code it runs dotnet add package. Returns ok and a result per package.")]
     public static Task<string> PackageUpdateConfirm(

@@ -342,7 +342,7 @@ Rules:
   <data name="FileEditReasonUnknown" xml:space="preserve"><value>the action is unknown</value></data>
   <data name="ToolsetPathRefused" xml:space="preserve"><value>'{0}' runs only on the Standalone toolset path, and this session uses {1}. Open the repo without an IDE toolset, or set toolsetPath to Standalone for this repo.</value></data>
   <data name="RepoToolsetPathRefused" xml:space="preserve"><value>The repo file set toolsetPath '{0}' in {1}, which is unknown or not allowed by the server. The server default is used.</value></data>
-  <data name="SecondWorktreeNeedsChatYes" xml:space="preserve"><value>This chat already has an open worktree at {0}. Ask the person in chat whether to open another, and retry with secondWorktreeApproved only after a yes.</value></data>
+  <data name="SecondWorktreeNeedsChatYes" xml:space="preserve"><value>This chat already has an open worktree at {0}. Ask the person in chat whether to open another, unless a standing yes covers the units of an approved plan; retry with secondWorktreeApproved only after a yes.</value></data>
   <data name="WorktreeOwnerActive" xml:space="preserve"><value>refused: {0} is owned by an active chat, so it was not removed. Finish that chat first.</value></data>
   <data name="TokenOtherSession" xml:space="preserve"><value>refused: this token was planned in another chat session.</value></data>
   <data name="ApprovalRefusedFor" xml:space="preserve"><value>refused: {0} is a {1} tool and the person did not approve this call. Reason given: {2}. Nothing ran.</value></data>
@@ -513,11 +513,28 @@ Question: {3}</value></data>
   <data name="PlanNoUnitsSection" xml:space="preserve"><value>The plan has no '## Units' section.</value></data>
   <data name="PlanImplementNeedsWorktree" xml:space="preserve"><value>Implement needs the worktree path that the calling AI created with git_plan worktree_add.</value></data>
   <data name="PlanImplementNeedsBranch" xml:space="preserve"><value>Implement needs the branch name of that worktree.</value></data>
+  <data name="PlanReviewNeedsUnit" xml:space="preserve"><value>Review needs unit: a unit number from 1, or unit 0 for the review of which units can run at the same time.</value></data>
+  <data name="PlanConcurrencyRequest" xml:space="preserve"><value>Decide which units of this plan can run at the same time. Units (number, title and body):
+
+{0}
+
+For each unit, list the other units that must be finished before it can start. A unit depends on another when it needs that unit's result, or when both change the same file. Reply with JSON only and nothing else: an array with one entry per unit that is not done, each {{"unit": number, "dependsOn": [numbers]}}, for example [{{"unit":1,"dependsOn":[]}},{{"unit":2,"dependsOn":[1]}}]. Use dependsOn [] when a unit can start at once.</value></data>
+  <data name="PlanConcurrencyFormat" xml:space="preserve"><value>The concurrency reply must be only a JSON array with one {"unit": number, "dependsOn": [numbers]} entry per unit that is not done.</value></data>
+  <data name="PlanConcurrencyMissing" xml:space="preserve"><value>The concurrency reply has no entry for unit {0}, which is not done.</value></data>
+  <data name="PlanConcurrencyUnknown" xml:space="preserve"><value>The concurrency reply names unit {0}, which is not in the plan.</value></data>
+  <data name="PlanConcurrencyDuplicate" xml:space="preserve"><value>The concurrency reply lists unit {0} more than once.</value></data>
+  <data name="PlanConcurrencySelf" xml:space="preserve"><value>The concurrency reply says unit {0} depends on itself.</value></data>
+  <data name="PlanConcurrencyCycle" xml:space="preserve"><value>The concurrency reply has a dependency cycle through unit {0}.</value></data>
+  <data name="PlanLimitReached" xml:space="preserve"><value>Unit {0} cannot start: the limit is {1} units in progress (running: {2}). Finish a running unit first.</value></data>
+  <data name="PlanDependencyNotDone" xml:space="preserve"><value>Unit {0} cannot start: it depends on unit {1}, which is not done. Finish unit {1} first, or run review with unit 0 when the order is wrong.</value></data>
+  <data name="PlanReviseWhileRunning" xml:space="preserve"><value>Revise is refused while a unit is in progress: finish it or hold it first.</value></data>
+  <data name="PlanStepTools" xml:space="preserve"><value>Use the AiDevHelpers MCP tools for every step they cover, in the preferred IDE (ide_get_preferred; when none is stored, the IDE that has the solution open, else Visual Studio).</value></data>
   <data name="PlanStepRed" xml:space="preserve"><value>- [ ] Write the failing test and record the red run.</value></data>
   <data name="PlanStepImplement" xml:space="preserve"><value>- [ ] Implement until the test passes.</value></data>
-  <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Verify: run the lite gate for the touched projects.</value></data>
+  <data name="PlanStepQuality" xml:space="preserve"><value>- [ ] Check the changed code for smells, SOLID and single-responsibility problems, and performance issues. Fix what you find.</value></data>
+  <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Run the lite gate, every step, with only the affected test projects. Not the full gate: that runs only before a PR.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
-  <data name="PlanStepMerge" xml:space="preserve"><value>- [ ] Merge the branch into the main checkout's branch and push the unit's branch, without asking. Never merge into main, dev or a protected branch.</value></data>
+  <data name="PlanStepMerge" xml:space="preserve"><value>- [ ] Merge the unit into the plan's branch and that branch into the main checkout's branch, and push both work branches, without asking. Never merge into main, dev or a protected branch.</value></data>
   <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>

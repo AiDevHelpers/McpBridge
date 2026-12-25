@@ -24,7 +24,7 @@ internal sealed class ManagedProcessTools
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true)]
-    [DangerousTool(DangerLevel.Critical)]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Kill a process this MCP server started, and its child processes. Refuses any pid the server did not start.")]
     public static string ProcessKill(
         [Description("Process id from ProcessList")] int pid, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "")

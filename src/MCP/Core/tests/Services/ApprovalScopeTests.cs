@@ -13,7 +13,7 @@ public sealed class ApprovalScopeTests
     [Fact]
     public void AWriteInsideOurRootRunsWithoutAPrompt()
     {
-        Assert.False(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\src\app\a.cs"), Ours, [], false));
+        Assert.False(ApprovalScope.GateAsks("build", Args(@"C:\src\app\a.cs"), Ours, [], false));
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public sealed class ApprovalScopeTests
         var roots = ApprovalScope.WithWorktreeRoots([@"F:\source\McpBridge"]);
 
         Assert.Contains(@"F:\source\McpBridge-wt", roots);
-        Assert.False(ApprovalScope.NeedsPrompt("file_edit", Args(@"F:\source\McpBridge-wt\feat\src\a.cs"), roots, [], false));
+        Assert.False(ApprovalScope.GateAsks("build", Args(@"F:\source\McpBridge-wt\feat\src\a.cs"), roots, [], false));
     }
 
     [Fact]
@@ -30,51 +30,78 @@ public sealed class ApprovalScopeTests
     {
         var roots = ApprovalScope.WithWorktreeRoots([@"F:\source\McpBridge"]);
 
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"F:\source\McpBridge-wt2\a.cs"), roots, [], false));
+        Assert.True(ApprovalScope.GateAsks("build", Args(@"F:\source\McpBridge-wt2\a.cs"), roots, [], false));
     }
 
     [Fact]
     public void AWriteOutsideEveryRootAsks()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\Windows\x.txt"), Ours, Claude, true));
+        Assert.True(ApprovalScope.GateAsks("build", Args(@"C:\Windows\x.txt"), Ours, Claude, true));
     }
 
     [Fact]
     public void ARootIsNotAPrefixOfAnotherFolder()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\src\app2\a.cs"), Ours, [], false));
+        Assert.True(ApprovalScope.GateAsks("build", Args(@"C:\src\app2\a.cs"), Ours, [], false));
     }
 
     [Fact]
     public void ATraversalOutOfTheRootAsks()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\src\app\..\other\a.cs"), Ours, [], false));
+        Assert.True(ApprovalScope.GateAsks("build", Args(@"C:\src\app\..\other\a.cs"), Ours, [], false));
     }
 
     [Fact]
     public void AClaudeFolderAsksUntilTheAnswerIsYes()
     {
         var args = Args(@"C:\claude\extra\b.txt");
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", args, Ours, Claude, claudeAllowed: false));
+        Assert.True(ApprovalScope.GateAsks("build", args, Ours, Claude, claudeAllowed: false));
         Assert.True(ApprovalScope.NeedsClaudeFolders(args, Ours, Claude));
-        Assert.False(ApprovalScope.NeedsPrompt("file_edit", args, Ours, Claude, claudeAllowed: true));
+        Assert.False(ApprovalScope.GateAsks("build", args, Ours, Claude, claudeAllowed: true));
     }
 
     [Fact]
-    public void ACodeExecutionAlwaysAsks()
+    public void AScriptInsideOurRootRunsUnlessElevated()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("script_run", Args(@"C:\src\app\a.ps1"), Ours, [], false));
+        const string inside = "{\"repoPath\":\"C:\\\\src\\\\app\",\"script\":\"a.ps1\"}";
+        const string elevated = "{\"repoPath\":\"C:\\\\src\\\\app\",\"script\":\"a.ps1\",\"elevated\":true}";
+        const string outside = "{\"repoPath\":\"C:\\\\other\",\"script\":\"a.ps1\"}";
+
+        Assert.False(ApprovalScope.GateAsks("script_run", inside, Ours, [], false));
+        Assert.True(ApprovalScope.GateAsks("script_run", elevated, Ours, [], false));
+        Assert.True(ApprovalScope.GateAsks("script_run", outside, Ours, [], false));
     }
 
     [Fact]
-    public void ACallWithNoCheckablePathAsks()
+    public void ALowCallWithNoPathRuns()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", "{\"text\":\"x\"}", Ours, [], false));
+        Assert.False(ApprovalScope.GateAsks("build", "{\"text\":\"x\"}", Ours, [], false));
+    }
+
+    [Fact]
+    public void ASafeToolNeverAsksAndAHighOneAlwaysDoes()
+    {
+        Assert.False(ApprovalScope.GateAsks("plan", Args(@"C:\Windows\x.txt"), Ours, [], false));
+        Assert.True(ApprovalScope.GateAsks("tool_install", Args(@"C:\src\app\a.cs"), Ours, [], false));
+    }
+
+    [Theory]
+    [InlineData("package_restore")]
+    [InlineData("package_update_confirm")]
+    [InlineData("ide_start_debugging")]
+    [InlineData("self_test_run_all")]
+    [InlineData("live_test_start")]
+    [InlineData("script_run")]
+    [InlineData("ide_kill_process")]
+    [InlineData("process_kill")]
+    public void AToolThatStaysInTheWorktreeIsLow(string tool)
+    {
+        Assert.Equal(AiDevHelpers.Plugins.DangerLevel.Low, ToolClassification.LevelOf(tool));
     }
 
     [Fact]
     public void NoRootsMeansEveryCallAsks()
     {
-        Assert.True(ApprovalScope.NeedsPrompt("file_edit", Args(@"C:\src\app\a.cs"), [], [], false));
+        Assert.True(ApprovalScope.GateAsks("build", Args(@"C:\src\app\a.cs"), [], [], false));
     }
 }
