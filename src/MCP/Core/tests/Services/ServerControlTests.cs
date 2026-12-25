@@ -219,7 +219,7 @@ public sealed class ServerControlTests : IDisposable
     {
         const string json = "{\"token\":\"t\",\"reason\":\"r\"}";
 
-        Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.MCP.Core.DangerLevel.High).Level);
+        Assert.Equal("High", ApprovalGate.CreateRequest("git_confirm", json, Now, AiDevHelpers.Plugins.DangerLevel.High).Level);
         Assert.Equal("Low", ApprovalGate.CreateRequest("fix_code", json, Now).Level);
     }
 
@@ -297,8 +297,8 @@ public sealed class ServerControlTests : IDisposable
     {
         var method = typeof(AiDevHelpers.MCP.Core.Tools.SourceControlTools).GetMethod("GitConfirm")!;
 
-        Assert.Null(method.GetCustomAttribute<AiDevHelpers.MCP.Core.DangerousToolAttribute>(false));
-        Assert.NotNull(method.GetCustomAttribute<AiDevHelpers.MCP.Core.SafeToolAttribute>(false));
+        Assert.Null(method.GetCustomAttribute<AiDevHelpers.Plugins.DangerousToolAttribute>(false));
+        Assert.NotNull(method.GetCustomAttribute<AiDevHelpers.Plugins.SafeToolAttribute>(false));
     }
 
     [Fact]
