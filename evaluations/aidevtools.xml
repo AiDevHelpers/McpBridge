@@ -1,0 +1,43 @@
+<!-- Run New-EvalFixture.ps1 -Path <new folder>, then replace {FIXTURE} with that folder. All questions are read-only. -->
+<evaluation>
+  <qa_pair>
+    <question>The source never uses some of the keys in the neutral resource file of the fixture at {FIXTURE}. How many of those unused keys also have no French translation?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, the code asks for one resource key that no resource file defines. On which line of its source file is it asked for? Answer with the number.</question>
+    <answer>11</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, one translation drops a value that the English text inserts. On which line of the source file is that text formatted? Answer with the number.</question>
+    <answer>8</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, how many lines that make a culture-sensitive call use no resource string at all?</question>
+    <answer>3</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Billing.csproj in the fixture at {FIXTURE} is about to change. Of the test projects that need to run, how many target a framework older than the one the repo standards set?</question>
+    <answer>1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Core.csproj in the fixture at {FIXTURE} is about to change. Which affected test project tests a project that is not on the framework the repo standards set? Answer with the test project name, without extension.</question>
+    <answer>Shop.Tests</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, which project breaks a standards rule with error severity yet cannot be affected by a change to Core? Answer with the project name.</question>
+    <answer>Export</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, how many projects are on a framework other than the base one without an approved exception?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, take the application project that has translations and breaks the framework rule. How many user-facing sentences in its source are written directly in code instead of a resource file?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In the fixture at {FIXTURE}, one translation file defines a key the neutral file does not. How many neutral keys is that same file missing?</question>
+    <answer>3</answer>
+  </qa_pair>
+</evaluation>

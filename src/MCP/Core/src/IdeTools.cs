@@ -305,23 +305,31 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
                  "counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, " +
-                 "which also covers TRX files written by other test runs in the solution's TestResults folder.")]
+                 "which also covers TRX files written by other test runs in the solution's TestResults folder. " +
+                 "Failures are paged: failure_count is the total and next_offset is present while more is left.")]
     public async Task<string> IdeGetTestResults(
         [Description("Optional: full path of the solution to read results for")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open (TestExplorer mode).")] string? ide = null,
         [Description("Optional: process id of the instance to read (TestExplorer mode).")] int? instancePid = null,
         [Description("Optional: seconds to wait for a run to start or finish (1 to 300), for a fresh instance. Omit to read once.")] int? timeoutSeconds = null,
+        [Description("Optional: most failures to return, 1 to 500 (default 20)")] int limit = 20,
+        [Description("Optional: failures to skip, from next_offset")] int offset = 0,
         CancellationToken ct = default)
     {
+        string reply;
         if (EffectiveTestRunMode(solutionPath) != IdeTestRunService.DotnetTestMode)
         {
-            return await IdeGetTestSummary(solutionPath, ide, instancePid, timeoutSeconds, ct);
+            reply = await IdeGetTestSummary(solutionPath, ide, instancePid, timeoutSeconds, ct);
+        }
+        else
+        {
+            var solution = ResolveSolution(solutionPath);
+            reply = solution is null
+                ? JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") })
+                : IdeTestRunService.GetLatestResult(solution);
         }
 
-        var solution = ResolveSolution(solutionPath);
-        return solution is null
-            ? JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") })
-            : IdeTestRunService.GetLatestResult(solution);
+        return ReplyPaging.Page(reply, offset, limit, "failures", "failure_details", "summary.failures");
     }
 
     [ToolCategory("build-test")]

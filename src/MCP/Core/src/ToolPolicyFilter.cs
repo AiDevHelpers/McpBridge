@@ -80,7 +80,7 @@ public static class ToolPolicyFilter
 
     /// <summary>
     /// Adds the reason argument to every tool's input schema, so a client always has a place to say why it calls a tool. A High or Critical
-    /// tool also lists it as required. The gate reads the reason from the call's arguments; the schema only tells the client to send it.
+    /// tool also lists it as required, and the text says so only there. The gate reads the reason from the call's arguments; the schema only tells the client to send it.
     /// </summary>
     public static void AddReasonSchema(ListToolsResult result)
     {
@@ -90,16 +90,20 @@ public static class ToolPolicyFilter
                 ?? new System.Text.Json.Nodes.JsonObject { ["type"] = "object" };
             var properties = schema["properties"] as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject();
             schema["properties"] = properties;
+            var alwaysAsks = ToolClassification.RequiresApproval(tool.Name);
+            var description = alwaysAsks ? ApprovalGate.ReasonDescription : ApprovalGate.OptionalReasonDescription;
             if (!properties.ContainsKey("reason"))
             {
-                properties["reason"] = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["type"] = "string",
-                    ["description"] = ApprovalGate.ReasonDescription,
-                };
+                properties["reason"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = description };
+            }
+            else if (properties["reason"] is System.Text.Json.Nodes.JsonObject declared
+                && declared["description"]?.GetValue<string>() == ApprovalGate.ReasonDescription)
+            {
+                // A method that declares the reason carries the generic text; a tool's own wording is left alone.
+                declared["description"] = description;
             }
 
-            if (ToolClassification.RequiresApproval(tool.Name))
+            if (alwaysAsks)
             {
                 var required = schema["required"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
                 schema["required"] = required;
