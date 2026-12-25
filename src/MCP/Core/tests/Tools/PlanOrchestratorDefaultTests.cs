@@ -75,4 +75,32 @@ public sealed class PlanOrchestratorDefaultTests : IDisposable
         Assert.Equal("opus", options.ModelTypes["plan-orchestrator"].Model);
         Assert.Equal("sonnet", options.ModelTypes["calling-ai"].Model);
     }
+
+    [Fact]
+    public void Max_concurrent_units_defaults_to_4()
+    {
+        Assert.Equal(4, new PlanOptions().MaxConcurrentUnits);
+    }
+
+    [Fact]
+    public void Max_concurrent_units_apply_reads_the_key()
+    {
+        File.WriteAllText(_path, """{ "plan.maxConcurrentUnits": "2" }""");
+        var options = new PlanOptions();
+
+        options.Apply(new SettingsResolver(_path, null));
+
+        Assert.Equal(2, options.MaxConcurrentUnits);
+    }
+
+    [Fact]
+    public void Max_concurrent_units_apply_keeps_4_for_a_value_outside_1_to_8()
+    {
+        File.WriteAllText(_path, """{ "plan.maxConcurrentUnits": "12" }""");
+        var options = new PlanOptions();
+
+        options.Apply(new SettingsResolver(_path, null));
+
+        Assert.Equal(4, options.MaxConcurrentUnits);
+    }
 }

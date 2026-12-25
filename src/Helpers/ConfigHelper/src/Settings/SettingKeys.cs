@@ -38,6 +38,9 @@ public static class SettingKeys
     /// <summary>Text value, global only: the model type that runs each unit of a plan as its task orchestrator (default plan-orchestrator, a chat type for Haiku).</summary>
     public const string PlanOrchestratorModelType = "plan.orchestratorModelType";
 
+    /// <summary>Text value, global only: how many plan units may run at the same time, 1 to 8, default 4.</summary>
+    public const string PlanMaxConcurrentUnits = "plan.maxConcurrentUnits";
+
     /// <summary>Object value (not a toggle), global only: model types by name, each {"target": "router" or "chat", "model": name}.</summary>
     public const string ModelServerModelTypes = "modelServer.modelTypes";
 
@@ -51,7 +54,7 @@ public static class SettingKeys
     /// <summary>Text value, global only: the template the plan review request is built from. Placeholders {0} prompt, {1} unit, {2} unit title, {3} unit body; all four are required.</summary>
     public const string ReviewRequestTemplate = "review.requestTemplate";
 
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, PlanOrchestratorModelType, ModelServerModelTypes, WorktreeRoot, ReviewPrompt, ReviewRequestTemplate };
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, PlanOrchestratorModelType, PlanMaxConcurrentUnits, ModelServerModelTypes, WorktreeRoot, ReviewPrompt, ReviewRequestTemplate };
 
     /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
     public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };

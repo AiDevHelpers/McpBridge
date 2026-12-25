@@ -65,7 +65,7 @@ Files: src/Helpers/ConfigHelper/src/Settings/SettingKeys.cs (const PlanMaxConcur
 Done when: the new and existing tests pass and the lite gate is green.
 
 ### Unit 4: Review asks what can run concurrently, and next returns every unit that is ready
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=428c9c31f294
 All folded in: [high] Depends position would break review lines -- end of the metadata block; [high] revise while units run -- refused; [medium] implement cannot report on resume -- next reports it too; [medium] stale dependencies -- hash of all bodies; [medium] next fields and held dependencies -- defined; [low] own request text, duplicates, own unit in the limit -- defined.
 
