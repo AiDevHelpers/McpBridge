@@ -199,7 +199,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     private async Task<string> RunTestsAndSummarizeAsync(string? solutionPath, string? ide, int? instancePid, int? waitOverride, CancellationToken ct)
     {
         var (settings, warnings) = LoadEventFilter(solutionPath);
-        var baseline = await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+        var baseline = await IdeGetTestSummary(solutionPath, ide, instancePid, null, ct);
         var started = await RunTestExplorerWithRetryAsync(solutionPath, ide, instancePid, ct);
         using (var startedDoc = JsonDocument.Parse(started))
         {
@@ -214,7 +214,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         while (DateTime.UtcNow < deadline)
         {
             await Task.Delay(TimeSpan.FromSeconds(2), ct);
-            var now = await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+            var now = await IdeGetTestSummary(solutionPath, ide, instancePid, null, ct);
             using var doc = JsonDocument.Parse(now);
             if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.GetBoolean() && now != baseline)
             {
@@ -310,11 +310,12 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Optional: full path of the solution to read results for")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open (TestExplorer mode).")] string? ide = null,
         [Description("Optional: process id of the instance to read (TestExplorer mode).")] int? instancePid = null,
+        [Description("Optional: seconds to wait for a run to start or finish (1 to 300), for a fresh instance. Omit to read once.")] int? timeoutSeconds = null,
         CancellationToken ct = default)
     {
         if (EffectiveTestRunMode(solutionPath) != IdeTestRunService.DotnetTestMode)
         {
-            return await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+            return await IdeGetTestSummary(solutionPath, ide, instancePid, timeoutSeconds, ct);
         }
 
         var solution = ResolveSolution(solutionPath);
@@ -328,11 +329,25 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     [SafeTool]
     [Description("Get the counts of the newest finished Test Explorer run, read from the Visual Studio Tests output pane. " +
                  "Works in TestExplorer mode, where no TRX is written. failures lists the tests the runner marked [FAIL] in that run; it is empty when the pane has no such lines.")]
-    public async Task<string> IdeGetTestSummary(
+    public Task<string> IdeGetTestSummary(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: seconds to wait for a run to start or finish (1 to 300), for a fresh instance. Omit to read once.")] int? timeoutSeconds = null,
         CancellationToken ct = default)
+    {
+        if (timeoutSeconds is { } seconds && (seconds < 1 || seconds > 300))
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = "timeout_seconds must be 1 to 300" }));
+        }
+
+        Task<string> ReadOnce() => ReadTestSummaryAsync(solutionPath, ide, instancePid, ct);
+        return timeoutSeconds is null
+            ? ReadOnce()
+            : TestResultWait.WaitAsync(ReadOnce, timeoutSeconds.Value, (delay, token) => Task.Delay(delay, token), ct);
+    }
+
+    private async Task<string> ReadTestSummaryAsync(string? solutionPath, string? ide, int? instancePid, CancellationToken ct)
     {
         var raw = await bridge.CallRawAsync(
             "searchOutput",
