@@ -187,7 +187,7 @@ internal sealed class TestingTools
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false)]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Start live testing for a solution with dotnet watch test. Works in Visual Studio Community, which has no Live Unit Testing. " +
                  "Each run writes TestResults/live.trx; failures are reported through test_failures and the error log.")]
     public static string LiveTestStart(McpServer server, [Description("Full path of the .sln or its folder")] string solutionPath)

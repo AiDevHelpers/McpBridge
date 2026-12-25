@@ -930,7 +930,7 @@
   {
     "Name": "ide_kill_process",
     "Category": "process-exec",
-    "Level": "Critical",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "44FB28B78457D620",
     "SchemaHash": "BA2C616A059673DF"
@@ -1322,7 +1322,7 @@
   {
     "Name": "ide_start_debugging",
     "Category": "ide-debug",
-    "Level": "High",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "ED3B186608490720",
     "SchemaHash": "B1217137E95E3A8E"
@@ -1474,7 +1474,7 @@
   {
     "Name": "live_test_start",
     "Category": "build-test",
-    "Level": "High",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "8C0F9A8F44CE05D3",
     "SchemaHash": "CD0CA251245D59B0"
@@ -1610,7 +1610,7 @@
   {
     "Name": "package_restore",
     "Category": "build-test",
-    "Level": "High",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "7C52850F5448D8F1",
     "SchemaHash": "32E71F9B9E6788C7"
@@ -1618,7 +1618,7 @@
   {
     "Name": "package_update_confirm",
     "Category": "build-test",
-    "Level": "High",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "A87F7FA23B5B9D4F",
     "SchemaHash": "154A070DA58F5C7F"
@@ -1650,7 +1650,7 @@
   {
     "Name": "process_kill",
     "Category": "process-exec",
-    "Level": "Critical",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "FC623FACEAF0F142",
     "SchemaHash": "D2931B6325C4668A"
@@ -1770,7 +1770,7 @@
   {
     "Name": "script_run",
     "Category": "process-exec",
-    "Level": "Critical",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "C8979F4E814A59B4",
     "SchemaHash": "13C200C719F8A633"
@@ -1802,7 +1802,7 @@
   {
     "Name": "self_test_run_all",
     "Category": "diagnostics",
-    "Level": "High",
+    "Level": "Low",
     "StandaloneOnly": false,
     "DescriptionHash": "4A97A4A7E91B2305",
     "SchemaHash": "FACA0188264C4B2A"

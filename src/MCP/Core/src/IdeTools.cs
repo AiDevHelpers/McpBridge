@@ -102,7 +102,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("ide-debug")]
     [McpServerTool]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Start debugging the solution in an IDE instance. Pass solutionPath when several instances are open.")]
     public Task<string> IdeStartDebugging(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
@@ -555,7 +555,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
 
     [ToolCategory("process-exec")]
     [McpServerTool]
-    [DangerousTool(DangerLevel.Critical)]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Kill a process that an IDE instance started for clean or publish. Refuses any other process id.")]
     public Task<string> IdeKillProcess(
         [Description("Process id returned by IdeClean or IdePublish")] int pid,

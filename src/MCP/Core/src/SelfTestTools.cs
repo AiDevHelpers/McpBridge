@@ -81,7 +81,7 @@ internal sealed class SelfTestTools
     private static readonly ConcurrentDictionary<string, Task<string>> Runs = new(StringComparer.Ordinal);
 
     [McpServerTool(ReadOnly = false, Destructive = false)]
-    [DangerousTool]
+    [DangerousTool(DangerLevel.Low)]
     [Description("Start the full automated self-test suite ('dotnet test' for the AiDevHelpers solution) in the background. Returns a run_id at once; " +
                  "poll self_test_status with it. This does not run manual IDE or live integration checks.")]
     public static string SelfTestRunAll(
