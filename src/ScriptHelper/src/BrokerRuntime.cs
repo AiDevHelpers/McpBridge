@@ -237,6 +237,25 @@ public sealed class BrokerHost
         {
             await stop.CancelAsync().ConfigureAwait(false);
             await beating.ConfigureAwait(false);
+            // The heartbeat goes before the stop file: whoever asked for the stop takes the file's removal to mean the broker is gone.
+            RemoveHeartbeat();
+            File.Delete(_stopPath);
+        }
+    }
+
+    private void RemoveHeartbeat()
+    {
+        try
+        {
+            File.Delete(_heartbeatPath);
+        }
+        catch (IOException)
+        {
+            // Left behind, it goes stale within seconds.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The same.
         }
     }
 
@@ -269,10 +288,7 @@ public sealed class BrokerHost
             var now = _utcNow();
 
             if (File.Exists(_stopPath))
-            {
-                File.Delete(_stopPath);
                 return Stopped("stopped");
-            }
 
             if (_loop.RunOnce() > 0)
                 lastActivity = now;

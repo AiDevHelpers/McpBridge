@@ -173,12 +173,14 @@ public sealed class BrokerRuntimeTests : IDisposable
         var host = new BrokerHost(loop, heartbeat, stop, TimeSpan.FromMinutes(5), () => Now, _ => { }, 4242, ProtectionMode.Tpm);
 
         var running = host.RunAsync();
+        Assert.True(BrokerHeartbeat.IsAlive(heartbeat, Now, TimeSpan.FromSeconds(5)));
         File.WriteAllText(stop, "");
         var reason = await running.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal("stopped", reason);
         Assert.False(File.Exists(stop), "the stop file is consumed");
-        Assert.True(BrokerHeartbeat.IsAlive(heartbeat, Now, TimeSpan.FromSeconds(5)));
+        // A heartbeat left behind still looks fresh, so a restart would start nothing.
+        Assert.False(File.Exists(heartbeat), "a stopped broker leaves no heartbeat");
     }
 
     [Fact]
