@@ -81,6 +81,28 @@ public sealed class PolicyWriterTests : IDisposable
     }
 
     [Fact]
+    public void APluginEntryKeepsAnExplicitAllow()
+    {
+        // No entry means deny for a plugin, so allow must be stored, not removed.
+        SeedPolicy("""{"categories":{"acme.demo":"deny","git":"deny"}}""");
+
+        var result = PolicyWriter.Write(_folder, "acme.demo=allow;git=allow", Tray());
+
+        Assert.True(result.Ok, result.Message);
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var categories = doc.RootElement.GetProperty("categories");
+        Assert.Equal("allow", categories.GetProperty("acme.demo").GetString());
+        Assert.False(categories.TryGetProperty("git", out _));
+    }
+
+    [Theory]
+    [InlineData("acme=allow")]
+    [InlineData("Acme.Demo=allow")]
+    [InlineData("acme..demo=allow")]
+    public void AMalformedPluginIdIsRefused(string change)
+        => Assert.False(PolicyWriter.Write(_folder, change, Tray()).Ok);
+
+    [Fact]
     public void ImagePathIsComparedWithoutRegardToCase()
     {
         var result = PolicyWriter.Write(_folder, "files=deny", new PolicyCaller(TrayExe.ToUpperInvariant(), TrayExe, true));
