@@ -1,3 +1,4 @@
+using ModelContextProtocol.Protocol;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;
@@ -8,9 +9,36 @@ public sealed class CallToolStagesTests
     public void TheStagesRunInThePinnedOrder()
     {
         // Server control and policy refuse first; the toolset lock must run before routing and before the file_edit root is injected;
-        // approval reads the injected root; the tool runs; then warnings, plan tokens and token-budget fitting shape the result.
+        // approval reads the injected root; the tool runs; then a failed reply is marked, and warnings, plan tokens and token-budget fitting shape the result.
         Assert.Equal(
-            ["server-control", "policy", "token-ownership", "toolset-lock", "toolset-routing", "file-edit-root", "approval", "tool", "lock-warnings", "plan-ownership", "format"],
+            ["server-control", "policy", "token-ownership", "toolset-lock", "toolset-routing", "file-edit-root", "approval", "tool", "error-flag", "lock-warnings", "plan-ownership", "format"],
             CallToolStages.Names);
+    }
+
+    [Theory]
+    [InlineData("""{"ok":false,"error":"no"}""", true)]
+    [InlineData("""{"ok":true}""", false)]
+    [InlineData("""{"ok":true,"results":[{"ok":false}]}""", false)]
+    [InlineData("""{"count":0}""", false)]
+    [InlineData("""[{"ok":false}]""", false)]
+    [InlineData("plain text with \"ok\":false in it", false)]
+    [InlineData("{ not json", false)]
+    public void AReplyThatSaysNotOkIsMarkedAsAnError(string text, bool error)
+    {
+        var result = new CallToolResult { Content = [new TextContentBlock { Text = text }] };
+
+        CallToolStages.FlagError(result);
+
+        Assert.Equal(error, result.IsError == true);
+    }
+
+    [Fact]
+    public void AnErrorStaysAnError()
+    {
+        var result = new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = """{"ok":true}""" }] };
+
+        CallToolStages.FlagError(result);
+
+        Assert.True(result.IsError);
     }
 }

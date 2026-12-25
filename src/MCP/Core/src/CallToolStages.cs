@@ -42,6 +42,7 @@ internal static class CallToolStages
 
     private static readonly (string Name, Action<CallState, CallToolResult> Run)[] AfterStages =
     [
+        ("error-flag", (_, result) => FlagError(result)),
         ("lock-warnings", LockWarnings),
         ("plan-ownership", PlanOwnershipRecord),
         ("format", Format),
@@ -229,6 +230,36 @@ internal static class CallToolStages
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Sets <c>IsError</c> on a reply whose text is a JSON object with <c>"ok": false</c>, so a client sees a failure without reading it.
+    /// Runs before the lock warnings and the budget fit, while the tool's own text is still whole.
+    /// </summary>
+    internal static void FlagError(CallToolResult result)
+    {
+        if (result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Any(block => SaysNotOk(block.Text)))
+        {
+            result.IsError = true;
+        }
+    }
+
+    private static bool SaysNotOk(string text)
+    {
+        if (!text.AsSpan().TrimStart().StartsWith("{"))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(text);
+            return document.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.False;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     private static void LockWarnings(CallState state, CallToolResult result)
