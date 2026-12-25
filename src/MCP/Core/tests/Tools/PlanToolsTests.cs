@@ -34,14 +34,14 @@ public sealed class PlanToolsTests : IDisposable
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
-    private static PlanTools Tools(string difficultType, string orchestratorType = "plan-orchestrator")
+    private static PlanTools Tools(string difficultType, string orchestratorType = "plan-orchestrator", int maxConcurrent = 4)
     {
         var models = new ModelServerOptions();
         models.ModelTypes["hard"] = new ModelTypeSetting { Target = "router", Model = "qwen" };
         return new PlanTools(
             Options.Create(new CodeWorkOptions { DifficultModelType = difficultType }),
             Options.Create(models),
-            Options.Create(new PlanOptions { OrchestratorModelType = orchestratorType }));
+            Options.Create(new PlanOptions { OrchestratorModelType = orchestratorType, MaxConcurrentUnits = maxConcurrent }));
     }
 
     private static FakeHandler UseModel(HttpStatusCode status = HttpStatusCode.OK, string body = "{\"response\":\"Looks fine.\"}")
@@ -633,7 +633,612 @@ public sealed class PlanToolsTests : IDisposable
         Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
 
         var text = File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
-        Assert.Equal(2, text.Split("- [ ] Merge the branch").Length - 1);
-        Assert.Equal(2, text.Split("- [ ] Commit the unit on the worktree branch.\n- [ ] Merge the branch").Length - 1);
+        Assert.Equal(2, text.Split("- [ ] Merge the unit into the plan's branch").Length - 1);
+        Assert.Equal(2, text.Split("- [ ] Commit the unit on the worktree branch.\n- [ ] Merge the unit into the plan's branch").Length - 1);
+    }
+
+    private const string Units4 = @"[{""title"":""Alpha"",""body"":""Do alpha.""},{""title"":""Beta"",""body"":""Do beta.""},{""title"":""Gamma"",""body"":""Do gamma.""},{""title"":""Delta"",""body"":""Do delta.""}]";
+    private const string Diamond = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[1]},{""unit"":3,""dependsOn"":[1]},{""unit"":4,""dependsOn"":[2,3]}]";
+    private const string NoDeps4 = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]";
+    private const string NoDeps2 = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]}]";
+
+    private string Text() => File.ReadAllText(PlanPath());
+
+    /// <summary>The value of a unit's Depends line (after "Depends: "), or null when the unit has none.</summary>
+    private static string? DependsLine(string text, int unit)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var header = Array.FindIndex(lines, line => line.StartsWith($"### Unit {unit}: ", StringComparison.Ordinal));
+        for (var i = header + 1; header >= 0 && i < lines.Length && !lines[i].StartsWith("## ", StringComparison.Ordinal) && !lines[i].StartsWith("### ", StringComparison.Ordinal); i++)
+        {
+            if (lines[i].StartsWith("Depends: ", StringComparison.Ordinal))
+            {
+                return lines[i]["Depends: ".Length..];
+            }
+        }
+
+        return null;
+    }
+
+    private void ReviewUnits(int count)
+    {
+        for (var n = 1; n <= count; n++)
+        {
+            Assert.True(Call("review", unit: n, findings: "Checked: fine.").GetProperty("ok").GetBoolean());
+        }
+    }
+
+    private void AssertUnitLines(int unit, string status, string? depends)
+    {
+        var read = Call("read").GetProperty("units")[unit - 1];
+        Assert.Equal(status, read.GetProperty("status").GetString());
+        Assert.Equal(depends, DependsLine(Text(), unit));
+    }
+
+    private static int[] ReadyNumbers(JsonElement next) =>
+        next.GetProperty("ready").EnumerateArray().Select(item => item.GetProperty("number").GetInt32()).ToArray();
+
+    [Fact]
+    public void The_concurrency_handoff_request_holds_every_unit_and_asks_for_dependsOn()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var review = Call("review");
+
+        Assert.True(review.GetProperty("ok").GetBoolean());
+        Assert.True(review.GetProperty("handoff").GetBoolean());
+        var prompt = review.GetProperty("prompt").GetString();
+        Assert.Contains("Settings", prompt);
+        Assert.Contains("Add the key.", prompt);
+        Assert.Contains("Registry", prompt);
+        Assert.Contains("Add the store.", prompt);
+        Assert.Contains("dependsOn", prompt);
+        Assert.DoesNotContain("Depends: ", Text());
+    }
+
+    [Fact]
+    public void The_concurrency_review_request_has_the_number_title_and_body_of_every_unit()
+    {
+        Call("create", title: "Repo management", units: Units4);
+
+        var prompt = Call("review").GetProperty("prompt").GetString();
+
+        Assert.Contains("Alpha", prompt);
+        Assert.Contains("Do alpha.", prompt);
+        Assert.Contains("Do gamma.", prompt);
+        Assert.Contains("Do delta.", prompt);
+    }
+
+    [Fact]
+    public void A_concurrency_reply_writes_a_Depends_line_per_unit_and_a_Concurrency_line()
+    {
+        Call("create", title: "Repo management", units: Units4);
+
+        var result = Call("review", findings: Diamond);
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        var text = Text();
+        Assert.Equal("none", DependsLine(text, 1));
+        Assert.Equal("1", DependsLine(text, 2));
+        Assert.Equal("1", DependsLine(text, 3));
+        Assert.Equal("2, 3", DependsLine(text, 4));
+        Assert.Contains("\nConcurrency: ", text);
+    }
+
+    [Fact]
+    public void Recording_a_concurrency_reply_again_replaces_the_Depends_lines()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+
+        Call("review", findings: NoDeps4.Replace(@"""unit"":4,""dependsOn"":[]", @"""unit"":4,""dependsOn"":[1]"));
+
+        var text = Text();
+        Assert.Equal(4, text.Split("Depends: ").Length - 1);
+        Assert.Equal("none", DependsLine(text, 2));
+        Assert.Equal("1", DependsLine(text, 4));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData(@"{""unit"":1,""dependsOn"":[]}")]
+    [InlineData(@"[{""unit"":1},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]},{""unit"":9,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[7]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[2]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[3]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[1]},{""unit"":4,""dependsOn"":[]}]")]
+    [InlineData(@"[{""unit"":1,""dependsOn"":[""2""]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]")]
+    public void A_concurrency_reply_that_is_not_the_asked_json_or_breaks_a_rule_is_refused_and_writes_nothing(string reply)
+    {
+        Call("create", title: "Repo management", units: Units4);
+        var before = Text();
+
+        var result = Call("review", findings: reply);
+
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(before, Text());
+        Assert.DoesNotContain("Concurrency: ", Text());
+    }
+
+    [Fact]
+    public void A_fenced_concurrency_reply_is_accepted()
+    {
+        Call("create", title: "Repo management", units: Units4);
+
+        var result = Call("review", findings: "```json\n" + Diamond + "\n```");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal("2, 3", DependsLine(Text(), 4));
+    }
+
+    [Fact]
+    public void Entries_for_done_units_are_ignored_and_get_no_Depends_line()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("set_status", unit: 1, status: "done");
+
+        var result = Call("review", findings: @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[2,3]}]");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Null(DependsLine(Text(), 1));
+        Assert.Equal("none", DependsLine(Text(), 2));
+    }
+
+    [Fact]
+    public void A_unit_review_after_the_concurrency_review_keeps_the_Depends_lines()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+
+        ReviewUnits(1);
+
+        Assert.Equal("none", DependsLine(Text(), 1));
+        Assert.Equal("2, 3", DependsLine(Text(), 4));
+    }
+
+    [Fact]
+    public void A_Depends_line_does_not_change_the_unit_review_so_start_is_still_allowed()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        ReviewUnits(1);
+        Call("review", findings: Diamond);
+
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void A_changed_body_makes_the_concurrency_reply_stale_and_the_plan_runs_in_order()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        File.WriteAllText(PlanPath(), Text().Replace("Do gamma.", "Do gamma and more."));
+
+        var next = Call("next");
+
+        Assert.False(next.GetProperty("concurrencyReviewed").GetBoolean());
+        Assert.Equal(new[] { 1 }, ReadyNumbers(next));
+    }
+
+    [Fact]
+    public void A_changed_title_also_makes_the_concurrency_reply_stale()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        File.WriteAllText(PlanPath(), Text().Replace("### Unit 2: Beta", "### Unit 2: Beta two"));
+
+        Assert.False(Call("next").GetProperty("concurrencyReviewed").GetBoolean());
+    }
+
+    [Fact]
+    public void Ready_is_every_pending_unit_whose_dependencies_are_done_as_the_diamond_finishes()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        ReviewUnits(4);
+
+        Assert.Equal(new[] { 1 }, ReadyNumbers(Call("next")));
+        Call("set_status", unit: 1, status: "in progress");
+        Call("set_status", unit: 1, status: "done", commit: "c1");
+        Assert.Equal(new[] { 2, 3 }, ReadyNumbers(Call("next")));
+        Call("set_status", unit: 2, status: "in progress");
+        Call("set_status", unit: 2, status: "done", commit: "c2");
+        Assert.Equal(new[] { 3 }, ReadyNumbers(Call("next")));
+        Call("set_status", unit: 3, status: "in progress");
+        Call("set_status", unit: 3, status: "done", commit: "c3");
+        Assert.Equal(new[] { 4 }, ReadyNumbers(Call("next")));
+    }
+
+    [Fact]
+    public void Ready_is_capped_by_the_limit_and_by_the_units_already_running()
+    {
+        _tools = Tools("calling-ai", maxConcurrent: 2);
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: NoDeps4);
+        ReviewUnits(4);
+
+        Assert.Equal(new[] { 1, 2 }, ReadyNumbers(Call("next")));
+        Call("set_status", unit: 1, status: "in progress");
+        var next = Call("next");
+        Assert.Equal(new[] { 2 }, ReadyNumbers(next));
+        Assert.Equal(2, next.GetProperty("maxConcurrent").GetInt32());
+        Call("set_status", unit: 2, status: "in progress");
+        var full = Call("next");
+        Assert.Empty(ReadyNumbers(full));
+        Assert.False(full.GetProperty("blocked").GetBoolean());
+    }
+
+    [Fact]
+    public void Without_a_concurrency_review_the_plan_runs_in_order_under_the_default_limit()
+    {
+        Call("create", title: "Repo management", units: Units4);
+
+        var next = Call("next");
+
+        Assert.False(next.GetProperty("concurrencyReviewed").GetBoolean());
+        Assert.Equal(4, next.GetProperty("maxConcurrent").GetInt32());
+        Assert.Equal(new[] { 1 }, ReadyNumbers(next));
+        ReviewUnits(1);
+        Call("set_status", unit: 1, status: "in progress");
+        Call("set_status", unit: 1, status: "done", commit: "c1");
+        Assert.Equal(new[] { 2 }, ReadyNumbers(Call("next")));
+    }
+
+    [Fact]
+    public void A_held_dependency_blocks_its_dependents_and_reports_blocked()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        ReviewUnits(4);
+        Call("set_status", unit: 1, status: "held");
+
+        var next = Call("next");
+
+        Assert.Empty(ReadyNumbers(next));
+        Assert.True(next.GetProperty("blocked").GetBoolean());
+        Assert.Equal(2, next.GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public void Set_status_in_progress_is_refused_at_the_limit_and_allowed_again_for_a_running_unit()
+    {
+        _tools = Tools("calling-ai", maxConcurrent: 1);
+        Call("create", title: "Repo management", units: Units);
+        Call("review", findings: NoDeps2);
+        ReviewUnits(2);
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+
+        var refused = Call("set_status", unit: 2, status: "in progress");
+
+        Assert.False(refused.GetProperty("ok").GetBoolean());
+        Assert.Contains("running: 1", refused.GetProperty("error").GetString());
+        Assert.Equal("pending", Call("read").GetProperty("units")[1].GetProperty("status").GetString());
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Set_status_in_progress_is_refused_while_a_dependency_is_not_done_and_names_it()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        ReviewUnits(4);
+
+        var refused = Call("set_status", unit: 2, status: "in progress");
+
+        Assert.False(refused.GetProperty("ok").GetBoolean());
+        Assert.Contains("depends on unit 1", refused.GetProperty("error").GetString());
+        Assert.Equal("pending", Call("read").GetProperty("units")[1].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public void Revise_is_refused_while_a_unit_runs()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        ReviewUnits(1);
+        Call("set_status", unit: 1, status: "in progress");
+        var before = Text();
+
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(before, Text());
+    }
+
+    [Fact]
+    public void Revise_drops_the_Depends_lines_and_the_Concurrency_line()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("review", findings: Diamond);
+        ReviewUnits(1);
+        Call("set_status", unit: 1, status: "done", commit: "c1");
+
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        var text = Text();
+        Assert.DoesNotContain("Depends: ", text);
+        Assert.DoesNotContain("Concurrency: ", text);
+        Assert.Contains("Status: done", text);
+        Assert.Contains("Change: Scope changed.", text);
+    }
+
+    [Fact]
+    public void Implement_returns_whether_the_concurrency_is_reviewed_and_the_limit()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("approve");
+
+        var result = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.False(result.GetProperty("concurrencyReviewed").GetBoolean());
+        Assert.Equal(4, result.GetProperty("maxConcurrent").GetInt32());
+    }
+
+    [Fact]
+    public void Implement_reports_a_recorded_concurrency_review()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("approve");
+        Call("review", findings: Diamond);
+
+        var result = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.True(result.GetProperty("concurrencyReviewed").GetBoolean());
+    }
+
+    [Fact]
+    public void The_whole_life_of_a_plan_with_a_concurrency_review_reads_back_at_every_step()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        var handoff = Call("review");
+        Assert.True(handoff.GetProperty("handoff").GetBoolean());
+        Assert.DoesNotContain("Depends: ", Text());
+
+        Assert.True(Call("review", findings: Diamond).GetProperty("ok").GetBoolean());
+        AssertUnitLines(1, "pending", "none");
+        AssertUnitLines(4, "pending", "2, 3");
+
+        ReviewUnits(4);
+        Assert.Equal(4, Text().Split("Review: model=sonnet").Length - 1);
+        AssertUnitLines(2, "pending", "1");
+        AssertUnitLines(3, "pending", "1");
+
+        Assert.True(Call("set_status", unit: 1, status: "in progress").GetProperty("ok").GetBoolean());
+        AssertUnitLines(1, "in progress", "none");
+
+        Assert.True(Call("set_status", unit: 1, status: "done", commit: "abc123").GetProperty("ok").GetBoolean());
+        AssertUnitLines(1, "done", "none");
+        Assert.Contains("Commit: abc123", Text());
+        Assert.Equal(4, Text().Split("Review: model=sonnet").Length - 1);
+
+        var next = Call("next");
+        Assert.Equal(new[] { 2, 3 }, ReadyNumbers(next));
+        Assert.True(next.GetProperty("concurrencyReviewed").GetBoolean());
+
+        Assert.True(Call("review", unit: 4, findings: "Checked again.").GetProperty("ok").GetBoolean());
+        AssertUnitLines(1, "done", "none");
+        AssertUnitLines(4, "pending", "2, 3");
+        Assert.Contains("Commit: abc123", Text());
+
+        Assert.True(Call("set_status", unit: 2, status: "in progress", questions: true).GetProperty("ok").GetBoolean());
+        Assert.True(Call("read").GetProperty("units")[1].GetProperty("questions").GetBoolean());
+        AssertUnitLines(2, "in progress", "1");
+
+        Assert.True(Call("set_status", unit: 2, status: "done", commit: "def456", questions: false).GetProperty("ok").GetBoolean());
+        Assert.False(Call("read").GetProperty("units")[1].GetProperty("questions").GetBoolean());
+        AssertUnitLines(2, "done", "1");
+        Assert.Contains("Commit: def456", Text());
+
+        Assert.True(Call("set_status", unit: 3, status: "in progress").GetProperty("ok").GetBoolean());
+        Assert.True(Call("set_status", unit: 3, status: "done", commit: "ghi789").GetProperty("ok").GetBoolean());
+        Assert.Equal(new[] { 4 }, ReadyNumbers(Call("next")));
+
+        Assert.True(Call("set_status", unit: 4, status: "in progress").GetProperty("ok").GetBoolean());
+        Assert.True(Call("set_status", unit: 4, status: "done", commit: "jkl012").GetProperty("ok").GetBoolean());
+        AssertUnitLines(1, "done", "none");
+        AssertUnitLines(2, "done", "1");
+        AssertUnitLines(3, "done", "1");
+        AssertUnitLines(4, "done", "2, 3");
+        Assert.Contains("State: done", Text());
+        Assert.Equal(4, Text().Split("Review: model=sonnet").Length - 1);
+    }
+
+    private static string HeaderOf(string text) => text[..text.IndexOf("## Units", StringComparison.Ordinal)];
+
+    private string StepsText() => File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
+
+    private void AssertLfOnly()
+    {
+        Assert.DoesNotContain("\r", Text());
+        if (File.Exists(Path.Combine(_root, "docs", "plans", "implement-repo-management.md")))
+        {
+            Assert.DoesNotContain("\r", StepsText());
+        }
+    }
+
+    [Fact]
+    public void Body_lines_that_look_like_header_lines_are_left_alone_through_a_concurrency_review_and_implement()
+    {
+        var units = JsonSerializer.Serialize(new[]
+        {
+            new { title = "Settings", body = "Add the key.\nBranch: body-branch\nWorktree: body-worktree\nState: body-state\nConcurrency: body-hash" },
+            new { title = "Registry", body = "Add the store." },
+        });
+        Call("create", title: "Repo management", units: units);
+        Call("approve");
+
+        Assert.True(Call("review", findings: NoDeps2).GetProperty("ok").GetBoolean());
+        Assert.True(Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo").GetProperty("ok").GetBoolean());
+
+        var text = Text();
+        Assert.Contains("\nBranch: body-branch\nWorktree: body-worktree\nState: body-state\nConcurrency: body-hash\n", text);
+        var header = HeaderOf(text);
+        Assert.Contains("\nState: implementing\n", header);
+        Assert.Contains("\nWorktree: F:\\wt\\repo\n", header);
+        Assert.Contains("\nBranch: feat/repo\n", header);
+        Assert.Contains("\nConcurrency: ", header);
+    }
+
+    [Fact]
+    public void Revise_keeps_a_Depends_line_in_the_body_of_a_kept_unit()
+    {
+        var units = JsonSerializer.Serialize(new[]
+        {
+            new { title = "Settings", body = "Depends: the cache is warm." },
+            new { title = "Registry", body = "Add the store." },
+        });
+        Call("create", title: "Repo management", units: units);
+        Call("set_status", unit: 1, status: "done");
+
+        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+
+        Assert.Contains("Depends: the cache is warm.", Text());
+    }
+
+    [Fact]
+    public void Implement_keeps_body_lines_that_start_like_status_lines()
+    {
+        var body = "Status: keep this\nReview: keep this\nAfter review.\nCommit: keep this\nQuestions: keep this\nDepends: keep this";
+        Call("create", title: "Repo management", units: JsonSerializer.Serialize(new[] { new { title = "Settings", body } }));
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var steps = StepsText();
+        foreach (var line in body.Split('\n'))
+        {
+            Assert.Contains(line, steps);
+        }
+    }
+
+    [Fact]
+    public void Plan_and_steps_files_have_LF_line_endings_after_every_action()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        AssertLfOnly();
+        Call("approve");
+        AssertLfOnly();
+        Call("review", findings: Diamond);
+        AssertLfOnly();
+        ReviewUnits(4);
+        AssertLfOnly();
+        Call("set_status", unit: 1, status: "in progress");
+        Call("set_status", unit: 1, status: "done", commit: "c1");
+        AssertLfOnly();
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+        AssertLfOnly();
+        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        AssertLfOnly();
+    }
+
+    [Fact]
+    public void A_plan_saved_with_CRLF_line_endings_still_reads_and_sets_status()
+    {
+        Call("create", title: "Repo management", units: Units);
+        File.WriteAllText(PlanPath(), Text().Replace("\n", "\r\n"));
+
+        Assert.Equal(2, Call("read").GetProperty("units").GetArrayLength());
+        Assert.True(Call("set_status", unit: 1, status: "done").GetProperty("ok").GetBoolean());
+        Assert.Equal("done", Call("read").GetProperty("units")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public void The_concurrency_request_marks_the_done_units()
+    {
+        Call("create", title: "Repo management", units: Units4);
+        Call("set_status", unit: 1, status: "done");
+
+        var prompt = Call("review").GetProperty("prompt").GetString();
+
+        Assert.Contains("Unit 1 (done): Alpha", prompt);
+        Assert.Contains("Unit 2: Beta", prompt);
+        Assert.DoesNotContain("Unit 2 (done)", prompt);
+    }
+
+    [Fact]
+    public void The_steps_file_names_the_AiDevHelpers_tools_and_the_preferred_IDE_after_the_branch_line()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.Contains("Branch: feat/repo\n\nUse the AiDevHelpers MCP tools for every step they cover, in the preferred IDE (ide_get_preferred; when none is stored, the IDE that has the solution open, else Visual Studio).\n\n## Unit 1: Settings", StepsText());
+    }
+
+    [Fact]
+    public void The_steps_have_a_quality_step_before_verify_and_verify_runs_the_lite_gate()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.Contains("- [ ] Implement until the test passes.\n- [ ] Check the changed code for smells, SOLID and single-responsibility problems, and performance issues. Fix what you find.\n- [ ] Run the lite gate, every step, with only the affected test projects. Not the full gate: that runs only before a PR.\n", StepsText());
+    }
+
+    [Fact]
+    public void The_merge_step_merges_into_the_plan_branch_and_the_main_checkout_branch_and_pushes_both()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.Contains("- [ ] Merge the unit into the plan's branch and that branch into the main checkout's branch, and push both work branches, without asking. Never merge into main, dev or a protected branch.", StepsText());
+    }
+
+    [Fact]
+    public async Task Review_without_a_unit_is_refused_and_changes_nothing()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var before = File.ReadAllText(PlanPath());
+
+        var reply = JsonDocument.Parse(await _tools.Plan(_root, "review", "repo-management", findings: "[{\"unit\":1,\"dependsOn\":[]},{\"unit\":2,\"dependsOn\":[]}]")).RootElement;
+
+        Assert.False(reply.GetProperty("ok").GetBoolean());
+        Assert.Contains("unit 0", reply.GetProperty("error").GetString());
+        Assert.Equal(before, File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void The_limit_refusal_says_what_to_do_next()
+    {
+        _tools = Tools("calling-ai", maxConcurrent: 1);
+        Call("create", title: "Repo management", units: Units);
+        Call("review", findings: "[{\"unit\":1,\"dependsOn\":[]},{\"unit\":2,\"dependsOn\":[]}]");
+        Call("review", unit: 1, findings: "Fine.");
+        Call("review", unit: 2, findings: "Fine.");
+        Call("set_status", unit: 1, status: "in progress");
+
+        var refused = Call("set_status", unit: 2, status: "in progress");
+
+        Assert.Contains("Finish a running unit first", refused.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public void The_dependency_refusal_says_what_to_do_next()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("review", unit: 2, findings: "Fine.");
+
+        var refused = Call("set_status", unit: 2, status: "in progress");
+
+        Assert.Contains("Finish unit 1 first", refused.GetProperty("error").GetString());
+        Assert.Contains("review with unit 0", refused.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public void The_tool_description_names_every_action_and_stays_short()
+    {
+        var method = typeof(PlanTools).GetMethod(nameof(PlanTools.Plan))!;
+        var description = method.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false).Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+
+        Assert.All(
+            new[] { "create", "read", "approve", "review", "implement", "next", "set_status", "consult", "revise", "archive" },
+            action => Assert.Contains("\n- " + action + ": ", description));
+        Assert.True(description.Length <= 1800, $"The description has {description.Length} characters.");
     }
 }

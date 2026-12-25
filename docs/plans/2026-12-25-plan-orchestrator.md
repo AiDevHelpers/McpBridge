@@ -3,6 +3,7 @@ State: implementing
 Change: Fold in the Sonnet review: testable option binding, tool snapshot, tracked hook source, rules repo symlinks, router takeover, merge target, loop details and the end-to-end setup.
 Change: User request 2026-12-25: the review asks which units can run at the same time, a tray dropdown sets 1 to 8 concurrent plan units (default 4), and that many orchestrators run at once, each in its own worktree without asking.
 Change: Fold in the second Sonnet review: unit branches are cut from and merged into the plan's branch, Depends lines sit after the review block, revise is refused while units run, next reports waiting and blocked states.
+Change: User additions during the work: a check for smells, SOLID, SRP and performance before each unit's lite gate; only the lite gate at the end of a unit, testing only affected projects; plans use the AiDevHelpers tools in the preferred IDE; an mcp-builder review of the plan tool. The quality check of units 1 to 4, the mcp-builder fixes and the new step text were done with unit 4 (b8928004); the lite gate change is b5d0530c.
 Branch: feat/plan-orchestrator
 Worktree: F:\source\McpBridge-wt\plan-orchestrator
 
@@ -66,9 +67,10 @@ Files: src/Helpers/ConfigHelper/src/Settings/SettingKeys.cs (const PlanMaxConcur
 Done when: the new and existing tests pass and the lite gate is green.
 
 ### Unit 4: Review asks what can run concurrently, and next returns every unit that is ready
-Status: in progress
+Status: done
 Review: model=sonnet prompt=428c9c31f294
 All folded in: [high] Depends position would break review lines -- end of the metadata block; [high] revise while units run -- refused; [medium] implement cannot report on resume -- next reports it too; [medium] stale dependencies -- hash of all bodies; [medium] next fields and held dependencies -- defined; [low] own request text, duplicates, own unit in the limit -- defined.
+Commit: b8928004
 
 Depends on unit 3. The per-unit review stays as it is: its request carries only that unit. The question which units can run at the same time needs all of them, so it is one extra review of the whole plan, run after the unit findings are folded in.
 
@@ -93,38 +95,32 @@ Done when: the new and existing plan tests, the snapshot test and DocsMatchCodeT
 
 ### Unit 5: Skill and rules: orchestrate, run units side by side, escalate, merge without asking
 Status: pending
-Review: model=sonnet prompt=ca837187dbf6
-All folded in: [high] dependents could start without merged work, no collection point without a target, plan edits on an unmerged branch -- the plan's branch collects units and is merged onward; [medium] order per unit, meaning of one unit at a time, submodules per worktree -- stated; [low] skill files outside git -- file_edit backups.
 
-Depends on unit 4. The main chat makes these edits, not a subagent. Already done with unit 1: the hook change in .claude/hooks/worktree-check.js with its test, installed to ~/.claude/hooks; the approved-plan exception in claude_rules docs/subagent-model-selection.md; the pointer in CLAUDE.md, left uncommitted beside earlier edits that are not from this plan.
+The main chat makes these edits, not a subagent. Depends on unit 4, which is merged first, because other chats use the live skills.
 
-~/.claude/skills/make-plan/SKILL.md: section 3 also runs the concurrency review (review with unit 0) after the unit findings are folded in.
+~/.claude/skills/implement-plan/SKILL.md (outside git; keep a copy of the old text):
+- Tools: AiDevHelpers MCP tools wherever one covers the step, in the preferred IDE (ide_get_preferred; none stored: the IDE with the solution open, else Visual Studio). Both rules go into every subagent prompt.
+- Merge target, found once at the start: wip when it is checked out. When wip exists but is not checked out, or there is no wip and the checkout is on main, dev, a protected branch or a detached HEAD, ask once whether to change the main checkout. On no, work collects on the plan's branch and is pushed. Never merge into main, dev or a protected branch.
+- Branches: the plan's branch collects the units. Each running unit has its own branch and worktree cut from it, with submodules initialised, under the user's standing yes. A single ready unit uses the plan's worktree.
+- Loop: next, then for each ready unit the review, set_status in progress, and a fresh background orchestrator on the returned model. Plan tool calls one at a time, by the main chat.
+- Stuck: consult; still stuck, the difficult model does that one step; then back to the orchestrator model. Ask the user only when the difficult model is stuck.
+- End of each unit, one at a time, without asking: check the result; check the changed code for smells, SOLID, single responsibility and performance and fix what is found; run the lite gate only, every step, testing only affected projects; commit; merge into the plan's branch; set_status done; merge into the target; push both work branches; remove the clean unit worktree.
+- Keep going and finish: as today, plus waiting for running orchestrators is a valid end of a turn; wip is pushed once, at the end.
 
-~/.claude/skills/implement-plan/SKILL.md (outside git; file_edit keeps a backup):
-- Branches: the plan has its own branch and worktree, cut from the merge target. That branch collects the units. Each running unit gets its own branch and worktree cut from the plan's branch, with its submodules initialised, and is merged back into the plan's branch. After each unit the plan's branch is merged into the merge target. So dependents always have the work they need, even when the merge into the target is blocked or not allowed. When only one unit is ready and none is running, or the limit is 1, the unit runs in the plan's own worktree.
-- Merge target: read the main checkout's branch once (git_status). If wip exists it is the only merge target. If wip exists but another branch is checked out, or if no wip exists and the checkout is on main, dev, a protected branch (protectedBranches in .aidevhelpers/repo-rules.json, or the default branch) or a detached HEAD, ask once at plan start whether to change the main checkout, naming the branch proposed. On no, the plan's branch and unit branches are only pushed. Never merge into main, dev or a protected branch this way. Never switch the main checkout without that yes or while it has uncommitted changes.
-- Loop: call next; for each unit in ready, in order: unit review if missing, set_status in progress, worktree (secondWorktreeApproved true: standing yes from the user, up to the limit), then a fresh background orchestrator on the returned model. Plan tool calls are made one at a time, by the main chat, in the plan's worktree only. After each finished unit call next again. blocked true means ask the user about the held units.
-- The orchestrator's prompt holds the unit body, the review findings, its one worktree path, the checks, and the escalation rule. It does the red run, the code and the checks, and does not commit, merge, push or edit the plan. The main chat checks diff, build and tests itself, and the git status of the main checkout.
-- End of each unit, without asking, one unit at a time: commit on the unit's branch; when the plan's branch moved since, merge it into the unit's branch and rerun the checks; merge the unit into the plan's branch; set_status done and commit that; merge the plan's branch into the target (first merging the target in and rechecking when it moved); push the unit's and the plan's branch; remove the unit's worktree when clean. With submodules, plan merges as a sequence with mergeRef and pushes with pushRef, so only the superproject is touched. Conflict: merge_abort, resolve in the worktree, recheck, merge again. Never stash or discard uncommitted changes in the main checkout; retry the merge after the next unit.
-- Escalation as decided: stuck means unclear text, the same check failing twice (not the planned red run), or a result that contradicts the plan. Consult first; if still stuck, the difficult model does that one step (a router type supplies the content and the main chat applies it), then work returns to the orchestrator model. Other running units go on. If the difficult model is stuck too, ask the user.
-- Finish: archive, commit, merge, and push wip once.
+~/.claude/skills/make-plan/SKILL.md: the unit 0 review runs after the unit findings are folded in; units name the AiDevHelpers tools. ~/.claude/skills/git-worktree-workflow/SKILL.md: one line for the standing yes. claude_rules docs/subagent-model-selection.md: one orchestrator per running unit, up to plan.maxConcurrentUnits.
 
-claude_rules docs/subagent-model-selection.md: one orchestrator per running unit, up to plan.maxConcurrentUnits. ~/.claude/skills/git-worktree-workflow/SKILL.md: one line with the standing yes for unit worktrees inside an approved plan.
-
-Done when: the three skills, the rules doc and the hook agree with each other and with the tool, and none of them asks before a unit merge or a unit worktree.
+Done when: the skills, the rules doc, the hook and the tool agree, and none asks before a unit merge or a unit worktree.
 
 ### Unit 6: Check it end to end from wip
 Status: pending
-Review: model=sonnet prompt=956751aa08e1
-All folded in: [medium] only happy paths -- blocked merge and the no-switch answer added; earlier findings on restarts, config backup and scratch location kept.
 
-Depends on units 1 to 5, all merged into local wip. Build and install the MCP server and the tray from wip by the repo's normal route. An elevated script needs the user's yes in chat first, and so does stopping server processes that other chats use. Options are read when the server starts, so a settings change needs a server restart and a new session.
+Depends on units 1 to 5, all merged into local wip. Build the package from wip and install it: service-uninstall.ps1, then service-install.ps1, each through scripthelper, because the one-step reinstall fails when only its own script is staged. The user's yes in chat comes first: it needs elevation and stops the server other chats use. Options are read when the server starts.
 
 Checks:
-- Tray Config page: the orchestrator model field and the 1 to 8 dropdown (showing 4) are there, save to the global settings file, and clearing the model field removes its key.
-- Through the new server build: plan next returns model haiku, maxConcurrent 4 and ready; consult returns a handoff to sonnet; a router-target orchestrator type (the existing draft type) is refused by implement. Back up C:\ProgramData\AiDevHelpers\config.json first and restore it after.
-- A throwaway plan in a scratch repo under F:\scratch with wip checked out: three units, two independent and one that depends on both. The two run at the same time on Haiku orchestrators in their own worktrees, the third starts only after both are done; one unit's text contradicts its given test, so it must trigger consult; every unit ends with a local merge into wip and no question. One wip merge is blocked by an uncommitted change in the scratch main checkout: the change survives, the dependent unit still gets its inputs, and the merge goes through later. The scratch repo has no remote, so pushes are skipped there. The user's approval of this plan covers the throwaway plan.
-- The same scratch repo with main checked out and no wip: one question at plan start; on no, the units collect on the plan's branch and main is untouched. This needs the user's answer.
+- Tray Config page: the orchestrator model field and the 1 to 8 dropdown (showing 4) save to the global settings file, and clearing the model field removes its key.
+- Through the installed server: plan next returns model haiku, maxConcurrent 4 and ready; consult returns a handoff to sonnet; review without a unit is refused; a router orchestrator type (the existing draft type) is refused by implement. Back up C:\ProgramData\AiDevHelpers\config.json first and restore it after.
+- F:\scratch\plan-e2e (wip checked out): three units, two independent and one that depends on both. The two run at the same time on Haiku orchestrators in their own worktrees; the third starts only after both are done. The slug unit's text contradicts its given test, so it must trigger consult. Every unit ends with a local merge into wip and no question. One wip merge is blocked by an uncommitted change in the main checkout: the change survives, the dependent unit still gets its inputs, and the merge goes through later. No remote, so no pushes. The user's approval of this plan covers the throwaway plan.
+- F:\scratch\plan-e2e-main (main checked out, no wip): one question at plan start; on no, the units collect on the plan's branch and main is untouched. This needs the user's answer.
 
 Record each result in this unit; mark anything that could not run as NOT RUN with the reason. Record tool gaps in dogfood.md.
 
