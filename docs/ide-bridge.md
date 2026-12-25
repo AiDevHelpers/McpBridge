@@ -36,9 +36,11 @@ Every MCP tool's schema has an optional `reason` argument. Dangerous tools (`[Da
 
 | Level | Tools | Over HTTP |
 | --- | --- | --- |
-| Low | `file_edit`, `fix_code`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `clear_all_diagnostics` | Asks only for paths outside the person's folders |
-| High | `run_tests`, `self_test_run_all`, `register_mcp_providers` | Always asks |
-| Critical | `run_elevated_script`, `secret_run`, `script_run`, `container`, `wsl`, `terminal_session`, `process_kill`, `ide_kill_process`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
+| Low | `build`, `script_run`, `package_restore`, `package_update_confirm`, `live_test_start`, `self_test_run_all`, `ide_start_debugging`, `process_kill`, `ide_kill_process`, `fix_code`, `lint_fix`, `localization_sync`, `code_work_start`, `code_work_confirm`, `code_work_execute`, `ide_add_snippet`, `ide_delete_member`, `ide_delete_type`, `ide_rename_symbol`, `ide_replace_in_files`, `clear_all_diagnostics` | Asks only for a path outside the person's folders, or `script_run` with `elevated` |
+| High | `extension_add_confirm`, `tool_install`, `workload_install_confirm`, `template_install_confirm`, `register_mcp_providers`, `ide_publish`, `ide_attach_process` | Always asks |
+| Critical | `run_elevated_script`, `secret_run`, `container`, `wsl`, `terminal_session`, `ide_kill_instance`, `test_hosts_stop` | Always asks |
+
+A tool is High or Critical only when it installs something, changes system settings, or reaches outside the worktree.
 
 High and Critical calls need a non-blank `reason`, and the schema lists it as required for them. A refused call says the tool, its level and the reason given.
 

@@ -84,7 +84,7 @@ public sealed class ReasonSchemaTests
 
     [Fact]
     public void AToolThatAlwaysAsksSaysTheReasonIsRequired() =>
-        Assert.Equal(ApprovalGate.ReasonDescription, DescriptionFor("script_run", ApprovalGate.ReasonDescription));
+        Assert.Equal(ApprovalGate.ReasonDescription, DescriptionFor("tool_install", ApprovalGate.ReasonDescription));
 
     [Fact]
     public void AToolsOwnReasonTextIsKept() => Assert.Equal("Why the plan changed", DescriptionFor("plan", "Why the plan changed"));

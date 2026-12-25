@@ -284,8 +284,7 @@ public sealed class ServerControlTests : IDisposable
 
         foreach (var tool in new[]
         {
-            "ide_start_debugging", "ide_publish", "ide_attach_process",
-            "live_test_start", "package_restore", "tool_install", "workload_install_confirm", "template_install_confirm",
+            "ide_publish", "ide_attach_process", "tool_install", "workload_install_confirm", "template_install_confirm",
         })
         {
             Assert.Equal(DangerLevel.High, ToolClassification.LevelOf(tool));
