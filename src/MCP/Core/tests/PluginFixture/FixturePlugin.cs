@@ -50,5 +50,6 @@ public sealed class FixtureTools
     public static string FixtureDanger() => "ran";
 
     [McpServerTool(Name = "fixture_greet")]
-    public static string FixtureGreet(IGreeter greeter, string name) => greeter.Greet(name);
+    public static string FixtureGreet(IGreeter greeter, string name) =>
+        name == "crash" ? throw new InvalidOperationException("boom") : greeter.Greet(name);
 }
