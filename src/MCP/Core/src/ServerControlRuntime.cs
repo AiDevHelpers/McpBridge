@@ -155,7 +155,10 @@ public static class ApprovalGate
     public static string RefusalText(string toolName, string argumentsJson) =>
         Strings.Format("ApprovalRefusedFor", toolName, ToolClassification.LevelOf(toolName).ToString(), ReasonOf(argumentsJson) ?? Strings.Get("ApprovalNoReason"));
 
-    /// <summary>The schema text of the reason argument. Every tool's schema carries it (see ToolPolicyFilter.AddReasonSchema).</summary>
+    /// <summary>The reason text for a tool that asks only sometimes: a policy of "request", or a path outside the person's folders.</summary>
+    public const string OptionalReasonDescription = "Why this call is needed, in a sentence. Needed when the call asks the person for approval: they see it, and without it the call is refused.";
+
+    /// <summary>The reason text for a tool that always asks. Every tool's schema carries one of the two (see ToolPolicyFilter.AddReasonSchema).</summary>
     public const string ReasonDescription = "Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.";
 
     /// <summary>A string argument, trimmed, or empty when it is missing, not a string, or the arguments are not an object.</summary>

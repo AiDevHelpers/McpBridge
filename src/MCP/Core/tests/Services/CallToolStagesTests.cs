@@ -1,3 +1,4 @@
+using AiDevHelpers.MCP.Core.Services;
 using ModelContextProtocol.Protocol;
 using Xunit;
 
@@ -41,4 +42,33 @@ public sealed class CallToolStagesTests
 
         Assert.True(result.IsError);
     }
+}
+
+public sealed class ReasonSchemaTests
+{
+    private static string DescriptionFor(string tool, string? declared)
+    {
+        var properties = declared is null ? "{}" : System.Text.Json.JsonSerializer.Serialize(new { reason = new { type = "string", description = declared } });
+        var result = new ListToolsResult
+        {
+            Tools = [new Tool { Name = tool, InputSchema = System.Text.Json.JsonDocument.Parse($$"""{"type":"object","properties":{{properties}}}""").RootElement.Clone() }],
+        };
+
+        ToolPolicyFilter.AddReasonSchema(result);
+
+        return result.Tools[0].InputSchema.GetProperty("properties").GetProperty("reason").GetProperty("description").GetString()!;
+    }
+
+    [Theory]
+    [InlineData("git_status", null)]
+    [InlineData("fix_code", ApprovalGate.ReasonDescription)]
+    public void AToolThatDoesNotAlwaysAskSaysWhenTheReasonIsNeeded(string tool, string? declared) =>
+        Assert.Equal(ApprovalGate.OptionalReasonDescription, DescriptionFor(tool, declared));
+
+    [Fact]
+    public void AToolThatAlwaysAsksSaysTheReasonIsRequired() =>
+        Assert.Equal(ApprovalGate.ReasonDescription, DescriptionFor("script_run", ApprovalGate.ReasonDescription));
+
+    [Fact]
+    public void AToolsOwnReasonTextIsKept() => Assert.Equal("Why the plan changed", DescriptionFor("plan", "Why the plan changed"));
 }
