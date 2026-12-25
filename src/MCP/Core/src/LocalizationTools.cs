@@ -31,8 +31,8 @@ internal sealed class LocalizationTools
 
     [McpServerTool(ReadOnly = true)]
     [SafeTool]
-    [Description("Check each Resources/Strings.resx under a folder against the Strings.Get and Strings.Format calls beside it: " +
-                 "duplicate names, keys used in code but missing from the resx, and keys never used.")]
+    [Description("Check each Resources/Strings.resx under a folder against the code: duplicate names, keys used in code but missing from the resx, " +
+                 "and keys no code under the folder uses. Pass the repo root, so use from other projects counts.")]
     public static string ResxCheck(
         [Description("Folder to check, usually the repo root")] string root)
     {

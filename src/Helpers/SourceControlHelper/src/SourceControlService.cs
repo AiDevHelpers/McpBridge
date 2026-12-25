@@ -39,6 +39,12 @@ public sealed record PendingWrite(
     /// <summary>The repo whose rules apply to this write. Null means RepoPath. A submodule push sets it to the superproject.</summary>
     public string? RulesPath { get; init; }
 
+    /// <summary>Steps that run before this one under the same token: the merge of origin's branch when the branch is behind.</summary>
+    public IReadOnlyList<PendingWrite> Preceding { get; init; } = [];
+
+    /// <summary>A merge that fails is aborted, so the tree is left as it was.</summary>
+    public bool AbortOnFailure { get; init; }
+
     /// <summary>A commit that must be on origin/Branch before this step runs (the superproject pointer step of a submodule push).</summary>
     public PointerOnOrigin? OnOrigin { get; init; }
 
@@ -269,6 +275,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             built = await WithPointerFollowersAsync(built, repoPath, superRoot, message, ct);
         }
 
+        // A push or a merge on a branch that is behind origin first merges origin's branch.
+        if ((action == "merge" || (action == "push" && pushRef is null))
+            && await BehindStepAsync(repoPath, action == "push" ? branch : null, ct) is { } sync)
+        {
+            built = built with { Preceding = [sync], Description = sync.Description + " && " + built.Description };
+        }
+
         return Register(built);
     }
 
@@ -466,6 +479,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             var stepPushRef = action == "push" ? pushRef : null;
             var overridden = await CheckRulesAsync(repoPath, action, stepPushRef is null ? stepBranch : DestinationOf(stepPushRef), ct);
             steps.Add(BuildPending(repoPath, action, paths, message, stepBranch, overridden, stepPushRef) with { RequiresHigh = await _base.NeedsHighAsync(repoPath, action, stepBranch, ct) });
+        }
+
+        var first = steps.FindIndex(s => s.Action is "push" or "merge");
+        if (first >= 0 && pushRef is null
+            && await BehindStepAsync(repoPath, steps[first].Action == "push" ? branch : null, ct) is { } sync)
+        {
+            steps.Insert(first, sync);
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
@@ -1015,9 +1035,9 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             return new GitResult(false, -1, Strings.Get("UnknownToken"));
         }
         // A submodule commit or merge with a pointer follower runs its steps as one sequence, so every per-step check applies.
-        if (pending.Followers.Count > 0)
+        if (pending.Followers.Count > 0 || pending.Preceding.Count > 0)
         {
-            var steps = new List<PendingWrite> { pending with { Followers = [] } };
+            var steps = new List<PendingWrite>(pending.Preceding) { pending with { Followers = [], Preceding = [] } };
             steps.AddRange(pending.Followers);
             return await RunSequenceAsync(new PendingSequence(token, steps, pending.Description), ct);
         }
@@ -1087,7 +1107,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     // approved command does; otherwise git.exe runs it. The token is already spent, so a route failure is final.
     private async Task<GitResult> RunWriteAsync(PendingWrite pending, CancellationToken ct)
     {
-        if (vsCode is not null && VsCodeRoute(pending) is { } route
+        if (vsCode is not null && !pending.AbortOnFailure && VsCodeRoute(pending) is { } route
             && await vsCode.TryRunAsync(pending.RepoPath, route.Action, route.Arguments, ct) is { } routed)
         {
             return routed.Ok || routed.Output.Length > 0
@@ -1166,6 +1186,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         {
             // git prints CONFLICT lines only; the unmerged paths need their own call.
             var unmerged = await git.RunAsync(pending.RepoPath, ["diff", "--name-only", "--diff-filter=U"], ct);
+            if (pending.AbortOnFailure)
+            {
+                _ = await git.RunAsync(pending.RepoPath, ["merge", "--abort"], ct);
+            }
+
             if (unmerged.Ok && unmerged.Output.Trim().Length > 0)
             {
                 return new GitResult(false, result.ExitCode, result.Output + Strings.Get("MergeConflictedPaths") + unmerged.Output);
