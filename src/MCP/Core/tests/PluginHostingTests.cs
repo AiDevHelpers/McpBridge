@@ -206,6 +206,25 @@ public sealed class PluginHostingTests : IDisposable
     }
 
     [Fact]
+    public void HelpAndTheApprovalRequestNameThePlugin()
+    {
+        AddFixture();
+        Policy("request");
+        var registry = ToolRegistry.Default;
+
+        using (Add(new ServiceCollection(), registry))
+        {
+            Assert.Contains("\"name\":\"Fixture\",\"state\":\"loaded\"", new global::AiDevHelpers.MCP.Core.Tools.HelpTools().Help(), StringComparison.Ordinal);
+            var request = ApprovalGate.CreateRequest("fixture_danger", "{}", DateTime.UtcNow);
+            Assert.Equal("acme.fixture", request.Plugin);
+            Assert.Equal("acme.fixture", ApprovalWire.DecodeRequest(ApprovalWire.Encode(request))!.Plugin);
+            Assert.Equal("", ApprovalGate.CreateRequest("help", "{}", DateTime.UtcNow).Plugin);
+        }
+
+        Assert.DoesNotContain("Fixture", new global::AiDevHelpers.MCP.Core.Tools.HelpTools().Help(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SafeModeLoadsNothing()
     {
         AddFixture();

@@ -105,7 +105,7 @@ public static class PlanOwnership
 }
 
 /// <summary>A request, through the tray, for the person's yes on one call to a dangerous tool. The reply must echo the nonce and hash.</summary>
-public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", ApprovalSubject? Subject = null);
+public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", ApprovalSubject? Subject = null, string Plugin = "");
 
 /// <summary>
 /// The one thing a call acts on, in words the person can read. Any tool can give one: the prompt then shows it and offers only Allow
@@ -144,7 +144,12 @@ public static class ApprovalGate
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
             Level: (level ?? ToolClassification.LevelOf(toolName)).ToString(),
-            Subject: subject);
+            Subject: subject,
+            Plugin: PluginOf(toolName));
+
+    /// <summary>The id of the plugin that owns the tool, or empty for a built-in tool.</summary>
+    private static string PluginOf(string toolName) =>
+        ToolRegistry.Default.Find(toolName) is { IsPlugin: true } tool ? tool.Category : string.Empty;
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
@@ -273,7 +278,7 @@ public static class ApprovalWire
         PipeNamePrefix + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     public static string Encode(ApprovalRequest request) =>
-        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, subject = request.Subject });
+        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, subject = request.Subject, plugin = request.Plugin });
 
     public static string Encode(ApprovalReply reply) =>
         System.Text.Json.JsonSerializer.Serialize(new { nonce = reply.Nonce, argumentsHash = reply.ArgumentsHash, approved = reply.Approved });
@@ -293,7 +298,8 @@ public static class ApprovalWire
                 Target: OptionalString(root, "target"),
                 Reason: OptionalString(root, "reason"),
                 Level: OptionalString(root, "level"),
-                Subject: OptionalSubject(root));
+                Subject: OptionalSubject(root),
+                Plugin: OptionalString(root, "plugin"));
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

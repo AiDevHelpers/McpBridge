@@ -64,6 +64,9 @@ public sealed class ToolRegistry : IToolRegistry
 
     public bool IsPluginId(string id) => pluginIds.Contains(id);
 
+    /// <summary>What became of each plugin folder, for the help tool.</summary>
+    public IReadOnlyList<PluginStatus> Plugins { get; set; } = [];
+
     /// <summary>Registers a plugin's tools under its id as their category. A built-in name or another plugin's name is refused; nothing is added then.</summary>
     public RegistrationResult Register(string pluginId, IEnumerable<ToolDescriptor> descriptors)
     {

@@ -31,6 +31,11 @@ internal sealed class HelpTools
             .OrderBy(t => t.category, StringComparer.Ordinal)
             .ThenBy(t => t.name, StringComparer.Ordinal)
             .ToList();
-        return JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools });
+        var plugins = ToolRegistry.Default.Plugins
+            .Select(p => new { name = p.Name, state = p.State, reason = p.Reason, devMode = p.DevMode })
+            .ToList();
+        return plugins.Count == 0
+            ? JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools })
+            : JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools, plugins });
     }
 }
