@@ -22,7 +22,7 @@ public partial class ApprovalWindow : Window
         DenyButton.Content = Strings.Get("Deny");
         AlwaysButton.Content = Strings.Get("AlwaysAllow");
         AllowButton.Content = Strings.Get("AllowOnce");
-        ToolText.Text = request.ToolName;
+        ToolText.Text = request.Plugin.Length == 0 ? request.ToolName : $"{request.ToolName} ({Shown(request.Plugin)})";
         LevelText.Text = Strings.Format("ApprovalLevel", Shown(request.Level));
         ActionText.Text = Strings.Format("ApprovalAction", Shown(request.Action));
         TargetText.Text = Strings.Format("ApprovalTarget", Shown(request.Target));

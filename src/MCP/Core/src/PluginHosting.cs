@@ -63,6 +63,7 @@ public sealed class PluginSet : IDisposable
             registry.Unregister(plugin.Info.Id);
         }
 
+        registry.Plugins = [];
         report?.Dispose();
     }
 }
@@ -247,6 +248,7 @@ public static class PluginHosting
             log.LogInformation("Plugin {Name}: {State} {Reason} {Message}", status.Name, status.State, status.Reason, status.Message);
         }
 
+        options.Registry.Plugins = statuses;
         return new PluginSet(report, options.Registry, statuses);
     }
 
