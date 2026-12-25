@@ -131,6 +131,12 @@ public sealed class GitConfirmVsCodeRouteTests
                 return Task.FromResult(new GitResult(true, 0, "abc123\n"));
             }
 
+            // the fetch and behind count are planning reads too.
+            if (arguments is ["fetch", ..] or ["rev-list", ..])
+            {
+                return Task.FromResult(new GitResult(true, 0, string.Empty));
+            }
+
             Calls.Add((workingDirectory, arguments));
             return Task.FromResult(new GitResult(true, 0, string.Empty));
         }
