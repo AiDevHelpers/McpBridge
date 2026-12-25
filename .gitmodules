@@ -10,3 +10,7 @@
 [submodule "external/Plugins"]
 	path = external/Plugins
 	url = https://github.com/AiDevHelpers/AiDevHelpers.Plugins.git
+[submodule "external/PluginSample"]
+	path = external/PluginSample
+	url = https://github.com/AiDevHelpers/AiDevHelpers.Plugins.Sample.git
+	branch = wip
