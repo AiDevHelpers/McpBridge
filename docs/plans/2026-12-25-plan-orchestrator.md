@@ -7,9 +7,10 @@ Worktree: F:\source\McpBridge-wt\plan-orchestrator
 ## Units
 
 ### Unit 1: Setting plan.orchestratorModelType and its tray field
-Status: in progress
+Status: done
 Review: model=sonnet prompt=25eac36dd14f
 All folded in: [medium] option binding was not testable -- Apply(SettingsResolver) methods; [low] no culture resx files -- text corrected; [low] worktree behind wip -- merge first.
+Commit: 6dab1d68
 
 Add the plan-orchestrator model setting beside the difficult code model. First merge the current local wip into this branch and init the submodules it needs.
 
@@ -23,7 +24,7 @@ Files: src/Helpers/ConfigHelper/src/Settings/SettingKeys.cs (const PlanOrchestra
 Done when: the new tests and the existing form tests pass, resx and localization checks are clean, and the lite gate is green.
 
 ### Unit 2: Plan tool names the orchestrator and answers its questions
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=085a179d3d36
 All folded in: [high] tool golden snapshot missing -- added; [medium] DocsMatchCodeTests does not cover consult -- check the row by hand; [low] missing tests for orchestratorError, router request content, blank reply -- added.
 
