@@ -94,7 +94,10 @@ Files: src/MCP/Core/src/PlanTools.cs; src/MCP/Core/src/Resources/Strings.resx; s
 Done when: the new and existing plan tests, the snapshot test and DocsMatchCodeTests pass, and the lite gate is green.
 
 ### Unit 5: Skill and rules: orchestrate, run units side by side, escalate, merge without asking
-Status: pending
+Status: held
+Review: model=sonnet prompt=ff9bac453caa
+All folded into the skill draft: [high] findings go to the orchestrator instead of changing unit text, and unit 0 is reviewed again after a revise; [high] resume in a new chat; [high] the plan file is committed on the plan branch, no copy left in the main checkout; [high] submodule commits pushed before a worktree is removed; [high] the target is read again before every merge; [high] full solution path in every IDE and test call; [high] always merge, retest list from both sides, conflicts resolved in the unit worktree; [high] a unit in the plan worktree skips the unit merge; [medium] held with questions, and the end is every unit done in read; [medium] the takeover step defined, a router model's change is applied by the main chat.
+Questions: yes
 
 The main chat makes these edits, not a subagent. Depends on unit 4, which is merged first, because other chats use the live skills.
 
@@ -112,7 +115,10 @@ The main chat makes these edits, not a subagent. Depends on unit 4, which is mer
 Done when: the skills, the rules doc, the hook and the tool agree, and none asks before a unit merge or a unit worktree.
 
 ### Unit 6: Check it end to end from wip
-Status: pending
+Status: held
+Review: model=sonnet prompt=c5ac827ef6fc
+Taken over: [medium] restarts and recovery -- the yes covers the install and the restarts; if the install fails after the uninstall, run service-install.ps1 again from the same package; the restored config is checked after a last restart. [medium] checks that prove nothing -- the uncommitted change is in a file the merge changes and the refusal is asserted; the parallel, dependency, consult and merge checks must pass for done. The scratch repos stay Node projects with their own lite gate, so the IDE steps are not covered there; units 1 to 4 covered those in McpBridge itself.
+Questions: yes
 
 Depends on units 1 to 5, all merged into local wip. Build the package from wip and install it: service-uninstall.ps1, then service-install.ps1, each through scripthelper, because the one-step reinstall fails when only its own script is staged. The user's yes in chat comes first: it needs elevation and stops the server other chats use. Options are read when the server starts.
 
