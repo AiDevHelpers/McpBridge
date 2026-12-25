@@ -95,6 +95,46 @@ public sealed class ToolRegistryTests
         Assert.Null(problem);
         Assert.Equal(PolicyDecision.Refuse, policy!.Decide("reg_described_high", registry));
     }
+
+    private static ToolRegistry WithPlugin()
+    {
+        var registry = new ToolRegistry(ToolRegistry.Default.All);
+        registry.Register("acme.demo", ToolRegistry.Scan([typeof(Described)]));
+        return registry;
+    }
+
+    [Theory]
+    [InlineData("""{"categories":{}}""", PolicyDecision.Refuse)]
+    [InlineData("""{"categories":{"acme.demo":"allow"}}""", PolicyDecision.Allow)]
+    [InlineData("""{"categories":{"acme.demo":"request"}}""", PolicyDecision.Ask)]
+    [InlineData("""{"categories":{"acme.demo":"deny"}}""", PolicyDecision.Refuse)]
+    public void APluginToolNeedsItsOwnPolicyEntry(string json, PolicyDecision expected)
+    {
+        var registry = WithPlugin();
+        Assert.True(ToolPolicy.TryParse(json, registry, out var policy, out _));
+
+        Assert.Equal(expected, policy!.Decide("reg_described_high", registry));
+    }
+
+    [Fact]
+    public void APluginToolIsRefusedWithoutAPolicyFileOrWithAnUnreadableOne()
+    {
+        var registry = WithPlugin();
+
+        Assert.Equal(PolicyDecision.Refuse, ToolPolicy.Defaults.Decide("reg_described_high", registry));
+        Assert.Equal(PolicyDecision.Refuse, ToolPolicy.Strict.Decide("reg_described_high", registry));
+    }
+
+    [Fact]
+    public void APluginEntryReadBeforeThePluginRegisteredStillCounts()
+    {
+        var registry = new ToolRegistry(ToolRegistry.Default.All);
+        Assert.True(ToolPolicy.TryParse("""{"categories":{"acme.demo":"allow"}}""", registry, out var policy, out var problem));
+        registry.Register("acme.demo", ToolRegistry.Scan([typeof(Described)]));
+
+        Assert.Null(problem);
+        Assert.Equal(PolicyDecision.Allow, policy!.Decide("reg_described_high", registry));
+    }
 }
 
 public sealed class ToolRegistryDuplicateTests

@@ -46,6 +46,9 @@ public static class ToolCatalog
 /// </summary>
 public sealed class ToolPolicy
 {
+    // A plugin id is dotted, so it never collides with a category. Its entry is kept even before the plugin registers: the parsed policy is cached.
+    private static readonly Regex PluginId = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$", RegexOptions.CultureInvariant);
+
     private readonly IReadOnlyDictionary<string, ToolMode> _modes;
     private readonly bool _strict;
 
@@ -93,7 +96,7 @@ public sealed class ToolPolicy
 
                 foreach (var entry in categories.EnumerateObject())
                 {
-                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal) && !registry.IsPluginId(entry.Name))
+                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal) && !PluginId.IsMatch(entry.Name) && !registry.IsPluginId(entry.Name))
                     {
                         ignored.Add(entry.Name);
                         continue;
@@ -146,7 +149,9 @@ public sealed class ToolPolicy
             return PolicyDecision.Ask;
         }
 
-        return ModeOf(category) switch
+        // A plugin tool runs only on an explicit entry: no entry, no file or an unreadable file is deny.
+        var mode = found!.IsPlugin ? _modes.GetValueOrDefault(category, ToolMode.Deny) : ModeOf(category);
+        return mode switch
         {
             ToolMode.Deny => PolicyDecision.Refuse,
             ToolMode.Request => PolicyDecision.Ask,

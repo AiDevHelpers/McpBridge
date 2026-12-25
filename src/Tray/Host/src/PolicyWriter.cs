@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AiDevHelpers.Host;
 
@@ -21,6 +22,9 @@ public static class PolicyWriter
         "build-test", "process-exec", "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "timers", "other",
     ];
 
+    // A plugin id is dotted. A plugin with no entry is denied, so its "allow" is stored rather than removed.
+    private static readonly Regex PluginId = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$", RegexOptions.CultureInvariant);
+
     private static readonly string[] Modes = ["allow", "request", "deny"];
 
     private static readonly object Gate = new();
@@ -41,7 +45,7 @@ public static class PolicyWriter
                 return Refused($"refused: '{pair}' is not category=mode.");
             }
 
-            if (!Categories.Contains(parts[0], StringComparer.Ordinal))
+            if (!Categories.Contains(parts[0], StringComparer.Ordinal) && !PluginId.IsMatch(parts[0]))
             {
                 return Refused($"refused: unknown category '{parts[0]}'.");
             }
@@ -91,7 +95,7 @@ public static class PolicyWriter
 
         foreach (var (category, mode) in wanted)
         {
-            if (mode == "allow")
+            if (mode == "allow" && !PluginId.IsMatch(category))
             {
                 current.Remove(category);
             }
