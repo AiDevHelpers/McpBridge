@@ -11,11 +11,14 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
    `mcp__aidevtools__ide_open_solution` with the full path of `AiDevHelpers.slnx`, then list again. Stop only if the solution is still not open after that open call; if it is not open, open it rather than asking.
 2. **Changed files and affected tests.** Call `mcp__aidevtools__git_status` with the repo folder, then
    `mcp__aidevtools__test_affected` with the repo root (it reads the changed files from git). Note the test projects it lists.
-3. **Lint and resources.** Call `mcp__aidevtools__lint_check` and `mcp__aidevtools__resx_check` with the repo root. Stop on
-   any `error` finding or any `duplicate` or `missing` resx key. For each changed `.cs` file, call `mcp__aidevtools__string_scan`
-   and move any new user-facing literal to a `Strings.resx`.
-   Then call `mcp__aidevtools__localization_sync_check` with the repo root. Stop on any `missing` or `placeholder-mismatch` finding;
-   report `untranslated` without blocking.
+3. **Lint and resources.** Call `mcp__aidevtools__lint_check` with the repo root. Stop on any `error` finding; duplicate resx keys
+   are among them. Run each resource check only when its condition holds, all in parallel:
+   - `resx_check`: a `Strings.resx` changed, or a changed `.cs` file adds a `Strings.Get` or `Strings.Format` call. Call it once per
+     changed project with `root` set to that project's folder (such as `src/MCP/Core`), never the repo root. Stop on `missing`; ignore `unused`.
+   - `string_scan`: a changed `.cs` file outside a `tests` folder adds a string literal. Call it on that file and look only at the added
+     lines. Move new user-facing text to a `Strings.resx`.
+   - `localization_sync_check`: a changed project has a `Strings.<culture>.resx`. Call it with that project's folder. Stop on `missing`
+     or `placeholder-mismatch`; report `untranslated` without blocking. The repo has no culture files today, so this is skipped.
    Then call `mcp__aidevtools__project_audit` with `root` set to the repo root. Stop on any finding with `severity` `error`
    (framework, property, analyzer, test SDK); `info` and `warning` findings are reported, not blocking.
 4. **Build only the changed and affected projects.** Build each project with a changed file and each test project step 2 listed,
