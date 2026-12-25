@@ -142,4 +142,23 @@ public sealed class PolicyWriterTests : IDisposable
         Assert.False(result.Ok);
         Assert.False(File.Exists(PolicyPath));
     }
+
+    [Fact]
+    public void ConcurrentWritersNeverLoseEachOthersChanges()
+    {
+        var categories = new[]
+        {
+            "ide-read", "ide-edit", "ide-debug", "code-index", "semantic-index", "planning", "token-economy", "code-work", "files", "git",
+            "build-test", "process-exec", "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "timers", "other",
+        };
+
+        var results = new PolicyWriteResult[categories.Length];
+        Parallel.For(0, categories.Length, new ParallelOptions { MaxDegreeOfParallelism = categories.Length }, i =>
+            results[i] = PolicyWriter.Write(_folder, categories[i] + "=deny", Tray()));
+
+        Assert.All(results, r => Assert.True(r.Ok, r.Message));
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var stored = doc.RootElement.GetProperty("categories").EnumerateObject().Select(p => p.Name).Order().ToList();
+        Assert.Equal(categories.Order().ToList(), stored);
+    }
 }
