@@ -37,10 +37,18 @@ internal static class IdeTestRunService
     }
 
     /// <summary>The <c>dotnet test</c> arguments that write TRX files into <paramref name="runDir"/>.</summary>
-    internal static IReadOnlyList<string> TestArguments(string solutionPath, string solutionDir, string runDir) =>
-        UsesTestingPlatform(solutionDir)
-            ? ["test", solutionPath, "--report-xunit-trx", "--results-directory", runDir]
-            : ["test", solutionPath, "--logger", "trx", "--results-directory", runDir];
+    internal static IReadOnlyList<string> TestArguments(string solutionPath, string solutionDir, string runDir, string? filter = null)
+    {
+        var args = UsesTestingPlatform(solutionDir)
+            ? new List<string> { "test", solutionPath, "--report-xunit-trx", "--results-directory", runDir }
+            : new List<string> { "test", solutionPath, "--logger", "trx", "--results-directory", runDir };
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            args.AddRange(["--filter", filter]);
+        }
+
+        return args;
+    }
 
     private static readonly string[] TestingPlatformMarkers =
         ["xunit.v3", "Microsoft.Testing.Platform", "UseMicrosoftTestingPlatformRunner", "TestingPlatformDotnetTestSupport"];
@@ -70,7 +78,7 @@ internal static class IdeTestRunService
     }
 
     /// <summary>Runs <c>dotnet test</c> on the solution, writing one TRX per test project into a new run folder under TestResults.</summary>
-    public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null)
+    public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null, string? filter = null)
     {
         var solutionDir = SolutionDirectory(solutionPath);
         var runDir = Path.Combine(solutionDir, ResultsFolder, $"aidevhelpers-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
@@ -81,7 +89,7 @@ internal static class IdeTestRunService
             new CommandRequest
             {
                 FileName = "dotnet",
-                Arguments = [.. TestArguments(target, solutionDir, runDir)],
+                Arguments = [.. TestArguments(target, solutionDir, runDir, filter)],
                 WorkingDirectory = solutionDir,
                 Timeout = TimeSpan.FromMinutes(30),
                 OnStarted = process => ManagedProcessRegistry.Track(process, "test run"),
