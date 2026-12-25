@@ -102,23 +102,36 @@ public sealed partial class SourceControlService
         var steps = new List<PendingWrite>();
         foreach (var sub in subs)
         {
-            if (await BehindStepAsync(Path.Combine(repoPath, sub.Path), target, ct) is { } subSync)
+            var folder = Path.Combine(repoPath, sub.Path);
+            var subDivergence = await DivergenceAsync(folder, target, ct);
+            if (subDivergence is { Ahead: 0, Behind: > 0 })
+            {
+                // Only behind: it has nothing to push, and git would reject the push.
+                continue;
+            }
+
+            if (await BehindStepAsync(folder, subDivergence, commitsFirst: false, ct) is { } subSync)
             {
                 steps.Add(subSync);
             }
 
             var overridden = await CheckRulesAsync(repoPath, "push", target, ct);
-            steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "push", null, null, target, overridden) with { RulesPath = repoPath, RequiresHigh = high });
+            steps.Add(BuildPending(folder, "push", null, null, target, overridden) with { RulesPath = repoPath, RequiresHigh = high });
         }
 
-        if (await BehindStepAsync(repoPath, target, ct) is { } sync)
+        var divergence = await DivergenceAsync(repoPath, target, ct);
+        if (divergence is not { Ahead: 0, Behind: > 0 })
         {
-            steps.Add(sync);
+            if (await BehindStepAsync(repoPath, divergence, commitsFirst: false, ct) is { } sync)
+            {
+                steps.Add(sync);
+            }
+
+            var rootOverridden = await CheckRulesAsync(repoPath, "push", target, ct);
+            steps.Add(BuildPending(repoPath, "push", null, null, target, rootOverridden) with { RequiresHigh = high });
         }
 
-        var rootOverridden = await CheckRulesAsync(repoPath, "push", target, ct);
-        steps.Add(BuildPending(repoPath, "push", null, null, target, rootOverridden) with { RequiresHigh = high });
-        return Store(steps);
+        return steps.Count > 0 ? Store(steps) : throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
     }
 
     /// <summary>

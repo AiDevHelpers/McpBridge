@@ -276,8 +276,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         // A push or a merge on a branch that is behind origin first merges origin's branch.
-        if ((action == "merge" || (action == "push" && pushRef is null))
-            && await BehindStepAsync(repoPath, action == "push" ? branch : null, ct) is { } sync)
+        var divergence = action == "merge" || (action == "push" && pushRef is null)
+            ? await DivergenceAsync(repoPath, action == "push" ? branch : null, ct)
+            : null;
+        if (divergence is not null && (action == "merge" || divergence.Ahead > 0)
+            && await BehindStepAsync(repoPath, divergence, commitsFirst: false, ct) is { } sync)
         {
             built = built with { Preceding = [sync], Description = sync.Description + " && " + built.Description };
         }
@@ -482,10 +485,16 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         var first = steps.FindIndex(s => s.Action is "push" or "merge");
-        if (first >= 0 && pushRef is null
-            && await BehindStepAsync(repoPath, steps[first].Action == "push" ? branch : null, ct) is { } sync)
+        if (first >= 0 && pushRef is null)
         {
-            steps.Insert(first, sync);
+            var push = steps[first].Action == "push";
+            var commitsFirst = steps.Take(first).Any(s => s.Action == "commit");
+            var divergence = await DivergenceAsync(repoPath, push ? branch : null, ct);
+            if ((!push || commitsFirst || divergence?.Ahead > 0)
+                && await BehindStepAsync(repoPath, divergence, commitsFirst, ct) is { } sync)
+            {
+                steps.Insert(first, sync);
+            }
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
