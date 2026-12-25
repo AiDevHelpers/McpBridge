@@ -123,7 +123,8 @@ public sealed class TrayApp : IDisposable
             startType: () => ServiceStatus.StartType(ServiceName),
             elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
             broker: BrokerStatusSource(scriptHelper),
-            brokerStart: ct => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(ct));
+            brokerStart: ct => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(ct),
+            brokerStopper: new UacScriptRunner(packageFolder));
         StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>

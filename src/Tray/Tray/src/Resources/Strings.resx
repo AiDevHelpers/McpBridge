@@ -108,6 +108,8 @@
   <data name="BrokerStarted"><value>Broker started.</value></data>
   <data name="BrokerStop"><value>Stop broker</value></data>
   <data name="BrokerRestart"><value>Restart broker</value></data>
+  <data name="BrokerStopped"><value>Broker stopped.</value></data>
+  <data name="BrokerStopFailed"><value>The broker was not stopped.</value></data>
   <data name="TrayServiceSection"><value>Tray Service</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>
   <data name="ActionNotAllowed"><value>{0} is not allowed while the service is {1}.</value></data>
