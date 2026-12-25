@@ -205,6 +205,15 @@ public sealed class ResxCheckerTests : IDisposable
     }
 
     [Fact]
+    public void AKeyNamedInAPluginManifestIsUsed()
+    {
+        Write("H/src/Resources/Strings.resx", Resx("Plugin_Name"));
+        Write("H/src/plugin.xml", "<Plugin Id=\"a.b\" DisplayNameKey=\"Plugin_Name\" />\n");
+
+        Assert.Empty(ResxChecker.Check(_root));
+    }
+
+    [Fact]
     public void AKeyNamedOnlyInATestIsUnused()
     {
         Write("H/src/Resources/Strings.resx", Resx("One"));
