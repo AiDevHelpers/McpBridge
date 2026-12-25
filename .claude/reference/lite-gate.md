@@ -18,11 +18,11 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
    report `untranslated` without blocking.
    Then call `mcp__aidevtools__project_audit` with `root` set to the repo root. Stop on any finding with `severity` `error`
    (framework, property, analyzer, test SDK); `info` and `warning` findings are reported, not blocking.
-4. **Build.** Call `mcp__aidevtools__ide_build` with `solutionPath` set to `AiDevHelpers.slnx`. If it fails, call
-   `mcp__aidevtools__ide_get_build_diagnostics` with `severity` set to `error` and stop.
-   If `ide_build` itself errors, build with Visual Studio's Framework MSBuild instead:
-   `"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" AiDevHelpers.slnx -restore -p:Configuration=Release`.
-   Do not use `dotnet build` for the solution: it fails on `src/Installers/Vs2026/Installer` (MSB4018, the VSSDK task needs the Framework MSBuild).
+4. **Build only the changed and affected projects.** Build each project with a changed file and each test project step 2 listed,
+   one at a time: `dotnet build <project.csproj> -m:1`. If no project changed, skip this step. Stop if a build fails.
+   For `src/Installers/Vs2026/Installer` use Visual Studio's Framework MSBuild, because `dotnet build` fails on it (MSB4018):
+   `"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" <project.csproj> -restore`.
+   Never build `AiDevHelpers.slnx` here: that is the full gate's job. The `build` tool builds only the whole solution, so do not use it.
 5. **Test only the affected projects.** If step 2 listed no test project, skip this step. Otherwise call `run_tests` once for each
    project step 2 listed, one at a time, with `solutionPath` set to `AiDevHelpers.slnx` and `project` set to that project.
    Never call it without `project`: that runs the whole solution, which is the full gate's job. Stop if any test failed.
@@ -34,4 +34,4 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
 
 ## Not in the lite gate
 
-`dotnet format --verify-no-changes`, `dotnet list package --outdated`, and the Release-configuration build. The full gate runs them.
+`dotnet format --verify-no-changes`, `dotnet list package --outdated`, the whole-solution build and test run, and the Release-configuration build. The full gate runs them.
