@@ -92,6 +92,9 @@ builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(opt
 // Dangerous tools need the person's yes on the tray, over the per-user approval pipe. With no tray running there is no pipe, the
 // connect fails, and the call is refused (fail closed).
 builder.Services.AddSingleton<IApprovalChannel>(new ApprovalPipeChannel(ApprovalWire.PipeNameForCurrentUser()));
+// Built-in plugins. The server owns them for its whole life; a plugin that fails is skipped and reported.
+using var pluginLog = LoggerFactory.Create(logging => logging.AddLogFileSink(LogFolders.Default, "mcp"));
+using var plugins = PluginHosting.AddBuiltInPlugins(builder.Services, builder.Configuration, pluginLog);
 var app = builder.Build();
 
 // Approved clients' tokens, DPAPI-protected for this Windows user. The gate refuses /mcp without a valid one (fail closed).
@@ -154,6 +157,7 @@ app.MapGet("/healthz", (ToolPolicyStore policy) => Results.Json(new
     version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
         ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),
     sessions = sessions.Count,
+    plugins = plugins.Plugins,
 }));
 // Discovery and sign-in. These are open by design (McpGate exempts them); the Host and Origin checks above still run first.
 app.MapGet("/.well-known/oauth-protected-resource", (HttpContext c) =>
