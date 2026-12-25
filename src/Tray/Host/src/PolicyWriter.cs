@@ -23,6 +23,8 @@ public static class PolicyWriter
 
     private static readonly string[] Modes = ["allow", "request", "deny"];
 
+    private static readonly object Gate = new();
+
     public static PolicyWriteResult Write(string folder, string changes, PolicyCaller caller)
     {
         if (!IsTrayCaller(caller))
@@ -57,6 +59,15 @@ public static class PolicyWriter
             return Refused("refused: no changes given.");
         }
 
+        // One writer at a time: the read, merge and replace below must not interleave with another write, or a change is lost.
+        lock (Gate)
+        {
+            return Apply(folder, wanted);
+        }
+    }
+
+    private static PolicyWriteResult Apply(string folder, List<(string Category, string Mode)> wanted)
+    {
         var path = Path.Combine(folder, "policy.json");
         var current = new Dictionary<string, string>(StringComparer.Ordinal);
         if (File.Exists(path))
