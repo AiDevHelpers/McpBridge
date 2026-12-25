@@ -11,7 +11,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class ConfigTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Resolve the real path of a config file. Kinds: RemoteDebugger, LaunchSettings, AppSettings, UserSettings, SolutionSettings. " +
                  "LaunchSettings and AppSettings need projectPath. SolutionSettings needs solutionPath. " +
@@ -36,7 +36,7 @@ internal sealed class ConfigTools
         return Json(new { ok = result.Exists, kind = result.Kind.ToString(), path = result.Path, error = result.Error });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Read a config file with secret values redacted. The file must lie under the solution folder, the project folder, " +
                  "the user profile, AppData, or a Remote Debugger search root.")]

@@ -21,7 +21,7 @@ internal sealed class ToolInstallTools(ToolInstallService service)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [DangerousTool]
     [Description(
         "Install a missing tool with winget through the elevated script helper. tool is one of pwsh, gitbash, python, node (wsl gets " +

@@ -24,7 +24,7 @@ internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOption
     /// <summary>Where unsaved editor text comes from; tests replace it.</summary>
     internal IBufferSource BufferSource { get; set; } = new VsBridgeBufferSource(bridge);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Find the code relevant to a task in one solution: ranked matches, then linked code (members, declaring type, the declaration holding a matched string), packed to a token budget. Every entry says why it is included, and the reply says how complete the index was.")]
     public string CodeContext(
@@ -44,7 +44,7 @@ internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOption
         return Json(new { ok = true, pack.Completeness, pack.BudgetTokens, pack.UsedTokens, pack.Truncated, count = pack.Entries.Count, entries = pack.Entries });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Get one symbol from the index by its id (the key in a code_context entry), with its members when it is a type.")]
     public string GetSymbol(
@@ -65,7 +65,7 @@ internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOption
             : Json(new { ok = true, detail.Symbol, detail.Members, detail.Completeness });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List what this worktree has changed against its base ref (committed since the merge base, uncommitted and untracked files) and the C# symbols added, removed or modified. Use it to see work in progress; code_context already ranks changed code higher.")]
     public string CodeChanges(
@@ -88,7 +88,7 @@ internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOption
         return Json(new { ok = true, set.BaseRef, set.MergeBase, count = files.Count, files, symbols = changes });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Bring the index up to date with this worktree's changes against its base ref: re-reads every changed, added and untracked file, and the unsaved text of files open in an IDE. Use it after a branch switch, a rebase or a large edit outside the IDE.")]
     public string CodeRefresh(

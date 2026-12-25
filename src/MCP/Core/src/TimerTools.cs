@@ -44,7 +44,7 @@ internal static class TimerToolCore
 [McpServerToolType]
 internal sealed class TimerTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Start a timer that fires once, or repeats every interval. Its message is queued for this session; read the queue with timer_list. Up to 20 timers per session and 200 in total. Delay 1 to 1800 seconds.")]
     public static string TimerStart(
@@ -61,7 +61,7 @@ internal sealed class TimerTools
             : TimerToolCore.Start(registry, OwnerOf(context), id, seconds, repeat, message, idleTtlMinutes);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Cancel one of this session's timers by id.")]
     public static string TimerCancel([Description("Timer id")] string id, RequestContext<CallToolRequestParams>? context = null)
@@ -70,7 +70,7 @@ internal sealed class TimerTools
         return registry is null ? Unavailable() : TimerToolCore.Cancel(registry, OwnerOf(context), id);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("List this session's waiting timers and the events they have fired. Reading clears the event queue.")]
     public static string TimerList(RequestContext<CallToolRequestParams>? context = null)

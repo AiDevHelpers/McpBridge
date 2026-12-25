@@ -12,7 +12,7 @@ internal sealed class ContainerTools
 {
     private static readonly ContainerService Service = new();
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Docker or Podman container actions. action: 'status' (state, health, exit code), 'logs' (tailLines, errorLinesOnly), " +

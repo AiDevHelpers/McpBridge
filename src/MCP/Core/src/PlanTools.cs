@@ -24,7 +24,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
 
     private static ModelServerGenerator Generator() => GeneratorFactory?.Invoke() ?? SharedGenerator.Value;
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps; needs the worktree path and branch the calling AI created), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review; questions true or false stores or clears a Questions line for the unit). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
     public async Task<string> Plan(

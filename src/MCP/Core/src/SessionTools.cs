@@ -21,7 +21,7 @@ internal sealed class SessionTools(SessionStore sessions, SavingsLedger savings,
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Save a session context blob under a name for this repo root. Blobs over about 4000 characters are condensed to a quick-restore summary by the model; the full blob is kept too. Saving the same name again replaces it.")]
     public async Task<string> SessionSnapshot(
@@ -59,7 +59,7 @@ internal sealed class SessionTools(SessionStore sessions, SavingsLedger savings,
         return Json(new { ok = true, sessionId, condensed = summary != contextBlob, rawTokens, storedTokens });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Restore a session snapshot by name. Returns the quick-restore summary by default; set full to get the original blob.")]
     public async Task<string> SessionRestore(

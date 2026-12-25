@@ -35,7 +35,7 @@ internal sealed class DiffSummarizeTools(IOptions<ModelServerOptions> options)
 
     private static ModelServerGenerator Generator() => GeneratorFactory?.Invoke() ?? SharedGenerator.Value;
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [ToolCategory("git")]
     [SafeTool]
     [Description("Summarize a git diff: per-file added and deleted lines, totals, and a model summary when modelType or model is given. Give neither for stats only. A router type or model runs on the router; a chat type returns handoff=true with the diff prompt for chat. Diffs over 15,000 characters are cut and diffTruncated is true. path must stay inside the repo.")]

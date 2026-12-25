@@ -146,3 +146,40 @@ public sealed class ToolRegistryDuplicateTests
         Assert.Empty(ToolRegistry.Default.Duplicates);
     }
 }
+
+public sealed class ToolAnnotationTests
+{
+    private static readonly IReadOnlyList<(string Name, Dictionary<string, bool> Hints, DangerLevel? Level)> Served =
+        [.. typeof(McpServiceCollectionExtensions).Assembly.GetTypes()
+            .Where(t => t.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolTypeAttribute), false).Length > 0)
+            .SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
+            .SelectMany(m => m.GetCustomAttributesData()
+                .Where(a => a.AttributeType == typeof(ModelContextProtocol.Server.McpServerToolAttribute))
+                .Select(a => (
+                    Name: a.NamedArguments.FirstOrDefault(n => n.MemberName == "Name").TypedValue.Value as string
+                        ?? System.Text.RegularExpressions.Regex.Replace(m.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant(),
+                    Hints: a.NamedArguments.Where(n => n.TypedValue.Value is bool).ToDictionary(n => n.MemberName, n => (bool)n.TypedValue.Value!),
+                    Level: (m.GetCustomAttributes(typeof(DangerousToolAttribute), false).FirstOrDefault() as DangerousToolAttribute)?.Level)))
+            .Where(x => !x.Name.StartsWith("ide_", StringComparison.Ordinal))];
+
+    [Fact]
+    public void EveryServedToolSaysWhetherItOnlyReads()
+    {
+        // The SDK's defaults (not read-only, destructive) would be a guess, so both are stated.
+        var missing = Served
+            .Where(t => !t.Hints.TryGetValue("ReadOnly", out var readOnly) || (!readOnly && !t.Hints.ContainsKey("Destructive")))
+            .Select(t => t.Name);
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void ACriticalToolIsDestructive()
+    {
+        var wrong = Served
+            .Where(t => t.Level == DangerLevel.Critical && !(t.Hints.GetValueOrDefault("Destructive") && !t.Hints.GetValueOrDefault("ReadOnly")))
+            .Select(t => t.Name);
+
+        Assert.Empty(wrong);
+    }
+}

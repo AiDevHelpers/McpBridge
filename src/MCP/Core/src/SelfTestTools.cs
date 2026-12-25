@@ -32,7 +32,7 @@ internal sealed class SelfTestTools
     private static Assembly AssemblyOf(string helper) =>
         helper == ScriptHelperName ? typeof(SelfTestTools).Assembly : Assembly.Load("AiDevHelpers.Helpers." + helper);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the helpers with their versions, the MCP server (Core) version, and whether each helper has a self-test.")]
     public static string SelfTestList()
@@ -56,7 +56,7 @@ internal sealed class SelfTestTools
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Read a helper's self-test markdown, which is embedded in its library.")]
     public static string SelfTestRead(
@@ -80,7 +80,7 @@ internal sealed class SelfTestTools
 
     private static readonly ConcurrentDictionary<string, Task<string>> Runs = new(StringComparer.Ordinal);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [DangerousTool]
     [Description("Start the full automated self-test suite ('dotnet test' for the AiDevHelpers solution) in the background. Returns a run_id at once; " +
                  "poll self_test_status with it. This does not run manual IDE or live integration checks.")]
@@ -97,7 +97,7 @@ internal sealed class SelfTestTools
         return JsonSerializer.Serialize(new { ok = true, state = "running", run_id = runId });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Return the state of a self_test_run_all run: running, or done with its result. A finished run is returned once and then forgotten.")]
     public static string SelfTestStatus([Description("run_id returned by self_test_run_all")] string runId)

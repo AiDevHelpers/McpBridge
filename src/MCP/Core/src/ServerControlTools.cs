@@ -10,7 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class ServerControlTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Set the control state for every aidevtools server on this machine. state: paused (tool calls are refused and each chat is told), " +
                  "closing (servers exit so an update can replace their files), or running (resume). The update order is paused, closing, update, running.")]
@@ -29,7 +29,7 @@ internal sealed class ServerControlTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Read the control state shared by every aidevtools server on this machine.")]
     public static string ServerControlStatus()

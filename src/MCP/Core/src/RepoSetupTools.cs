@@ -19,7 +19,7 @@ internal sealed class RepoSetupTools(IElevScanner scanner, GitHubService gitHub)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description(
         "Repo setup, read only. action 'scan': find projects and launch scripts in the repo that need administrator rights (app.manifest " +

@@ -25,7 +25,7 @@ internal sealed class ProjectTools(
     // A verified custom backend chosen at plan time, used once at confirm.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AiDevHelpers.IdeHelpers.Core.CustomBackendEntry> PendingCustom = new();
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the .NET templates the SDK offers (dotnet new list --type project, or solution for multi-project solution templates such as maui-multiproject). Optional language (C#, F#, VB) and tag filters.")]
     public static async Task<string> ProjectTypesList(
@@ -90,7 +90,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Audit the repo's .NET projects against .aidevhelpers/project-standards.json: framework (with exceptions), required properties, required analyzers, test SDK, and package versions pinned differently. Read only. ok is false when any error is found.")]
     public static string ProjectAudit(
@@ -107,7 +107,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan the edits that bring projects to .aidevhelpers/project-standards.json: set properties, add missing analyzers and the test SDK, align differing package versions, retarget refused frameworks. Writes nothing; returns the actions and a token for project_fix_confirm. skip lists action ids to leave out (Kind:project:name).")]
     public static string ProjectFixPlan(
@@ -125,7 +125,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Apply a plan from project_fix_plan. Re-checks the plan, applies the edits, re-audits, and builds each changed project with -warnaserror. Any failure restores every file to its original bytes. Tokens are single use and expire after 15 minutes.")]
     public static async Task<string> ProjectFixConfirm(
@@ -137,7 +137,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed, buildOutput = result.BuildOutput });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan adding a .NET project from a dotnet new template to a .slnx solution, set up to the standards (properties, analyzers, test SDK for *.Tests). Framework defaults to the standard and is refused when another framework has no exception. folder is optional when the solution's layout gives a default. Writes nothing; returns a token for project_add_confirm.")]
     public static async Task<string> ProjectAddPlan(
@@ -191,7 +191,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Apply a plan from project_add_plan: creates the project with dotnet new, removes template stubs, applies the edits, lists the project in the solution, and builds it with -warnaserror. A failed build removes what was created and restores the solution. When project_add_plan returned a missing workload, pass its workloadToken from workload_install_plan: the workload install runs first (elevated) and nothing else runs if it fails. Tokens are single use and expire after 15 minutes.")]
     public static async Task<string> ProjectAddConfirm(
@@ -219,7 +219,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = result.Ok, error, changed = result.Changed, buildOutput = result.BuildOutput, workloadInstalled });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan a new solution with dotnet new. template is sln (a bare solution file, the default) or a short name from project_types_list with type solution. format (slnx default, or sln) applies to the sln template. folder is repo-relative: the repo root by default for sln, the solution name for other templates. Refuses an existing file, a non-empty template folder and a folder outside the repo. Writes nothing; returns a token for solution_new_confirm. Projects can be added to an .slnx afterwards with project_add_plan; an .sln is not supported there.")]
     public async Task<string> SolutionNewPlan(
@@ -290,7 +290,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = plan.Errors.Count == 0, token = plan.Token, solutionPath = plan.SolutionPath, folder = plan.Folder, errors = plan.Errors, notes, backend = choice.Backend });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Apply a plan from solution_new_plan: runs dotnet new sln --format slnx. A failure removes any folder it created. Tokens are single use and expire after 15 minutes. Add projects afterwards with project_add_plan.")]
     public async Task<string> SolutionNewConfirm(
@@ -313,7 +313,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan a test project beside a source project: <Source>.Tests, referencing the source, with the repo's test runner packages, the test SDK and the standards. folder defaults to the solution's test layout. seedTest adds one failing test. Writes nothing; returns a token for project_add_test_confirm.")]
     public static async Task<string> ProjectAddTestPlan(
@@ -339,7 +339,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Apply a plan from project_add_test_plan. Same steps and rollback as project_add_confirm.")]
     public static async Task<string> ProjectAddTestConfirm(
@@ -351,7 +351,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = result.Ok, error = result.Error, changed = result.Changed, buildOutput = result.BuildOutput });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List workloads. kind dotnet: installed .NET workloads from dotnet workload list. kind vs: Visual Studio instances from vswhere. Read only.")]
     public static async Task<string> WorkloadList(
@@ -378,7 +378,7 @@ internal sealed class ProjectTools(
             : Json(new { ok = false, kind = "dotnet", error = parsed.Error });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Check required workloads are present. kind dotnet: give workloads or a projectType (dotnet new short name); missing ones are listed. kind vs: give workload ids; each is checked with vswhere -requires. Read only.")]
     public static async Task<string> WorkloadCheck(
@@ -431,7 +431,7 @@ internal sealed class ProjectTools(
 
     private static readonly AiDevHelpers.MCP.Core.Services.WorkloadInstallService Installs = new(new ProcessElevRunner());
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan installing a .NET workload from the helper's table (maui, android, ios, wasm-tools) with dotnet workload install. Runs elevated (UAC). Writes nothing; returns a token for workload_install_confirm after the user says yes in chat.")]
     public static async Task<string> WorkloadInstallPlan(
@@ -462,7 +462,7 @@ internal sealed class ProjectTools(
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [ToolCategory("install-setup")]
     [DangerousTool]
     [Description("Run a workload install planned by workload_install_plan, through the elevated helper. Single use; expires after 15 minutes.")]
@@ -474,7 +474,7 @@ internal sealed class ProjectTools(
         return Json(new { ok = outcome.Ok, message = outcome.Message, error = outcome.Error, exitCode = outcome.ExitCode, output = outcome.Output });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan installing a template source with dotnet new install: a NuGet package id (optionally id::version), an absolute local folder or .nupkg, or an https git URL. Writes nothing. Show the user the exact command and the trust note, and wait for a yes; returns a token for template_install_confirm.")]
     public static Task<string> TemplateInstallPlan(
@@ -492,7 +492,7 @@ internal sealed class ProjectTools(
         }));
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [ToolCategory("install-setup")]
     [DangerousTool]
     [Description("Run a template install planned by template_install_plan. Runs dotnet new install for the planned source only. Single use; expires after 15 minutes.")]

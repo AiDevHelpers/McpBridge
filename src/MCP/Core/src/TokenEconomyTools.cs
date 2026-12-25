@@ -12,7 +12,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class TokenEconomyTools(SavingsLedger savings)
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Estimate the token cost of a piece of text and whether it is over a threshold. Pure calculation, no model call.")]
     public string TokenBudget(
@@ -29,7 +29,7 @@ internal sealed class TokenEconomyTools(SavingsLedger savings)
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Ranked savings per tool for one repo root over the last N days, with a worth-it verdict for each tool.")]
     public async Task<string> TokenSavingsReport(
@@ -42,7 +42,7 @@ internal sealed class TokenEconomyTools(SavingsLedger savings)
         return JsonSerializer.Serialize(new { since_days = sinceDays, ranked_by = "saved_tokens", results });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Worth-it verdict for one tool on one repo root: whether it saves enough tokens per call, quickly enough, to keep using.")]
     public async Task<string> WorthKeeping(

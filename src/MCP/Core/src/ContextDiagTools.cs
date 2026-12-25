@@ -15,7 +15,7 @@ namespace AiDevHelpers.MCP.Core;
 [McpServerToolType]
 internal sealed class ContextDiagTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Save a per-agent context preference to .aidevhelpers/preferences.json under the workspace root. Use it for agents that will not ask for missing content (for example Copilot or Continue). Only the fields given are changed; the rest keep their stored values.")]
     public async Task<string> SetAgentPreference(
@@ -75,7 +75,7 @@ internal sealed class ContextDiagTools
     /// <summary>Creates the provider service for <see cref="RegisterMcpProviders"/>. Tests replace it to use a temp tree.</summary>
     internal static Func<AiProviderConfigService>? ProviderFactory { get; set; }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool]
     [Description("Add this MCP server to the config of every installed AI client (VS Code Copilot, Claude Code, Cursor, Continue, Cline, Sixth). Only installed clients are touched; each file is backed up, replaced atomically and read back, and a file that cannot be rewritten faithfully (comments, invalid JSON) is left alone and reported with a reason. Restart the client afterwards. Claude Desktop needs a custom connector instead.")]
     public async Task<string> RegisterMcpProviders(

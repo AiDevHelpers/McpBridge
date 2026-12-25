@@ -10,7 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class HelpTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the tools this server registers with their categories. Pass a category to list only its tools.")]
     public string Help(

@@ -16,7 +16,7 @@ internal sealed class ExtensionTools
         new HttpMarketplaceClient(new HttpClient()),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vscode", "extensions")));
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List installed VS Code extensions (ide = VsCode). Visual Studio listing is not available yet.")]
     public static async Task<string> ExtensionList(
@@ -37,7 +37,7 @@ internal sealed class ExtensionTools
         return Json(new { ok = true, count = list.Count, items = list.Select(Project) });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Describe an extension. VsCode reads the installed package.json; VisualStudio queries the Marketplace.")]
     public static async Task<string> ExtensionInfo(
@@ -58,7 +58,7 @@ internal sealed class ExtensionTools
             : Json(new { ok = true, item = Project(info) });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan an extension add or update. Returns the exact command and a token. Nothing is installed until extension_add_confirm is called with the token and the user has approved it.")]
     public static async Task<string> ExtensionAddPlan(
@@ -82,7 +82,7 @@ internal sealed class ExtensionTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool]
     [Description("Run a planned extension add. Use only after the user has approved the command returned by extension_add_plan. " +
                  "VisualStudio installs through a running instance (restart to apply); with none it opens the root's solution, or " +
@@ -126,7 +126,7 @@ internal sealed class ExtensionTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Recommend the official C# extensions (C# Dev Kit, C#) in the folder's .vscode/extensions.json. " +
                  "When C# Dev Kit is installed, also write dotnet.defaultSolution to .vscode/settings.json. Existing keys are kept.")]
@@ -145,7 +145,7 @@ internal sealed class ExtensionTools
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the Visual Studio installs on this machine (stable and prerelease) with their MSBuild path and whether the VSSDK targets " +
                  "a VSIX build needs are present. vsSdkTargetsPath is null when the extension development workload is missing.")]

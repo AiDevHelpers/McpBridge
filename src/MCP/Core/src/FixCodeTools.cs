@@ -32,7 +32,7 @@ internal sealed class FixCodeTools(IIdeBridge bridge, FileEditService edits)
     /// <summary>Test seam: replaces the bridge call (action, arguments, token) → reply JSON.</summary>
     internal static Func<string, object, CancellationToken, Task<string>>? IdeCall { get; set; }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("Apply an automated fix in the repo. operation: enable-analysis (writes the managed IDE0005 block into the repo's .editorconfig; needs an existing .editorconfig; plan unless confirm), or format (formats one file through the open Visual Studio instance, which formats the document it has active; needs path and confirm). fix-syntax, fix-imports and fix-namespace are not built here: they name the existing tool to use.")]
     public async Task<string> FixCode(
