@@ -30,6 +30,7 @@ public sealed partial class SourceControlService
         refusals.AddRange(plan.Refusals);
 
         var steps = new List<PendingWrite>();
+        var synced = false;
         foreach (var target in plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target))
         {
             var entry = Find(scan, target)!;
@@ -43,6 +44,13 @@ public sealed partial class SourceControlService
             {
                 // The worktree's branch now carries the new pointers, so merge it into wip before the removal and the delete.
                 steps.Add(BuildPending(repoPath, "switch", null, null, baseBranch, await CheckRulesAsync(repoPath, "switch", baseBranch, ct)));
+                // The base branch takes in origin's commits once, before the first work is merged into it.
+                if (!synced && await BehindStepAsync(repoPath, baseBranch, ct) is { } sync)
+                {
+                    steps.Add(sync);
+                }
+
+                synced = true;
                 steps.Add(BuildPending(repoPath, "merge", null, null, entry.Branch!, await CheckRulesAsync(repoPath, "merge", entry.Branch, ct)));
             }
 
