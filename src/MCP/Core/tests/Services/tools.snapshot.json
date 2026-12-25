@@ -228,8 +228,8 @@
     "Category": "diagnostics",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "7553336601773CB9",
-    "SchemaHash": "FADFB2B739C84977"
+    "DescriptionHash": "DE60B3FF509B12ED",
+    "SchemaHash": "F991D06A9D4EC92A"
   },
   {
     "Name": "error_snapshot",
@@ -396,8 +396,8 @@
     "Category": "build-test",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "CBF9C354F464D06D",
-    "SchemaHash": "8392F30A042A2F33"
+    "DescriptionHash": "771087CD79DBE717",
+    "SchemaHash": "806F4CB28C474821"
   },
   {
     "Name": "gh_issue",

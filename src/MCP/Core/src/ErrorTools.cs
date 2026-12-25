@@ -63,12 +63,15 @@ internal sealed class ErrorTools
     [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List diagnostics from the last ingested build. kind is errors, warnings or notices. " +
-                 "codes and sources are optional comma-separated filters (sources: Compiler, CodeAnalysis, NuGet, Other).")]
+                 "codes and sources are optional comma-separated filters (sources: Compiler, CodeAnalysis, NuGet, Other). " +
+                 "count is the total; next_offset is present while more is left.")]
     public static string ErrorList(
         [Description("errors, warnings or notices")] string kind,
         [Description("Optional: comma-separated codes, e.g. CS1002,CA1822")] string? codes = null,
         [Description("Optional: comma-separated sources, e.g. NuGet,CodeAnalysis")] string? sources = null,
-        [Description("Optional: full path of the .sln")] string? solutionPath = null)
+        [Description("Optional: full path of the .sln")] string? solutionPath = null,
+        [Description("Optional: most items to return, 1 to 500 (default 50)")] int limit = 50,
+        [Description("Optional: items to skip, from next_offset")] int offset = 0)
     {
         if (!TryParseFilter(codes, sources, out var filter, out var error))
         {
@@ -84,7 +87,12 @@ internal sealed class ErrorTools
             case "notices": items = service.GetNotices(filter); break;
             default: return Json(new { ok = false, error = Strings.Format("UnknownErrorKind", kind) });
         }
-        return Json(new { ok = true, count = items.Count, items = items.Select(Project) });
+        offset = Math.Max(offset, 0);
+        limit = Math.Clamp(limit, 1, ReplyPaging.MaxLimit);
+        var page = items.Skip(offset).Take(limit).Select(Project);
+        return offset + limit < items.Count
+            ? Json(new { ok = true, count = items.Count, items = page, next_offset = offset + limit })
+            : Json(new { ok = true, count = items.Count, items = page });
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false)]
