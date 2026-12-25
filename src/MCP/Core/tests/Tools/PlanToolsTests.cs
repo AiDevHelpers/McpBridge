@@ -28,17 +28,20 @@ public sealed class PlanToolsTests : IDisposable
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
-    private static PlanTools Tools(string difficultType)
+    private static PlanTools Tools(string difficultType, string orchestratorType = "plan-orchestrator")
     {
         var models = new ModelServerOptions();
         models.ModelTypes["hard"] = new ModelTypeSetting { Target = "router", Model = "qwen" };
-        return new PlanTools(Options.Create(new CodeWorkOptions { DifficultModelType = difficultType }), Options.Create(models));
+        return new PlanTools(
+            Options.Create(new CodeWorkOptions { DifficultModelType = difficultType }),
+            Options.Create(models),
+            Options.Create(new PlanOptions { OrchestratorModelType = orchestratorType }));
     }
 
     private static FakeHandler UseModel(HttpStatusCode status = HttpStatusCode.OK, string body = "{\"response\":\"Looks fine.\"}")
@@ -486,5 +489,151 @@ public sealed class PlanToolsTests : IDisposable
         Call("set_status", unit: 1, status: "held");
 
         Assert.Equal(2, Call("next").GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public void Next_and_implement_return_the_orchestrator_model()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var next = Call("next");
+        Assert.Equal("plan-orchestrator", next.GetProperty("orchestrator").GetProperty("modelType").GetString());
+        Assert.Equal("haiku", next.GetProperty("orchestrator").GetProperty("model").GetString());
+
+        var implement = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+        Assert.Equal("plan-orchestrator", implement.GetProperty("orchestrator").GetProperty("modelType").GetString());
+        Assert.Equal("haiku", implement.GetProperty("orchestrator").GetProperty("model").GetString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("nope")]
+    [InlineData("hard")]
+    public void Implement_refuses_an_orchestrator_type_that_cannot_run_a_unit_and_writes_nothing(string orchestratorType)
+    {
+        _tools = Tools("calling-ai", orchestratorType);
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var result = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(Path.Combine(_root, "docs", "plans", "implement-repo-management.md")));
+        Assert.Contains("State: approved", File.ReadAllText(PlanPath()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("nope")]
+    [InlineData("hard")]
+    public void Next_still_returns_the_unit_with_an_orchestrator_error_for_a_bad_orchestrator_type(string orchestratorType)
+    {
+        _tools = Tools("calling-ai", orchestratorType);
+        Call("create", title: "Repo management", units: Units);
+
+        var next = Call("next");
+
+        Assert.True(next.GetProperty("ok").GetBoolean());
+        Assert.Equal("Settings", next.GetProperty("title").GetString());
+        Assert.Equal("Add the key.", next.GetProperty("body").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(next.GetProperty("orchestratorError").GetString()));
+    }
+
+    [Fact]
+    public void Consult_on_a_chat_type_hands_off_the_prompt_and_leaves_the_plan_unchanged()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var before = File.ReadAllText(PlanPath());
+
+        var result = Call("consult", unit: 1, question: "Which file holds the key?");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.True(result.GetProperty("handoff").GetBoolean());
+        Assert.Equal("sonnet", result.GetProperty("model").GetString());
+        var prompt = result.GetProperty("prompt").GetString();
+        Assert.Contains("Settings", prompt);
+        Assert.Contains("Add the key.", prompt);
+        Assert.Contains("Which file holds the key?", prompt);
+        Assert.Equal(before, File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void Consult_on_a_router_type_returns_the_answer_and_sends_the_unit_and_the_question()
+    {
+        _tools = Tools("hard");
+        var model = UseModel();
+        Call("create", title: "Repo management", units: Units);
+        var before = File.ReadAllText(PlanPath());
+
+        var result = Call("consult", unit: 1, question: "Which file holds the key?");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal("Looks fine.", result.GetProperty("answer").GetString());
+        Assert.Equal("qwen", result.GetProperty("model").GetString());
+        Assert.Contains("Settings", model.Bodies[0]);
+        Assert.Contains("Add the key.", model.Bodies[0]);
+        Assert.Contains("Which file holds the key?", model.Bodies[0]);
+        Assert.Equal(before, File.ReadAllText(PlanPath()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Consult_refuses_a_blank_question(string question)
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("consult", unit: 1, question: question).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Consult_refuses_a_unit_that_does_not_exist()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("consult", unit: 9, question: "Why?").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Consult_refuses_an_unset_difficult_type()
+    {
+        _tools = Tools(string.Empty);
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("consult", unit: 1, question: "Why?").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Consult_refuses_an_unreachable_model()
+    {
+        _tools = Tools("hard");
+        UseModel(HttpStatusCode.InternalServerError, "{\"error\":\"down\"}");
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("consult", unit: 1, question: "Why?").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Consult_refuses_a_blank_router_reply()
+    {
+        _tools = Tools("hard");
+        UseModel(body: "{\"response\":\"\"}");
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("consult", unit: 1, question: "Why?").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Implement_puts_a_merge_step_after_the_commit_step_of_each_unit()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var text = File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
+        Assert.Equal(2, text.Split("- [ ] Merge the branch").Length - 1);
+        Assert.Equal(2, text.Split("- [ ] Commit the unit on the worktree branch.\n- [ ] Merge the branch").Length - 1);
     }
 }
