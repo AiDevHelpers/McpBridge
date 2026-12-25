@@ -11,6 +11,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+// "plugins ..." is a command, not the service: it runs and exits.
+if (args is ["plugins", .. var pluginArgs])
+{
+    return PluginsCli.Run(pluginArgs, PluginsCliContext.Installed());
+}
+
 var builder = Host.CreateApplicationBuilder(args);
 // The Host's own log: %ProgramData%\AiDevHelpers\logs\host-*.log, bounded retention (unit 9).
 builder.Logging.AddLogFileSink(LogFolders.Default, "host");
@@ -99,6 +105,7 @@ builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
     sp.GetRequiredService<ILogger<StagedUpdateWatcher>>(),
     allowDevPackages: allowDev));
 await builder.Build().RunAsync();
+return 0;
 
 /// <summary>Starts a process in a logged-on user's session. A test replaces it with a fake.</summary>
 public interface ISessionLauncher

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using AiDevHelpers.Common;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +11,7 @@ using ModelContextProtocol.Server;
 
 namespace AiDevHelpers.MCP.Core.Services;
 
-/// <summary>What <see cref="PluginHosting.Add"/> needs. Only built-in plugins are loaded until release signing exists.</summary>
+/// <summary>What <see cref="PluginHosting.Add"/> needs.</summary>
 public sealed record PluginHostingOptions(
     string PluginsFolder,
     string DataRoot,
@@ -22,10 +23,23 @@ public sealed record PluginHostingOptions(
 {
     /// <summary>Loads no plugin at all.</summary>
     public bool SafeMode { get; init; }
+
+    /// <summary>The folder of plugins the person added, or null.</summary>
+    public string? UserFolder { get; init; }
+
+    /// <summary>Folders plugins are being developed in. Their tools always ask.</summary>
+    public IReadOnlyList<string> DevFolders { get; init; } = [];
+
+    /// <summary>False when the policy file could have been written by a non-administrator: no plugin loads then.</summary>
+    public Func<bool> PolicyIsProtected { get; init; } = () => true;
 }
 
 /// <summary>One plugin folder's outcome, for the log and <c>/healthz</c>.</summary>
-public sealed record PluginStatus(string Name, string State, string? Reason, string? Message, bool Slow, IReadOnlyList<string> Tools);
+public sealed record PluginStatus(string Name, string State, string? Reason, string? Message, bool Slow, IReadOnlyList<string> Tools)
+{
+    /// <summary>True for a plugin from a dev folder: every one of its tools asks.</summary>
+    public bool DevMode { get; init; }
+}
 
 /// <summary>The plugins of one server. Disposing it takes their tools out of the registry and unloads them.</summary>
 public sealed class PluginSet : IDisposable
@@ -54,15 +68,27 @@ public sealed class PluginSet : IDisposable
 }
 
 /// <summary>A plugin runs only with an explicit policy entry: none, or an unreadable file, means deny.</summary>
-public sealed class ToolPolicyPluginPolicy(ToolPolicyStore store) : IPluginPolicy
+public sealed class ToolPolicyPluginPolicy(ToolPolicyStore store, Func<bool>? isProtected = null) : IPluginPolicy
 {
-    public ToolMode? ModeFor(string pluginId) => store.Current().Modes.TryGetValue(pluginId, out var mode) ? mode : null;
+    public ToolMode? ModeFor(string pluginId) =>
+        isProtected?.Invoke() != false && store.Current().Modes.TryGetValue(pluginId, out var mode) ? mode : null;
 }
 
-/// <summary>Trusts a built-in plugin whose folder only administrators can change. There is no signing yet, so nothing else is trusted.</summary>
-public sealed class BuiltInPluginTrust(Func<string, bool> isProtected) : IPluginTrustStore
+/// <summary>
+/// What may run: a built-in plugin in a folder only administrators can change; a user plugin that is also trusted at this manifest hash;
+/// and a plugin in a dev folder, which the person added as an administrator. There is no signing yet.
+/// </summary>
+public sealed class HostPluginTrust(Func<string, bool> isProtected, PluginStoreData store) : IPluginTrustStore
 {
-    public bool IsTrusted(DiscoveredPlugin plugin) => plugin.Source == PluginSource.BuiltIn && isProtected(plugin.Folder);
+    public bool IsTrusted(DiscoveredPlugin plugin) => plugin.Source switch
+    {
+        PluginSource.BuiltIn => isProtected(plugin.Folder),
+        PluginSource.User => store.Trusted.TryGetValue(plugin.Manifest.Id, out var hash)
+            && string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase)
+            && isProtected(plugin.Folder),
+        PluginSource.Dev => true,
+        _ => false,
+    };
 }
 
 /// <summary>Whether a folder can be changed by administrators only.</summary>
@@ -103,6 +129,20 @@ public static class PluginFolderGuard
         }
     }
 
+    /// <summary>A file that exists, is not a link and only administrators may write.</summary>
+    public static bool IsAdminOnlyFile(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && OnlyAdminsCanWrite(file.GetAccessControl());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The owner is an administrator and no other account has a write right that applies to the object itself.</summary>
     public static bool OnlyAdminsCanWrite(FileSystemSecurity security)
     {
@@ -132,20 +172,25 @@ public static class PluginHosting
     private const string Loaded = "loaded";
     private const string Skipped = "skipped";
 
-    /// <summary>The installed server's plugins: the <c>Plugins</c> folder beside the program.</summary>
-    public static PluginSet AddBuiltInPlugins(IServiceCollection services, IConfiguration configuration, ILoggerFactory loggerFactory)
+    /// <summary>The installed server's plugins: built in beside the program, the person's, and their dev folders.</summary>
+    public static PluginSet AddInstalledPlugins(IServiceCollection services, IConfiguration configuration, ILoggerFactory loggerFactory)
     {
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiDevHelpers", "Plugins");
+        var storeFolder = PluginStore.DefaultFolder;
+        var store = PluginFolderGuard.IsAdminOnlyFile(PluginStore.FileIn(storeFolder)) ? PluginStore.Load(storeFolder) : PluginStoreData.Empty;
         return Add(services, new PluginHostingOptions(
             Path.Combine(AppContext.BaseDirectory, "Plugins"),
             data,
             new ToolPolicyStore(ToolPolicyStore.DefaultPath),
-            new BuiltInPluginTrust(PluginFolderGuard.IsProtected),
+            new HostPluginTrust(PluginFolderGuard.IsProtected, store),
             ToolRegistry.Default,
             loggerFactory,
             id => configuration.GetSection("Plugins:" + id))
         {
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
+            UserFolder = PluginStore.UserPluginsIn(storeFolder),
+            DevFolders = store.DevFolders,
+            PolicyIsProtected = () => PluginFolderGuard.IsAdminOnlyFile(ToolPolicyStore.DefaultPath),
         });
     }
 
@@ -156,13 +201,26 @@ public static class PluginHosting
         var log = options.LoggerFactory.CreateLogger(typeof(PluginHosting).FullName!);
         var statuses = new List<PluginStatus>();
         PluginLoadReport? report = null;
+        var trust = new DevRecordingTrust(options.Trust);
         try
         {
+            var roots = new List<PluginRoot> { new(options.PluginsFolder, PluginSource.BuiltIn) };
+            if (options.UserFolder is { } user)
+            {
+                roots.Add(new PluginRoot(user, PluginSource.User));
+            }
+
+            foreach (var folder in options.DevFolders)
+            {
+                log.LogWarning("Plugin dev mode: code in {Folder} runs unchecked", folder);
+                roots.Add(new PluginRoot(folder, PluginSource.Dev));
+            }
+
             report = PluginHost.LoadAll(
-                [new PluginRoot(options.PluginsFolder, PluginSource.BuiltIn)],
+                roots,
                 options.SafeMode,
-                options.Trust,
-                new ToolPolicyPluginPolicy(options.Policy),
+                trust,
+                new ToolPolicyPluginPolicy(options.Policy, options.PolicyIsProtected),
                 new PluginLoadOptions(options.DataRoot, options.ConfigurationFor, options.LoggerFactory)
                 {
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
@@ -181,7 +239,7 @@ public static class PluginHosting
 
         foreach (var plugin in report?.Loaded ?? [])
         {
-            statuses.Add(AddTools(services, options.Registry, plugin));
+            statuses.Add(AddTools(services, options.Registry, plugin, trust.DevIds.Contains(plugin.Info.Id)));
         }
 
         foreach (var status in statuses)
@@ -192,7 +250,7 @@ public static class PluginHosting
         return new PluginSet(report, options.Registry, statuses);
     }
 
-    private static PluginStatus AddTools(IServiceCollection services, ToolRegistry registry, LoadedPlugin plugin)
+    private static PluginStatus AddTools(IServiceCollection services, ToolRegistry registry, LoadedPlugin plugin, bool devMode)
     {
         var name = plugin.Info.Name;
         try
@@ -203,7 +261,7 @@ public static class PluginHosting
                 // The plugin describes its own tools, so the stricter of that and the method's [DangerousTool] counts.
                 var marked = tools.First(t => t.ProtocolTool.Name == declared.Name).Metadata.OfType<DangerousToolAttribute>()
                     .Select(a => a.Level).DefaultIfEmpty(DangerLevel.None).Max();
-                return new ToolDescriptor(declared.Name, plugin.Info.Id, marked > declared.Level ? marked : declared.Level, declared.DefaultMode);
+                return new ToolDescriptor(declared.Name, plugin.Info.Id, marked > declared.Level ? marked : declared.Level, declared.DefaultMode, ForceAsk: devMode);
             }).ToList();
 
             var result = registry.Register(plugin.Info.Id, descriptors);
@@ -217,11 +275,27 @@ public static class PluginHosting
                 services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services));
             }
 
-            return new PluginStatus(name, Loaded, null, null, plugin.IsSlow, [.. descriptors.Select(d => d.Name)]);
+            return new PluginStatus(name, Loaded, null, null, plugin.IsSlow, [.. descriptors.Select(d => d.Name)]) { DevMode = devMode };
         }
         catch (Exception ex)
         {
             return new PluginStatus(name, Skipped, nameof(SkipReason.SetupFailed), ex.Message, false, []);
+        }
+    }
+
+    private sealed class DevRecordingTrust(IPluginTrustStore inner) : IPluginTrustStore
+    {
+        public HashSet<string> DevIds { get; } = new(StringComparer.Ordinal);
+
+        public bool IsTrusted(DiscoveredPlugin plugin)
+        {
+            var trusted = inner.IsTrusted(plugin);
+            if (trusted && plugin.Source == PluginSource.Dev)
+            {
+                DevIds.Add(plugin.Manifest.Id);
+            }
+
+            return trusted;
         }
     }
 
