@@ -122,11 +122,11 @@ public sealed class ToolRegistry : IToolRegistry
 
                 var name = attribute.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
                 var category = method.GetCustomAttribute<ToolCategoryAttribute>(false)?.Name ?? typeCategory
-                    ?? throw new InvalidOperationException($"Tool {name} ({type.Name}.{method.Name}) has no [ToolCategory].");
+                    ?? throw new InvalidOperationException(Strings.Format("ToolNoCategory", name, type.Name, method.Name));
                 var danger = method.GetCustomAttribute<DangerousToolAttribute>(false);
                 if (danger is null && method.GetCustomAttribute<SafeToolAttribute>(false) is null)
                 {
-                    throw new InvalidOperationException($"Tool {name} ({type.Name}.{method.Name}) has neither [SafeTool] nor [DangerousTool].");
+                    throw new InvalidOperationException(Strings.Format("ToolNoDangerMarker", name, type.Name, method.Name));
                 }
 
                 result.Add(new ToolDescriptor(name, category, danger?.Level ?? DangerLevel.None, ToolMode.Allow));

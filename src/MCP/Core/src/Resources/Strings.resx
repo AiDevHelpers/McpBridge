@@ -532,4 +532,7 @@ Please implement this directly.</value></data>
   <data name="OpenSolutionFileMissing"><value>solution file does not exist</value></data>
   <data name="OpenSolutionNotInstalled"><value>Visual Studio {0} is not installed</value></data>
   <data name="OpenSolutionNotStarted"><value>devenv did not start</value></data>
+  <data name="TimeoutSecondsRange"><value>timeout_seconds must be 1 to 300</value></data>
+  <data name="ToolNoCategory"><value>Tool {0} ({1}.{2}) has no [ToolCategory].</value></data>
+  <data name="ToolNoDangerMarker"><value>Tool {0} ({1}.{2}) has neither [SafeTool] nor [DangerousTool].</value></data>
 </root>

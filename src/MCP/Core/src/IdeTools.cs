@@ -338,7 +338,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     {
         if (timeoutSeconds is { } seconds && (seconds < 1 || seconds > 300))
         {
-            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = "timeout_seconds must be 1 to 300" }));
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("TimeoutSecondsRange") }));
         }
 
         Task<string> ReadOnce() => ReadTestSummaryAsync(solutionPath, ide, instancePid, ct);
