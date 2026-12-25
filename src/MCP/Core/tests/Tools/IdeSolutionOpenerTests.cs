@@ -23,12 +23,22 @@ public sealed class SolutionFinderTests : IDisposable
     }
 
     [Fact]
-    public void ASlnIsPreferredOverASlnx()
+    public void ASlnxIsPreferredOverASln()
     {
         File.WriteAllText(Path.Combine(_dir, "App.slnx"), string.Empty);
         File.WriteAllText(Path.Combine(_dir, "Old.sln"), string.Empty);
 
+        Assert.Equal(Path.Combine(_dir, "App.slnx"), SolutionFinder.Find(_dir));
+        Assert.Equal(Path.Combine(_dir, "Old.sln"), SolutionFinder.IgnoredSln(_dir));
+    }
+
+    [Fact]
+    public void ASlnIsUsedAloneWithNoIgnoredNotice()
+    {
+        File.WriteAllText(Path.Combine(_dir, "Old.sln"), string.Empty);
+
         Assert.Equal(Path.Combine(_dir, "Old.sln"), SolutionFinder.Find(_dir));
+        Assert.Null(SolutionFinder.IgnoredSln(_dir));
     }
 
     [Fact]
