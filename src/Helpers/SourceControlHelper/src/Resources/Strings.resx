@@ -136,5 +136,35 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="CleanupChangedSincePlan" xml:space="preserve"><value>{0} changed since planning; nothing was removed. Plan the cleanup again.</value></data>
   <data name="CleanupPrunable" xml:space="preserve"><value>the worktree folder is missing; run git worktree prune first</value></data>
   <data name="CleanupUnpushedSubmodule" xml:space="preserve"><value>submodule '{0}' has {1} commit(s) not on any remote</value></data>
+  <data name="SafeSwitchNeedsTarget" xml:space="preserve">
+    <value>safe_switch needs the branch to switch to.</value>
+  </data>
+  <data name="SafeSwitchAlreadyOn" xml:space="preserve">
+    <value>Already on {0}.</value>
+  </data>
+  <data name="SafeSwitchNoBranch" xml:space="preserve">
+    <value>There is no local branch {0}.</value>
+  </data>
+  <data name="SafeSwitchMainDetached" xml:space="preserve">
+    <value>The main checkout is not on a branch, so there is nowhere to save the work.</value>
+  </data>
+  <data name="SafeSwitchTargetCheckedOut" xml:space="preserve">
+    <value>{0} is checked out in {1}; open that folder instead.</value>
+  </data>
+  <data name="SafeSwitchDirtySubmodules" xml:space="preserve">
+    <value>Commit the changes inside the submodules first: {0}</value>
+  </data>
+  <data name="SafeSwitchPlan" xml:space="preserve">
+    <value>Close the IDE; commit any changes on {0}; merge {0} into {1}; git switch {2}; merge {1} into {2} if it lacks it; reopen the IDE.</value>
+  </data>
+  <data name="SafeSwitchCommit" xml:space="preserve">
+    <value>Save work before switching to {0}</value>
+  </data>
+  <data name="SafeSwitchIdeNotClosed" xml:space="preserve">
+    <value>Nothing was changed: the IDE did not close: {0}</value>
+  </data>
+  <data name="SafeSwitchNotReopened" xml:space="preserve">
+    <value>The IDE solution was not reopened: {0}</value>
+  </data>
 </root>
 

@@ -139,6 +139,61 @@ public sealed class AutoSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task AMergeIntoABranchThatIsOnlyBehindFastForwardsFirst()
+    {
+        TheyPush("theirs.txt", "x");
+        Git(_mine, "switch", "-c", "feature");
+        Commit(_mine, "feature.txt", "f");
+        Git(_mine, "switch", "work");
+        var service = Service();
+        var plan = await service.PlanAsync(_mine, "merge", branch: "feature");
+
+        var result = await service.ConfirmAsync(plan.Token);
+
+        Assert.True(result.Ok, result.Output);
+        Assert.Equal("1", Git(_mine, "rev-list", "--count", "--merges", "HEAD").Trim());
+    }
+
+    [Fact]
+    public async Task ASyncPushSkipsARepoThatIsOnlyBehind()
+    {
+        var subOrigin = Path.Combine(_root, "sub.git");
+        var seed = Path.Combine(_root, "subseed");
+        Git(_root, "init", "--bare", "-b", "work", subOrigin);
+        Git(_root, "clone", subOrigin, seed);
+        Identify(seed);
+        Commit(seed, "s.txt", "s");
+        Git(seed, "push", "origin", "HEAD:work");
+        Git(_mine, "-c", "protocol.file.allow=always", "submodule", "add", "-b", "work", subOrigin, "sub");
+        Git(_mine, "commit", "-m", "add sub");
+        Identify(Path.Combine(_mine, "sub"));
+        Commit(seed, "newer.txt", "n");
+        Git(seed, "push", "origin", "HEAD:work");
+        var service = Service();
+        var plan = await service.PlanSyncPushAsync(_mine, null);
+
+        var result = await service.ConfirmAsync(plan.Token);
+
+        Assert.True(result.Ok, result.Output);
+        Assert.DoesNotContain("merge", plan.Description, StringComparison.Ordinal);
+        Assert.Equal(Git(seed, "rev-parse", "HEAD"), Git(subOrigin, "rev-parse", "work"));
+    }
+
+    [Fact]
+    public async Task ACommitAndPushOnABehindBranchMergesAfterTheCommit()
+    {
+        TheyPush("theirs.txt", "x");
+        File.WriteAllText(Path.Combine(_mine, "mine.txt"), "y");
+        var service = Service();
+        var plan = await service.PlanSequenceAsync(_mine, ["stage", "commit", "push"], paths: ["mine.txt"], message: "m");
+
+        var result = await service.ConfirmAsync(plan.Token);
+
+        Assert.True(result.Ok, result.Output);
+        Assert.Contains("mine.txt", Git(_origin, "ls-tree", "--name-only", "work"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ABranchThatIsUpToDateIsPushedAsBefore()
     {
         Commit(_mine, "mine.txt", "y");
