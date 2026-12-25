@@ -348,7 +348,6 @@ Rules:
   <data name="ApprovalRefusedFor" xml:space="preserve"><value>refused: {0} is a {1} tool and the person did not approve this call. Reason given: {2}. Nothing ran.</value></data>
   <data name="ApprovalNoReason" xml:space="preserve"><value>(none given)</value></data>
   <data name="ApprovalUnknownExtension" xml:space="preserve"><value>(no planned extension for this token)</value></data>
-  <data name="ApprovalRefused" xml:space="preserve"><value>refused: this dangerous tool needs the person's yes on the tray for this call. Nothing ran.</value></data>
   <data name="ProgressIntervalRange" xml:space="preserve"><value>progressIntervalSeconds must be {0} to {1}.</value></data>
   <data name="ProgressStallRange" xml:space="preserve"><value>stallSeconds must be {0} to {1}.</value></data>
   <data name="ProgressItem" xml:space="preserve"><value>{0}: {1}</value></data>
@@ -531,7 +530,6 @@ Question: {3}</value></data>
   <data name="IdeCompileNotRun" xml:space="preserve"><value>Build: the compile check did not run (the IDE did not finish the build in time or did not answer).</value></data>
   <data name="IdeCompileClean" xml:space="preserve"><value>Build: no errors.</value></data>
   <data name="IdeCompileErrors" xml:space="preserve"><value>Build: {0} error(s). First: {1}</value></data>
-  <data name="FileEditPlanRefused" xml:space="preserve"><value>The edit was not planned: check the path and the text, and for a .NET file that exactly one IDE solution is open or known.</value></data>
   <data name="BridgeReplyEmpty" xml:space="preserve"><value>The IDE bridge returned an empty reply.</value></data>
   <data name="BridgeReplyNotObject" xml:space="preserve"><value>The IDE bridge returned a reply that is not a JSON object.</value></data>
   <data name="BridgeReplyNotJson" xml:space="preserve"><value>The IDE bridge returned a reply that is not JSON.</value></data>
