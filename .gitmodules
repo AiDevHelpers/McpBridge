@@ -7,3 +7,6 @@
 [submodule "external/ProcessHelpers"]
 	path = external/ProcessHelpers
 	url = https://github.com/AiDevHelpers/AiDevHelpers.ProcessHelpers.git
+[submodule "external/Plugins"]
+	path = external/Plugins
+	url = https://github.com/AiDevHelpers/AiDevHelpers.Plugins.git
