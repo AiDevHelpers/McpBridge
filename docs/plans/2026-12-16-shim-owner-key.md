@@ -1,6 +1,6 @@
 # Timer owner key from folder and client name
 
-Status: Sonnet review folded in (2026-12-16). Units 1 to 3 not started.
+Status (2026-12-25, checked against wip): code is on wip (shim X-Timer-Owner header, HTTP host SessionOwners, TimerOwner). Shim tests pass (46). The MCP.Http tests were not run in this check.
 
 ## Goal
 

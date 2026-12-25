@@ -1,6 +1,6 @@
 # Template options and workload gating: plan, 2026-12-05
 
-Status: decisions made by the user. Sonnet review run 2026-12-05; findings folded in below. Not started.
+Status (2026-12-25, checked against wip): code and tests are on wip: template options, template source and workload detection, and source install (ProjectHelper tests 114 pass). Live check not run.
 
 ## Goal
 
