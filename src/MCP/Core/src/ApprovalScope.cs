@@ -37,6 +37,17 @@ public static class ApprovalScope
                 && !(claudeAllowed && claudeRoots.Any(root => Inside(path, root))));
     }
 
+    /// <summary>
+    /// True when the gate has to look at a call: a dangerous or unknown tool, or a safe one that <see cref="RaisesToHigh"/> for this call.
+    /// </summary>
+    public static bool GateLooksAt(string? toolName, string argumentsJson) =>
+        ToolClassification.RequiresApproval(toolName) || ToolClassification.IsDangerous(toolName) || RaisesToHigh(toolName, argumentsJson);
+
+    /// <summary>True when this call asks at High although its tool is lower: an elevated script, or a confirm that deletes or force pushes.</summary>
+    public static bool RaisesToHigh(string? toolName, string argumentsJson) =>
+        !ToolClassification.RequiresApproval(toolName)
+        && (RunsElevated(toolName, argumentsJson) || AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson));
+
     /// <summary>True for a script_run call that asks to run elevated.</summary>
     public static bool RunsElevated(string? toolName, string? argumentsJson)
     {

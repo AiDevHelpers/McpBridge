@@ -197,9 +197,9 @@ internal static class CallToolStages
         // stdio registers none and keeps its behaviour.
         var approvalChannel = context.Services?.GetService<IApprovalChannel>();
         var toolName = context.Params?.Name;
-        if (approvalChannel is not null && !promptedByPolicy && (ToolClassification.RequiresApproval(toolName) || ToolClassification.IsDangerous(toolName)))
+        var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
+        if (approvalChannel is not null && !promptedByPolicy && ApprovalScope.GateLooksAt(toolName, argumentsJson))
         {
-            var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
             // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
             // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
             var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
@@ -210,8 +210,7 @@ internal static class CallToolStages
             var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
             // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
             // An elevated script, or a confirm that runs a delete or a forced push, asks at High even though the tool itself is Low.
-            var raisedToHigh = !ToolClassification.RequiresApproval(toolName)
-                && (ApprovalScope.RunsElevated(toolName, argumentsJson) || SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson));
+            var raisedToHigh = ApprovalScope.RaisesToHigh(toolName, argumentsJson);
             if (raisedToHigh || ApprovalScope.GateAsks(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
             {
                 var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
