@@ -59,6 +59,16 @@ public sealed class IdeTestRunServiceTests : IDisposable
     }
 
     [Fact]
+    public void TestArguments_WithAFilter_PassesItToDotnetTest()
+    {
+        WriteProject("Tests/A.Tests.csproj", """<PackageReference Include="xunit" Version="2.9.3" />""");
+
+        var args = IdeTestRunService.TestArguments(Path.Combine(_root, "S.slnx"), _root, "out", "FullyQualifiedName~Login");
+
+        Assert.Equal(["test", Path.Combine(_root, "S.slnx"), "--logger", "trx", "--results-directory", "out", "--filter", "FullyQualifiedName~Login"], args);
+    }
+
+    [Fact]
     public void TestArguments_WhenTheMarkerIsInDirectoryBuildProps_UsesTheMtpReporter()
     {
         WriteProject("Tests/A.Tests.csproj", """<PackageReference Include="xunit" Version="2.9.3" />""");
