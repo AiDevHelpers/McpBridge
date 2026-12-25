@@ -246,44 +246,18 @@ public static class ApprovalGate
 /// <summary>Which MCP tools are dangerous, read from their [DangerousTool] attribute. A tool's name is its method name in snake_case.</summary>
 public static class ToolClassification
 {
-    private static readonly Lazy<IReadOnlyDictionary<string, DangerLevel>> Levels = new(Collect, isThreadSafe: true);
-
-    /// <summary>The tool's danger level; None for a safe tool or an unknown name.</summary>
-    public static DangerLevel LevelOf(string? toolName) =>
-        toolName is not null && Levels.Value.TryGetValue(toolName, out var level) ? level : DangerLevel.None;
+    /// <summary>The tool's danger level; None for a safe tool or an unknown name (see <see cref="RequiresApproval"/> for the unknown case).</summary>
+    public static DangerLevel LevelOf(string? toolName) => ToolRegistry.Default.Find(toolName)?.Level ?? DangerLevel.None;
 
     /// <summary>True for any dangerous tool (Low and up). The gate looks at these calls.</summary>
     public static bool IsDangerous(string? toolName) => LevelOf(toolName) != DangerLevel.None;
 
-    /// <summary>True when the person must approve every call (High and Critical), whatever the paths say.</summary>
-    public static bool RequiresApproval(string? toolName) => LevelOf(toolName) >= DangerLevel.High;
-
-    private static IReadOnlyDictionary<string, DangerLevel> Collect()
-    {
-        var names = new Dictionary<string, DangerLevel>(StringComparer.Ordinal);
-        foreach (var type in typeof(ToolClassification).Assembly.GetTypes())
-        {
-            if (type.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolTypeAttribute), false).Length == 0)
-            {
-                continue;
-            }
-
-            foreach (var method in type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
-                                                   | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
-            {
-                var danger = method.GetCustomAttributes(typeof(DangerousToolAttribute), false).OfType<DangerousToolAttribute>().FirstOrDefault();
-                var toolAttribute = method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
-                    .OfType<ModelContextProtocol.Server.McpServerToolAttribute>().FirstOrDefault();
-                if (danger is not null && toolAttribute is not null)
-                {
-                    // The name the client calls: an explicit [McpServerTool(Name = ...)], else the method name in snake_case (as ToolCatalog does).
-                    names[toolAttribute.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant()] = danger.Level;
-                }
-            }
-        }
-
-        return names;
-    }
+    /// <summary>
+    /// True when the person must approve every call: High and Critical tools, whatever the paths say, and any name the registry does not know
+    /// (fail closed: a tool with no descriptor is never treated as safe).
+    /// </summary>
+    public static bool RequiresApproval(string? toolName) =>
+        toolName is not null && (ToolRegistry.Default.Find(toolName) is not { } descriptor || descriptor.Level >= DangerLevel.High);
 }
 
 /// <summary>

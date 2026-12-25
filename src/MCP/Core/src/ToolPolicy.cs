@@ -42,46 +42,14 @@ public static class ToolCatalog
     /// <summary>The category that is always allowed, so a paused server can be resumed (see <see cref="ServerControlGate.AlwaysAllowed"/>).</summary>
     public const string NotDeniable = "server-control";
 
-    private static readonly Lazy<IReadOnlyDictionary<string, (string Category, bool Dangerous)>> Tools = new(Build, isThreadSafe: true);
+    public static IEnumerable<string> Names => ToolRegistry.Default.All.Select(tool => tool.Name);
 
-    public static IEnumerable<string> Names => Tools.Value.Keys;
+    public static string? CategoryOf(string? toolName) => ToolRegistry.Default.Find(toolName)?.Category;
 
-    public static string? CategoryOf(string? toolName) =>
-        toolName is not null && Tools.Value.TryGetValue(toolName, out var tool) ? tool.Category : null;
-
-    public static bool IsDangerous(string? toolName) =>
-        toolName is not null && Tools.Value.TryGetValue(toolName, out var tool) && tool.Dangerous;
+    public static bool IsDangerous(string? toolName) => ToolRegistry.Default.Find(toolName) is { Level: > DangerLevel.None };
 
     /// <summary>How many registered tools a category holds, for the tray's list.</summary>
-    public static int CountIn(string category) => Tools.Value.Values.Count(tool => tool.Category == category);
-
-    private static IReadOnlyDictionary<string, (string, bool)> Build()
-    {
-        var tools = new Dictionary<string, (string, bool)>(StringComparer.Ordinal);
-        foreach (var type in typeof(ToolCatalog).Assembly.GetTypes().Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>(false) is not null))
-        {
-            var typeCategory = type.GetCustomAttribute<ToolCategoryAttribute>(false)?.Name;
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
-            {
-                var tool = method.GetCustomAttribute<McpServerToolAttribute>(false);
-                if (tool is null)
-                {
-                    continue;
-                }
-
-                var category = method.GetCustomAttribute<ToolCategoryAttribute>(false)?.Name ?? typeCategory;
-                if (category is null)
-                {
-                    continue;
-                }
-
-                var name = tool.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
-                tools[name] = (category, method.GetCustomAttribute<DangerousToolAttribute>(false) is not null);
-            }
-        }
-
-        return tools;
-    }
+    public static int CountIn(string category) => ToolRegistry.Default.All.Count(tool => tool.Category == category);
 }
 
 /// <summary>
@@ -109,7 +77,10 @@ public sealed class ToolPolicy
     /// Reads <c>{"categories": {"name": "allow|request|deny"}}</c>. An unknown category is ignored and reported in <paramref name="problem"/>;
     /// an unknown mode counts as request. Returns false for anything that is not that shape.
     /// </summary>
-    public static bool TryParse(string json, out ToolPolicy? policy, out string? problem)
+    public static bool TryParse(string json, out ToolPolicy? policy, out string? problem) => TryParse(json, ToolRegistry.Default, out policy, out problem);
+
+    /// <summary>As <see cref="TryParse(string, out ToolPolicy?, out string?)"/>, but a registered plugin id also counts as a category.</summary>
+    public static bool TryParse(string json, IToolRegistry registry, out ToolPolicy? policy, out string? problem)
     {
         policy = null;
         problem = null;
@@ -134,7 +105,7 @@ public sealed class ToolPolicy
 
                 foreach (var entry in categories.EnumerateObject())
                 {
-                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal))
+                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal) && !registry.IsPluginId(entry.Name))
                     {
                         ignored.Add(entry.Name);
                         continue;
@@ -176,9 +147,12 @@ public sealed class ToolPolicy
         category == ToolCatalog.NotDeniable ? ToolMode.Allow : _modes.GetValueOrDefault(category, ToolMode.Allow);
 
     /// <summary>What to do with a call to this tool. An unknown or null name asks.</summary>
-    public PolicyDecision Decide(string? toolName)
+    public PolicyDecision Decide(string? toolName) => Decide(toolName, ToolRegistry.Default);
+
+    public PolicyDecision Decide(string? toolName, IToolRegistry registry)
     {
-        var category = ToolCatalog.CategoryOf(toolName);
+        var found = registry.Find(toolName);
+        var category = found?.Category;
         if (category is null)
         {
             return PolicyDecision.Ask;
@@ -188,7 +162,7 @@ public sealed class ToolPolicy
         {
             ToolMode.Deny => PolicyDecision.Refuse,
             ToolMode.Request => PolicyDecision.Ask,
-            _ => _strict && ToolCatalog.IsDangerous(toolName) ? PolicyDecision.Ask : PolicyDecision.Allow,
+            _ => _strict && found is { Level: > DangerLevel.None } ? PolicyDecision.Ask : PolicyDecision.Allow,
         };
     }
 
