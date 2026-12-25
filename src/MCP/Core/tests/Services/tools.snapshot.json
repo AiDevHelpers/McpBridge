@@ -200,14 +200,6 @@
     "SchemaHash": "D7FABB3B208BD1F9"
   },
   {
-    "Name": "diff_summarize",
-    "Category": "git",
-    "Level": "None",
-    "StandaloneOnly": false,
-    "DescriptionHash": "5AD8E688B8C52A9D",
-    "SchemaHash": "EF237ED7954599EA"
-  },
-  {
     "Name": "dotnet_diag",
     "Category": "diagnostics",
     "Level": "None",
@@ -1772,16 +1764,8 @@
     "Category": "build-test",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "0E03D9D87B411E6C",
+    "DescriptionHash": "1414E936F0636E52",
     "SchemaHash": "227527BC52B763F2"
-  },
-  {
-    "Name": "run_tests",
-    "Category": "build-test",
-    "Level": "None",
-    "StandaloneOnly": false,
-    "DescriptionHash": "7E07E3FFD815D037",
-    "SchemaHash": "4CBA6ED048144F50"
   },
   {
     "Name": "script_run",

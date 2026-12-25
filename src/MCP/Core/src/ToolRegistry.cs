@@ -40,7 +40,7 @@ public sealed class ToolRegistry : IToolRegistry
 
     public ToolRegistry(IEnumerable<ToolDescriptor> descriptors)
     {
-        // Two methods may share a tool name today (see Duplicates); the last one wins, as the old scans did.
+        // A repeated name is a bug (see Duplicates); here the last one wins.
         var list = descriptors.ToList();
         tools = new Dictionary<string, ToolDescriptor>(StringComparer.Ordinal);
         foreach (var descriptor in list)
@@ -52,7 +52,7 @@ public sealed class ToolRegistry : IToolRegistry
         builtIn = [.. tools.Where(t => !t.Value.IsPlugin).Select(t => t.Key)];
     }
 
-    /// <summary>Tool names that more than one method declares. A test pins the known ones so a new clash fails.</summary>
+    /// <summary>Tool names that more than one method declares. A test keeps it empty.</summary>
     public IReadOnlyList<string> Duplicates { get; }
 
     /// <summary>The registry of the core assembly's tools, plus whatever plugins register on it.</summary>

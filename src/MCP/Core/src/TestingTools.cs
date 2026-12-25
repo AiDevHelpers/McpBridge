@@ -69,13 +69,10 @@ internal sealed class TestingTools
         }
     }
 
-    [McpServerTool]
-    [SafeTool]
-    [Description("Run 'dotnet test' in a folder. Returns PASS, or on failure a model summary of the failing tests together with " +
-                 "the raw output (capped), so the summary can be checked against the real messages. verbose returns only the raw output.")]
+    /// <summary>Runs <c>dotnet test</c> in a folder, for the self test. Not a tool: clients call <c>run_tests</c> in <see cref="IdeTools"/>.</summary>
     public static async Task<string> RunTests(
-        [Description("Folder with the solution or project to test")] string root,
-        [Description("Return only the raw output on failure, without a model summary")] bool verbose = false, [Description("Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.")] string reason = "",
+        string root,
+        bool verbose = false,
         CancellationToken ct = default)
     {
         if (!Directory.Exists(root))

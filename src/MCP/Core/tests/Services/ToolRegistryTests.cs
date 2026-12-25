@@ -140,10 +140,9 @@ public sealed class ToolRegistryTests
 public sealed class ToolRegistryDuplicateTests
 {
     [Fact]
-    public void OnlyTheKnownToolNamesAreDeclaredTwice()
+    public void NoToolNameIsDeclaredTwice()
     {
-        // Known today: IdeTools and TestingTools both declare run_tests; DiffSummarizeTools and SourceControlTools both declare diff_summarize.
-        // Fixing them is out of scope for the registry refactor; a new clash must fail here.
-        Assert.Equal(["diff_summarize", "run_tests"], ToolRegistry.Default.Duplicates);
+        // The server keeps one tool per name, so a second declaration is silently unreachable.
+        Assert.Empty(ToolRegistry.Default.Duplicates);
     }
 }

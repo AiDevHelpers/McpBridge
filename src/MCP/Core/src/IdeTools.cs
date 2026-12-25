@@ -129,7 +129,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
                  "(default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. " +
-                 "Pass solutionPath when several instances are open. Use IdeGetTestResults for the outcome. " +
+                 "Pass solutionPath when several instances are open. Use get_test_results for the outcome. " +
                  "Pass project (a .csproj path, relative to the solution or absolute) to run only that project; it always uses dotnet test, " +
                  "so it can run while a whole-solution Test Explorer run is going.")]
     public Task<string> IdeRunTests(
