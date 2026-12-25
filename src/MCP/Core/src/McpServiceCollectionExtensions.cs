@@ -32,15 +32,11 @@ public static class McpServiceCollectionExtensions
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
         services.Configure<ModelServerOptions>(options =>
-        {
-            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
-                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
-            // Built-in defaults first (calling-ai); the settings file overrides or adds types by name.
-            foreach (var pair in settings.GlobalModelTypes())
-            {
-                options.ModelTypes[pair.Key] = new ModelTypeSetting { Target = pair.Value.Target, Model = pair.Value.Model };
-            }
-        });
+            options.Apply(new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)));
+        services.Configure<PlanOptions>(options =>
+            options.Apply(new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)));
         services.Configure<CodeWorkOptions>(options =>
         {
             var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
