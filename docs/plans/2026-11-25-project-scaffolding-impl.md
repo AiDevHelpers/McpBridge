@@ -1,6 +1,6 @@
 # Project scaffolding tools: implementation plan, 2026-11-25
 
-Status (2026-12-06, audited against wip): IN_PROGRESS. PR1 (U1–U10) and PR2 (U11–U14) merged to `wip` (PRs #10–#13); follow-ups #16 and #17. U13 live elevated workload install still open; scripts/workload-install.ps1 missing. Source: `2026-11-25-project-scaffolding-tools.md` (revised). Checked against `RepoSettings.cs`,
+Status (2026-12-24): IN_PROGRESS. Code done; the `workload_list` footer bug is fixed. U13 live install not run: nothing left to install on this machine (see Live checks). Earlier audit, 2026-12-06: PR1 (U1–U10) and PR2 (U11–U14) merged to `wip` (PRs #10–#13); follow-ups #16 and #17. U13 live elevated workload install still open; scripts/workload-install.ps1 missing. Source: `2026-11-25-project-scaffolding-tools.md` (revised). Checked against `RepoSettings.cs`,
 `ElevationFiles.cs`, `RepoSettingsFile.cs`, `SolutionProjects.cs`, `ToolInstallService.cs`, `ScriptHelperTools.cs`
 (`IElevInstaller`), `InstallToolFiles.cs`, `ExtensionTools.cs`, `PackageUpdates.cs`, `AffectedTests.cs`, `GatePlanner.cs`,
 `SelfTestCoverageTests.cs`, `DocsMatchCodeTests.cs`, `scripts/gate-tpm.ps1`.
