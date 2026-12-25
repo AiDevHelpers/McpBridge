@@ -190,6 +190,22 @@ public sealed class PluginHostingTests : IDisposable
     }
 
     [Fact]
+    public void TheReleasedSamplePluginLoadsFromItsPackage()
+    {
+        var zip = Path.Combine(AppContext.BaseDirectory, "samplefixture", "Notes-1.0.0.zip");
+        System.IO.Compression.ZipFile.ExtractToDirectory(zip, Path.Combine(Plugins, "Notes"));
+        Directory.CreateDirectory(temp);
+        File.WriteAllText(PolicyFile, "{\"categories\":{\"aidevhelpers.notes\":\"request\"}}");
+        var registry = new ToolRegistry([]);
+
+        using var set = Add(new ServiceCollection(), registry);
+
+        Assert.Equal("loaded", Assert.Single(set.Plugins).State);
+        Assert.Equal(DangerLevel.Low, registry.Find("notes_add")!.Level);
+        Assert.Equal("aidevhelpers.notes", registry.Find("notes_list")!.Category);
+    }
+
+    [Fact]
     public void SafeModeLoadsNothing()
     {
         AddFixture();
