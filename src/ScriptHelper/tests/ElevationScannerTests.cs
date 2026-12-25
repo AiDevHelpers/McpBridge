@@ -114,6 +114,7 @@ public sealed class ElevationScannerTests : IDisposable
     [InlineData("a.ps1", "if (([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { }")]
     [InlineData("a.cmd", "fltmc >nul 2>&1")]
     [InlineData("a.bat", "powershell -Command \"Start-Process cmd -Verb RunAs\"")]
+    [InlineData("a.cmd", "sudo.exe pwsh -File x.ps1")]
     public void EachMarker_IsRecognised(string name, string line)
     {
         Write(".vscode/launch.json", "{ \"configurations\": [ { \"name\": \"n\", \"program\": \"" + name + "\" } ] }");

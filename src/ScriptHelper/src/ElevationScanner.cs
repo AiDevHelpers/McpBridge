@@ -42,6 +42,7 @@ public static class ElevationScanner
         ("net session", new Regex(@"\bnet\s+session\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
         ("fltmc", new Regex(@"\bfltmc\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
         ("-Verb RunAs", new Regex(@"-Verb\s+RunAs\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+        ("sudo", new Regex(@"(^|[\s&|;(])sudo(\.exe)?\s", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
     ];
 
     public static IReadOnlyList<ElevationFinding> Scan(string root)
