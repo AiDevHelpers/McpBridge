@@ -20,7 +20,7 @@ Depends on plan 2026-12-16-plugin-system (items 4 and 24). User decisions (2026-
 - [ ] Done: Plugins solution tests pass
 
 ### Unit 2: Shared contract load context and guarded proxy (repo: AiDevHelpers.Plugins)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=e3b3b7e19bb3
 Sonnet review, folded in: [high] hash match across copies defeats ranges; forwarder unspecified (DispatchProxy, spike); contract calls bypass policy and breaker; denial must not trip the breaker; [medium] provider rejected at registration, dispose order, load context redirect, ProvideContract checks; [low] dangerous-method load check moved here.
 
