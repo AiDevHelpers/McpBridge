@@ -5,12 +5,6 @@ Change: Sonnet review folded in; user decided: delete stale data, one row per so
 Branch: feat/indexer-per-solution
 Worktree: F:\source\McpBridge-wt\indexer-deadlock
 
-## Open (2026-12-24)
-
-- All four units are merged and pushed to `wip`; last run 4983 passed, 0 failed, 1 skipped.
-- Not installed or checked live: each unit's live "Done" condition. The first pass rebuilds every index.
-- Not done: closing idle writers (unit 1), left out because of a race with shared writer users.
-
 ## Units
 
 ### Unit 1: One database per repository and solution

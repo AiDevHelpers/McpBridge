@@ -59,7 +59,7 @@ public static class IndexLocator
 
     private static string FileFor(string key, string label, string? indexDirectory)
     {
-        var hash = AiDevHelpers.Common.Sha256Hex.OfText(key.TrimEnd('\\', '/').ToLowerInvariant())[..HashLength].ToLowerInvariant();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.TrimEnd('\\', '/').ToLowerInvariant())))[..HashLength].ToLowerInvariant();
         var safe = new string(label.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
         return Path.Combine(string.IsNullOrWhiteSpace(indexDirectory) ? DefaultDirectory : indexDirectory, $"{safe}-{hash}.db");
     }
