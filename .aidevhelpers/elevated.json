@@ -1,13 +1,13 @@
 {
   "scripts": [
-    { "path": "scripts/service-install.ps1", "args": ["-SourceFolder", "*"], "pins": ["scripts/service-install.sha256"] },
+    { "path": "scripts/service-install.ps1", "args": ["-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"], "pins": ["scripts/service-install.sha256"] },
     { "path": "scripts/service-uninstall.ps1", "pins": ["scripts/service-uninstall.sha256"] },
     { "path": "scripts/script-helper-install.ps1", "pins": ["scripts/script-helper-install.sha256"] },
     { "path": "scripts/gate-tpm.ps1", "args": ["-Root", "*"], "pins": ["scripts/gate-tpm.sha256"] },
     { "path": "scripts/dev-update-stage.ps1", "args": ["-KeyDir", "*", "-PackageDir", "*", "-Version", "*"], "pins": ["scripts/dev-update-stage.sha256"] },
-    { "path": "scripts/bootstrap-debug-install.ps1", "args": ["-PackageDir", "*"], "pins": ["scripts/bootstrap-debug-install.sha256"] },
+    { "path": "scripts/bootstrap-debug-install.ps1", "args": ["-PackageDir", "%ProgramData%\\AiDevHelpersStaging"], "pins": ["scripts/bootstrap-debug-install.sha256"] },
     { "path": "scripts/sms-uninstall.ps1", "pins": ["scripts/sms-uninstall.sha256"] },
-    { "path": "scripts/service-reinstall.ps1", "args": ["-SourceFolder", "*"], "pins": ["scripts/service-reinstall.sha256"] },
+    { "path": "scripts/service-reinstall.ps1", "args": ["-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"], "pins": ["scripts/service-reinstall.sha256"] },
     { "path": "scripts/elevated-check.ps1", "pins": ["scripts/elevated-check.sha256"] }
   ]
 }
