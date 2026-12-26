@@ -1,3 +1,4 @@
+using AiDevHelpers.Common.Logon;
 using AiDevHelpers.Helpers.WindowsSession;
 using AiDevHelpers.Host;
 using Xunit;
@@ -227,5 +228,139 @@ public sealed class TrayWatchdogTests
         core.Tick(T0 + TimeSpan.FromSeconds(1));
 
         Assert.Equal(2, launcher.Starts.Count);
+    }
+
+    [Fact]
+    public void TrayAtLogonOffBlocksTheLogonLaunch()
+    {
+        var launcher = new Launcher();
+        var core = new TrayWatchdogCore(() => [User1], new Probe(), launcher, () => false, trayAtLogon: _ => LogonFlag.Off);
+
+        core.Tick(T0);
+
+        Assert.Empty(launcher.Starts);
+    }
+
+    [Fact]
+    public void TrayAtLogonOffStillKillsAHungTray()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var killer = new Killer(probe);
+        var core = new TrayWatchdogCore(() => [User1], probe, launcher, () => false, null, new Heartbeat(stale: true), killer, _ => LogonFlag.Off);
+
+        core.Tick(T0);
+
+        Assert.Equal([1u], killer.Kills);
+    }
+
+    [Fact]
+    public void ATrayThatCrashesIsRelaunchedWhileTheSettingIsOff()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var core = new TrayWatchdogCore(() => [User1], probe, launcher, () => false, trayAtLogon: _ => LogonFlag.Off);
+        core.Tick(T0);
+        Assert.Empty(launcher.Starts);
+
+        probe.Running.Clear();
+        core.Tick(T0 + TimeSpan.FromMinutes(10));
+
+        Assert.Single(launcher.Starts);
+    }
+
+    [Fact]
+    public void QuitWinsOverASeenTray()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var core = new TrayWatchdogCore(() => [User1], probe, launcher, () => false, new Quits(1), trayAtLogon: _ => LogonFlag.Off);
+        core.Tick(T0);
+
+        probe.Running.Clear();
+        core.Tick(T0 + TimeSpan.FromMinutes(10));
+
+        Assert.Empty(launcher.Starts);
+    }
+
+    [Fact]
+    public void TheSeenFlagClearsAtLogoff()
+    {
+        var launcher = new Launcher();
+        var probe = new Probe(1);
+        var sessions = new List<SessionEntry> { User1 };
+        var core = new TrayWatchdogCore(() => sessions, probe, launcher, () => false, trayAtLogon: _ => LogonFlag.Off);
+        core.Tick(T0);
+
+        probe.Running.Clear();
+        sessions.Clear();
+        core.Tick(T0 + TimeSpan.FromSeconds(10));
+        sessions.Add(User1);
+        core.Tick(T0 + TimeSpan.FromMinutes(10));
+
+        Assert.Empty(launcher.Starts);
+    }
+
+    [Fact]
+    public void EachSessionFollowsItsOwnSetting()
+    {
+        var launcher = new Launcher();
+        var core = new TrayWatchdogCore(
+            () => [User1, new SessionEntry(2, 0, HasUser: true)],
+            new Probe(),
+            launcher,
+            () => false,
+            trayAtLogon: s => s == 1 ? LogonFlag.Off : LogonFlag.On);
+
+        core.Tick(T0);
+
+        Assert.Equal([2u], launcher.Starts);
+    }
+
+    [Fact]
+    public void AnUnreadableSettingStartsNothingUntilItIsReadable()
+    {
+        var launcher = new Launcher();
+        var setting = LogonFlag.Unreadable;
+        var core = new TrayWatchdogCore(() => [User1], new Probe(), launcher, () => false, trayAtLogon: _ => setting);
+
+        core.Tick(T0);
+        Assert.Empty(launcher.Starts);
+
+        setting = LogonFlag.On;
+        core.Tick(T0 + TimeSpan.FromSeconds(10));
+
+        Assert.Single(launcher.Starts);
+    }
+
+    private sealed class OneSessionThrows(uint bad) : ITrayProbe
+    {
+        public bool IsRunning(uint session) => session == bad ? throw new InvalidOperationException("probe broke") : false;
+    }
+
+    [Fact]
+    public void AFailingSessionDoesNotStopTheOthers()
+    {
+        var launcher = new Launcher();
+        var logged = new List<string>();
+        var core = new TrayWatchdogCore(() => [User1, new SessionEntry(2, 0, HasUser: true)], new OneSessionThrows(1), launcher, () => false, log: logged.Add);
+
+        core.Tick(T0);
+
+        Assert.Equal([2u], launcher.Starts);
+        Assert.Contains(logged, m => m.Contains("session 1", StringComparison.Ordinal) && m.Contains("probe broke", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASkipIsLoggedOnceNotEveryTick()
+    {
+        var logged = new List<string>();
+        var core = new TrayWatchdogCore(() => [User1], new Probe(), new Launcher(), () => false, trayAtLogon: _ => LogonFlag.Off, log: logged.Add);
+
+        core.Tick(T0);
+        core.Tick(T0 + TimeSpan.FromSeconds(10));
+        core.Tick(T0 + TimeSpan.FromSeconds(20));
+
+        Assert.Single(logged);
     }
 }

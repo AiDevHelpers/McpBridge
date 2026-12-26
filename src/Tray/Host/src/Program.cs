@@ -89,7 +89,9 @@ builder.Services.AddSingleton(sp => new TrayWatchdogCore(
     () => sp.GetRequiredService<TrayHold>().IsHeld,
     new StoreQuitGate(sp.GetRequiredService<TrayQuitStore>()),
     new FileTrayHeartbeat(trayHeartbeatDir),
-    (ITrayKiller)sp.GetRequiredService<ITrayProbe>()));
+    (ITrayKiller)sp.GetRequiredService<ITrayProbe>(),
+    TrayLogonSetting.Reader(new AiDevHelpers.Common.Logon.RegistryLogonRegistry()),
+    msg => sp.GetRequiredService<ILogger<TrayWatchdog>>().LogInformation("{Message}", msg)));
 builder.Services.AddHostedService<TrayWatchdog>();
 builder.Services.AddHostedService<TrayPipeServer>();
 builder.Services.AddHostedService(sp => new StagedUpdateWatcher(
