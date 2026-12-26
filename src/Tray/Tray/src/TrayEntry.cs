@@ -90,7 +90,11 @@ public static class TrayEntry
     private static void StartBrokerWatchdog(CancellationToken ct)
     {
         var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
-        var watchdog = new BrokerWatchdog(token => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(token));
+        var trayExe = Path.Combine(Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files", "AiDevHelpers", "AiDevHelpers.Tray.exe");
+        // The elevation prompt follows the run-at-login setting: with it off, the watchdog asks nothing.
+        var watchdog = new BrokerWatchdog(
+            token => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(token),
+            () => new RunAtLogin(new RegistryRunKey(), trayExe).IsEnabled);
         _ = Task.Run(() => watchdog.RunAsync(ct), ct);
     }
 
