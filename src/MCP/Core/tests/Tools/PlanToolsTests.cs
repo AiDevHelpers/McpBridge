@@ -1165,7 +1165,7 @@ public sealed class PlanToolsTests : IDisposable
 
         Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
 
-        Assert.Contains("Branch: feat/repo\n\nUse the AiDevHelpers MCP tools for every step they cover, in the preferred IDE (ide_get_preferred; when none is stored, the IDE that has the solution open, else Visual Studio).\n\n## Unit 1: Settings", StepsText());
+        Assert.Contains("Branch: feat/repo\n\nUse the AiDevHelpers MCP tools for every step they cover, in the preferred IDE (ide_get_preferred; when none is stored, the IDE that has the solution open, else Visual Studio).\n", StepsText());
     }
 
     [Fact]
@@ -1188,6 +1188,38 @@ public sealed class PlanToolsTests : IDisposable
         Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
 
         Assert.Contains("- [ ] Merge the unit into the plan's branch and that branch into the main checkout's branch, and push both work branches, without asking. Never merge into main, dev or a protected branch.", StepsText());
+    }
+
+    [Fact]
+    public void The_steps_file_says_once_when_to_build_and_how_little()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var steps = StepsText();
+        const string Rule = "Build a changed project as soon as no other step or running unit will change it, or a project it uses, before its next test. Build only the changed projects and the test projects they affect, once, then test without building again. Clean and rebuild the solution only when an error blocks the work and a normal build cannot clear it.";
+        Assert.Equal(2, steps.Split(Rule).Length);
+        Assert.True(steps.IndexOf(Rule, StringComparison.Ordinal) < steps.IndexOf("## Unit 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Each_unit_builds_the_main_checkout_after_the_merge_and_then_cleans_up()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        const string Build = "- [ ] Build the changed projects in the main checkout before you go to another branch or worktree. On an error: fix it on the work branch, merge into the main checkout's branch again, and build again.";
+        const string CleanUp = "- [ ] Clean up the branch and worktree you leave, without asking: remove the worktree and delete the local branch once the worktree is clean and its commits are merged. Keep the plan's own branch and worktree until the plan is done.";
+        foreach (var unit in StepsText().Split("## Unit ").Skip(1))
+        {
+            var merge = unit.IndexOf("- [ ] Merge the unit into the plan's branch", StringComparison.Ordinal);
+            var built = unit.IndexOf(Build, StringComparison.Ordinal);
+            Assert.True(merge >= 0 && built > merge && unit.IndexOf(CleanUp, StringComparison.Ordinal) > built, unit);
+        }
     }
 
     [Fact]

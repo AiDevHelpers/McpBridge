@@ -56,6 +56,9 @@ public sealed record PendingWrite(
 
     /// <summary>The folder a worktree_add creates, full path. Null for other actions. Confirm reads it, not the argument list, since a start ref can follow it.</summary>
     public string? WorktreePath { get; init; }
+
+    /// <summary>Files with uncommitted edits that a push leaves behind. Empty for other actions, and for a sequence that commits first.</summary>
+    public IReadOnlyList<string> Uncommitted { get; init; } = [];
 }
 
 /// <summary>The submodule commit a pointer step records, the folder it lives in, and the branch it must be on origin for.</summary>
@@ -64,7 +67,11 @@ public sealed record PointerOnOrigin(string Folder, string Commit, string Branch
 /// <summary>Several writes planned under one token. They run in order at confirm and the first failure stops the rest.</summary>
 /// <param name="PlannedState">The state at plan time when any step is HEAD-sensitive. Checked once, before the first step.</param>
 /// <param name="WorktreePaths">The worktrees the sequence removes; confirm refuses when one of their owning chats is active. Null when none.</param>
-public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null, CleanupSnapshot? Snapshot = null);
+public sealed record PendingSequence(string Token, IReadOnlyList<PendingWrite> Steps, string Description, RepoState? PlannedState = null, IReadOnlyList<string>? WorktreePaths = null, CleanupSnapshot? Snapshot = null)
+{
+    /// <summary>Files with uncommitted edits that a push leaves behind. Empty for other actions, and for a sequence that commits first.</summary>
+    public IReadOnlyList<string> Uncommitted { get; init; } = [];
+}
 
 /// <summary>
 /// Runs an approved write in an open VS Code window. Returns null when no VS Code window has the folder open, so the write
@@ -201,7 +208,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
 
         if (CommitFirstActions.Contains(action))
         {
-            await RequireCleanTreeAsync(repoPath, ct, includeUntracked: action == "push");
+            await RequireCleanTreeAsync(repoPath, ct);
         }
 
         if (action == "push" && pushRef is null && string.IsNullOrWhiteSpace(branch))
@@ -259,6 +266,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             PointerSync = pointerSync,
             RequiresHigh = needsHigh,
             WorktreePath = action == "worktree_add" ? Path.GetFullPath(Path.Combine(repoPath, path!)) : null,
+            Uncommitted = action == "push" ? await UncommittedAsync(repoPath, ct) : [],
         };
         if (action == "create_branch")
         {
@@ -282,6 +290,8 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         if (divergence is not null && (action == "merge" || divergence.Ahead > 0)
             && await BehindStepAsync(repoPath, divergence, commitsFirst: false, ct) is { } sync)
         {
+            // The merge step needs a clean tree, also when it runs for a push.
+            await RequireCleanTreeAsync(repoPath, ct);
             built = built with { Preceding = [sync], Description = sync.Description + " && " + built.Description };
         }
 
@@ -456,7 +466,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         string? pushRef = null,
         string? mergeRef = null)
     {
-        // A sequence that commits first may run on a dirty tree; one without a commit may not merge, pull or push a dirty tree.
+        // A sequence that commits first may run on a dirty tree; one without a commit may not merge or pull into a dirty tree.
         if (!actions.Contains("commit") && actions.Any(CommitFirstActions.Contains))
         {
             await RequireCleanTreeAsync(repoPath, ct);
@@ -493,6 +503,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             if ((!push || commitsFirst || divergence?.Ahead > 0)
                 && await BehindStepAsync(repoPath, divergence, commitsFirst, ct) is { } sync)
             {
+                if (!commitsFirst)
+                {
+                    await RequireCleanTreeAsync(repoPath, ct);
+                }
+
                 steps.Insert(first, sync);
             }
         }
@@ -503,7 +518,10 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
             Description: string.Join(" && ", steps.Select(s => s.Description)),
-            PlannedState: planned);
+            PlannedState: planned)
+        {
+            Uncommitted = actions.Contains("push") && !actions.Contains("commit") ? await UncommittedAsync(repoPath, ct) : [],
+        };
         _sequences[sequence.Token] = sequence;
         return sequence;
     }
@@ -939,19 +957,25 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         return pending;
     }
 
+    // The files a push leaves behind, new files included. Each line is two status letters, a space and the path.
+    private async Task<IReadOnlyList<string>> UncommittedAsync(string repoPath, CancellationToken ct)
+    {
+        var status = await git.RunAsync(repoPath, ["status", "--porcelain", "--ignore-submodules=untracked"], ct);
+        return status.Ok
+            ? status.Output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 3).Select(l => l[3..]).ToList()
+            : [];
+    }
+
     // The destination branch of a push-to-ref: "dst" pushes HEAD to dst, "src:dst" pushes src to dst. Rules check the destination.
     internal static string DestinationOf(string pushRef) => pushRef.Split(':')[^1];
 
     // "dst" -> "HEAD:refs/heads/dst"; "src:dst" -> "src:refs/heads/dst". Anything else is refused.
-    // Actions that publish or merge work; they start from a clean tree so the commit is not left behind.
-    private static readonly HashSet<string> CommitFirstActions = ["merge", "pull", "push"];
+    // Actions that change the working tree. A push only sends commits, so it is not one of them.
+    private static readonly HashSet<string> CommitFirstActions = ["merge", "pull"];
 
-    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, bool includeUntracked = false)
+    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct)
     {
-        var args = includeUntracked
-            ? new[] { "status", "--porcelain", "--ignore-submodules=untracked" }
-            : new[] { "status", "--porcelain", "--untracked-files=no" };
-        var status = await git.RunAsync(repoPath, args, ct);
+        var status = await git.RunAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
         {
             throw new ArgumentException(Strings.Get("CommitFirst"));

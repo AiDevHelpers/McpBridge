@@ -15,7 +15,7 @@
   <data name="HeadMovedBeforeConfirm" xml:space="preserve"><value>The checked-out commit or branch changed since this write was planned, so it was not run. Plan the write again.</value></data>
   <data name="PushRefInvalid" xml:space="preserve"><value>The push destination must be a branch name, or source:destination, with no spaces, no leading dash and no "..".</value></data>
   <data name="PushRefWithBranch" xml:space="preserve"><value>Give either branch or pushRef for a push, not both.</value></data>
-  <data name="CommitFirst" xml:space="preserve"><value>Commit or stash the uncommitted changes first: merge, pull and push start from a clean tree. To publish changes, plan the sequence add, commit, then push.</value></data>
+  <data name="CommitFirst" xml:space="preserve"><value>Commit or stash the uncommitted changes first: merge and pull start from a clean tree, and so does a push that must first merge new commits from origin. To publish changes, plan the sequence stage, commit, then push.</value></data>
   <data name="PushDetachedHead" xml:space="preserve"><value>HEAD is detached: name the branch to push, or check one out first.</value></data>
   <data name="FromNeedsWorktreeAdd" xml:space="preserve"><value>from is the start ref for worktree_add only.</value></data>
   <data name="FromRefInvalid" xml:space="preserve"><value>from is not a valid git ref name.</value></data>

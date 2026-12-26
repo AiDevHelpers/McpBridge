@@ -239,7 +239,8 @@ internal static class PlanDocument
             .Append("Plan: docs/plans/").Append(name).Append(".md\n")
             .Append("Worktree: ").Append(worktree.Trim()).Append('\n')
             .Append("Branch: ").Append(branch.Trim()).Append('\n')
-            .Append('\n').Append(Strings.Get("PlanStepTools")).Append('\n');
+            .Append('\n').Append(Strings.Get("PlanStepTools")).Append('\n')
+            .Append('\n').Append(Strings.Get("PlanStepBuild")).Append('\n');
         foreach (var unit in units)
         {
             output.Append("\n## Unit ").Append(unit.Number).Append(": ").Append(unit.Title).Append("\n\n")
@@ -249,7 +250,9 @@ internal static class PlanDocument
                 .Append(Strings.Get("PlanStepVerify")).Append('\n')
                 .Append(Strings.Get("PlanStepSubmodules")).Append('\n')
                 .Append(Strings.Get("PlanStepCommit")).Append('\n')
-                .Append(Strings.Get("PlanStepMerge")).Append('\n');
+                .Append(Strings.Get("PlanStepMerge")).Append('\n')
+                .Append(Strings.Get("PlanStepMainBuild")).Append('\n')
+                .Append(Strings.Get("PlanStepCleanUp")).Append('\n');
             if (unit.Body.Length > 0)
             {
                 output.Append('\n').Append(unit.Body).Append('\n');

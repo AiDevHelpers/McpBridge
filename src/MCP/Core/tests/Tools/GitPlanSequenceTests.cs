@@ -56,6 +56,31 @@ public sealed class GitPlanSequenceTests
         }
     }
 
+    [Fact(Timeout = 60000)]
+    public async Task APushWithUncommittedEditsIsPlannedAndNamesThem()
+    {
+        var repo = NewRepo();
+        try
+        {
+            File.WriteAllText(Path.Combine(repo, "a.txt"), "two");
+            foreach (var planned in new[]
+            {
+                await SourceControlTools.GitPlan("git", repo, action: "push", pushRef: "wip"),
+                await SourceControlTools.GitPlan("git", repo, sequence: ["push"], pushRef: "wip"),
+            })
+            {
+                using var doc = JsonDocument.Parse(planned);
+                Assert.True(doc.RootElement.GetProperty("ok").GetBoolean(), planned);
+                Assert.Equal("a.txt", Assert.Single(doc.RootElement.GetProperty("uncommitted").EnumerateArray()).GetString());
+                Assert.Contains("not in this push", doc.RootElement.GetProperty("warning").GetString(), StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Cleanup(repo);
+        }
+    }
+
     [Fact]
     public async Task PlanRefusesAnUnknownTool()
     {
@@ -101,13 +126,13 @@ public sealed class GitPlanSequenceTests
     }
 
     [Fact(Timeout = 60000)]
-    public async Task PushWithUncommittedChangesIsRefusedAndAskedToCommitFirst()
+    public async Task MergeWithUncommittedChangesIsRefusedAndAskedToCommitFirst()
     {
         var repo = NewRepo();
         try
         {
             File.WriteAllText(Path.Combine(repo, "a.txt"), "two");
-            var json = await SourceControlTools.GitPlan("git", repo, action: "push", pushRef: "wip");
+            var json = await SourceControlTools.GitPlan("git", repo, action: "merge", branch: "wip");
 
             using var doc = JsonDocument.Parse(json);
             Assert.False(doc.RootElement.GetProperty("ok").GetBoolean(), json);
