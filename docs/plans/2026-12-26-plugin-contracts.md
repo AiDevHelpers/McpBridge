@@ -34,6 +34,8 @@ Only the bound provider's verified contract assembly is loaded; a consumer's own
 
 ### Unit 3: Approval tickets enforced by the host proxy (repo: AiDevHelpers.Plugins)
 Status: pending
+Review: model=sonnet prompt=b1bc314029ea
+Sonnet review, folded in: [high] proxy redeems, not the provider; bind caller and provider in host state; derive level, operation and arguments from the method; define the argument hash; [medium] MaxLevel per (consumer, contract), keep ticket constructor public, test host injection and more cases; [low] show contracts at trust time.
 
 The proxy, not the provider, redeems the ticket before it forwards, so a forgetful provider cannot run ungated. Operation, level, provider and the shown arguments come from the contract method and the actual values; only the reason comes from the consumer. The ticket binds caller, provider, contract, method, level and a hash of canonical JSON of the arguments (ticket and CancellationToken excluded); the provider receives a deserialized copy of what was hashed. ApprovalTicket stays public: it is an opaque id and unknown ids are refused.
 
