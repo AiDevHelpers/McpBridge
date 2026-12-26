@@ -8,7 +8,7 @@ Worktree: F:\source\McpBridge-wt\service-install-source
 ## Units
 
 ### Unit 1: Broker accepts the install scripts only from an admin-owned staging root
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=e426aa80a07b
 [high] token-manifest reds mostly green today (literal match refuses them); only literal-token request is red. Folded: guards and reds split, reason asserted through RunPlanner. [medium] guards cannot compile until seams land. Folded: seams first, no rule. [medium] token comparison must match Decide's trim and case rule. Folded: ordinal whole-pattern test for the token, OrdinalIgnoreCase with trimmed trailing backslash on the value; base passed to Allowlist.Evaluate. [medium] trust rule must cover file entries (FileSystemSecurity); reparse and missing folder in a separate walker, no AllDirectories, exceptions become refusal. Folded. [medium] generic-rights ACEs cannot use FileSystemAccessRule; use SetSecurityDescriptorSddlForm. Folded. [medium] write mask must include TakeOwnership (WRITE_OWNER). Folded. [low] CREATOR OWNER wording: refused case is a non-inherit-only ACE. Folded. [low] flag comparison Ordinal, skip-path test for lower-case flag. Folded. [low] RunFlow test must feed the handler's real reason and keep request args out of it. Folded.
 
