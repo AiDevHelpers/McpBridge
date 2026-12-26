@@ -105,7 +105,7 @@ public sealed class SettingsResolver
     }
 
     /// <summary>The review prompt when neither the repo nor the global file sets one.</summary>
-    public const string DefaultReviewPrompt = "Review for correctness, missing or weak tests, unclear or risky steps, and questions only the user can answer.";
+    public const string DefaultReviewPrompt = "Review the plan unit for: correctness (wrong logic, wrong assumptions, unhandled edge cases); missing or weak tests (name each missing test, and any test that would still pass if the change were wrong); unclear or risky steps (ambiguous wording, wrong order, destructive or hard-to-undo actions, no rollback path); questions only the user can answer (decisions the plan does not settle; do not ask about anything the plan or code already answers).";
 
     /// <summary>The plan review request template when the global file does not set one (placeholders {0} to {3}, see SettingKeys.ReviewRequestTemplate).</summary>
     public const string DefaultPlanReviewRequest = "{0} Review unit {1} ({2}) of this plan. Reply with one finding per line as \"[high|medium|low] issue -- fix\", then one line per question as \"QUESTION: ...\". Unit body: {3}";
