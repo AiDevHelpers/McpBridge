@@ -61,6 +61,8 @@ User decisions (2026-12-26): every contract call follows the same rules as a dir
 
 ### Unit 5: Sample provider and consumer, release and compatibility (repos: Plugins.Sample, Plugins, McpBridge)
 Status: pending
+Review: model=sonnet prompt=5870539419e7
+Sonnet review, folded in: [high] Sample consumes released packages, so pack a local prerelease first; [medium] name the second sample and its tools, wider integration tests; [low] old host behaviour, all three repos in the gate.
 
 User decision (2026-12-26): two sample plugins. Notes provides a notes contract (list; delete marked High, also exposed as notes_delete); a second plugin NotesReport (aidevhelpers.notesreport, tools notes_report and notes_report_clear) consumes it.
 
