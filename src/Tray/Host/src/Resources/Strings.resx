@@ -23,4 +23,13 @@
   <data name="DevAdded"><value>added {0}; restart the server.</value></data>
   <data name="PolicySet"><value>{0}: {1}; restart the server.</value></data>
   <data name="NeedsElevation"><value>refused: run this from an elevated terminal.</value></data>
+  <data name="ContractBound" xml:space="preserve">
+    <value>contract {0} is bound to {1}</value>
+  </data>
+  <data name="ContractTaken" xml:space="preserve">
+    <value>Contract {0} belongs to {1}, so {2} will not load. To switch, run: plugins bind {0} {2}</value>
+  </data>
+  <data name="NotAProvider" xml:space="preserve">
+    <value>Plugin {0} does not provide contract {1}.</value>
+  </data>
 </root>

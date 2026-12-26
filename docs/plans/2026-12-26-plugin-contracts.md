@@ -1,11 +1,13 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
-State: draft
+State: implementing
 Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
+Branch: feat/plugin-contracts
+Worktree: F:\source\McpBridge-wt\plugin-unit9
 
 ## Units
 
 ### Unit 1: Contract declarations in plugin.xml, resolution and ordering (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: done
 Review: model=sonnet prompt=59a82ce492a0
 Sonnet review, folded into the revised unit: [high] contract dll had no place in XSD, verifier or packers; [high] first-by-id let a newcomer take over (user: remember binding); [medium] pure resolver for plugins list; SchemaVersion 2; missing transitive, self-require and cycle tests; [low] range grammar.
 
@@ -18,7 +20,7 @@ Depends on plan 2026-12-16-plugin-system (items 4 and 24). User decisions (2026-
 - [ ] Done: Plugins solution tests pass
 
 ### Unit 2: Shared contract load context and guarded proxy (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: done
 Review: model=sonnet prompt=e3b3b7e19bb3
 Sonnet review, folded in: [high] hash match across copies defeats ranges; forwarder unspecified (DispatchProxy, spike); contract calls bypass policy and breaker; denial must not trip the breaker; [medium] provider rejected at registration, dispose order, load context redirect, ProvideContract checks; [low] dangerous-method load check moved here.
 
@@ -33,7 +35,7 @@ Only the bound provider's verified contract assembly is loaded; a consumer's own
 - [ ] Done: load, unload and isolation tests pass; the architecture test still finds no host service collection exposed
 
 ### Unit 3: Approval tickets enforced by the host proxy (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: done
 Review: model=sonnet prompt=b1bc314029ea
 Sonnet review, folded in: [high] proxy redeems, not the provider; bind caller and provider in host state; derive level, operation and arguments from the method; define the argument hash; [medium] MaxLevel per (consumer, contract), keep ticket constructor public, test host injection and more cases; [low] show contracts at trust time.
 
@@ -45,7 +47,7 @@ The proxy, not the provider, redeems the ticket before it forwards, so a forgetf
 - [ ] Done: Approvals, Loader and Testing tests pass
 
 ### Unit 4: Host wiring: policy, tray prompt and scripts (repo: McpBridge)
-Status: pending
+Status: done
 Review: model=sonnet prompt=d8f8adde7510
 Sonnet review, folded in: [high] Always allow must never cover a cross-plugin request; existing approval path needs changes; timeout needs a pausable deadline; request policy must apply to every contract call (user: yes); [medium] late-bound decide, submodule reference and coverage list, design doc; [low] two prompts intended.
 

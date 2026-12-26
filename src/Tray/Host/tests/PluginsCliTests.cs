@@ -39,6 +39,36 @@ public sealed class PluginsCliTests : IDisposable
             """);
     }
 
+    private void AddProvider(string name, string id)
+    {
+        AddPlugin("builtin", name, id);
+        var file = Path.Combine(temp, "builtin", name, "plugin.xml");
+        File.WriteAllText(file, File.ReadAllText(file)
+            .Replace("SchemaVersion=\"1\"", "SchemaVersion=\"2\"")
+            .Replace("</Assemblies>", $"<Contract File=\"K.dll\" Sha256=\"{new string('C', 64)}\" /></Assemblies>")
+            .Replace("<DataEntries />", "<DataEntries /><Provides><Contract Id=\"acme.notes\" Version=\"1.0\" Assembly=\"K.dll\" /></Provides>"));
+    }
+
+    [Fact]
+    public void TheFirstEnabledProviderKeepsItsContractUntilAnAdministratorRebinds()
+    {
+        AddProvider("One", "acme.one");
+        AddProvider("Two", "acme.two");
+
+        Assert.Equal(0, Run(["enable", "acme.two"]));
+        Assert.Equal(0, Run(["enable", "acme.one"]));
+        Assert.Equal("acme.two", PluginStore.Load(Store).ContractBindings["acme.notes"]);
+        Assert.Contains("plugins bind acme.notes acme.one", error.ToString());
+        Assert.Equal(0, Run(["list"]));
+        Assert.Contains("provides=acme.notes", output.ToString());
+        Assert.Contains("ContractTaken", output.ToString());
+
+        Assert.Equal(1, Run(["bind", "acme.other", "acme.one"]));
+        Assert.Equal(1, Run(["bind", "acme.notes", "acme.one"], admin: false));
+        Assert.Equal(0, Run(["bind", "acme.notes", "acme.one"]));
+        Assert.Equal("acme.one", PluginStore.Load(Store).ContractBindings["acme.notes"]);
+    }
+
     private void AddUserPlugin() => AddPlugin(Path.Combine("store", "user"), "Fixture", "acme.fixture");
 
     private string Mode() => PolicyWriter.Read(Policy).GetValueOrDefault("acme.fixture", "none");

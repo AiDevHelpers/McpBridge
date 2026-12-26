@@ -10,6 +10,7 @@
 - `plugins publisher <id> <publicKey>` binds a plugin to a publisher's Ed25519 key: it then loads only when that key signed its manifest (`plugin.xml.sig`).
 - A plugin tool call now ends after two minutes, returns at most 200,000 characters, and runs at most four at a time per plugin.
 - A plugin with a version number too large to read is skipped instead of stopping all plugins, and two plugins can no longer share a name.
+- A plugin can call another through a shared contract. The call follows the same policy and approval rules as a tool call; a contract stays with the first provider enabled for it (`plugins bind` switches it).
 - Fixed: saving the policy no longer fails with "Access to the path is denied" when another process briefly holds `policy.json` open.
 
 ## gh helper (unreleased)

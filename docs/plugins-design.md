@@ -25,8 +25,8 @@ Date 2026-12-25. Source of detail: docs/plans/2026-12-16-plugin-system.md items 
 
 ## Contracts and tickets
 
-- Provides and requires (id, version range, optional). Providers load first; in-process providers are release-key plugins only.
-- A dangerous cross-plugin call needs an `ApprovalTicket` minted by the host: host-only constructor, host-side record by nonce bound to caller, method and arguments hash, single use, 30 s expiry. Forged, replayed, wrong-caller, wrong-method, wrong-arguments and expired tickets are refused (spike check 4).
+- Provides and requires (id, version range, optional). Providers load first. Any trusted plugin may provide; a contract binds to the first provider enabled for it (`plugins bind` switches it). A consumer gets a proxy, never the implementation.
+- A dangerous cross-plugin call needs an `ApprovalTicket`. The host proxy, not the provider, redeems it: host-side record by nonce bound to caller, provider, method and arguments hash, single use, 30 s expiry. The constructor is public, so a made-up ticket is refused by the record, not by the type. Forged, replayed, wrong-caller, wrong-method, wrong-arguments and expired tickets are refused.
 - Child service providers are the one documented service-locator exception; the allow-list is logging, settings, localization, http access, approval and events.
 
 ## Deferred, with no v1 impact

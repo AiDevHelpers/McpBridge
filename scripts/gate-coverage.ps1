@@ -19,7 +19,7 @@ try {
     }
 
     # A line counts as covered when any test run reached it.
-    $guarded = '^(PluginActivator|PluginDiscovery|PluginHost|PluginVerifier|PluginHosting|PluginStore|ToolPolicy|ToolPolicyFilter|PolicyWriter|ApprovalGate|ApprovalScope|Approvals)\.cs$'
+    $guarded = '^(PluginActivator|PluginDiscovery|PluginHost|PluginVerifier|PluginHosting|PluginStore|ToolPolicy|ToolPolicyFilter|PolicyWriter|ApprovalGate|ApprovalScope|Approvals|PluginContracts|ContractHost|ContractConsumer|ContractResolver)\.cs$'
     $files = @{}
     foreach ($report in Get-ChildItem -LiteralPath $results -Recurse -Filter coverage.cobertura.xml) {
         [xml]$xml = Get-Content -LiteralPath $report.FullName -Raw
