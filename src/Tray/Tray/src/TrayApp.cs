@@ -122,7 +122,12 @@ public sealed class TrayApp : IDisposable
             broker: BrokerStatusSource(scriptHelper),
             // The Services page's Start and Restart are later requests: they bypass the decline cooldown, and share the logon check's session.
             brokerStart: ct => TrayBroker.Session.EnsureRunningAsync(ct, bypassCooldown: true),
-            brokerStopper: new UacScriptRunner(packageFolder));
+            brokerStopper: new UacScriptRunner(packageFolder),
+            logon: new LogonToggles(
+                new AiDevHelpers.Common.Logon.RegistryLogonRegistry(),
+                System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value,
+                new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)),
+                AdministratorAccount.IsAdministrator));
         StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>

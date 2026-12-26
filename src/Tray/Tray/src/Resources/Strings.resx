@@ -111,7 +111,10 @@
   <data name="BrokerStopped"><value>Broker stopped.</value></data>
   <data name="BrokerAtLogonSaved"><value>Elevation at logon is now on.</value></data>
   <data name="BrokerAtLogonCleared"><value>Elevation at logon is now off.</value></data>
-  <data name="BrokerAtLogonFailed"><value>Elevation at logon was not changed.</value></data>
+  <data name="TrayAtLogonLabel"><value>Start the tray when I sign in</value></data>
+  <data name="BrokerAtLogonLabel"><value>Ask for elevation when I sign in</value></data>
+  <data name="BrokerAtLogonAdminOnly"><value>Only an administrator account can change elevation at sign-in.</value></data>
+  <data name="BrokerAtLogonNeedsTray"><value>Elevation at sign-in needs the tray to start at sign-in. While "Start the tray when I sign in" is off, the tray does not ask at sign-in.</value></data>
   <data name="BrokerStopFailed"><value>The broker was not stopped.</value></data>
   <data name="TrayServiceSection"><value>Tray Service</value></data>
   <data name="CrashStopped"><value>AiDevHelpers tray stopped after repeated crashes, so it will not start again yet. Fix the cause, then delete the crashes file in the AiDevHelpers tray folder.</value></data>

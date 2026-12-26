@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Media;
+using AiDevHelpers.Common.Logon;
 using AiDevHelpers.ScriptHelper.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -25,6 +26,7 @@ public sealed class ServicesViewModel : ObservableObject
     private readonly Func<BrokerStatusReport>? _broker;
     private readonly Func<CancellationToken, Task<BrokerSessionResult>>? _brokerStart;
     private readonly IElevatedRunner? _brokerStopper;
+    private readonly LogonToggles? _logon;
     private BrokerStatusReport? _brokerReport;
 
     public ServicesViewModel(
@@ -38,8 +40,10 @@ public sealed class ServicesViewModel : ObservableObject
         IElevatedRunner? elevated = null,
         Func<BrokerStatusReport>? broker = null,
         Func<CancellationToken, Task<BrokerSessionResult>>? brokerStart = null,
-        IElevatedRunner? brokerStopper = null)
+        IElevatedRunner? brokerStopper = null,
+        LogonToggles? logon = null)
     {
+        _logon = logon;
         _brokerStopper = brokerStopper;
         _brokerStart = brokerStart;
         _broker = broker;
@@ -133,7 +137,70 @@ public sealed class ServicesViewModel : ObservableObject
     public bool IsBusy
     {
         get => _busy;
-        private set => SetProperty(ref _busy, value);
+        private set
+        {
+            if (SetProperty(ref _busy, value))
+            {
+                OnPropertyChanged(nameof(CanSetBrokerAtLogon));
+            }
+        }
+    }
+
+    /// <summary>The "Start the tray when I sign in" checkbox: on unless the value is written as 0 (absent counts as on).</summary>
+    public bool TrayAtLogonChecked => _logon?.Tray() == LogonFlag.On;
+
+    /// <summary>The "Ask for elevation when I sign in" checkbox: the machine-wide BrokerAtLogon value.</summary>
+    public bool BrokerAtLogonChecked => _logon?.Broker() == LogonFlag.On;
+
+    /// <summary>True when an administrator is signed in and nothing else is running. A standard account cannot change BrokerAtLogon.</summary>
+    public bool CanSetBrokerAtLogon => !IsBusy && _logon is { IsAdministrator: true };
+
+    public string TrayAtLogonLabel => Strings.Get("TrayAtLogonLabel");
+
+    public string BrokerAtLogonLabel => Strings.Get("BrokerAtLogonLabel");
+
+    /// <summary>Explains why the elevation checkbox is off for a standard account; empty for an administrator.</summary>
+    public string BrokerAtLogonAdminOnlyText => _logon is { IsAdministrator: false } ? Strings.Get("BrokerAtLogonAdminOnly") : string.Empty;
+
+    /// <summary>Warns an administrator that elevation at logon is on but the tray will not start at logon, so it never asks then.</summary>
+    public string BrokerAtLogonWarningText =>
+        _logon is { IsAdministrator: true } && _logon.Broker() == LogonFlag.On && _logon.Tray() != LogonFlag.On
+            ? Strings.Get("BrokerAtLogonNeedsTray")
+            : string.Empty;
+
+    /// <summary>Writes the user's TrayAtLogon value. No prompt; refused while another action runs.</summary>
+    public void SetTrayAtLogon(bool on)
+    {
+        if (_logon is null || IsBusy)
+        {
+            return;
+        }
+
+        _logon.SetTray(on);
+        OnPropertyChanged(nameof(TrayAtLogonChecked));
+        OnPropertyChanged(nameof(BrokerAtLogonWarningText));
+    }
+
+    /// <summary>Writes BrokerAtLogon through the elevated writer (one UAC prompt). Only an administrator; the result goes to the status line.</summary>
+    public async Task SetBrokerAtLogonAsync(bool on)
+    {
+        if (!CanSetBrokerAtLogon)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var result = await _logon!.SetBrokerAsync(on, CancellationToken.None).ConfigureAwait(true);
+            StatusLine = result.ExitCode == 0 ? result.Message : Strings.Format("ActionExit", result.ExitCode, result.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(BrokerAtLogonChecked));
+            OnPropertyChanged(nameof(BrokerAtLogonWarningText));
+        }
     }
 
     public string StatusLine
