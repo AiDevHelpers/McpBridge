@@ -35,7 +35,7 @@ Only the bound provider's verified contract assembly is loaded; a consumer's own
 - [ ] Done: load, unload and isolation tests pass; the architecture test still finds no host service collection exposed
 
 ### Unit 3: Approval tickets enforced by the host proxy (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=b1bc314029ea
 Sonnet review, folded in: [high] proxy redeems, not the provider; bind caller and provider in host state; derive level, operation and arguments from the method; define the argument hash; [medium] MaxLevel per (consumer, contract), keep ticket constructor public, test host injection and more cases; [low] show contracts at trust time.
 
