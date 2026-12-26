@@ -8,6 +8,9 @@ public sealed record PluginStoreData(IReadOnlyDictionary<string, string> Trusted
     /// <summary>Plugin id to the publisher key it is bound to, base64. A bound plugin must be signed by that key.</summary>
     public IReadOnlyDictionary<string, string> PublisherKeys { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Contract id to the only plugin that may provide it.</summary>
+    public IReadOnlyDictionary<string, string> ContractBindings { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
     public static PluginStoreData Empty { get; } = new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
 
@@ -41,6 +44,7 @@ public static class PluginStore
                 data?.DevFolders ?? [])
             {
                 PublisherKeys = data?.PublisherKeys ?? PluginStoreData.Empty.PublisherKeys,
+                ContractBindings = data?.ContractBindings ?? PluginStoreData.Empty.ContractBindings,
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

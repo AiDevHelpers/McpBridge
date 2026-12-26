@@ -45,6 +45,9 @@ public sealed record PluginHostingOptions(
 
     /// <summary>False when the policy file could have been written by a non-administrator: no plugin loads then.</summary>
     public Func<bool> PolicyIsProtected { get; init; } = () => true;
+
+    /// <summary>Contract id to the plugin it is bound to, from the administrators' store.</summary>
+    public IReadOnlyDictionary<string, string> ContractBindings { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 /// <summary>One plugin folder's outcome, for the log and <c>/healthz</c>.</summary>
@@ -52,6 +55,12 @@ public sealed record PluginStatus(string Name, string State, string? Reason, str
 {
     /// <summary>True for a plugin from a dev folder: every one of its tools asks.</summary>
     public bool DevMode { get; init; }
+
+    /// <summary>The contracts the plugin provides.</summary>
+    public IReadOnlyList<string> Provides { get; init; } = [];
+
+    /// <summary>The contracts the plugin requires.</summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
 }
 
 /// <summary>The plugins of one server. Disposing it takes their tools out of the registry and unloads them.</summary>
@@ -207,6 +216,7 @@ public static class PluginHosting
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
             UserFolder = PluginStore.UserPluginsIn(storeFolder),
             DevFolders = store.DevFolders,
+            ContractBindings = store.ContractBindings,
             PolicyIsProtected = () => PluginFolderGuard.IsAdminOnlyFile(ToolPolicyStore.DefaultPath),
         });
     }
@@ -219,6 +229,8 @@ public static class PluginHosting
         var statuses = new List<PluginStatus>();
         PluginLoadReport? report = null;
         var trust = new DevRecordingTrust(options.Trust);
+        var policy = new ToolPolicyPluginPolicy(options.Policy, options.PolicyIsProtected);
+        var contracts = new PluginContractGate(policy.ModeFor, trust.DevIds.Contains, () => options.Policy.Current().IsStrict);
         try
         {
             var roots = new List<PluginRoot> { new(options.PluginsFolder, PluginSource.BuiltIn) };
@@ -237,10 +249,13 @@ public static class PluginHosting
                 roots,
                 options.SafeMode,
                 trust,
-                new ToolPolicyPluginPolicy(options.Policy, options.PolicyIsProtected),
+                policy,
                 new PluginLoadOptions(options.DataRoot, options.ConfigurationFor, options.LoggerFactory)
                 {
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
+                    ContractBindings = options.ContractBindings,
+                    AllowContractCall = contracts.Allow,
+                    ApproveOperation = contracts.ApproveAsync,
                 });
         }
         catch (Exception ex)
@@ -256,7 +271,13 @@ public static class PluginHosting
 
         foreach (var plugin in report?.Loaded ?? [])
         {
-            statuses.Add(AddTools(services, options, plugin, trust.DevIds.Contains(plugin.Info.Id)));
+            var status = AddTools(services, options, plugin, trust.DevIds.Contains(plugin.Info.Id));
+            var manifest = trust.Manifests.GetValueOrDefault(plugin.Info.Id);
+            statuses.Add(status with
+            {
+                Provides = [.. manifest?.Provides.Select(p => p.Id) ?? []],
+                Requires = [.. manifest?.Requires.Select(q => q.Id) ?? []],
+            });
         }
 
         foreach (var status in statuses)
@@ -345,9 +366,16 @@ public static class PluginHosting
     {
         public HashSet<string> DevIds { get; } = new(StringComparer.Ordinal);
 
+        public Dictionary<string, AiDevHelpers.Plugins.Manifest.PluginManifest> Manifests { get; } = new(StringComparer.Ordinal);
+
         public bool IsTrusted(DiscoveredPlugin plugin)
         {
             var trusted = inner.IsTrusted(plugin);
+            if (trusted)
+            {
+                Manifests.TryAdd(plugin.Manifest.Id, plugin.Manifest);
+            }
+
             if (trusted && plugin.Source == PluginSource.Dev)
             {
                 DevIds.Add(plugin.Manifest.Id);
@@ -370,6 +398,8 @@ public static class PluginHosting
                 return Refused("PluginBlocked");
             }
 
+            // The server's channel, read before the plugin's own services replace them.
+            var channel = request.Services?.GetService<IApprovalChannel>();
             var clock = Stopwatch.StartNew();
             if (!await limits.Slots.WaitAsync(limits.Timeout, cancellationToken).ConfigureAwait(false))
             {
@@ -379,11 +409,16 @@ public static class PluginHosting
             var left = limits.Timeout - clock.Elapsed;
             left = left > TimeSpan.Zero ? left : TimeSpan.Zero;
             var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            stop.CancelAfter(left);
+            var deadline = new CallDeadline(stop, left);
             request.Services = services;
 
             // On its own thread, so a tool that blocks cannot hold the caller past the timeout.
-            var call = Task.Run(async () => await InvokeInnerAsync(request, stop.Token).ConfigureAwait(false), CancellationToken.None);
+            Task<CallToolResult> call;
+            using (PluginContractGate.Enter(channel, deadline, stop.Token))
+            {
+                call = Task.Run(async () => await InvokeInnerAsync(request, stop.Token).ConfigureAwait(false), CancellationToken.None);
+            }
+
 
             // A call that is given up on keeps its slot until it really ends.
             _ = call.ContinueWith(
@@ -396,10 +431,15 @@ public static class PluginHosting
                 TaskScheduler.Default);
             try
             {
-                var result = await call.WaitAsync(left, cancellationToken).ConfigureAwait(false);
+                var result = await call.WaitAsync(stop.Token).ConfigureAwait(false);
                 return Length(result) > limits.MaxResultCharacters ? Refused("PluginResultTooLarge") : result;
             }
-            catch (Exception ex) when (ex is TimeoutException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception ex) when (ex is ApprovalDeniedException or ContractUnavailableException)
+            {
+                // A refusal is the host's answer, not the plugin crashing.
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = Strings.Format("PluginCallRefused", breaker.PluginId, ex.Message) }] };
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 breaker.RecordError();
                 return Refused("PluginTimedOut");

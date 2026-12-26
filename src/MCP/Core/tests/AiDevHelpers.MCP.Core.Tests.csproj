@@ -41,6 +41,8 @@
 
   <ItemGroup>
     <ProjectReference Include="PluginFixture\PluginFixture.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Provider\Fixture.Provider.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Consumer\Fixture.Consumer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Target Name="CopyPluginFixture" AfterTargets="Build">
@@ -48,6 +50,13 @@
       <PluginFixtureDll Include="PluginFixture\bin\$(Configuration)\net10.0\PluginFixture.dll;PluginFixture\bin\$(Configuration)\net10.0\Fixture.Common.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(PluginFixtureDll)" DestinationFolder="$(OutDir)pluginfixture" />
+  </Target>
+
+  <Target Name="CopyContractFixtures" AfterTargets="Build">
+    <ItemGroup>
+      <ContractFixtureDll Include="$(MSBuildThisFileDirectory)..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Provider\bin\$(Configuration)\net10.0\Fixture.Provider.dll;$(MSBuildThisFileDirectory)..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Provider\bin\$(Configuration)\net10.0\Fixture.Contracts.dll;$(MSBuildThisFileDirectory)..\..\..\..\external\Plugins\tests\Fixtures\Fixture.Consumer\bin\$(Configuration)\net10.0\Fixture.Consumer.dll;$(MSBuildThisFileDirectory)PluginFixture\bin\$(Configuration)\net10.0\Fixture.Common.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ContractFixtureDll)" DestinationFolder="$(OutDir)contractfixture" />
   </Target>
 
   <!-- The released sample plugin (external/PluginSample), built and packaged as a third party would: from the AiDevHelpers.Plugins

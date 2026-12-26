@@ -572,4 +572,13 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="TimeoutSecondsRange"><value>timeout_seconds must be 1 to 300</value></data>
   <data name="ToolNoCategory"><value>Tool {0} ({1}.{2}) has no [ToolCategory].</value></data>
   <data name="ToolNoDangerMarker"><value>Tool {0} ({1}.{2}) has neither [SafeTool] nor [DangerousTool].</value></data>
+  <data name="PluginCallRefused" xml:space="preserve">
+    <value>The call plugin {0} made to another plugin did not run: {1}</value>
+  </data>
+  <data name="PluginCallTitle" xml:space="preserve">
+    <value>Plugin {0} calls plugin {1}</value>
+  </data>
+  <data name="PluginCallDescription" xml:space="preserve">
+    <value>{0} with {1}</value>
+  </data>
 </root>

@@ -61,6 +61,7 @@ public static class PluginsCli
                 ["trust", var id] => Trust(context, id, approved: false, hash: null),
                 ["trust", var id, "--approved-in-chat", "--hash", var hash] => Trust(context, id, approved: true, hash),
                 ["publisher", var id, var key] => BindPublisher(context, id, key),
+                ["bind", var contract, var id] => Bind(context, contract, id),
                 ["remove", var id] => Remove(context, id),
                 ["dev", "list"] => DevList(context),
                 ["dev", "add", var folder] => DevAdd(context, folder),
@@ -103,8 +104,16 @@ public static class PluginsCli
             Hash = p.ManifestSha256,
             Mode = modes.GetValueOrDefault(p.Manifest.Id, "deny"),
             Trusted = p.Source != PluginSource.User || IsTrusted(store, p),
+            Provides = p.Manifest.Provides.Select(c => c.Id).ToList(),
+            Requires = p.Manifest.Requires.Select(c => c.Id).ToList(),
         }).ToList();
-        var skipped = found.Skipped.Select(s => new { s.Folder, Reason = s.Reason.ToString(), s.Message }).ToList();
+
+        // What the server would do with the contracts of the plugins that may load.
+        var allowed = found.Plugins.Where(p => modes.GetValueOrDefault(p.Manifest.Id, "deny") != "deny" && (p.Source != PluginSource.User || IsTrusted(store, p)));
+        var refused = ContractResolver.Resolve([.. allowed.Select(p => new ContractCandidate(p.Manifest, p.Source))], store.ContractBindings).Refused;
+        var skipped = found.Skipped.Select(s => new { s.Folder, Reason = s.Reason.ToString(), s.Message })
+            .Concat(refused.Select(x => new { found.Plugins.First(p => p.Manifest.Id == x.Candidate.Manifest.Id).Folder, Reason = x.Reason.ToString(), Message = (string?)x.Message ?? string.Empty }))
+            .ToList();
         if (json)
         {
             context.Output.WriteLine(JsonSerializer.Serialize(new { plugins, skipped }, Json));
@@ -114,6 +123,10 @@ public static class PluginsCli
         foreach (var p in plugins)
         {
             context.Output.WriteLine($"{p.Id} {p.Version} {p.Source} mode={p.Mode} trusted={p.Trusted}");
+            if (p.Provides.Count + p.Requires.Count > 0)
+            {
+                context.Output.WriteLine($"  provides={string.Join(',', p.Provides)} requires={string.Join(',', p.Requires)}");
+            }
         }
 
         foreach (var s in skipped)
@@ -141,7 +154,47 @@ public static class PluginsCli
             context.Error.WriteLine(Strings.Format("NotTrustedYet", id));
         }
 
-        return SetPolicy(context, id, mode);
+        var result = SetPolicy(context, id, mode);
+        if (result == Ok && plugin is not null)
+        {
+            BindFirst(context, plugin);
+        }
+
+        return result;
+    });
+
+    // A contract belongs to the first plugin enabled for it, until an administrator says otherwise.
+    private static void BindFirst(PluginsCliContext context, DiscoveredPlugin plugin)
+    {
+        var store = PluginStore.Load(context.StoreFolder);
+        var bindings = new Dictionary<string, string>(store.ContractBindings, StringComparer.Ordinal);
+        foreach (var provided in plugin.Manifest.Provides)
+        {
+            if (bindings.TryAdd(provided.Id, plugin.Manifest.Id))
+            {
+                context.Output.WriteLine(Strings.Format("ContractBound", provided.Id, plugin.Manifest.Id));
+            }
+            else if (bindings[provided.Id] != plugin.Manifest.Id)
+            {
+                context.Error.WriteLine(Strings.Format("ContractTaken", provided.Id, bindings[provided.Id], plugin.Manifest.Id));
+            }
+        }
+
+        PluginStore.Save(context.StoreFolder, store with { ContractBindings = bindings });
+    }
+
+    private static int Bind(PluginsCliContext context, string contract, string id) => Write(context, () =>
+    {
+        if (Find(context, id) is not { } plugin || !plugin.Manifest.Provides.Any(p => p.Id == contract))
+        {
+            return Fail(context, Strings.Format("NotAProvider", id, contract), Refused);
+        }
+
+        var store = PluginStore.Load(context.StoreFolder);
+        var bindings = new Dictionary<string, string>(store.ContractBindings, StringComparer.Ordinal) { [contract] = id };
+        PluginStore.Save(context.StoreFolder, store with { ContractBindings = bindings });
+        context.Output.WriteLine(Strings.Format("ContractBound", contract, id));
+        return Ok;
     });
 
     private static int Trust(PluginsCliContext context, string id, bool approved, string? hash) => Write(context, () =>
@@ -159,6 +212,16 @@ public static class PluginsCli
         context.Output.WriteLine($"Folder: {plugin.Folder}");
         context.Output.WriteLine(Strings.Format("ManifestHash", plugin.ManifestSha256));
         context.Output.WriteLine($"Tools: {string.Join(", ", manifest.Tools)}");
+        foreach (var provided in manifest.Provides)
+        {
+            context.Output.WriteLine($"Provides: {provided.Id} {provided.Version}");
+        }
+
+        foreach (var required in manifest.Requires)
+        {
+            context.Output.WriteLine($"Requires: {required.Id} {required.Range}{(required.Optional ? " optional" : string.Empty)} MaxLevel={required.MaxLevel?.ToString() ?? "None"}");
+        }
+
         context.Output.WriteLine(Strings.Get("NoCapabilities"));
 
         if (approved)
@@ -214,7 +277,8 @@ public static class PluginsCli
         var store = PluginStore.Load(context.StoreFolder);
         var trusted = store.Trusted.Where(t => t.Key != id).ToDictionary(StringComparer.Ordinal);
         var keys = store.PublisherKeys.Where(k => k.Key != id).ToDictionary(StringComparer.Ordinal);
-        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted, PublisherKeys = keys });
+        var bindings = store.ContractBindings.Where(b => b.Value != id).ToDictionary(StringComparer.Ordinal);
+        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted, PublisherKeys = keys, ContractBindings = bindings });
         return SetPolicy(context, id, null);
     });
 
