@@ -12,7 +12,7 @@ Worktree: F:\source\McpBridge-wt\broker-watchdog
 ## Units
 
 ### Unit 1: Logon settings contract and store
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=8e51f91eab1c
 [medium] The value encoding is not stated: specify DWORD 0/1 for both values. [medium] Removing RunAtLogin here leaves the Services page without a logon toggle until unit 5; accepted, say so in the commit. [medium] Uninstall argument: the -RemoveLogonSettings switch must be a literal in the manifest entry, with no user-supplied args, or any process could clear the settings through scripthelper run. [low] Rollback: revert the commit; the HKLM value is cleared by unit 2's script. Keep the test list as written.
 
