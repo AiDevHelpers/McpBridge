@@ -8,6 +8,7 @@
     { "path": "scripts/bootstrap-debug-install.ps1", "args": ["-PackageDir", "%ProgramData%\\AiDevHelpersStaging"], "pins": ["scripts/bootstrap-debug-install.sha256"] },
     { "path": "scripts/sms-uninstall.ps1", "pins": ["scripts/sms-uninstall.sha256"] },
     { "path": "scripts/service-reinstall.ps1", "args": ["-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"], "pins": ["scripts/service-reinstall.sha256"] },
-    { "path": "scripts/elevated-check.ps1", "pins": ["scripts/elevated-check.sha256"] }
+    { "path": "scripts/elevated-check.ps1", "pins": ["scripts/elevated-check.sha256"] },
+    { "path": "scripts/verify-plugins.ps1", "args": ["-Step", "*"], "pins": ["scripts/verify-plugins.sha256"] }
   ]
 }
