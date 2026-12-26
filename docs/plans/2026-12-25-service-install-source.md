@@ -1,6 +1,8 @@
 # Fix the service-install wildcard source folder
-State: approved
+State: implementing
 Change: Review findings folded in, with two user answers: only %ProgramFiles%\AiDevHelpers is an accepted source (installer and local builds stage into it first); the repo's own manifest is restricted too. Enforcement moves into RequestHandler.Decide, which every allow path reaches.
+Branch: plan/service-install-source
+Worktree: F:\source\McpBridge-wt\service-install-source
 
 ## Units
 
