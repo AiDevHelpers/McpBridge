@@ -152,3 +152,9 @@ Two sample plugins consuming AiDevHelpers.Plugins only as released nupkgs (unit 
 Status: pending
 
 CHANGELOG entry. Verify in real VS and VS Code bridge instances with the sample plugins loaded from a dev folder and then enabled through the CLI: seeded deny default, request and allow modes, the untrusted, tampered, wrong-key, shadowed-built-in and safe-mode cases, and that the consumer's call into the provider's dangerous method prompts on the tray naming both plugins and is refused when denied or when no ticket is passed. Lite gate per unit, full gate before any PR; each repo merges into its own local wip. Also run the compatibility matrix from unit 0b item 15, the architecture tests, the coverage gate, the chaos and soak tests (items 21 and 22) and the perf benchmarks against the budgets (item 23); the budgets are recorded after the spike and fixed in unit 0b. Milestone v1 (unit 0b item 19) is reached after plans A, E and B and plan F units 6 and 7. When done, plan E can start.
+
+Verification so far (2026-12-25, sample Notes plugin from a dev folder):
+
+- Done: seeded deny default (`DeniedByPolicy`, no tools); enabled in allow mode through the CLI (`notes_list`, `notes_add` loaded, dev mode); `notes_list` and its approval prompt work in VS and VS Code (confirmed by the person); non-Tpm tests pass on wip 00c4a50c.
+- Found and fixed: the policy write failed when another process held `policy.json` open.
+- Not run: request mode, untrusted, tampered, safe-mode, wrong-key, shadowed-built-in and consumer-ticket cases; Tpm and npm tests; compatibility matrix, architecture tests, coverage gate, chaos, soak and perf benchmarks.
