@@ -87,7 +87,7 @@ public sealed partial class SourceControlService
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
             Description: string.Join(" && ", steps.Select(s => s.Description))
-                + (leftovers.Count == 0 ? string.Empty : " | leftover submodule remote branches (delete separately): " + string.Join(", ", leftovers)),
+                + (leftovers.Count == 0 ? string.Empty : Strings.Format("CleanupLeftoverRemotes", string.Join(", ", leftovers))),
             WorktreePaths: plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target).ToList(),
             Snapshot: new CleanupSnapshot(repoPath, baseBranch, fingerprints));
         _sequences[sequence.Token] = sequence;
