@@ -1,5 +1,5 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
-State: implementing
+State: archived
 Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
 Change: Record the 2026-12-26 results from the installed server
 Branch: feat/plugin-contracts
@@ -77,7 +77,8 @@ User decision (2026-12-26): two sample plugins. Notes provides a notes contract 
 - [ ] Done: full gate passes for all three repos
 
 ### Unit 6: Verification on the installed server
-Status: pending
+Status: done
+Commit: 15938708
 
 Run 2026-12-26 on the installed server (build e98de3c5), sample plugins Notes 1.1.0 and NotesReport 1.0.0. Restored afterwards. Elevated steps: scripts/verify-plugins.ps1.
 
