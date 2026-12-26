@@ -71,6 +71,8 @@ Start tray at logon (TrayAtLogon, written directly) and Start elevation broker a
 
 ### Unit 6: Verify on an installed build
 Status: pending
+Review: model=sonnet prompt=0aa4abf07e5c
+[medium] The Case B expectation should add: a hand-started tray prompts once when started. [medium] Add a rollback check: clearing BrokerAtLogon through its UAC prompt restores the default. [low] Each case needs its expected log line written out, since no unit writes those lines except units 3 and 4, which log reasons.
 
 Each unit gets the lite gate and a merge into local wip. Install from wip (one UAC) after all units are in. The user signs out and logs on for each case; I check the process list and the logs against the expected line for each case.
 - [ ] Lite gate on each unit commit; full gate only before a PR.
