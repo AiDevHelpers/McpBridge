@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AiDevHelpers.Helpers.SourceControlHelper;
 using AiDevHelpers.IdeHelpers.Core;
 using AiDevHelpers.MCP.Core.Services;
@@ -6,9 +7,11 @@ namespace AiDevHelpers.MCP.Core.Tools;
 
 /// <summary>
 /// Closes the solutions that Visual Studio windows have open under a folder, saving their documents, and reopens them in the
-/// same windows. VS Code is left open: it has no solution to close and reloads changed files itself.
+/// same windows. VS Code is left open: it has no solution to close and reloads changed files itself. A solution that a
+/// Visual Studio window shows but the bridge does not list is reported as unlisted and nothing is closed, so the switch is
+/// refused rather than run under an open solution.
 /// </summary>
-internal sealed class IdeSwitchCloser(Func<IIdeBridge> bridge) : IIdeCloser
+internal sealed class IdeSwitchCloser(Func<IIdeBridge> bridge, Func<IReadOnlyList<string>>? windowTitles = null) : IIdeCloser
 {
     private const string VisualStudio = "VisualStudio";
 
@@ -19,6 +22,12 @@ internal sealed class IdeSwitchCloser(Func<IIdeBridge> bridge) : IIdeCloser
             .Where(i => i.Ide == VisualStudio && !string.IsNullOrWhiteSpace(i.SolutionPath)
                 && Path.GetFullPath(i.SolutionPath).StartsWith(root, StringComparison.OrdinalIgnoreCase))
             .ToList();
+        var unlisted = UnlistedSolutions(folder, open);
+        if (unlisted.Count > 0)
+        {
+            return new IdeClosed(null, _ => Task.FromResult<string?>(null), unlisted);
+        }
+
         var closed = new List<VsInstance>();
         foreach (var instance in open)
         {
@@ -32,6 +41,37 @@ internal sealed class IdeSwitchCloser(Func<IIdeBridge> bridge) : IIdeCloser
         }
 
         return new IdeClosed(null, token => ReopenAsync(closed, token));
+    }
+
+    // Solutions in the folder whose Visual Studio window is open by title, but which the bridge did not list.
+    private IReadOnlyList<string> UnlistedSolutions(string folder, IReadOnlyCollection<VsInstance> open)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var listed = open.Select(i => Path.GetFileNameWithoutExtension(i.SolutionPath) ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var titles = (windowTitles ?? VisualStudioTitles)();
+        return Directory.EnumerateFiles(folder, "*.sln").Concat(Directory.EnumerateFiles(folder, "*.slnx"))
+            .Select(path => Path.GetFileNameWithoutExtension(path) ?? "")
+            .Where(name => name.Length > 0 && !listed.Contains(name)
+                && titles.Any(title => title.StartsWith(name + " - ", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    private static IReadOnlyList<string> VisualStudioTitles()
+    {
+        var titles = new List<string>();
+        foreach (var process in Process.GetProcessesByName("devenv"))
+        {
+            using (process)
+            {
+                titles.Add(process.MainWindowTitle);
+            }
+        }
+
+        return titles;
     }
 
     // The window has no solution now, so it is addressed by its process id alone.
