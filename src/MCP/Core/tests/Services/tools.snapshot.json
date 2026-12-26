@@ -2016,6 +2016,14 @@
     "SchemaHash": "A6D2A7F1D914EC6B"
   },
   {
+    "Name": "vs_ui_delays",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "A4DA2FD896B31D79",
+    "SchemaHash": "79CB69275806B62B"
+  },
+  {
     "Name": "workload_check",
     "Category": "other",
     "Level": "None",
