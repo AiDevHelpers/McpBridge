@@ -40,9 +40,10 @@ public sealed partial class SourceControlService
                 steps.AddRange(await PublishStepsAsync(entry, sub, ct));
             }
 
-            if (tops.Count > 0)
+            var merge = plan.Actions.Any(a => a.Kind == CleanupKind.MergeBranch && a.Target == entry.Branch);
+            if (tops.Count > 0 || merge)
             {
-                // The worktree's branch now carries the new pointers, so merge it into wip before the removal and the delete.
+                // The worktree's branch carries any new pointers, so merge it into wip before the removal and the delete.
                 steps.Add(BuildPending(repoPath, "switch", null, null, baseBranch, await CheckRulesAsync(repoPath, "switch", baseBranch, ct)));
                 // The base branch takes in origin's commits once, before the first work is merged into it.
                 if (!synced && await BehindStepAsync(repoPath, baseBranch, ct) is { } sync)

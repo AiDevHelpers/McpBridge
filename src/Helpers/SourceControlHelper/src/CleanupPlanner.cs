@@ -4,6 +4,7 @@ namespace AiDevHelpers.Helpers.SourceControlHelper;
 public enum CleanupKind
 {
     PublishSubmodule,
+    MergeBranch,
     RemoveWorktree,
     DeleteBranch,
 }
@@ -28,6 +29,7 @@ public static class CleanupPlanner
         var publishes = new List<CleanupAction>();
         var removals = new List<CleanupAction>();
         var deletes = new List<CleanupAction>();
+        var merges = new List<CleanupAction>();
 
         foreach (var path in selectedPaths)
         {
@@ -46,6 +48,11 @@ public static class CleanupPlanner
             }
 
             publishes.AddRange(entry.Submodules.Where(s => s.Dirty).Select(s => new CleanupAction(CleanupKind.PublishSubmodule, s.Path, s.Depth)));
+            if (entry.Branch is not null && !entry.MergedIntoWip)
+            {
+                merges.Add(new CleanupAction(CleanupKind.MergeBranch, entry.Branch));
+            }
+
             removals.Add(new CleanupAction(CleanupKind.RemoveWorktree, entry.Path));
             if (entry.Branch is not null)
             {
@@ -54,6 +61,7 @@ public static class CleanupPlanner
         }
 
         var actions = publishes.OrderByDescending(a => a.Depth).ThenBy(a => a.Target, StringComparer.Ordinal)
+            .Concat(merges)
             .Concat(removals)
             .Concat(deletes)
             .ToList();
@@ -102,10 +110,5 @@ public static class CleanupPlanner
             yield return Strings.Format("CleanupProtectedBranch", entry.Branch);
         }
 
-        // A worktree with dirty submodules is merged into wip by its publish chain, so it need not be merged yet.
-        if (entry.Branch is not null && !entry.MergedIntoWip && !entry.Submodules.Any(s => s.Dirty))
-        {
-            yield return Strings.Format("CleanupNotMerged", entry.Branch);
-        }
     }
 }
