@@ -25,7 +25,8 @@ Scripts and flags: service-install.ps1 and service-reinstall.ps1 take -SourceFol
 - [ ] Implement; tests green. Files: src/ScriptHelper/src/RequestHandler.cs, Allowlist.cs, the new trust and walker types under src/ScriptHelper/src, src/ScriptHelper/tests. Test comment: a renamed copy of these scripts in any repo, under allow-all, folder allow or user allow, is not covered by name.
 
 ### Unit 2: Manifests carry the staging root; approvals refreshed
-Status: pending
+Status: done
+Commit: 2bc23ca9
 
 Replace the * value with %ProgramData%\AiDevHelpersStaging for the three scripts in installer/package.elevated.json, scripts/build-package.ps1 (line 69) and the repo's .aidevhelpers/elevated.json (service-install, service-reinstall, bootstrap-debug-install at line 8).
 - [ ] Test: each of the three scripts has args exactly [flag, token] in all three manifests (the build-package inline manifest parsed as PowerShell); no * for -SourceFolder or -PackageDir.
