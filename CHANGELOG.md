@@ -7,6 +7,7 @@
 - Dev folders (`plugins dev add <folder>`, the folder that holds `<Name>\` plugin folders): code there runs in the server at start without a hash pin from you, so add only folders you build into yourself. Their tools always ask. `plugin.xml` hashes must match each rebuild.
 - The `help` tool lists each plugin and its state, and the tray approval window names the plugin a tool belongs to.
 - Three unexpected tool errors from one plugin within ten minutes block its tools until the server restarts.
+- `plugins publisher <id> <publicKey>` binds a plugin to a publisher's Ed25519 key: it then loads only when that key signed its manifest (`plugin.xml.sig`).
 - A plugin tool call now ends after two minutes, returns at most 200,000 characters, and runs at most four at a time per plugin.
 - A plugin with a version number too large to read is skipped instead of stopping all plugins, and two plugins can no longer share a name.
 - Fixed: saving the policy no longer fails with "Access to the path is denied" when another process briefly holds `policy.json` open.

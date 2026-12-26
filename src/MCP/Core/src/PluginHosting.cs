@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 using AiDevHelpers.Common;
+using AiDevHelpers.Updates;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -90,7 +91,7 @@ public sealed class ToolPolicyPluginPolicy(ToolPolicyStore store, Func<bool>? is
 
 /// <summary>
 /// What may run: a built-in plugin in a folder only administrators can change; a user plugin that is also trusted at this manifest hash;
-/// and a plugin in a dev folder, which the person added as an administrator. There is no signing yet.
+/// and a plugin in a dev folder, which the person added as an administrator. A plugin bound to a publisher key must also be signed by it.
 /// </summary>
 public sealed class HostPluginTrust(Func<string, bool> isProtected, PluginStoreData store) : IPluginTrustStore
 {
@@ -99,6 +100,8 @@ public sealed class HostPluginTrust(Func<string, bool> isProtected, PluginStoreD
         PluginSource.BuiltIn => isProtected(plugin.Folder),
         PluginSource.User => store.Trusted.TryGetValue(plugin.Manifest.Id, out var hash)
             && string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase)
+            && (!store.PublisherKeys.TryGetValue(plugin.Manifest.Id, out var key)
+                || PluginSignature.IsSignedBy(plugin.Folder, plugin.ManifestSha256, key))
             && isProtected(plugin.Folder),
         PluginSource.Dev => true,
         _ => false,

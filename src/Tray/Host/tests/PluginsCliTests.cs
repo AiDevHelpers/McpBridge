@@ -153,4 +153,16 @@ public sealed class PluginsCliTests : IDisposable
         Assert.Equal("deny", plugin.GetProperty("mode").GetString());
         Assert.False(plugin.GetProperty("trusted").GetBoolean());
     }
+
+    [Fact]
+    public void APluginKeepsTheFirstPublisherKeyItIsBoundTo()
+    {
+        var first = Convert.ToBase64String([.. Enumerable.Repeat((byte)1, 32)]);
+        var second = Convert.ToBase64String([.. Enumerable.Repeat((byte)2, 32)]);
+
+        Assert.Equal(1, Run(["publisher", "acme.fixture", "not-a-key"]));
+        Assert.Equal(0, Run(["publisher", "acme.fixture", first]));
+        Assert.Equal(1, Run(["publisher", "acme.fixture", second]));
+        Assert.Equal(1, Run(["publisher", "acme.other", first], admin: false));
+    }
 }

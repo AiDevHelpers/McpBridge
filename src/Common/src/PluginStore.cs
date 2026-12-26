@@ -5,6 +5,9 @@ namespace AiDevHelpers.Common;
 /// <summary>What the person trusts: user plugins by manifest hash, and the folders plugins are being developed in.</summary>
 public sealed record PluginStoreData(IReadOnlyDictionary<string, string> Trusted, IReadOnlyList<string> DevFolders)
 {
+    /// <summary>Plugin id to the publisher key it is bound to, base64. A bound plugin must be signed by that key.</summary>
+    public IReadOnlyDictionary<string, string> PublisherKeys { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
     public static PluginStoreData Empty { get; } = new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
 
@@ -35,7 +38,10 @@ public static class PluginStore
             var data = JsonSerializer.Deserialize<PluginStoreData>(File.ReadAllText(path));
             return new PluginStoreData(
                 data?.Trusted ?? PluginStoreData.Empty.Trusted,
-                data?.DevFolders ?? []);
+                data?.DevFolders ?? [])
+            {
+                PublisherKeys = data?.PublisherKeys ?? PluginStoreData.Empty.PublisherKeys,
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

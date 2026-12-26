@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\..\..\external\Plugins\src\AiDevHelpers.Plugins.Abstractions\AiDevHelpers.Plugins.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\..\external\Plugins\src\AiDevHelpers.Plugins.Loader\AiDevHelpers.Plugins.Loader.csproj" />
     <ProjectReference Include="..\..\..\Common\src\AiDevHelpers.Common.csproj" />
+    <ProjectReference Include="..\..\..\Updates\src\AiDevHelpers.Updates.csproj" />
     <ProjectReference Include="..\..\..\Bridge\src\AiDevHelpers.Bridge.csproj" />
     <ProjectReference Include="..\..\..\Helpers\BookmarkHelper\src\AiDevHelpers.Helpers.BookmarkHelper.csproj" />
     <ProjectReference Include="..\..\..\Helpers\CodeIndexHelper\src\AiDevHelpers.Helpers.CodeIndexHelper.csproj" />

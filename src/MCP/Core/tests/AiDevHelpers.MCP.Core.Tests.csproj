@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\src\AiDevHelpers.MCP.Core.csproj" />
     <ProjectReference Include="..\..\..\Helpers\LocalizationHelper\src\AiDevHelpers.Helpers.LocalizationHelper.csproj" />
+    <None Include="compat\Notes-1.0.0.zip" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\..\conformance\fixtures.json" Link="fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

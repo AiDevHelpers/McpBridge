@@ -60,6 +60,7 @@ public static class PluginsCli
                 ["disable", var id] => Write(context, () => SetPolicy(context, id, "deny")),
                 ["trust", var id] => Trust(context, id, approved: false, hash: null),
                 ["trust", var id, "--approved-in-chat", "--hash", var hash] => Trust(context, id, approved: true, hash),
+                ["publisher", var id, var key] => BindPublisher(context, id, key),
                 ["remove", var id] => Remove(context, id),
                 ["dev", "list"] => DevList(context),
                 ["dev", "add", var folder] => DevAdd(context, folder),
@@ -124,7 +125,8 @@ public static class PluginsCli
     }
 
     private static bool IsTrusted(PluginStoreData store, DiscoveredPlugin plugin) =>
-        store.Trusted.TryGetValue(plugin.Manifest.Id, out var hash) && string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase);
+        store.Trusted.TryGetValue(plugin.Manifest.Id, out var hash) && string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase)
+        && (!store.PublisherKeys.TryGetValue(plugin.Manifest.Id, out var key) || PluginSignature.IsSignedBy(plugin.Folder, plugin.ManifestSha256, key));
 
     // Enabling is never trusting: an untrusted user plugin still does not load.
     private static int Enable(PluginsCliContext context, string id, string mode) => Write(context, () =>
@@ -182,6 +184,26 @@ public static class PluginsCli
         return Ok;
     });
 
+    // An id keeps the first key it is bound to; only removing the plugin clears it.
+    private static int BindPublisher(PluginsCliContext context, string id, string key) => Write(context, () =>
+    {
+        if (!PluginSignature.IsPublicKey(key))
+        {
+            return Fail(context, Strings.Get("BadPublisherKey"), Refused);
+        }
+
+        var store = PluginStore.Load(context.StoreFolder);
+        if (store.PublisherKeys.TryGetValue(id, out var bound) && !string.Equals(bound, key, StringComparison.Ordinal))
+        {
+            return Fail(context, Strings.Format("PublisherBound", id), Refused);
+        }
+
+        var keys = new Dictionary<string, string>(store.PublisherKeys, StringComparer.Ordinal) { [id] = key };
+        PluginStore.Save(context.StoreFolder, store with { PublisherKeys = keys });
+        context.Output.WriteLine(Strings.Format("PublisherSet", id));
+        return Ok;
+    });
+
     private static int Remove(PluginsCliContext context, string id) => Write(context, () =>
     {
         if (Find(context, id) is { Source: PluginSource.BuiltIn })
@@ -191,7 +213,8 @@ public static class PluginsCli
 
         var store = PluginStore.Load(context.StoreFolder);
         var trusted = store.Trusted.Where(t => t.Key != id).ToDictionary(StringComparer.Ordinal);
-        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted });
+        var keys = store.PublisherKeys.Where(k => k.Key != id).ToDictionary(StringComparer.Ordinal);
+        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted, PublisherKeys = keys });
         return SetPolicy(context, id, null);
     });
 
