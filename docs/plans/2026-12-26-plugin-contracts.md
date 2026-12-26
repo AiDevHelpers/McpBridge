@@ -75,6 +75,8 @@ User decision (2026-12-26): two sample plugins. Notes provides a notes contract 
 
 ### Unit 6: Verification on the installed server
 Status: pending
+Review: model=sonnet prompt=c052a007e2f7
+Sonnet review, folded in: [medium] test runtime deny and restart separately; add elevated policy and trust steps with cleanup; [low] no Always button, expiry, tray closed, changed dll, healthz checks.
 
 - [ ] Build and install from local wip; add policy entries and trust both samples (elevated: ask in chat first)
 - [ ] List works; delete asks, naming both plugins, with no Always button; deny keeps the note; allow deletes once; no answer and tray closed refuse; a changed contract dll is refused; /healthz shows provides and requires
