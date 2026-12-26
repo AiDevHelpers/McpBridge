@@ -38,4 +38,31 @@ public sealed class IdeSwitchCloserTests
 
         Assert.Equal("busy", closed.Error);
     }
+
+    [Fact]
+    public async Task AnOpenSolutionTheBridgeCannotSeeIsRefusedNotSkipped()
+    {
+        var folder = Directory.CreateTempSubdirectory("ideclose").FullName;
+        File.WriteAllText(Path.Combine(folder, "IdeTest.slnx"), "");
+        var bridge = new FakeIdeBridge();
+        var closer = new IdeSwitchCloser(() => bridge, () => ["IdeTest - Microsoft Visual Studio"]);
+
+        var closed = await closer.CloseAsync(folder, CancellationToken.None);
+
+        Assert.Equal(["IdeTest"], closed.Unlisted);
+        Assert.Empty(bridge.Calls);
+    }
+
+    [Fact]
+    public async Task AWindowForAnotherSolutionDoesNotBlockTheSwitch()
+    {
+        var folder = Directory.CreateTempSubdirectory("ideclose").FullName;
+        File.WriteAllText(Path.Combine(folder, "IdeTest.slnx"), "");
+        var bridge = new FakeIdeBridge();
+        var closer = new IdeSwitchCloser(() => bridge, () => ["AiDevHelpers - Microsoft Visual Studio"]);
+
+        var closed = await closer.CloseAsync(folder, CancellationToken.None);
+
+        Assert.True(closed.Unlisted is null or { Count: 0 });
+    }
 }
