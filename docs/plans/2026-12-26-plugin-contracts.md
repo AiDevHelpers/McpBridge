@@ -6,6 +6,8 @@ Change: Fold in the Sonnet review and the user's answers: the provider binding i
 
 ### Unit 1: Contract declarations in plugin.xml, resolution and ordering (repo: AiDevHelpers.Plugins)
 Status: pending
+Review: model=sonnet prompt=59a82ce492a0
+Sonnet review, folded into the revised unit: [high] contract dll had no place in XSD, verifier or packers; [high] first-by-id let a newcomer take over (user: remember binding); [medium] pure resolver for plugins list; SchemaVersion 2; missing transitive, self-require and cycle tests; [low] range grammar.
 
 Depends on plan 2026-12-16-plugin-system (items 4 and 24). User decisions (2026-12-26): any trusted plugin may provide; a contract binds to its first provider, remembered across restarts in the admin-only plugin store (switching needs an elevated rebind); approval prompts name the provider. Extension points are out of scope (plan H).
 
