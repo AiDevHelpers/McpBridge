@@ -954,7 +954,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         var status = await git.RunAsync(repoPath, args, ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
         {
-            throw new ArgumentException(Strings.Get("CommitFirst"));
+            throw new ArgumentException(Strings.Format("CommitFirst", status.Output.Trim()));
         }
     }
 
