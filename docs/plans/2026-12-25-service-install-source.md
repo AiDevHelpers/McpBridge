@@ -1,37 +1,68 @@
 # Fix the service-install wildcard source folder
 State: implementing
 Change: Review findings folded in, with two user answers: only %ProgramFiles%\AiDevHelpers is an accepted source (installer and local builds stage into it first); the repo's own manifest is restricted too. Enforcement moves into RequestHandler.Decide, which every allow path reaches.
+Change: Unit 1 review and user answers: the accepted source is a separate admin-only staging folder, not the install target (reinstall and uninstall delete Program Files). Install never self-copies. bootstrap-debug-install.ps1 is restricted in this plan too.
 Branch: plan/service-install-source
 Worktree: F:\source\McpBridge-wt\service-install-source
 
 ## Units
 
-### Unit 1: Broker refuses service-install and service-reinstall outside the install folder
+### Unit 1: Broker refuses the three install scripts outside the staging folder
 Status: pending
 
-Problem, checked: installer/package.elevated.json:3, scripts/build-package.ps1:69 and the repo's .aidevhelpers/elevated.json approve service-install.ps1 and service-reinstall.ps1 with args ["-SourceFolder", "*"]. Evaluate (Allowlist.cs:65-80) runs only on the manifest path; allow-all and folder allow set skipApproval before it (RequestHandler.cs:250-258), and user allow uses exact args (UserAllowStore). So the check goes in RequestHandler.Decide, before skipApproval, and applies to every path. Rule: for these two scripts, SourceFolder must resolve (code expands %ProgramFiles%, case-insensitive, trailing backslash normalised) to exactly <ProgramFiles>\AiDevHelpers. Failing tests first, through Decide: refused: UNC, C:\Users\x\Program Files\AiDevHelpers, a path with .., a second -SourceFolder, the wildcard; accepted: the exact folder, with and without trailing backslash. The count and arg-shape cases are already green (ArgsMatch count check): name them regression guards. Files: src/ScriptHelper/src/RequestHandler.cs (Decide, ~250-344), src/ScriptHelper/src/Allowlist.cs, src/ScriptHelper/tests. Done when: new cases red before, green after.
+Scripts: service-install.ps1, service-reinstall.ps1, bootstrap-debug-install.ps1, matched by file name from the resolved rel, case-insensitive. Rule in RequestHandler.Decide, after key (RequestHandler.cs:246-249), before skipApproval (line 250), so allow-all, folder allow, user allow and the manifest all pass it. Args must be exactly ["-SourceFolder", <folder>]; positional, -Source and -SourceFolder:x forms are refused. <folder> must equal Environment.GetFolderPath(SpecialFolder.CommonApplicationData) + \AiDevHelpers\staging, compared as a raw string, OrdinalIgnoreCase, trailing backslash trimmed; no Path.GetFullPath.
+- [ ] Failing tests through Decide on allow-all, folder allow and user allow: refused: UNC, a path under Program Files, a user-writable ProgramData lookalike, a path with .., a second -SourceFolder, the wildcard, positional, -Source, -SourceFolder:x.
+- [ ] Accepted: the exact folder with and without trailing backslash. Manifest-path refusals already green by the count check: name them regression guards.
+- [ ] ArgsMatch expands %ProgramData% on both sides, with a test.
+- [ ] Implement Decide rule; tests green. Files: src/ScriptHelper/src/RequestHandler.cs, Allowlist.cs, src/ScriptHelper/tests. Note in the test: a renamed copy in another repo is not covered by name.
 
-### Unit 2: service-install.ps1 checks the source folder as a function
+### Unit 2: service-install.ps1 checks the staging folder as a function
 Status: pending
 
-Defence in depth on the install folder itself. Move the source check into a function, placed before the elevation check so it is reachable in a test. Rule: the folder and each of AiDevHelpers.Host.exe and AiDevHelpers.MCP.Http.exe must be owned by Administrators, SYSTEM or TrustedInstaller, and no other SID may hold write, delete or change-permission rights. Failing test first, extracted the way InstallerScriptTests.cs extracts Get-PathValue (name the new test file in code): a folder with a write grant to the user's own SID is refused with exit 2; an admin-owned folder with the two files is accepted. Files: scripts/service-install.ps1 (lines 23-26 and the elevation check order), the new test file. Re-pin with -WritePin after review. Done when: tests red before, green after; the pin matches the reviewed script.
+Move the source check into a function before the elevation check (scripts/service-install.ps1 lines 23-26 and check order), so a test can reach it. Rule: staging folder owned by Administrators, SYSTEM or TrustedInstaller; no other SID with write, delete or change-permission on the folder or its files; holds AiDevHelpers.Host.exe and AiDevHelpers.MCP.Http.exe. Never self-copies: source equal to the Program Files target is refused with exit 2.
+- [ ] Failing tests (extraction as InstallerScriptTests.cs does for Get-PathValue; name the test file): user-SID write grant refused; admin-owned folder with the two files accepted; source equal to target refused.
+- [ ] Implement the function; re-pin with -WritePin after review.
+- [ ] Tests green; pin matches. Files: scripts/service-install.ps1, scripts/service-install.sha256, the new test file.
 
-### Unit 3: Manifests: fixed pattern, one source of truth
+### Unit 3: Staging folder is filled by an elevated, pinned step
 Status: pending
 
-Manifests keep the -SourceFolder argument with the value %ProgramFiles%\AiDevHelpers; Decide (unit 1) does the expansion, so no build-time path is needed. Change installer/package.elevated.json:3, scripts/build-package.ps1:69, the repo's .aidevhelpers/elevated.json (service-install and service-reinstall entries) and the service-reinstall entry (when it lands, see its own plan). Failing test first: build-package.ps1's inline manifest equals installer/package.elevated.json, and no entry in either contains "*" for -SourceFolder. Files: installer/package.elevated.json, scripts/build-package.ps1, .aidevhelpers/elevated.json, tests. Done when: tests red before, green after.
+The tray is not elevated, so a pinned elevated step copies the package into staging with an admin-only ACL. New scripts/stage-package.ps1: copies a source package to %ProgramData%\AiDevHelpers\staging, applies the admin-only ACL as service-install.ps1 does for its target, refuses a user-writable source.
+- [ ] Failing tests: stage refuses a user-writable source; stage applies the admin-only ACL.
+- [ ] Implement; pin with -WritePin; approve in script-helper-install.ps1; add to installer/package.elevated.json and the build-package.ps1 manifest.
+- [ ] Tests green. Files: scripts/stage-package.ps1, its pin, script-helper-install.ps1, manifests, tests.
 
-### Unit 4: Installer and local builds stage into Program Files first
+### Unit 4: Installer and tray Install stage first, in one elevated run
 Status: pending
 
-Consequence of the user's decision: only %ProgramFiles%\AiDevHelpers is accepted, so the installer (installer/AiDevHelpers.iss:517, which passes its temp folder {tmp}\pkg) and tray Install (TrayApp.cs packageFolder = AppContext.BaseDirectory) must install from that folder. The installer copies the package into Program Files before calling service-install with that path; a local build is copied there the same way. Failing tests first: the installer step passes the Program Files path; tray Install from a folder other than Program Files is refused with a reason. Files: installer/AiDevHelpers.iss, src/Tray/Tray/src/TrayApp.cs, ServiceActions.cs, tests. Done when: tests red before, green after.
+installer/AiDevHelpers.iss:517 passes its temp folder {tmp}\pkg to service-install: change it to run stage-package.ps1 then service-install with the staging path. Tray Install (ServiceActions.cs:44-48, TrayApp.cs packageFolder) runs stage then install as one elevated run, one UAC.
+- [ ] Failing tests: installer step passes the staging folder; tray Install issues one elevated run with stage then install; a tray run from outside the package folder is refused with a reason.
+- [ ] Implement; tests green. Files: installer/AiDevHelpers.iss, src/Tray/Tray/src/TrayApp.cs, ServiceActions.cs, tests.
 
-### Unit 5: Verify the manifests and the approved entry
+### Unit 5: Uninstall leaves the staging folder alone
 Status: pending
 
-Verify-only unit. Check the built .aidevhelpers\elevated.json and installer/package.elevated.json contain the fixed pattern and no wildcard for -SourceFolder. Then, in an elevated shell on the installed root, run scripthelper verify and check the output reports the entries as Approved; verify prints status and path, never args, so the args are checked from the file. Done when: both checks pass on a built package.
+Reinstall installs from staging, which uninstall must not touch. Check service-uninstall.ps1, which restores ProgramData state (per the tray plan).
+- [ ] Failing test: uninstall with a staging folder present leaves it in place.
+- [ ] Implement; re-pin with -WritePin; tests green. Files: scripts/service-uninstall.ps1, its pin, tests.
 
-### Unit 6: Live check
+### Unit 6: Manifests and bootstrap-debug-install.ps1
 Status: pending
 
-Needs the user's yes in chat before any elevated run. Cases with expected UAC counts: (1) tray Install from the installed package folder: 1 UAC, installs. (2) A user-writable lookalike folder named ...\Program Files\AiDevHelpers, run through scripthelper run service-install: refused by unit 1 with 0 UAC and the reason printed. (3) The installer path: 1 UAC, installs from Program Files. (4) A local build copied into Program Files then installed: 1 UAC. Out of scope: the broker-reuse plan (plan/elevation-broker-reuse), reinstall staging, install-tool and install-workload routing, signed settings. Done when: counts match.
+Manifests carry -SourceFolder %ProgramData%\AiDevHelpers\staging (expanded in ArgsMatch, unit 1). Files: installer/package.elevated.json, scripts/build-package.ps1 (line 69), the repo's .aidevhelpers/elevated.json (service-install, service-reinstall, and bootstrap-debug-install at line 8 with -PackageDir "*").
+- [ ] Failing test: build-package.ps1's inline manifest equals installer/package.elevated.json; no entry in either or in the repo manifest has "*" for -SourceFolder or -PackageDir.
+- [ ] bootstrap-debug-install.ps1 gets the same staging rule, or its source moves to staging.
+- [ ] Tests green.
+
+### Unit 7: Verify the manifests and the approved entries
+Status: pending
+
+Verify-only. scripthelper verify prints status and path only, so args are checked from the file.
+- [ ] Built .aidevhelpers\elevated.json and installer/package.elevated.json contain the staging value and no wildcard.
+- [ ] In an elevated shell on the installed root, scripthelper verify reports the entries Approved.
+
+### Unit 8: Live check
+Status: pending
+
+Needs the user's yes in chat before any elevated run. Expected UAC counts: (1) tray Install from the installed package: 1, installs. (2) scripthelper run service-install with -SourceFolder set to a user-writable ProgramData lookalike: refused, 0, reason printed. (3) Installer path: 1, installs from staging. (4) Reinstall from staging after uninstall: 1, staging survives. Out of scope: the broker-reuse plan, install-tool and install-workload routing, signed settings.
+- [ ] Counts match the expectations above.
