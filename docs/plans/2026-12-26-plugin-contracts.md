@@ -46,6 +46,8 @@ The proxy, not the provider, redeems the ticket before it forwards, so a forgetf
 
 ### Unit 4: Host wiring: policy, tray prompt and scripts (repo: McpBridge)
 Status: pending
+Review: model=sonnet prompt=d8f8adde7510
+Sonnet review, folded in: [high] Always allow must never cover a cross-plugin request; existing approval path needs changes; timeout needs a pausable deadline; request policy must apply to every contract call (user: yes); [medium] late-bound decide, submodule reference and coverage list, design doc; [low] two prompts intended.
 
 User decisions (2026-12-26): every contract call follows the same rules as a direct tool call. Either plugin deny = refuse; either plugin request (or a dev folder, or strict policy) = ask, dangerous or not; High and Critical always ask. A consumer tool that is itself High prompts twice, on purpose.
 
