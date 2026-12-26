@@ -38,6 +38,8 @@ scripts/dev-update-stage.ps1 takes its signing key and package only from %Progra
 
 ### Unit 4: Approve sms-uninstall in script-helper-install
 Status: pending
+Review: model=sonnet prompt=9867c2f9da4f
+[low] A test for only the sms-uninstall line will not catch the next drift. Assert that every script in installer/package.elevated.json has an approve line in script-helper-install.ps1.
 
 scripts/script-helper-install.ps1 approves service-install, service-uninstall and stop-broker, but not sms-uninstall, which installer/package.elevated.json and the repo manifest list. scripthelper verify returns 1 for an unapproved script, so setup exits 5 at line 77 when the broker answers. Add the approve line, repin scripts/script-helper-install.sha256, and add a text test.
 - [ ] Red: a text test that script-helper-install.ps1 approves sms-uninstall.ps1.
