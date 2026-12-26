@@ -1,6 +1,7 @@
 # Staging root for the elevated install scripts
 State: implementing
 Change: User answers from review: existing root is refused, not repaired; Users get no access; the chat yes is enough for unsigned local binaries (no signature check); the source folder is a broker argument with a wildcard, and the content is checked after copy. Review findings folded in (pins, junctions, atomic create, explicit owner, no path parameter, stale-file clearing, Depends on 1).
+Concurrency: 2fdba6ac2ed5
 Branch: plan/staging-root
 Worktree: F:\source\McpBridge-wt\plan-staging-root
 
@@ -8,6 +9,7 @@ Worktree: F:\source\McpBridge-wt\plan-staging-root
 
 ### Unit 1: Staging root creator (elevated, pinned)
 Status: pending
+Depends: none
 
 Adds scripts/staging-root-create.ps1 and scripts/staging-root-create.sha256 (uppercase SHA-256, ascii). Creates %ProgramData%\AiDevHelpersStaging (path from [Environment]::GetFolderPath('CommonApplicationData'); no path parameter on the run path) atomically with its security descriptor: owner S-1-5-32-544, inheritance off with no inherited ACEs kept, FullControl for S-1-5-32-544 and S-1-5-18 only, ContainerInherit,ObjectInherit. Users get no access. Refuses an existing root: any existing folder, reparse point or non-directory is refused before any ACL is read or written. Parent check: parent owner trusted and not a reparse point (not the full trust rule; ProgramData grants Users create).
 - [ ] Red: a pre-existing root (any kind) is refused; a junction or file at the path is refused; a root that fails the descriptor check is refused. Pure functions for the descriptor build and the judgement, tested in ScriptHelper tests against StagingFolderTrust.Refusal.
@@ -18,6 +20,7 @@ Adds scripts/staging-root-create.ps1 and scripts/staging-root-create.sha256 (upp
 
 ### Unit 2: Dev package staging (local build)
 Status: pending
+Depends: 1
 
 Depends: 1. Adds scripts/staging-root-populate.ps1 and scripts/staging-root-populate.sha256. Takes -SourceFolder (the broker argument, wildcard in the manifest; Unit 3). Precondition: a Debug build (build-package.ps1 -Configuration Debug). Steps: reject reparse points across the whole source tree, including its root and parents; require AiDevHelpers.Host.exe and AiDevHelpers.MCP.Http.exe; empty the staging root without following links (stale files removed); copy; then check the staging root's ACL and reparse state. No signature check: the chat yes is the trust for unsigned local binaries; the copy's content is checked by the broker's existing walk before service-install runs.
 - [ ] Red: missing Host.exe refused; missing MCP.Http.exe refused; source junction refused; stale file in the root removed after populate.
@@ -27,6 +30,7 @@ Depends: 1. Adds scripts/staging-root-populate.ps1 and scripts/staging-root-popu
 
 ### Unit 3: Manifest and approvals for the two staging scripts
 Status: pending
+Depends: 1, 2
 
 Depends: 1 and 2. Adds both scripts to .aidevhelpers/elevated.json with exact args: staging-root-create takes none; staging-root-populate takes -SourceFolder with a wildcard value. Lists the two pin files under pins. Runs approve-all once after a chat yes.
 - [ ] Test: each staging script entry has exact args and the pins list; the only wildcard is populate's -SourceFolder value.
@@ -35,6 +39,7 @@ Depends: 1 and 2. Adds both scripts to .aidevhelpers/elevated.json with exact ar
 
 ### Unit 4: Install from the staging root and record the follow-up
 Status: pending
+Depends: 1, 2, 3
 
 Depends: 1, 2 and 3. Runs staging-root-create, then staging-root-populate -SourceFolder (the Debug package, verify-wip build from wip), then service-install.ps1 -SourceFolder %ProgramData%\AiDevHelpersStaging. Records the remaining follow-up (signed release packages, stage-package, uninstall) in docs/plans/2025-12-25-service-install-source-v2.md Unit 3.
 - [ ] Each elevated step runs only after the user's yes in chat, with one UAC prompt each.
