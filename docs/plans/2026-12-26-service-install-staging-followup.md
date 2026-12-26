@@ -1,55 +1,62 @@
 # Staging folder fill, stale staging and routing (follow-up to service-install-source-v2)
 State: draft
 Change: Review findings and user decisions: the installer removes and recreates a bad staging folder; only the installer fills staging except the tray reinstall, which copies to staging first; the admin-only folder is enough (no signature check); dev-update-stage reads only from staging. Units split; dropped stage-package (no script exists); dev-key Debug gate already exists; sms-uninstall approval gap confirmed in script-helper-install.ps1.
+Change: Fold in the Sonnet review findings (commits c68cac70 to a5a284b3) and the user's answers: a junction at the staging root is removed (the link only, never its target) and the folder recreated; dev-update-stage gets its own elevated fill step (revising installer-only for dev builds); the tray reinstall installs from staging; the fill is created with its security descriptor and verified before copying; -Version is a strict pattern validated in the script; staging trust covers dev-update-stage; every manifest script is checked for an approve line; unit 5 covers a brokered install and a tray Reinstall.
 
 ## Units
 
-### Unit 1: Installer fills staging, removing any bad copy first
+### Unit 1: Installer fills staging, replacing any bad copy
 Status: pending
-Review: model=sonnet prompt=d76cde7c016e
-[high] Red test 1 needs an Administrators-owned recreated folder, which an unelevated test cannot set; test remove/recreate through an owner/ACL seam and add an elevated test asserting the filled folder passes StagingFolderTrust.Walk, including SYSTEM/Administrators-only ACL and copied-file owners. [high] A user can recreate staging between removal and creation, and directory create can accept an existing folder without applying the ACL. Create with the security descriptor, then verify owner, ACL, non-reparse and empty before copying; fail otherwise. Test with a hook between remove and create. [medium] A pre-existing folder whose owner denies Administrators can make removal fail. Take ownership and reset the ACL without following reparse points, then delete. Test with a deny ACE. [medium] No red test covers the iss wiring (fill before service-install, service-install gets the staging path, fill failure stops both). Add InstallerScriptTests; the junction test must also assert the junction is gone. QUESTION: a junction at the staging root: delete the link itself and recreate, or refuse?
 
-The installer (elevated) removes any existing %ProgramData%\AiDevHelpersStaging, recreates it with an explicit Administrators owner, inheritance disabled and an admin-only ACL, checks it is not a reparse point before touching it, copies the package in, then runs service-install with that path. Clear-and-refill is part of this unit: each install leaves only the new package in staging. Files: installer/AiDevHelpers.iss (pass {commonappdata}\AiDevHelpersStaging), a new fill script scripts/fill-staging.ps1 with scripts/fill-staging.sha256, installer/build-installer.ps1 copy list (line 24), Host tests and InstallerScriptTests.cs. Logic lives in PowerShell functions with a base-folder seam so the tests run without elevation; the ACL step is named as an elevated test.
-- [ ] Red: a pre-existing staging folder with a non-admin owner is removed and recreated with an admin owner.
+The installer (elevated) prepares %ProgramData%\AiDevHelpersStaging, then copies the package in, then runs service-install with that path. Files: installer/AiDevHelpers.iss (pass {commonappdata}\AiDevHelpersStaging and call the fill first), scripts/fill-staging.ps1 with scripts/fill-staging.sha256 (new, pinned, shipped by build-package.ps1 and build-installer.ps1 copy list line 24), installer/Host/tests/InstallerScriptTests.cs. Logic lives in PowerShell functions with a base-folder seam so most tests run without elevation.
+Preparation order: remove any existing staging folder (if it is a reparse point, delete only the link, never its target); create the folder with an explicit security descriptor (Administrators and SYSTEM owner, inheritance off, admin-only ACL); then verify owner, ACL, non-reparse and empty before copying. If any check fails, stop before copying.
+If a user recreates the folder between removal and creation, the verify step refuses and the install stops.
+- [ ] Red: a pre-existing folder with a non-admin owner is removed and recreated with an admin owner (seam test).
 - [ ] Red: a leftover file from an earlier install is gone and not in the staged copy.
-- [ ] Red: a junction inside staging that points outside it is removed without touching its target; the target's files survive.
-- [ ] Red: a reparse point at the staging root is refused.
+- [ ] Red: a junction at the staging root is deleted as a link and its target's files survive.
+- [ ] Red: a folder recreated between removal and creation (hook) is refused before copying.
+- [ ] Red: a deny ACE for Administrators on a pre-existing folder is removed without following reparse points (deny-ACE test).
+- [ ] Red: InstallerScriptTests: fill runs before service-install; service-install gets the staging path; a fill failure stops both later steps; the junction test asserts the link is gone.
+- [ ] Elevated test (named, run with the user's yes): the filled folder passes StagingFolderTrust.Walk with Administrators/SYSTEM-only ACL and admin-owned copied files.
 - [ ] Implement; tests green; fill-staging.ps1 pinned.
 
-### Unit 2: Tray reinstall copies to staging before it uninstalls
+### Unit 2: Tray reinstall installs from staging
 Status: pending
-Review: model=sonnet prompt=faa043682d51
-[high] The tray runs service-reinstall.ps1 from the install folder, which calls $PSScriptRoot\service-install.ps1 after service-uninstall deletes that folder. Staging the package alone does not fix it; run service-install.ps1 (with its .sha256) from staging. The ordering test must delete the source in the fake uninstall and assert install still runs. [high] The repo manifest and broker pass -SourceFolder = staging to service-reinstall, so clear-then-copy would delete its own source. Skip the fill when source equals staging (after a trust check), refuse overlapping paths, and add a red test. [high] If reinstall reuses fill-staging.ps1, the plan does not ship or pin-check it. Add fill-staging.ps1 and its .sha256 to build-package.ps1's elevated list, and verify its pin before dot-sourcing. [medium] Red test 2 is already green (Host.exe check precedes uninstall); call it a guard test and add a function seam like unit 1's, since the admin check blocks both tests. [low] ServiceActions.cs and TrayApp.cs are listed with no stated change. State the change or drop them.
 
-service-reinstall.ps1 copies the package from its -SourceFolder into %ProgramData%\AiDevHelpersStaging inside the same elevated run, before service-uninstall deletes the install folder, then installs from staging. Fixes the deletion-order bug in the tray reinstall (its source is the install folder). Files: scripts/service-reinstall.ps1, scripts/service-reinstall.sha256 (repin), src/Tray/Tray/src/ServiceActions.cs, src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/tests/ServiceActionsTests.cs.
-- [ ] Red: reinstall with the install folder as source copies to staging before the uninstall runs (ordering checked with a fake uninstall).
-- [ ] Red: reinstall refuses a source without AiDevHelpers.Host.exe before it uninstalls anything.
-- [ ] Implement; repin service-reinstall.sha256; tray tests green.
+scripts/service-reinstall.ps1 copies the package from its -SourceFolder into staging inside its elevated run, then uninstalls, then runs service-install.ps1 from staging with its .sha256 pin checked, so the install no longer depends on the install folder that uninstall deletes. When -SourceFolder already equals staging, the copy is skipped after the trust check; overlapping paths are refused. The fill-staging.ps1 dot-source checks its pin first.
+Files: scripts/service-reinstall.ps1, scripts/service-reinstall.sha256 (repin), scripts/build-package.ps1 (elevated list: add fill-staging.ps1 and its .sha256), installer/package.elevated.json pins if needed, src/Tray/Tray/tests/ServiceActionsTests.cs. No change to src/Tray/Tray/src/ServiceActions.cs or TrayApp.cs: they already pass the package folder.
+- [ ] Red: reinstall with the install folder as source copies to staging before uninstall; the fake uninstall deletes the source and install still runs from staging.
+- [ ] Red: source equal to staging skips the copy and does not delete its own source.
+- [ ] Red: overlapping source and staging paths are refused before any uninstall.
+- [ ] Guard (already green): reinstall refuses a source without AiDevHelpers.Host.exe before uninstalling; add a function seam so the admin check does not block the test.
+- [ ] Red: build-package.ps1 lists fill-staging.ps1 and its .sha256 as elevated.
+- [ ] Implement; repin; tray tests green.
 
-### Unit 3: dev-update-stage reads only from staging and validates -Version
+### Unit 3: dev-update-stage: own elevated fill, strict -Version, trusted staging
 Status: pending
-Review: model=sonnet prompt=a163e39e216d
-[high] The broker runs StagingFolderTrust.Walk only for service-install, service-reinstall and bootstrap-debug-install, so a user-created staging folder would feed dev-update-stage a user's key and package, elevated. Add dev-update-stage to the broker's source check or check trust in the script, with a red test for a non-admin-owned staging folder. [high] -Version "" or "." resolves to the whole updates folder and "keys" to the key folder; each is then Remove-Item'd recursively. Allow only a strict version regex in the script, and test "", ".", "..", "keys" and separators. [medium] The manifest supports only '*' globs and the exact staging-root token, so "a validated pattern" cannot be enforced there. Drop -KeyDir/-PackageDir or require the staging root exactly; validate -Version in the script; extend SourceFolderManifestTests to reject the wildcards. [medium] The admin check precedes any validation and the catch block calls Read-Host, so tests would fail for the wrong reason or hang. Put validation in testable functions and run tests with stdin closed. QUESTION: "installer only" fills staging, so nothing can place dev-private.pem, dev-public.key or a new dev package there, and every fill clears it. Should dev-update-stage be deleted, get its own elevated fill step, or keep reading from elsewhere?
 
-scripts/dev-update-stage.ps1 takes its signing key and package only from %ProgramData%\AiDevHelpersStaging, and validates -Version so a path cannot escape the updates folder (today Join-Path $updates $Version feeds Remove-Item -Recurse -Force). Files: scripts/dev-update-stage.ps1, scripts/dev-update-stage.sha256 (repin), .aidevhelpers/elevated.json (replace the * wildcards for -KeyDir, -PackageDir and -Version with the staging token or a validated pattern).
-- [ ] Red: -Version with ..\ or a rooted path is refused and deletes nothing.
-- [ ] Red: -KeyDir and -PackageDir outside staging are refused.
-- [ ] Implement; repin; approve-all for the repo (needs the user's yes and one UAC).
+Dev inputs get their own elevated fill step (scripts/fill-dev-staging.ps1, pinned, shipped) that copies dev-private.pem, dev-public.key and a chosen dev package into staging, using the same preparation and verify steps as unit 1. dev-update-stage.ps1 then reads its key and package only from staging. The broker's source check covers dev-update-stage too, so a non-admin-owned staging folder is refused.
+-Version must match a strict regex in the script (for example ^\d+\.\d+\.\d+(-[A-Za-z0-9.]+)?$), so "", ".", "..", "keys" and any separator are refused before anything is removed. Validation lives in testable functions. The manifest supports only * and the exact staging token, so -KeyDir and -PackageDir are required to be the staging root exactly (no subfolders), and SourceFolderManifestTests rejects wildcards on these arguments.
+Files: scripts/dev-update-stage.ps1 and .sha256 (repin), scripts/fill-dev-staging.ps1 and .sha256 (new), scripts/build-package.ps1, .aidevhelpers/elevated.json, src/ScriptHelper/src/RequestHandler.cs (trust check for dev-update-stage), src/ScriptHelper/tests/ManifestLocationTests.cs.
+- [ ] Red: -Version of "", ".", "..", "keys", a rooted path, and a path with a separator is refused and deletes nothing (runs with stdin closed).
+- [ ] Red: -KeyDir and -PackageDir other than the staging root are refused.
+- [ ] Red: the broker refuses dev-update-stage when staging is not admin-owned.
+- [ ] Red: SourceFolderManifestTests rejects wildcards on the dev-update-stage arguments.
+- [ ] Implement; repin; approve-all for the worktree (needs the user's yes and one UAC).
 
-### Unit 4: Approve sms-uninstall in script-helper-install
+### Unit 4: Approve sms-uninstall; every manifest script approved
 Status: pending
-Review: model=sonnet prompt=9867c2f9da4f
-[low] A test for only the sms-uninstall line will not catch the next drift. Assert that every script in installer/package.elevated.json has an approve line in script-helper-install.ps1.
 
-scripts/script-helper-install.ps1 approves service-install, service-uninstall and stop-broker, but not sms-uninstall, which installer/package.elevated.json and the repo manifest list. scripthelper verify returns 1 for an unapproved script, so setup exits 5 at line 77 when the broker answers. Add the approve line, repin scripts/script-helper-install.sha256, and add a text test.
-- [ ] Red: a text test that script-helper-install.ps1 approves sms-uninstall.ps1.
+scripts/script-helper-install.ps1 approves service-install, service-uninstall and stop-broker, but not sms-uninstall, which installer/package.elevated.json and the repo manifest list. verify returns 1 for an unapproved script, so setup exits 5 at line 77 when the broker answers.
+Add the approve line, repin scripts/script-helper-install.sha256, and add a test that every script in installer/package.elevated.json has an approve line in script-helper-install.ps1 (not only sms-uninstall).
+- [ ] Red: text test that every installer/package.elevated.json script has an approve line.
 - [ ] Implement; repin; tests green.
 
 ### Unit 5: Verify on an installed root
 Status: pending
-Review: model=sonnet prompt=9ce2fc2c5bee
-[medium] scripthelper verify shows approvals only and does not exercise the staging fill or the tray reinstall. Also check staging owner/ACL, run one brokered install from staging and one tray Reinstall (with the user's yes). Treat exit 2 (no broker answer) as not verified.
 
-Verify-only, needs the user's yes for the install. Run scripthelper verify in an elevated shell on the installed root and check every manifest script is Approved.
-- [ ] With the user's yes, install from wip and run scripthelper verify; record the output.
-- [ ] Record any unapproved script as a new unit.
+Needs the user's yes for the install. Run from wip, not the worktree branch.
+- [ ] scripthelper verify on the installed root: every manifest script Approved, staging owner and ACL admin-only.
+- [ ] One brokered install from staging, and one tray Reinstall, with the user's yes; record each result.
+- [ ] Treat exit 2 (no broker answer) as not verified, and say so.
+- [ ] Record any unapproved script or failed step as a new unit.
