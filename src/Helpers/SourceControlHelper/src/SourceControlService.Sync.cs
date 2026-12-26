@@ -131,7 +131,9 @@ public sealed partial class SourceControlService
             steps.Add(BuildPending(repoPath, "push", null, null, target, rootOverridden) with { RequiresHigh = high });
         }
 
-        return steps.Count > 0 ? Store(steps) : throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
+        return steps.Count > 0
+            ? Store(steps) with { Uncommitted = await UncommittedAsync(repoPath, ct) }
+            : throw new ArgumentException(Strings.Get("PushNothingNew"), nameof(branch));
     }
 
     /// <summary>

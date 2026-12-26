@@ -274,13 +274,13 @@ internal sealed class SourceControlTools
                     "merge" => await Service.PlanSyncMergeAsync(repoPath, branch ?? mergeRef ?? string.Empty, ct),
                     _ => await Service.PlanSyncPinAsync(repoPath, branch, ct),
                 };
-                return Json(new { ok = true, token = synced.Token, sequence = synced.Steps.Select(s => s.Action).ToArray(), command = synced.Description });
+                return PlannedJson(synced.Uncommitted, new() { ["ok"] = true, ["token"] = synced.Token, ["sequence"] = synced.Steps.Select(s => s.Action).ToArray(), ["command"] = synced.Description });
             }
 
             if (hasSequence)
             {
                 var planned = await Service.PlanSequenceAsync(repoPath, sequence!, paths, message, branch, ct, pushRef, mergeRef);
-                return Json(new { ok = true, token = planned.Token, sequence = sequence, command = planned.Description });
+                return PlannedJson(planned.Uncommitted, new() { ["ok"] = true, ["token"] = planned.Token, ["sequence"] = sequence, ["command"] = planned.Description });
             }
 
             // worktree_remove with a message is planned as a sequence: submodule work is committed and pushed first, then the worktree goes.
@@ -291,7 +291,7 @@ internal sealed class SourceControlTools
             }
 
             var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto, from);
-            return Json(new { ok = true, token = pending.Token, action = pending.Action, command = pending.Description });
+            return PlannedJson(pending.Uncommitted, new() { ["ok"] = true, ["token"] = pending.Token, ["action"] = pending.Action, ["command"] = pending.Description });
         }
         catch (ArgumentException ex)
         {
@@ -554,6 +554,18 @@ internal sealed class SourceControlTools
     {
         var failure = await GitHub.CiFailureAsync(repoPath, pr, maxLines, ct);
         return Json(new { ok = failure.Error is null, job = failure.Job, runId = failure.RunId, lines = failure.Lines, error = failure.Error });
+    }
+
+    // A plan reply. A push names the files it leaves behind.
+    private static string PlannedJson(IReadOnlyList<string> uncommitted, Dictionary<string, object?> reply)
+    {
+        if (uncommitted.Count > 0)
+        {
+            reply["uncommitted"] = uncommitted;
+            reply["warning"] = Strings.Format("PushLeavesUncommitted", uncommitted.Count);
+        }
+
+        return Json(reply);
     }
 
     private static string Json(object value) => JsonSerializer.Serialize(value);

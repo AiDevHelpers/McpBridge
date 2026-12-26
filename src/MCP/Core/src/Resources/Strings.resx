@@ -502,6 +502,8 @@ Question: {3}</value></data>
   <data name="PlanUnitMissing" xml:space="preserve"><value>Unit {0} is not in the plan.</value></data>
   <data name="PlanNameInvalid" xml:space="preserve"><value>A plan name is lowercase letters, digits and hyphens, starting with a letter or digit.</value></data>
   <data name="PlanUnitNeedsTitle" xml:space="preserve"><value>Every unit needs a title.</value></data>
+  <data name="PlanUnitNeedsSteps" xml:space="preserve"><value>Unit {0} ({1}) has no steps. Give its body steps as checkbox lines, such as - [ ] Write the failing test.</value></data>
+  <data name="PlanCommitFailed" xml:space="preserve"><value>The plan change was not committed: {0}</value></data>
   <data name="PlanNeedsUnit" xml:space="preserve"><value>A plan needs at least one unit.</value></data>
   <data name="PlanUnitsFormat" xml:space="preserve"><value>Units must be a JSON array of {title, body}.</value></data>
   <data name="PlanReviewMissing" xml:space="preserve"><value>Unit {0} needs a review before it can start: run review for it first.</value></data>
@@ -528,13 +530,18 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="PlanLimitReached" xml:space="preserve"><value>Unit {0} cannot start: the limit is {1} units in progress (running: {2}). Finish a running unit first.</value></data>
   <data name="PlanDependencyNotDone" xml:space="preserve"><value>Unit {0} cannot start: it depends on unit {1}, which is not done. Finish unit {1} first, or run review with unit 0 when the order is wrong.</value></data>
   <data name="PlanReviseWhileRunning" xml:space="preserve"><value>Revise is refused while a unit is in progress: finish it or hold it first.</value></data>
+  <data name="PushLeavesUncommitted" xml:space="preserve"><value>{0} uncommitted file(s) are not in this push. Commit them if they are yours; if not, leave them as they are.</value></data>
   <data name="PlanStepTools" xml:space="preserve"><value>Use the AiDevHelpers MCP tools for every step they cover, in the preferred IDE (ide_get_preferred; when none is stored, the IDE that has the solution open, else Visual Studio).</value></data>
+  <data name="PlanStepBuild" xml:space="preserve"><value>Build a changed project as soon as no other step or running unit will change it, or a project it uses, before its next test. Build only the changed projects and the test projects they affect, once, then test without building again. Clean and rebuild the solution only when an error blocks the work and a normal build cannot clear it.</value></data>
   <data name="PlanStepRed" xml:space="preserve"><value>- [ ] Write the failing test and record the red run.</value></data>
   <data name="PlanStepImplement" xml:space="preserve"><value>- [ ] Implement until the test passes.</value></data>
   <data name="PlanStepQuality" xml:space="preserve"><value>- [ ] Check the changed code for smells, SOLID and single-responsibility problems, and performance issues. Fix what you find.</value></data>
   <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Run the lite gate, every step, with only the affected test projects. Not the full gate: that runs only before a PR.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
+  <data name="PlanStepSubmodules" xml:space="preserve"><value>- [ ] For each submodule the unit changed: merge the submodule's branch in the main checkout into the unit's submodule branch, retest, push that branch, and merge it into the submodule's branch in the main checkout, without asking. Commit the new submodule commit in the unit. Never merge into main, dev or a protected branch.</value></data>
   <data name="PlanStepMerge" xml:space="preserve"><value>- [ ] Merge the unit into the plan's branch and that branch into the main checkout's branch, and push both work branches, without asking. Never merge into main, dev or a protected branch.</value></data>
+  <data name="PlanStepMainBuild" xml:space="preserve"><value>- [ ] Build the changed projects in the main checkout before you go to another branch or worktree. On an error: fix it on the work branch, merge into the main checkout's branch again, and build again.</value></data>
+  <data name="PlanStepCleanUp" xml:space="preserve"><value>- [ ] Clean up the branch and worktree you leave, without asking: remove the worktree and delete the local branch once the worktree is clean and its commits are merged. Keep the plan's own branch and worktree until the plan is done.</value></data>
   <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>

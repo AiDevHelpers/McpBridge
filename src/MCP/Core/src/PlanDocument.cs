@@ -239,20 +239,25 @@ internal static class PlanDocument
             .Append("Plan: docs/plans/").Append(name).Append(".md\n")
             .Append("Worktree: ").Append(worktree.Trim()).Append('\n')
             .Append("Branch: ").Append(branch.Trim()).Append('\n')
-            .Append('\n').Append(Strings.Get("PlanStepTools")).Append('\n');
+            .Append('\n').Append(Strings.Get("PlanStepTools")).Append('\n')
+            .Append('\n').Append(Strings.Get("PlanStepBuild")).Append('\n');
         foreach (var unit in units)
         {
-            output.Append("\n## Unit ").Append(unit.Number).Append(": ").Append(unit.Title).Append("\n\n")
-                .Append(Strings.Get("PlanStepRed")).Append('\n')
+            output.Append("\n## Unit ").Append(unit.Number).Append(": ").Append(unit.Title).Append("\n\n");
+            if (unit.Body.Length > 0)
+            {
+                output.Append(unit.Body).Append("\n\n");
+            }
+
+            output.Append(Strings.Get("PlanStepRed")).Append('\n')
                 .Append(Strings.Get("PlanStepImplement")).Append('\n')
                 .Append(Strings.Get("PlanStepQuality")).Append('\n')
                 .Append(Strings.Get("PlanStepVerify")).Append('\n')
+                .Append(Strings.Get("PlanStepSubmodules")).Append('\n')
                 .Append(Strings.Get("PlanStepCommit")).Append('\n')
-                .Append(Strings.Get("PlanStepMerge")).Append('\n');
-            if (unit.Body.Length > 0)
-            {
-                output.Append('\n').Append(unit.Body).Append('\n');
-            }
+                .Append(Strings.Get("PlanStepMerge")).Append('\n')
+                .Append(Strings.Get("PlanStepMainBuild")).Append('\n')
+                .Append(Strings.Get("PlanStepCleanUp")).Append('\n');
         }
 
         Save(stepsPath, output.ToString());
@@ -807,6 +812,12 @@ internal static class PlanDocument
                 }
 
                 var body = item.TryGetProperty("body", out var b) ? b.GetString() ?? string.Empty : string.Empty;
+                if (!HasSteps(body))
+                {
+                    error = Strings.Format("PlanUnitNeedsSteps", list.Count + 1, title.Trim());
+                    return null;
+                }
+
                 list.Add((title, body));
             }
 
@@ -824,6 +835,9 @@ internal static class PlanDocument
             return null;
         }
     }
+
+    /// <summary>A unit's steps are its checkbox lines.</summary>
+    private static bool HasSteps(string body) => body.Split('\n').Any(line => line.TrimStart().StartsWith("- [ ]", StringComparison.Ordinal));
 
     internal static string Fail(string error) => PlanTools.Json(new { ok = false, error });
 }

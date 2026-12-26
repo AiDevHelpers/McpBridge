@@ -25,23 +25,24 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
     [SafeTool]
     [Description(
         "Plan documents in docs/plans/<name>.md of a repo: a title and numbered units, each with a status. Actions, in the usual order:\n" +
-        "- create: a new draft plan from title and units. Refuses a name that exists.\n" +
+        "- create: a new draft plan from title and units. Each unit's body lists its steps as checkbox lines (- [ ] ...). Refuses a name that exists.\n" +
         "- read: the units with their statuses.\n" +
         "- review: with unit, reviews that unit on the difficult model. With unit 0, asks it which units must finish before each other unit can start. A reply with handoff true holds a prompt: run it on the named model, then call review again with the answer in findings.\n" +
         "- approve: draft to approved. Only after the person approves the plan.\n" +
-        "- implement: writes the steps file docs/plans/implement-<name>.md. Needs an approved plan and the worktree and branch you created.\n" +
+        "- implement: writes the steps file docs/plans/implement-<name>.md, one major section per unit with its steps. Needs an approved plan and the worktree and branch you created.\n" +
         "- next: what to do now: ready (units that can start), running, blocked, maxConcurrent, concurrencyReviewed, and orchestrator, the model that runs each unit (orchestratorError when none can).\n" +
         "- set_status: sets a unit to pending, in progress, done or held. In progress needs a current review, finished dependencies and a free place under maxConcurrent.\n" +
         "- consult: asks the difficult model a question about one unit. The plan does not change. It can answer with a handoff too.\n" +
         "- revise: replaces the units that are not done, with a reason. Refused while a unit is in progress. Run the unit 0 review again afterwards.\n" +
         "- archive: moves a done plan to docs/plans/archived.\n" +
+        "Every change that succeeds is committed to the repo at root, with only the plan's own files; the reply gives the commit, or a commitWarning when it could not be made.\n" +
         "A refused call returns ok false and an error.")]
     public async Task<string> Plan(
         [Description("Repo root")] string root,
         [Description("Every action: create, read, approve, next, revise, archive, implement, review, consult or set_status")] string action,
         [Description("Plan name: lowercase letters, digits and hyphens, e.g. 2026-12-15-repo-management")] string name,
         [Description("Plan title (create)")] string? title = null,
-        [Description("Units as a JSON array of {title, body} (create, revise)")] string? units = null,
+        [Description("Units as a JSON array of {title, body}; each body lists the unit's steps as - [ ] lines (create, revise)")] string? units = null,
         [Description("Unit number, from 1 (review, consult and set_status). For review, 0 means the review of which units can run at the same time")] int? unit = null,
         [Description("New status for the unit (set_status): pending, in progress, done or held")] string? status = null,
         [Description("The calling AI's review findings for a chat-type difficult model (review); for the concurrency review (unit 0), the JSON array of {unit, dependsOn}")] string? findings = null,
@@ -55,7 +56,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
     {
         try
         {
-            return action switch
+            var result = action switch
             {
                 "create" => PlanDocument.Create(root, name, title, units),
                 "read" => PlanDocument.Read(root, name),
@@ -74,6 +75,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "archive" => PlanDocument.Archive(root, name),
                 _ => Json(new { ok = false, error = Strings.Format("PlanUnknownAction", action) }),
             };
+            return PlanGit.Record(root, name, action, unit ?? 0, status, result);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

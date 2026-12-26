@@ -104,7 +104,7 @@ The MCP server exposes the tools below, reached through the shim over stdio. Rea
 
 | Tool | Purpose |
 | --- | --- |
-| `git_plan` | Plan a write in git or gh and get its exact command and a single-use token. Runs nothing. tool: git (action or sequence) or gh (group and action). merge, pull and push refuse a tree with uncommitted tracked changes unless the sequence commits first. `reset` (branch = ref) runs `reset --keep` and asks at High. `delete_remote_branches` (branches = list, mergedInto required) deletes each remote branch merged into mergedInto under one High approval. |
+| `git_plan` | Plan a write in git or gh and get its exact command and a single-use token. Runs nothing. tool: git (action or sequence) or gh (group and action). merge and pull refuse a tree with uncommitted tracked changes unless the sequence commits first. A push goes ahead and lists the uncommitted files it leaves behind (`uncommitted`, `warning`); it is refused only when it must first merge new commits from origin. `reset` (branch = ref) runs `reset --keep` and asks at High. `delete_remote_branches` (branches = list, mergedInto required) deletes each remote branch merged into mergedInto under one High approval. |
 | `git_confirm` | Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks at High. |
 | `cleanup_scan` | Read only. The linked worktrees of a repo for branch cleanup: branch, state, prunable flag, owner and whether that chat is active, and submodule state. Changes nothing. |
 | `cleanup_plan` | Plan a branch cleanup of the given worktree folders and get one token for the accepted ones, with refusals for the rest. Nothing runs until git_confirm. |
