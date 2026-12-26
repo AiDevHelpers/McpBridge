@@ -311,6 +311,76 @@ public sealed class PluginHostingTests : IDisposable
         await Task.WhenAny(running);
     }
 
+    // Starts a server holding the fixture with small limits, and hands the client to the test.
+    private async Task WithLimitedPlugin(int maxConcurrent, Func<McpClient, Task> body)
+    {
+        AddFixture();
+        Policy("allow");
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddAiDevHelpersMcp(new ConfigurationBuilder().Build());
+        var store = new ToolPolicyStore(PolicyFile);
+        services.AddSingleton(store);
+        using var set = PluginHosting.Add(services, new PluginHostingOptions(
+            Plugins, Path.Combine(temp, "data"), store, new AlwaysTrusted(), ToolRegistry.Default,
+            NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build())
+        {
+            CallTimeout = TimeSpan.FromSeconds(1),
+            MaxResultCharacters = 1000,
+            MaxConcurrentCalls = maxConcurrent,
+        });
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+        builder.WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
+        await using var provider = services.BuildServiceProvider();
+        var server = provider.GetRequiredService<McpServer>();
+        using var stop = new CancellationTokenSource();
+        var running = server.RunAsync(stop.Token);
+        await using var client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()));
+
+        await body(client);
+
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+    }
+
+    private static async Task<CallToolResult> CallGreet(McpClient client, string name) =>
+        await client.CallToolAsync("fixture_greet", new Dictionary<string, object?> { ["name"] = name });
+
+    [Fact]
+    public Task AHungPluginCallEndsAtTheTimeout() => WithLimitedPlugin(4, async client =>
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var result = await CallGreet(client, "hang");
+
+        Assert.True(result.IsError);
+        Assert.Contains("did not finish", Text(result), StringComparison.Ordinal);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), $"took {clock.Elapsed}");
+    });
+
+    [Fact]
+    public Task AnOversizedPluginResultIsRefused() => WithLimitedPlugin(4, async client =>
+    {
+        var result = await CallGreet(client, "huge");
+
+        Assert.True(result.IsError);
+        Assert.True(Text(result).Length < 1000);
+    });
+
+    [Fact]
+    public Task AFullPluginRefusesAnotherCall() => WithLimitedPlugin(1, async client =>
+    {
+        var first = CallGreet(client, "hang");
+        await Task.Delay(200);
+
+        var second = await CallGreet(client, "you");
+
+        Assert.True(second.IsError);
+        Assert.Contains("busy", Text(second), StringComparison.Ordinal);
+        await first;
+    });
+
     [Fact]
     public async Task ThreeUnexpectedErrorsBlockThePluginUntilRestart()
     {

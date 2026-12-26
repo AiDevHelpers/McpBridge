@@ -25,6 +25,9 @@
   <data name="SessionArgsInvalid" xml:space="preserve"><value>root and a sessionId of 1 to 200 characters are required.</value></data>
   <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
   <data name="PluginBlocked" xml:space="preserve"><value>The plugin {0} is blocked until the server restarts: its tools failed three times in ten minutes.</value></data>
+  <data name="PluginBusy" xml:space="preserve"><value>The plugin {0} is busy: too many of its calls are still running.</value></data>
+  <data name="PluginTimedOut" xml:space="preserve"><value>A call to the plugin {0} did not finish in time and was given up.</value></data>
+  <data name="PluginResultTooLarge" xml:space="preserve"><value>A call to the plugin {0} returned more than the host accepts.</value></data>
   <data name="HelpUnknownCategory" xml:space="preserve"><value>Unknown category {0}. Categories: {1}</value></data>
   <data name="SavingsNoData" xml:space="preserve"><value>No savings recorded for this target in the window.</value></data>
   <data name="AgentConfigActionUnknown" xml:space="preserve"><value>Unknown action {0}. Use get, update or save.</value></data>

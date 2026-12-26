@@ -50,6 +50,20 @@ public sealed class FixtureTools
     public static string FixtureDanger() => "ran";
 
     [McpServerTool(Name = "fixture_greet")]
-    public static string FixtureGreet(IGreeter greeter, string name) =>
-        name == "crash" ? throw new InvalidOperationException("boom") : greeter.Greet(name);
+    public static string FixtureGreet(IGreeter greeter, string name)
+    {
+        // The names the host's containment tests use.
+        if (name == "hang")
+        {
+            // Ignores cancellation on purpose, and ends on its own so a test run can finish.
+            Thread.Sleep(TimeSpan.FromSeconds(5));
+        }
+
+        return name switch
+        {
+            "crash" => throw new InvalidOperationException("boom"),
+            "huge" => new string('x', 100_000),
+            _ => greeter.Greet(name),
+        };
+    }
 }

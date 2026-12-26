@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -31,6 +32,15 @@ public sealed record PluginHostingOptions(
 
     /// <summary>Folders plugins are being developed in. Their tools always ask.</summary>
     public IReadOnlyList<string> DevFolders { get; init; } = [];
+
+    /// <summary>How long a plugin's tool call may run, the wait for a free slot included.</summary>
+    public TimeSpan CallTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>The most text one plugin tool result may hold.</summary>
+    public int MaxResultCharacters { get; init; } = 200_000;
+
+    /// <summary>How many calls into one plugin may run at once.</summary>
+    public int MaxConcurrentCalls { get; init; } = 4;
 
     /// <summary>False when the policy file could have been written by a non-administrator: no plugin loads then.</summary>
     public Func<bool> PolicyIsProtected { get; init; } = () => true;
@@ -243,7 +253,7 @@ public static class PluginHosting
 
         foreach (var plugin in report?.Loaded ?? [])
         {
-            statuses.Add(AddTools(services, options.Registry, plugin, trust.DevIds.Contains(plugin.Info.Id)));
+            statuses.Add(AddTools(services, options, plugin, trust.DevIds.Contains(plugin.Info.Id)));
         }
 
         foreach (var status in statuses)
@@ -254,8 +264,9 @@ public static class PluginHosting
         return new PluginSet(report, options.Registry, statuses);
     }
 
-    private static PluginStatus AddTools(IServiceCollection services, ToolRegistry registry, LoadedPlugin plugin, bool devMode)
+    private static PluginStatus AddTools(IServiceCollection services, PluginHostingOptions options, LoadedPlugin plugin, bool devMode)
     {
+        var registry = options.Registry;
         var name = plugin.Info.Name;
         try
         {
@@ -275,9 +286,10 @@ public static class PluginHosting
             }
 
             var breaker = new PluginBreaker(plugin.Info.Id, () => MarkBlocked(registry, name));
+            var limits = new PluginLimits(options.CallTimeout, options.MaxResultCharacters, new SemaphoreSlim(options.MaxConcurrentCalls));
             foreach (var tool in tools)
             {
-                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services, breaker));
+                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services, breaker, limits));
             }
 
             return new PluginStatus(name, Loaded, null, null, plugin.IsSlow, [.. descriptors.Select(d => d.Name)]) { DevMode = devMode };
@@ -342,20 +354,52 @@ public static class PluginHosting
         }
     }
 
+    /// <summary>What one plugin's calls are held to. The slots are shared by all its tools.</summary>
+    private sealed record PluginLimits(TimeSpan Timeout, int MaxResultCharacters, SemaphoreSlim Slots);
+
     /// <summary>A plugin's tool sees the plugin's own services for the call, not the host's.</summary>
-    private sealed class PluginTool(McpServerTool inner, IServiceProvider services, PluginBreaker breaker) : DelegatingMcpServerTool(inner)
+    private sealed class PluginTool(McpServerTool inner, IServiceProvider services, PluginBreaker breaker, PluginLimits limits) : DelegatingMcpServerTool(inner)
     {
         public override async ValueTask<CallToolResult> InvokeAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken = default)
         {
             if (breaker.IsOpen)
             {
-                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = Strings.Format("PluginBlocked", breaker.PluginId) }] };
+                return Refused("PluginBlocked");
             }
 
+            var clock = Stopwatch.StartNew();
+            if (!await limits.Slots.WaitAsync(limits.Timeout, cancellationToken).ConfigureAwait(false))
+            {
+                return Refused("PluginBusy");
+            }
+
+            var left = limits.Timeout - clock.Elapsed;
+            left = left > TimeSpan.Zero ? left : TimeSpan.Zero;
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            stop.CancelAfter(left);
             request.Services = services;
+
+            // On its own thread, so a tool that blocks cannot hold the caller past the timeout.
+            var call = Task.Run(async () => await InvokeInnerAsync(request, stop.Token).ConfigureAwait(false), CancellationToken.None);
+
+            // A call that is given up on keeps its slot until it really ends.
+            _ = call.ContinueWith(
+                done =>
+                {
+                    _ = done.Exception;
+                    limits.Slots.Release();
+                    stop.Dispose();
+                },
+                TaskScheduler.Default);
             try
             {
-                return await base.InvokeAsync(request, cancellationToken).ConfigureAwait(false);
+                var result = await call.WaitAsync(left, cancellationToken).ConfigureAwait(false);
+                return Length(result) > limits.MaxResultCharacters ? Refused("PluginResultTooLarge") : result;
+            }
+            catch (Exception ex) when (ex is TimeoutException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                breaker.RecordError();
+                return Refused("PluginTimedOut");
             }
             catch (Exception ex) when (ex is not (McpException or OperationCanceledException or ArgumentException or JsonException))
             {
@@ -364,5 +408,15 @@ public static class PluginHosting
                 throw;
             }
         }
+
+        private ValueTask<CallToolResult> InvokeInnerAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken) =>
+            base.InvokeAsync(request, cancellationToken);
+
+        private static long Length(CallToolResult result) =>
+            result.Content.Sum(block => block is TextContentBlock text ? (long)text.Text.Length : 0)
+            + (result.StructuredContent?.ToString()?.Length ?? 0);
+
+        private CallToolResult Refused(string message) =>
+            new() { IsError = true, Content = [new TextContentBlock { Text = Strings.Format(message, breaker.PluginId) }] };
     }
 }
