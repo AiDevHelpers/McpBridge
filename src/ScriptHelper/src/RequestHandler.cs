@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using AiDevHelpers.Common.Contracts;
 
 namespace AiDevHelpers.ScriptHelper.Core;
@@ -85,6 +87,8 @@ public sealed class RequestHandler
     private readonly IVisibleScriptRunner? _visible;
     private readonly IOpenSolutionRunner? _openRunner;
     private readonly Func<string, SecretUseService>? _secrets;
+    private readonly string _programDataBase;
+    private readonly Func<string, System.Security.AccessControl.FileSystemSecurity>? _folderSecurity;
 
     public RequestHandler(
         ProjectRegistry registry,
@@ -98,8 +102,12 @@ public sealed class RequestHandler
         Action<string> audit,
         IVisibleScriptRunner? visible = null,
         IOpenSolutionRunner? openRunner = null,
-        Func<string, SecretUseService>? secrets = null)
+        Func<string, SecretUseService>? secrets = null,
+        string? programDataBase = null,
+        Func<string, System.Security.AccessControl.FileSystemSecurity>? folderSecurity = null)
     {
+        _programDataBase = programDataBase ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        _folderSecurity = folderSecurity;
         _secrets = secrets;
         _visible = visible;
         _openRunner = openRunner;
@@ -247,6 +255,19 @@ public sealed class RequestHandler
         if (key is null)
             return Deny(request, $"'{request.Script}' is not a valid relative path");
 
+        // The install scripts that take a source folder may receive only the admin-only staging folder. This runs before
+        // allow-all, folder allow and the manifest, so none of them can lift it.
+        var sourceRefusal = InstallSourceRefusal(rel, request.Args, _programDataBase);
+        if (sourceRefusal is null && InstallSourceFlag(rel) is not null)
+        {
+            // The folder must also be trusted: owned by an administrator, and no one else able to change it.
+            var security = _folderSecurity ?? new Func<string, FileSystemSecurity>(FolderSecurityOf);
+            sourceRefusal = StagingFolderTrust.Walk(Path.Combine(_programDataBase, "AiDevHelpersStaging"), _inspector, security);
+        }
+
+        if (sourceRefusal is not null)
+            return Deny(request, sourceRefusal);
+
         // Allow-all (requested by the repo's settings file, approved by this machine's admin store) replaces the manifest
         // allowlist and the per-script approval. The owner and inside-the-repo checks above still apply.
         var allowAll = AllowAllStore.IsActive(_config, _signer, project.Id, project.Root, _versions.Get(project.Id));
@@ -263,7 +284,7 @@ public sealed class RequestHandler
         {
             // What the team allows (the repo manifest), then what this user allowed on this machine. Either one is enough to get as far
             // as the fingerprint check; neither is needed when allow-all is active.
-            var manifestDenial = ReadManifest(project.Root, rel, request.Args, out manifestBytes, out allowedByManifest);
+            var manifestDenial = ReadManifest(project.Root, rel, request.Args, _programDataBase, out manifestBytes, out allowedByManifest);
             if (!allowedByManifest)
             {
                 userAllows = UserAllowStore.Usable(_config.UserAllowPath(project.Id), _signer, project.Id, project.Root, _versions.Get(UserAllowStore.VersionKey(project.Id)), out _);
@@ -322,9 +343,46 @@ public sealed class RequestHandler
         return new BrokerResponse(true, "ran", run.ExitCode, run.Stdout, run.Stderr);
     }
 
+    // The source-folder flag of an install script, matched by file name; null when the script takes no source folder.
+    private static string? InstallSourceFlag(string rel)
+    {
+        var name = Path.GetFileName(rel);
+        if (string.Equals(name, "service-install.ps1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "service-reinstall.ps1", StringComparison.OrdinalIgnoreCase))
+        {
+            return "-SourceFolder";
+        }
+
+        return string.Equals(name, "bootstrap-debug-install.ps1", StringComparison.OrdinalIgnoreCase) ? "-PackageDir" : null;
+    }
+
+    private static FileSystemSecurity FolderSecurityOf(string path)
+    {
+        if (Directory.Exists(path))
+            return new DirectoryInfo(path).GetAccessControl();
+        return new FileInfo(path).GetAccessControl();
+    }
+
+    // The install scripts that take a source folder (service-install and service-reinstall: -SourceFolder;
+    // bootstrap-debug-install: -PackageDir) accept exactly two arguments: the flag, then the admin-only staging folder.
+    // Matched by file name. Returns the refusal, or null when the script is not one of these or its arguments are well formed.
+    private static string? InstallSourceRefusal(string rel, IReadOnlyList<string> args, string programDataBase)
+    {
+        var flag = InstallSourceFlag(rel);
+        if (flag is null)
+            return null;
+        var name = Path.GetFileName(rel);
+
+        var root = Path.Combine(programDataBase, "AiDevHelpersStaging").TrimEnd('\\');
+        var wellFormed = args.Count == 2
+            && string.Equals(args[0], flag, StringComparison.Ordinal)
+            && string.Equals(args[1].TrimEnd('\\'), root, StringComparison.OrdinalIgnoreCase);
+        return wellFormed ? null : $"{name} takes only {flag} set to the admin-only staging folder";
+    }
+
     // Reads the repo manifest and says whether it allows the script. Returns the reason it does not, or null when it does. A missing or
     // unreadable manifest is a denial here, not an error, because a user allow can still cover the script.
-    private static string? ReadManifest(string root, string rel, IReadOnlyList<string> args, out byte[] bytes, out bool allowed)
+    private static string? ReadManifest(string root, string rel, IReadOnlyList<string> args, string programDataBase, out byte[] bytes, out bool allowed)
     {
         bytes = [];
         allowed = false;
@@ -341,7 +399,7 @@ public sealed class RequestHandler
         if (!manifest.Ok)
             return manifest.Reason;
 
-        var decision = Allowlist.Evaluate(manifest.Entries, rel, args);
+        var decision = Allowlist.Evaluate(manifest.Entries, rel, args, programDataBase);
         allowed = decision.Allowed;
         return decision.Allowed ? null : decision.Reason;
     }
@@ -351,4 +409,95 @@ public sealed class RequestHandler
         _audit($"denied {request.ProjectRoot} {request.Script}: {reason}");
         return new BrokerResponse(false, reason, null, string.Empty, string.Empty);
     }
+}
+
+/// <summary>
+/// Decides whether a staging folder (or one of its entries) can be trusted as the source of an elevated install: owned by an
+/// administrator, and writable, deletable, re-permissioned or re-owned by no one else. Returns the refusal, or null when trusted.
+/// </summary>
+public static class StagingFolderTrust
+{
+    private const string AdministratorsSid = "S-1-5-32-544";
+    private const string SystemSid = "S-1-5-18";
+    private const string TrustedInstallerSid = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
+    private const string CreatorOwnerSid = "S-1-3-0";
+
+    // Write, delete, change-permission and take-ownership rights, plus the generic write and all bits that include them.
+    private const int WriteMask = (int)(FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes
+        | FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership);
+    private const int GenericWrite = 0x40000000;
+    private const int GenericAll = 0x10000000;
+
+    /// <summary>Returns the refusal for one folder or file, or null when it is owned by an administrator and no one else can change it.</summary>
+    public static string? Refusal(FileSystemSecurity security)
+    {
+        var owner = security.GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        if (owner is null || !IsTrusted(owner.Value))
+            return "the staging folder is not owned by an administrator";
+
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+        {
+            if (rule.AccessControlType != AccessControlType.Allow)
+                continue;
+            if (rule.IdentityReference is not SecurityIdentifier who)
+                return "the staging folder's access rules cannot be read";
+            if (IsTrusted(who.Value))
+                continue;
+            // CREATOR OWNER access that applies only to children does not touch the folder itself.
+            if (who.Value == CreatorOwnerSid && rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly))
+                continue;
+            var bits = (int)rule.FileSystemRights;
+            if ((bits & WriteMask) != 0 || (bits & (GenericWrite | GenericAll)) != 0)
+                return "the staging folder can be changed by someone other than an administrator";
+        }
+
+        return null;
+    }
+
+    /// <summary>Checks the folder and every entry under it before descending. A missing or unreadable entry is a refusal, not an exception.</summary>
+    public static string? Walk(string folder, IPathInspector inspector, Func<string, FileSystemSecurity> securityOf)
+    {
+        if (!Directory.Exists(folder))
+            return "the staging folder is missing";
+
+        var pending = new Stack<string>();
+        pending.Push(folder);
+        while (pending.Count > 0)
+        {
+            var path = pending.Pop();
+            if (inspector.IsReparsePoint(path))
+                return "the staging folder contains a reparse point";
+
+            FileSystemSecurity security;
+            try
+            {
+                security = securityOf(path);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                return "the staging folder cannot be read";
+            }
+
+            var refusal = Refusal(security);
+            if (refusal is not null)
+                return refusal;
+
+            if (!Directory.Exists(path))
+                continue;
+            try
+            {
+                foreach (var child in Directory.EnumerateFileSystemEntries(path))
+                    pending.Push(child);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                return "the staging folder cannot be read";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsTrusted(string sid) => sid is AdministratorsSid or SystemSid or TrustedInstallerSid;
 }

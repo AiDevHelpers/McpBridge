@@ -164,6 +164,7 @@ public sealed class RequestHandlerTests : IDisposable
         WriteFile(ManifestParser.FileName, """{ "scripts": [ { "path": "scripts/debug/*.ps1" } ] }""");
         WriteFile(Script, Approved);
         WriteFile("scripts/debug/other.ps1", "Write-Output 'other'");
+        Directory.CreateDirectory(Path.Combine(ProgramDataBase, "AiDevHelpersStaging"));
     }
 
     public void Dispose()
@@ -179,7 +180,22 @@ public sealed class RequestHandlerTests : IDisposable
     }
 
     private RequestHandler Handler(IVisibleScriptRunner? visible = null) => new(
-        _registry, _signer, _versions, _config, _inspector, _interpreter, _runner, _staging, _audit.Add, visible);
+        _registry, _signer, _versions, _config, _inspector, _interpreter, _runner, _staging, _audit.Add, visible,
+        programDataBase: ProgramDataBase, folderSecurity: AdminOnlyFolder);
+
+    private static System.Security.AccessControl.FileSystemSecurity AdminOnlyFolder(string path)
+    {
+        var security = new System.Security.AccessControl.DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm("O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)");
+        return security;
+    }
+
+    private static System.Security.AccessControl.FileSystemSecurity UserWritableFolder(string path)
+    {
+        var security = new System.Security.AccessControl.DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm("O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;FW;;;" + Owner + ")");
+        return security;
+    }
 
     private BrokerRequest VisibleRequest(string script = Script, params string[] args) =>
         new(_root, script, args, Owner, BrokerRequest.InteractiveKind);
@@ -278,6 +294,176 @@ public sealed class RequestHandlerTests : IDisposable
         WriteFile("tools/anything.ps1", "Write-Output 'free'");
 
         var r = Handler().Handle(new BrokerRequest(_root, "tools/anything.ps1", Array.Empty<string>(), "S-1-5-21-someone-else"));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    // Regression guards for the staging-root rule: today these pass (allow-all lifts the checks);
+    // they must stay green once the rule lands, because the exact folder is what a real install sends.
+    [Fact]
+    public void AllowAll_ServiceInstallWithTheExactStagingFolder_StillRuns()
+    {
+        ApproveAllowAll("""{"allowAll":true}""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", folder));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    [Fact]
+    public void AllowAll_ServiceInstallWithTheStagingFolderAndATrailingBackslash_StillRuns()
+    {
+        ApproveAllowAll("""{"allowAll":true}""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging") + "\\";
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", folder));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    // Regression guards on the manifest path: the manifest declares -SourceFolder with a '*' value.
+    // Today the exact folder runs; a repeated flag or a positional value is refused by the count check.
+    private void ManifestWithServiceInstallSourceFolderWildcard() => WriteFile(ManifestParser.FileName,
+        """{ "scripts": [ { "path": "tools/service-install.ps1", "args": ["-SourceFolder", "*"] } ] }""");
+
+    [Fact]
+    public void Manifest_ServiceInstallWithTheExactStagingFolder_StillRuns()
+    {
+        ManifestWithServiceInstallSourceFolderWildcard();
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", folder));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    [Fact]
+    public void Manifest_ServiceInstallWithTheStagingFolderAndATrailingBackslash_StillRuns()
+    {
+        ManifestWithServiceInstallSourceFolderWildcard();
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging") + "\\";
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", folder));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    [Fact]
+    public void Manifest_ServiceInstallWithTheFlagRepeated_IsDeniedAndNothingRuns()
+    {
+        ManifestWithServiceInstallSourceFolderWildcard();
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", folder, "-SourceFolder", folder));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    [Fact]
+    public void Manifest_ServiceInstallWithAPositionalFolder_IsDeniedAndNothingRuns()
+    {
+        ManifestWithServiceInstallSourceFolderWildcard();
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+        var folder = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", folder));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    // Red tests for the staging-root rule (unit 1). They fail today because allow-all, and the manifest
+    // with a literal value, accept any argument. Each must pass once RequestHandler.Decide refuses it.
+    private string ProgramDataBase => Path.Combine(_base, "programdata");
+
+    private RequestHandler HandlerWithProgramData() => new(
+        _registry, _signer, _versions, _config, _inspector, _interpreter, _runner, _staging, _audit.Add,
+        programDataBase: ProgramDataBase, folderSecurity: AdminOnlyFolder);
+
+    // Red: a manifest that names the staging token accepts the expanded staging folder, which is what the broker passes in.
+    [Fact]
+    public void Manifest_ServiceInstallWithTheTokenExpandedToTheStagingFolder_Runs()
+    {
+        WriteFile(ManifestParser.FileName,
+            """{ "scripts": [ { "path": "tools/service-install.ps1", "args": ["-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"] } ] }""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", "-SourceFolder", Path.Combine(ProgramDataBase, "AiDevHelpersStaging")));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    // Red: an exact staging folder that a user can write is refused, even with a well-formed call and an allow-all.
+    [Fact]
+    public void A_staging_folder_a_user_can_write_is_refused()
+    {
+        ApproveAllowAll("""{"allowAll":true}""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        var handler = new RequestHandler(_registry, _signer, _versions, _config, _inspector, _interpreter, _runner, _staging, _audit.Add,
+            programDataBase: ProgramDataBase, folderSecurity: UserWritableFolder);
+
+        var r = handler.Handle(Request("tools/service-install.ps1", "-SourceFolder", Path.Combine(ProgramDataBase, "AiDevHelpersStaging")));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    public static IEnumerable<object[]> ForbiddenServiceInstallArgs() => new[]
+    {
+        new object[] { new[] { "-SourceFolder", @"\\server\share\AiDevHelpersStaging" } },
+        new object[] { new[] { "-SourceFolder", @"C:\Program Files\AiDevHelpers" } },
+        new object[] { new[] { "-SourceFolder", "{STAGING}2" } },
+        new object[] { new[] { "-SourceFolder", @"{STAGING}\..\Evil" } },
+        new object[] { new[] { "-SourceFolder", "{STAGING}", "-SourceFolder", "{STAGING}" } },
+        new object[] { new[] { "-SourceFolder", "*" } },
+        new object[] { new[] { "{STAGING}" } },
+        new object[] { new[] { "-Source", "{STAGING}" } },
+        new object[] { new[] { "-SourceFolder:{STAGING}" } },
+        new object[] { new[] { "-SourceFolder", "%ProgramData%\\AiDevHelpersStaging" } },
+        new object[] { new[] { "-sourcefolder", "{STAGING}" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(ForbiddenServiceInstallArgs))]
+    public void AllowAll_ServiceInstallWithAForbiddenArgument_IsRefused(string[] args)
+    {
+        ApproveAllowAll("""{"allowAll":true}""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        var staging = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", args.Select(a => a.Replace("{STAGING}", staging)).ToArray()));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    [Fact]
+    public void Manifest_ServiceInstallWithTheLiteralTokenAsTheValue_IsRefused()
+    {
+        WriteFile(ManifestParser.FileName,
+            """{ "scripts": [ { "path": "tools/service-install.ps1", "args": ["-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"] } ] }""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        RegisterAndApprove("tools/service-install.ps1");
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", "-SourceFolder", "%ProgramData%\\AiDevHelpersStaging"));
 
         Assert.False(r.Ok);
         Assert.Empty(_runner.Runs);
@@ -653,5 +839,192 @@ public sealed class RequestHandlerTests : IDisposable
 
         Assert.False(r.Ok);
         Assert.Empty(_runner.Runs);
+    }
+
+    // Red: a folder allow lifts only the normal checks, not the staging-root rule, so each forbidden argument must be refused.
+    [Theory]
+    [MemberData(nameof(ForbiddenServiceInstallArgs))]
+    public void FolderAllow_ServiceInstallWithAForbiddenArgument_IsRefused(string[] args)
+    {
+        _registry.Register(_root);
+        FolderAllowStore.Save(_config.FolderAllowDirectory, Path.Combine(_root, "**", "**"), _signer, _versions);
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+        var staging = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", args.Select(a => a.Replace("{STAGING}", staging)).ToArray()));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    // Guard: the exact staging folder runs under a folder allow. Passes today; it shows the folder-allow setup works.
+    [Fact]
+    public void FolderAllow_ServiceInstallWithTheExactStagingFolder_StillRuns()
+    {
+        _registry.Register(_root);
+        FolderAllowStore.Save(_config.FolderAllowDirectory, Path.Combine(_root, "**", "**"), _signer, _versions);
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", "-SourceFolder", Path.Combine(ProgramDataBase, "AiDevHelpersStaging")));
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Single(_runner.Runs);
+    }
+
+    // Red: a user allow matches exact arguments, so it must not let a forbidden argument through either.
+    [Theory]
+    [MemberData(nameof(ForbiddenServiceInstallArgs))]
+    public void UserAllow_ServiceInstallWithAForbiddenArgument_IsRefused(string[] args)
+    {
+        var staging = Path.Combine(ProgramDataBase, "AiDevHelpersStaging");
+        var resolved = args.Select(a => a.Replace("{STAGING}", staging)).ToArray();
+        AllowForUser("tools/service-install.ps1", resolved);
+
+        var r = HandlerWithProgramData().Handle(Request("tools/service-install.ps1", resolved));
+
+        Assert.False(r.Ok);
+        Assert.Empty(_runner.Runs);
+    }
+
+    // Red: the reason the broker returns for a refused install must classify as Stop, not as an allow prompt.
+    [Fact]
+    public void A_refused_install_source_stops_the_run_flow_instead_of_offering_an_allow()
+    {
+        ApproveAllowAll("""{"allowAll":true}""");
+        WriteFile("tools/service-install.ps1", "Write-Output 'install'");
+
+        var r = Handler().Handle(Request("tools/service-install.ps1", "-SourceFolder", "C:\\somewhere"));
+
+        Assert.False(r.Ok);
+        Assert.Equal(RunStep.Stop, RunPlanner.Next(new ClientResult(false, r.Reason, null, string.Empty, string.Empty), false, new HashSet<RunStep>()));
+    }
+}
+
+// Red tests for the staging-folder trust rule (unit 1). The rule is a pure function over the folder's security descriptor.
+public sealed class StagingFolderTrustTests
+{
+    private const string UserSid = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+    private const string AdminOnly = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)";
+
+    public static IEnumerable<object[]> UntrustedDirectories() => new[]
+    {
+        new object[] { "O:" + UserSid + "D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)" },
+        new object[] { AdminOnly + "(A;OICI;FW;;;" + UserSid + ")" },
+        new object[] { AdminOnly + "(A;OICI;FW;;;BU)" },
+        new object[] { AdminOnly + "(A;OICI;WO;;;" + UserSid + ")" },
+        new object[] { AdminOnly + "(A;OICI;SD;;;" + UserSid + ")" },
+        new object[] { AdminOnly + "(A;OICI;WD;;;" + UserSid + ")" },
+        new object[] { AdminOnly + "(A;;GA;;;CO)" },
+        new object[] { AdminOnly + "(A;OICIIO;FW;;;" + UserSid + ")" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UntrustedDirectories))]
+    public void A_folder_a_non_administrator_can_change_is_refused(string sddl)
+    {
+        Assert.NotNull(StagingFolderTrust.Refusal(DirSecurity(sddl)));
+    }
+
+    // Guard: an admin-owned folder with admin-only access is trusted. Passes today because the stub accepts everything.
+    [Fact]
+    public void An_admin_only_folder_is_trusted()
+    {
+        Assert.Null(StagingFolderTrust.Refusal(DirSecurity(AdminOnly)));
+    }
+
+    // Guard: CREATOR OWNER access that applies only to children is ignored for the folder itself.
+    [Fact]
+    public void Inherit_only_creator_owner_access_is_ignored()
+    {
+        Assert.Null(StagingFolderTrust.Refusal(DirSecurity(AdminOnly + "(A;OICIIO;GA;;;CO)")));
+    }
+
+    [Fact]
+    public void A_file_entry_a_non_administrator_can_write_is_refused()
+    {
+        var file = new System.Security.AccessControl.FileSecurity();
+        file.SetSecurityDescriptorSddlForm("O:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;FW;;;" + UserSid + ")");
+
+        Assert.NotNull(StagingFolderTrust.Refusal(file));
+    }
+
+    private static System.Security.AccessControl.DirectorySecurity DirSecurity(string sddl)
+    {
+        var security = new System.Security.AccessControl.DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm(sddl);
+        return security;
+    }
+}
+
+// Red tests for the staging-folder walker: the folder and every entry under it, checked before descending.
+public sealed class StagingFolderWalkTests : IDisposable
+{
+    private const string AdminOnly = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)";
+
+    private readonly string _base = Path.Combine(Path.GetTempPath(), "sh-walk-" + Guid.NewGuid());
+    private readonly string _folder;
+    private readonly FakeInspector _inspector = new();
+
+    public StagingFolderWalkTests()
+    {
+        _folder = Path.Combine(_base, "AiDevHelpersStaging");
+        Directory.CreateDirectory(Path.Combine(_folder, "sub"));
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_base)) Directory.Delete(_base, recursive: true);
+    }
+
+    private static System.Security.AccessControl.FileSystemSecurity AdminOnlySecurity(string path)
+    {
+        var security = new System.Security.AccessControl.DirectorySecurity();
+        security.SetSecurityDescriptorSddlForm(AdminOnly);
+        return security;
+    }
+
+    [Fact]
+    public void A_missing_folder_is_refused_without_throwing()
+    {
+        var missing = Path.Combine(_base, "missing");
+
+        Assert.NotNull(StagingFolderTrust.Walk(missing, _inspector, AdminOnlySecurity));
+    }
+
+    [Fact]
+    public void A_reparse_point_at_the_root_is_refused()
+    {
+        _inspector.ReparsePaths.Add(_folder);
+
+        Assert.NotNull(StagingFolderTrust.Walk(_folder, _inspector, AdminOnlySecurity));
+    }
+
+    [Fact]
+    public void A_reparse_point_inside_the_folder_is_refused()
+    {
+        _inspector.ReparsePaths.Add(Path.Combine(_folder, "sub"));
+
+        Assert.NotNull(StagingFolderTrust.Walk(_folder, _inspector, AdminOnlySecurity));
+    }
+
+    [Fact]
+    public void An_entry_that_cannot_be_read_is_refused_without_throwing()
+    {
+        var sub = Path.Combine(_folder, "sub");
+        System.Security.AccessControl.FileSystemSecurity Unreadable(string path)
+        {
+            if (string.Equals(path, sub, StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("denied");
+            return AdminOnlySecurity(path);
+        }
+
+        Assert.NotNull(StagingFolderTrust.Walk(_folder, _inspector, Unreadable));
+    }
+
+    // Guard: an admin-only tree with no reparse points is trusted. Passes today because the stub accepts everything.
+    [Fact]
+    public void An_admin_only_tree_is_trusted()
+    {
+        Assert.Null(StagingFolderTrust.Walk(_folder, _inspector, AdminOnlySecurity));
     }
 }
