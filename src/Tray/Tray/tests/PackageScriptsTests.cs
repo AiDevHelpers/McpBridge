@@ -29,4 +29,13 @@ public sealed class PackageScriptsTests
         Assert.Contains(PackageScripts.ServiceUninstall, listed);
         Assert.Contains("sms-uninstall.ps1", listed);
     }
+
+    [Fact]
+    public void TheBrokerAtLogonWriterIsListedInThePackageManifest()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Manifest()));
+        var listed = doc.RootElement.GetProperty("scripts").EnumerateArray().Select(s => s.GetProperty("path").GetString()).ToList();
+
+        Assert.Contains(PackageScripts.SetBrokerAtLogon, listed);
+    }
 }
