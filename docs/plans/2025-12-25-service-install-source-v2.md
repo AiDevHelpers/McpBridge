@@ -1,5 +1,7 @@
 # Broker accepts install scripts only from an admin-owned staging folder
-State: approved
+State: implementing
+Branch: plan/service-install-source
+Worktree: F:\source\McpBridge-wt\service-install-source
 
 ## Units
 
