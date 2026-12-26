@@ -1,36 +1,45 @@
 # Staging folder fill, stale staging and routing (follow-up to service-install-source-v2)
 State: draft
+Change: Review findings and user decisions: the installer removes and recreates a bad staging folder; only the installer fills staging except the tray reinstall, which copies to staging first; the admin-only folder is enough (no signature check); dev-update-stage reads only from staging. Units split; dropped stage-package (no script exists); dev-key Debug gate already exists; sms-uninstall approval gap confirmed in script-helper-install.ps1.
 
 ## Units
 
-### Unit 1: Installer fills the staging folder
+### Unit 1: Installer fills staging, removing any bad copy first
 Status: pending
 
-The installer (already elevated) creates %ProgramData%\AiDevHelpersStaging with the admin-only ACL and copies the package in, then runs service-install with the token. Files: installer scripts and the install script path; no change to the broker rule.
-- [ ] Red: an installer-run install copies the package into a folder whose owner and ACL pass StagingFolderTrust.Walk.
-- [ ] Red: the installer refuses to run when the folder exists with a non-admin owner.
-- [ ] Implement; tests green.
+The installer (elevated) removes any existing %ProgramData%\AiDevHelpersStaging, recreates it with an explicit Administrators owner, inheritance disabled and an admin-only ACL, checks it is not a reparse point before touching it, copies the package in, then runs service-install with that path. Clear-and-refill is part of this unit: each install leaves only the new package in staging. Files: installer/AiDevHelpers.iss (pass {commonappdata}\AiDevHelpersStaging), a new fill script scripts/fill-staging.ps1 with scripts/fill-staging.sha256, installer/build-installer.ps1 copy list (line 24), Host tests and InstallerScriptTests.cs. Logic lives in PowerShell functions with a base-folder seam so the tests run without elevation; the ACL step is named as an elevated test.
+- [ ] Red: a pre-existing staging folder with a non-admin owner is removed and recreated with an admin owner.
+- [ ] Red: a leftover file from an earlier install is gone and not in the staged copy.
+- [ ] Red: a junction inside staging that points outside it is removed without touching its target; the target's files survive.
+- [ ] Red: a reparse point at the staging root is refused.
+- [ ] Implement; tests green; fill-staging.ps1 pinned.
 
-### Unit 2: Stale staging is cleared and refilled
+### Unit 2: Tray reinstall copies to staging before it uninstalls
 Status: pending
 
-Each install deletes the staging folder's contents and copies the new package in, so nothing from an earlier install runs.
-- [ ] Red: a leftover file from an earlier install is gone after a new install and is not in the staged package.
-- [ ] Red: the clear step never touches anything outside the staging folder.
-- [ ] Implement; tests green.
+service-reinstall.ps1 copies the package from its -SourceFolder into %ProgramData%\AiDevHelpersStaging inside the same elevated run, before service-uninstall deletes the install folder, then installs from staging. Fixes the deletion-order bug in the tray reinstall (its source is the install folder). Files: scripts/service-reinstall.ps1, scripts/service-reinstall.sha256 (repin), src/Tray/Tray/src/ServiceActions.cs, src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/tests/ServiceActionsTests.cs.
+- [ ] Red: reinstall with the install folder as source copies to staging before the uninstall runs (ordering checked with a fake uninstall).
+- [ ] Red: reinstall refuses a source without AiDevHelpers.Host.exe before it uninstalls anything.
+- [ ] Implement; repin service-reinstall.sha256; tray tests green.
 
-### Unit 3: Dev key accepted in Debug builds only
+### Unit 3: dev-update-stage reads only from staging and validates -Version
 Status: pending
 
-Keep packages signed with the dev key accepted only by Debug builds. Release builds accept only CI-signed packages.
-- [ ] Red: a Release host refuses a dev-key-signed package.
-- [ ] Red: a Debug host still accepts one.
-- [ ] Implement; tests green.
+scripts/dev-update-stage.ps1 takes its signing key and package only from %ProgramData%\AiDevHelpersStaging, and validates -Version so a path cannot escape the updates folder (today Join-Path $updates $Version feeds Remove-Item -Recurse -Force). Files: scripts/dev-update-stage.ps1, scripts/dev-update-stage.sha256 (repin), .aidevhelpers/elevated.json (replace the * wildcards for -KeyDir, -PackageDir and -Version with the staging token or a validated pattern).
+- [ ] Red: -Version with ..\ or a rooted path is refused and deletes nothing.
+- [ ] Red: -KeyDir and -PackageDir outside staging are refused.
+- [ ] Implement; repin; approve-all for the repo (needs the user's yes and one UAC).
 
-### Unit 4: Routing, uninstall, dev-update-stage and sms-uninstall
+### Unit 4: Approve sms-uninstall in script-helper-install
 Status: pending
 
-Route tray reinstall, stage-package and the uninstall path through the staging folder. Restrict scripts/dev-update-stage.ps1 (its -KeyDir, -PackageDir and -Version wildcards). Resolve the sms-uninstall.ps1 approval gap that scripthelper verify showed.
-- [ ] Red tests for each route and for the dev-update-stage manifest.
-- [ ] Implement; tests green.
-- [ ] Verify with scripthelper verify on an installed root (needs the user's yes for the install).
+scripts/script-helper-install.ps1 approves service-install, service-uninstall and stop-broker, but not sms-uninstall, which installer/package.elevated.json and the repo manifest list. scripthelper verify returns 1 for an unapproved script, so setup exits 5 at line 77 when the broker answers. Add the approve line, repin scripts/script-helper-install.sha256, and add a text test.
+- [ ] Red: a text test that script-helper-install.ps1 approves sms-uninstall.ps1.
+- [ ] Implement; repin; tests green.
+
+### Unit 5: Verify on an installed root
+Status: pending
+
+Verify-only, needs the user's yes for the install. Run scripthelper verify in an elevated shell on the installed root and check every manifest script is Approved.
+- [ ] With the user's yes, install from wip and run scripthelper verify; record the output.
+- [ ] Record any unapproved script as a new unit.
