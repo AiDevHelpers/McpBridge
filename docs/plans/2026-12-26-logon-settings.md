@@ -13,6 +13,8 @@ Worktree: F:\source\McpBridge-wt\broker-watchdog
 
 ### Unit 1: Logon settings contract and store
 Status: pending
+Review: model=sonnet prompt=8e51f91eab1c
+[medium] The value encoding is not stated: specify DWORD 0/1 for both values. [medium] Removing RunAtLogin here leaves the Services page without a logon toggle until unit 5; accepted, say so in the commit. [medium] Uninstall argument: the -RemoveLogonSettings switch must be a literal in the manifest entry, with no user-supplied args, or any process could clear the settings through scripthelper run. [low] Rollback: revert the commit; the HKLM value is cleared by unit 2's script. Keep the test list as written.
 
 Shared contract in Common, referenced by the tray, the service and the broker. TrayAtLogon: HKCU\Software\AiDevHelpers, absent = on. BrokerAtLogon: HKLM\SOFTWARE\AiDevHelpers, absent = off. Wrong-type and junk values count as the default. The service reads TrayAtLogon at HKU\<SID> from UserSession.GetUserSid; a null SID or a hive not loaded reports 'unreadable'.
 - [ ] Write failing tests with fake registry roots: absent, wrong type, junk, round trip, a null SID, an unloaded hive reported as unreadable.
