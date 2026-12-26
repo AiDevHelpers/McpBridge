@@ -76,7 +76,7 @@ User decision (2026-12-26): two sample plugins. Notes provides a notes contract 
 - [ ] Done: full gate passes for all three repos
 
 ### Unit 6: Verification on the installed server
-Status: in progress
+Status: pending
 Review: model=sonnet prompt=c052a007e2f7
 Sonnet review, folded in: [medium] test runtime deny and restart separately; add elevated policy and trust steps with cleanup; [low] no Always button, expiry, tray closed, changed dll, healthz checks.
 
