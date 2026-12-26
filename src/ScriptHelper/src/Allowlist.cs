@@ -11,7 +11,8 @@ public static class Allowlist
     public static Decision Evaluate(
         IEnumerable<AllowlistEntry> entries,
         string relativePath,
-        IReadOnlyList<string> args)
+        IReadOnlyList<string> args,
+        string? tokenBase = null)
     {
         var path = relativePath.Replace('\\', '/');
         var pathMatched = false;
@@ -23,7 +24,7 @@ public static class Allowlist
 
             pathMatched = true;
 
-            if (ArgsMatch(entry.Args, args))
+            if (ArgsMatch(entry.Args, args, tokenBase))
                 return new Decision(true, $"allowed by entry '{entry.Path}'");
         }
 
@@ -62,7 +63,10 @@ public static class Allowlist
         return entries.Any(e => GlobMatch(e.Path.Replace('\\', '/'), path, excludeSlash: true));
     }
 
-    private static bool ArgsMatch(IReadOnlyList<string>? patterns, IReadOnlyList<string> args)
+    // The manifest token for the admin-only staging folder. Expanded to tokenBase\AiDevHelpersStaging only when the whole pattern equals it.
+    private const string StagingToken = "%ProgramData%\\AiDevHelpersStaging";
+
+    private static bool ArgsMatch(IReadOnlyList<string>? patterns, IReadOnlyList<string> args, string? tokenBase)
     {
         if (patterns is null)
             return args.Count == 0;
@@ -72,11 +76,22 @@ public static class Allowlist
 
         for (var i = 0; i < patterns.Count; i++)
         {
-            if (!GlobMatch(patterns[i], args[i], excludeSlash: false))
+            if (!ArgMatch(patterns[i], args[i], tokenBase))
                 return false;
         }
 
         return true;
+    }
+
+    private static bool ArgMatch(string pattern, string value, string? tokenBase)
+    {
+        if (tokenBase is not null && string.Equals(pattern, StagingToken, StringComparison.Ordinal))
+        {
+            var expanded = Path.Combine(tokenBase, "AiDevHelpersStaging").TrimEnd('\\');
+            return string.Equals(value.TrimEnd('\\'), expanded, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return GlobMatch(pattern, value, excludeSlash: false);
     }
 
     private static bool GlobMatch(string pattern, string value, bool excludeSlash)
