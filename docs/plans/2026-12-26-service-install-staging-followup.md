@@ -52,6 +52,8 @@ Files: scripts/dev-update-stage.ps1 and .sha256 (repin), scripts/fill-dev-stagin
 
 ### Unit 4: Approve sms-uninstall; every manifest script approved
 Status: pending
+Review: model=sonnet prompt=e8c76cc7d094
+[low] The test should match the approve $Target '<name>' invocation, not only the file name. Coverage of package.elevated.json is right.
 
 scripts/script-helper-install.ps1 approves service-install, service-uninstall and stop-broker, but not sms-uninstall, which installer/package.elevated.json and the repo manifest list. verify returns 1 for an unapproved script, so setup exits 5 at line 77 when the broker answers.
 Add the approve line, repin scripts/script-helper-install.sha256, and add a test that every script in installer/package.elevated.json has an approve line in script-helper-install.ps1 (not only sms-uninstall).
