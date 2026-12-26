@@ -72,6 +72,8 @@ Add the approve line with the literal invocation "approve $Target 'sms-uninstall
 
 ### Unit 5: Verify on an installed root
 Status: pending
+Review: model=sonnet prompt=b49c6e2f83ae
+[low] Staging has no non-admin ACEs, so a non-elevated Get-Acl or walk is denied. The walk must run elevated, through a pinned script (CLAUDE.md, elevated scripts rule). [medium] Staging differs from the installed version after an in-app update or dev fill, and a brokered install or reinstall installs staging with no signature check. Open question to the user: accept, refresh or clear staging after use, or refuse older versions.
 
 Needs the user's yes for the install. Run from wip, not the worktree branch.
 - [ ] scripthelper verify on the installed root: every manifest script Approved. scripthelper verify does not check staging, so also run an explicit staging walk (Get-Acl on the staging and key roots: owner Administrators or SYSTEM, no non-admin ACEs, no reparse points) and record its result.
