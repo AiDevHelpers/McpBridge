@@ -1,14 +1,20 @@
 # Builds the package, adds the pinned service scripts to it, and compiles the Inno Setup installer into artifacts/installer.
-# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev [-Configuration Debug] [-SkipPackageBuild]
+# Usage: scripts/build-installer.ps1 [-Version 0.1.<commits>-dev] [-Configuration Debug] [-SkipPackageBuild]
+# Without -Version the installer uses version.txt with its patch number replaced by the commit count, as build-package.ps1 does.
 # -SkipPackageBuild uses the package already in artifacts/package (the release workflow builds it first).
 param(
-    [string]$Version = '0.1.0-dev',
+    [string]$Version,
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
     [switch]$SkipPackageBuild
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+if (-not $Version) {
+    $template = (Get-Content -LiteralPath (Join-Path $repo 'version.txt') -Raw).Trim()
+    $commits = (& git -C $repo rev-list --count HEAD).Trim()
+    $Version = [regex]::Replace($template, '^(\d+\.\d+)\.\d+', "`${1}.$commits")
+}
 if (-not $SkipPackageBuild) {
     # build-package.ps1 copies both VSIX files into the package, so they are built first.
     & (Join-Path $PSScriptRoot 'build-vs-extension-vsix.ps1')
