@@ -62,6 +62,8 @@ Add the approve line, repin scripts/script-helper-install.sha256, and add a test
 
 ### Unit 5: Verify on an installed root
 Status: pending
+Review: model=sonnet prompt=82ba0b35d131
+[medium] scripthelper verify does not check staging owner or ACL (AllowlistVerifier never calls StagingFolderTrust). Add an explicit Get-Acl or walk step and record its result. Exit 2 handling is correct and claims no verification.
 
 Needs the user's yes for the install. Run from wip, not the worktree branch.
 - [ ] scripthelper verify on the installed root: every manifest script Approved, staging owner and ACL admin-only.
