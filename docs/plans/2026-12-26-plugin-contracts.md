@@ -1,6 +1,7 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
 State: implementing
 Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
+Change: Record the 2026-12-26 results from the installed server
 Branch: feat/plugin-contracts
 Worktree: F:\source\McpBridge-wt\plugin-unit9
 
@@ -77,11 +78,20 @@ User decision (2026-12-26): two sample plugins. Notes provides a notes contract 
 
 ### Unit 6: Verification on the installed server
 Status: pending
-Review: model=sonnet prompt=c052a007e2f7
-Sonnet review, folded in: [medium] test runtime deny and restart separately; add elevated policy and trust steps with cleanup; [low] no Always button, expiry, tray closed, changed dll, healthz checks.
 
-- [ ] Build and install from local wip; add policy entries and trust both samples (elevated: ask in chat first)
-- [ ] List works; delete asks, naming both plugins, with no Always button; deny keeps the note; allow deletes once; no answer and tray closed refuse; a changed contract dll is refused; /healthz shows provides and requires
-- [ ] Provider set to deny while running refuses the call; after restart the consumer is skipped with its reason
-- [ ] Check the prompt once from Visual Studio and once from VS Code
-- [ ] Record results and restore policy, trust and plugins as they were
+Run 2026-12-26 on the installed server (build e98de3c5), sample plugins Notes 1.1.0 and NotesReport 1.0.0. Restored afterwards. Elevated steps: scripts/verify-plugins.ps1.
+
+- [x] Install, trust and enable both samples; /healthz shows provides and requires
+- [x] notes_list works; a denied clear keeps the notes; an allowed clear deletes; an ignored prompt is refused after 30 s; no Always button
+- [x] A changed contract dll is skipped (HashMismatch), consumer skipped with its reason
+- [x] Provider set to deny while running refuses the call; after restart the consumer is skipped (MissingContract)
+- [x] Prompt shows and refuses from Visual Studio and VS Code (person's report; the server log names that client copilot-clear)
+- [ ] Prompt names both plugins: not checked
+- [ ] Tray closed refuses: not testable by stopping the tray, the service starts it again at once
+
+Seen on the way:
+- Plugin folders must be named after the plugin Name, not name-version.
+- A dangerous call with no reason is refused without a prompt (by design).
+- A denied or expired contract prompt reports 'The contract aidevhelpers.notes is not available', which does not say it was refused.
+- One clear call was refused after about 5 s with no prompt seen; not reproduced, cause unknown.
+- The shim exits with an unhandled IOException when the service restarts (McpRelay.ReadEventsAsync), so a chat loses the tools until it reconnects.

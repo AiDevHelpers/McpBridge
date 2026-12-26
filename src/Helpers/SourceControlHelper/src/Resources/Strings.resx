@@ -126,6 +126,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="CleanupOwnerActive" xml:space="preserve"><value>owned by active chat '{0}'; that chat must finish first</value></data>
   <data name="CleanupProtectedBranch" xml:space="preserve"><value>branch '{0}' is protected and cannot be deleted</value></data>
   <data name="CleanupNotMerged" xml:space="preserve"><value>branch '{0}' is not merged into wip</value></data>
+  <data name="CleanupLeftoverRemotes" xml:space="preserve"><value> | leftover submodule remote branches (delete separately): {0}</value></data>
   <data name="PublishNestedRefused" xml:space="preserve"><value>nested submodule '{0}' has uncommitted work; publishing nested submodules is not supported yet</value></data>
   <data name="PublishDetachedRefused" xml:space="preserve"><value>submodule '{0}' is detached and cannot be published</value></data>
   <data name="PublishProtectedRefused" xml:space="preserve"><value>submodule '{0}' is on '{1}', which the helper never publishes</value></data>
