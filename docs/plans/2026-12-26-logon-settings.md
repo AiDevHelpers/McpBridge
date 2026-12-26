@@ -37,6 +37,8 @@ scripts/set-broker-at-logon.ps1, pinned by SHA-256, with a single argument -Valu
 
 ### Unit 3: Service watchdog obeys TrayAtLogon
 Status: pending
+Review: model=sonnet prompt=b68e89d3d798
+[medium] Test gap: the 'tray seen running' flag needs one test with the real probe, not only a fake, so a wrong IsRunning would fail. [medium] Confirm that a flagged session still relaunches with the setting off, and that a Quit clears the expectation. [low] Log only when the reason changes, as the step says.
 
 With TrayAtLogon off, the service does not launch the tray at logon. It still kills a hung tray. A tray that crashes is relaunched only while the service runs. The service keeps a per-session 'tray seen running' flag in memory: it clears at logoff, and a Quit still wins over it. A session with the flag set relaunches regardless of the setting. A service restart clears the flag (documented).
 - [ ] Write failing tests: off blocks the logon launch; off still kills a hung tray; a tray the watchdog started, then crashed, is relaunched while the service runs (on, then off); a hand-started tray that crashes is relaunched while the service runs; a hung tray is killed and relaunched with the setting off; Quit wins over the flag; the flag clears at logoff; a flagged session relaunches with the setting off; two sessions with different settings; an unreadable setting launches nothing that tick and launches once readable; a throwing session does not stop the others.
