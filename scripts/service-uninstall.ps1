@@ -1,6 +1,6 @@
 # Removes the AiDevHelpers Host service and its files under %ProgramFiles%\AiDevHelpers (unit 3). Runs elevated and checks its own SHA-256
 # against scripts/service-uninstall.sha256 first, like service-install.ps1. Leaves %ProgramData% alone: logs and approvals stay.
-param([switch]$WritePin)
+param([switch]$WritePin, [switch]$RemoveLogonSettings)
 
 $self = Join-Path $PSScriptRoot 'service-uninstall.ps1'
 $pinFile = Join-Path $PSScriptRoot 'service-uninstall.sha256'
@@ -71,8 +71,36 @@ if ($stale.Count -gt 0) { Stop-AiDevProcess -Process $stale -Reason 'uninstall: 
 
 $target = Join-Path $env:ProgramFiles 'AiDevHelpers'
 
-# The per-user Run value for the user this script runs as. The tray also removes its own value before it starts this script.
+# The per-user Run value for the user this script runs as: the Run key is no longer a logon starter, but an old install may have left it.
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AiDevHelpers' -ErrorAction SilentlyContinue
+
+# The logon settings (TrayAtLogon in HKCU, BrokerAtLogon in HKLM) are removed only by a real uninstall, which passes
+# -RemoveLogonSettings. A reinstall runs this script without it and keeps both values. Other users' TrayAtLogon values remain.
+function Remove-LogonSettings {
+    param([string]$HkcuKey = 'HKCU:\Software\AiDevHelpers', [string]$HklmKey = 'HKLM:\SOFTWARE\AiDevHelpers')
+    foreach ($item in @(@{ Key = $HkcuKey; Name = 'TrayAtLogon' }, @{ Key = $HklmKey; Name = 'BrokerAtLogon' })) {
+        if (Test-Path -LiteralPath $item.Key) { Remove-ItemProperty -LiteralPath $item.Key -Name $item.Name -ErrorAction SilentlyContinue }
+    }
+}
+
+# A running broker keeps its logon mode until it exits, and it runs from the folder this script removes. Stop it first, the way stop-broker.ps1 does.
+function Stop-BrokerForUninstall {
+    $dataRoot = Join-Path $env:ProgramData 'AiDevHelpers\script-helper'
+    $stop = Join-Path $dataRoot 'broker.stop'
+    if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'broker-heartbeat.json'))) { return }
+    Set-Content -LiteralPath $stop -Value 'stop' -Encoding ascii
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Test-Path -LiteralPath $stop) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if (Test-Path -LiteralPath $stop) {
+        Remove-Item -LiteralPath $stop -Force -ErrorAction SilentlyContinue
+        Write-Warning 'The broker did not stop within 15 seconds; it stays until logoff.'
+    }
+}
+
+if ($RemoveLogonSettings) {
+    Stop-BrokerForUninstall
+    Remove-LogonSettings
+}
 
 # The folder goes on the machine PATH so scripthelper and aidev-db run by name. Only administrators can write the folder.
 function Get-PathValue([string]$Value, [string]$Folder, [switch]$Remove) {

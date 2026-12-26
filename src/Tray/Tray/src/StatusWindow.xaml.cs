@@ -86,6 +86,22 @@ public partial class StatusWindow : Window
 
     private void BrokerRestart_Click(object sender, RoutedEventArgs e) => _ = _services.RestartBrokerAsync();
 
+    // The tray-at-logon checkbox writes the user's own value at once; the box is then set from what was stored.
+    private void TrayAtLogon_Click(object sender, RoutedEventArgs e)
+    {
+        var box = (System.Windows.Controls.CheckBox)sender;
+        _services.SetTrayAtLogon(box.IsChecked == true);
+        box.IsChecked = _services.TrayAtLogonChecked;
+    }
+
+    // The elevation-at-logon checkbox runs the elevated writer; the box then shows what is stored, so a declined prompt leaves it unchanged.
+    private async void BrokerAtLogon_Click(object sender, RoutedEventArgs e)
+    {
+        var box = (System.Windows.Controls.CheckBox)sender;
+        await _services.SetBrokerAtLogonAsync(box.IsChecked == true);
+        box.IsChecked = _services.BrokerAtLogonChecked;
+    }
+
     /// <summary>The start-mode dropdown: choosing a mode applies it to the service.</summary>
     private bool _startModeLoading;
 

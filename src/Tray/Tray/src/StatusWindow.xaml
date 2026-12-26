@@ -128,6 +128,12 @@
               <Button x:Name="BrokerStopButton" Click="BrokerStop_Click" Content="{Binding BrokerStopLabel}" IsEnabled="{Binding CanStopBroker}" Padding="10,3" Margin="0,0,6,6"/>
               <Button x:Name="BrokerRestartButton" Click="BrokerRestart_Click" Content="{Binding BrokerRestartLabel}" IsEnabled="{Binding CanRestartBroker}" Padding="10,3" Margin="0,0,6,6"/>
             </WrapPanel>
+            <StackPanel Margin="0,8,0,0">
+              <CheckBox x:Name="TrayAtLogonBox" Click="TrayAtLogon_Click" Content="{Binding TrayAtLogonLabel}" IsChecked="{Binding TrayAtLogonChecked, Mode=OneWay}" Margin="0,0,0,4"/>
+              <CheckBox x:Name="BrokerAtLogonBox" Click="BrokerAtLogon_Click" Content="{Binding BrokerAtLogonLabel}" IsChecked="{Binding BrokerAtLogonChecked, Mode=OneWay}" IsEnabled="{Binding CanSetBrokerAtLogon}" Margin="0,0,0,4"/>
+              <TextBlock Text="{Binding BrokerAtLogonAdminOnlyText}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding BrokerAtLogonWarningText}" TextWrapping="Wrap" Foreground="Goldenrod"/>
+            </StackPanel>
           </StackPanel>
           </local:ServicePage.Details>
         </local:ServicePage>

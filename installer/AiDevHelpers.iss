@@ -50,7 +50,7 @@ Name: "vscode"; Description: "AiDevHelpers IDE Bridge for VS Code"; Types: full 
 Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ignoreversion deleteafterinstall
 
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"""; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"" -RemoveLogonSettings"; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
 
 [Registry]
 ; The watchdog is the only logon starter. Older builds wrote a Run entry; remove it for the installing user.

@@ -17,6 +17,17 @@ public class AllowlistTests
     }
 
     [Fact]
+    public void Entry_with_no_args_refuses_a_value_argument()
+    {
+        // set-broker-at-logon.ps1 is listed with no args, so scripthelper run cannot pass -Value (its writer uses direct UAC).
+        var entries = new[] { new AllowlistEntry("scripts/set-broker-at-logon.ps1", null) };
+
+        var d = Allowlist.Evaluate(entries, "scripts/set-broker-at-logon.ps1", new[] { "-Value", "1" });
+
+        Assert.False(d.Allowed);
+    }
+
+    [Fact]
     public void Unlisted_path_is_denied()
     {
         var d = Allowlist.Evaluate(new[] { Attach }, "scripts/debug/other.ps1", new[] { "-Port", "5000" });

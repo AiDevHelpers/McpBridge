@@ -11,4 +11,5 @@ public static class PackageScripts
     public const string SmsUninstall = "sms-uninstall.ps1";
     public const string ServiceReinstall = "service-reinstall.ps1";
     public const string StopBroker = "stop-broker.ps1";
+    public const string SetBrokerAtLogon = "set-broker-at-logon.ps1";
 }

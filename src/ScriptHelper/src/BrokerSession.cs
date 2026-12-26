@@ -98,8 +98,13 @@ public sealed class BrokerSession
         _delay = delay;
     }
 
-    public async Task<BrokerSessionResult> EnsureRunningAsync(CancellationToken ct)
+    /// <summary>
+    /// Asks for the broker. A caller that was already waiting when a prompt was declined takes that decline and does not ask again. After a
+    /// decline the cooldown applies, unless the caller is a later request that bypasses it (the Services page's Start and Restart).
+    /// </summary>
+    public async Task<BrokerSessionResult> EnsureRunningAsync(CancellationToken ct, bool bypassCooldown = false)
     {
+        var asked = _utcNow();
         if (Check() is { } early)
         {
             return early;
@@ -114,7 +119,12 @@ public sealed class BrokerSession
                 return now;
             }
 
-            if (_declinedAt is { } declined && _utcNow() - declined < _declineCooldown)
+            if (_declinedAt is { } declinedAt && declinedAt >= asked)
+            {
+                return new BrokerSessionResult(false, "the elevation prompt was declined", Declined: true);
+            }
+
+            if (!bypassCooldown && _declinedAt is { } declined && _utcNow() - declined < _declineCooldown)
             {
                 return new BrokerSessionResult(false, "the elevation prompt was declined; try again after the cooldown", Declined: true);
             }

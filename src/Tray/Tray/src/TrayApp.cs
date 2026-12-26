@@ -102,8 +102,6 @@ public sealed class TrayApp : IDisposable
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
 
         // The main window: created once; closing it hides it, minimizing follows the start setting.
-        var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
-        var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
         var serviceState = ServiceState.NotInstalled;
         var packageFolder = AppContext.BaseDirectory;
         var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
@@ -115,7 +113,6 @@ public sealed class TrayApp : IDisposable
                 PackageScripts.ServiceInstall,
                 PackageScripts.ServiceUninstall,
                 PackageScripts.ServiceReinstall),
-            new RunAtLogin(new RegistryRunKey(), trayExe),
             packageFolder,
             new SystemProcessList(),
             new PwshScriptRunner(),
@@ -123,8 +120,14 @@ public sealed class TrayApp : IDisposable
             startType: () => ServiceStatus.StartType(ServiceName),
             elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
             broker: BrokerStatusSource(scriptHelper),
-            brokerStart: ct => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(ct),
-            brokerStopper: new UacScriptRunner(packageFolder));
+            // The Services page's Start and Restart are later requests: they bypass the decline cooldown, and share the logon check's session.
+            brokerStart: ct => TrayBroker.Session.EnsureRunningAsync(ct, bypassCooldown: true),
+            brokerStopper: new UacScriptRunner(packageFolder),
+            logon: new LogonToggles(
+                new AiDevHelpers.Common.Logon.RegistryLogonRegistry(),
+                System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value,
+                new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)),
+                AdministratorAccount.IsAdministrator));
         StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>

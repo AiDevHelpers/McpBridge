@@ -45,7 +45,8 @@ public sealed class ServiceActions(IServiceControl control, IElevatedRunner dire
                 // Installs run through the direct UAC runner, not the scripthelper broker.
                 return await Elevated(directUac, installScript, ["-SourceFolder", sourceFolder], ct).ConfigureAwait(false);
             case ServiceAction.Uninstall:
-                return await Elevated(directUac, uninstallScript, [], ct).ConfigureAwait(false);
+                // A real uninstall: the logon settings and the broker go with it. Reinstall does not pass this (it keeps them).
+                return await Elevated(directUac, uninstallScript, ["-RemoveLogonSettings"], ct).ConfigureAwait(false);
             case ServiceAction.Reinstall:
                 // One script does uninstall then install, so the tray can stop during the uninstall without leaving the service removed.
                 // It runs through the direct UAC runner, not the scripthelper broker.

@@ -62,6 +62,26 @@ public sealed class ServiceActionsTests
     }
 
     [Fact]
+    public async Task UninstallPassesRemoveLogonSettingsSoARealUninstallClearsThem()
+    {
+        var direct = new FakeRunner(0);
+
+        await Build(new FakeControl(), new FakeRunner(0), direct).RunAsync(ServiceAction.Uninstall, ServiceState.Stopped, Source, CancellationToken.None);
+
+        Assert.Contains("-RemoveLogonSettings", direct.Commands.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReinstallDoesNotRemoveLogonSettings()
+    {
+        var direct = new FakeRunner(0);
+
+        await Build(new FakeControl(), new FakeRunner(0), direct).RunAsync(ServiceAction.Reinstall, ServiceState.Stopped, Source, CancellationToken.None);
+
+        Assert.DoesNotContain("-RemoveLogonSettings", direct.Commands.Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task InstallAndUninstallRunDirectUacNotScriptHelper()
     {
         var scripthelper = new FakeRunner(0);
