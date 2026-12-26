@@ -255,7 +255,22 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         {
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            await ReadEventsAsync(reader, emit, ct);
+            var answered = false;
+            try
+            {
+                await ReadEventsAsync(reader, line =>
+                {
+                    // A reply carries the request's id and no method; progress notices and server requests do not count.
+                    answered |= id is not null && RequestId(line) == id && ReadMethod(line) is null;
+                    return emit(line);
+                }, ct);
+            }
+            catch (IOException)
+            {
+                // The service stopped or restarted mid-call. The shim stays up: the next request reopens the session.
+                return answered ? NoLines : ErrorFor(id, "The connection to the AiDevHelpers server was lost before it answered. The call may or may not have run.");
+            }
+
             return NoLines;
         }
 
