@@ -1,6 +1,8 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
-State: approved
+State: implementing
 Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
+Branch: feat/plugin-contracts
+Worktree: F:\source\McpBridge-wt\plugin-unit9
 
 ## Units
 
