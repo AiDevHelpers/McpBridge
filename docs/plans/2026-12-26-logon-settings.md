@@ -5,54 +5,56 @@ Change: Decisions: a logon-started broker has no idle exit; the crash toast move
 Change: Decisions: the broker prompts once per tray process start, with no persisted markers; while BrokerAtLogon is on, every broker start skips the idle exit (the broker reads the setting at start). A tray started by hand is relaunched after a crash only while the service runs; a service restart with the setting off loses that (documented). Review fixes folded in: the plan header no longer mentions a toast; an unloaded HKU hive reports unreadable and retries; the broker watchdog is one-shot, with no 60-second retry.
 Change: Current decisions, replacing earlier text. Tray at logon: TrayAtLogon in HKCU (absent = on). Broker at logon: BrokerAtLogon in HKLM (absent = off), written only by an elevated, pinned script with a UAC prompt; no HKCU value. The broker prompts once per tray process start, with no persisted markers. While BrokerAtLogon is on, every broker start skips the idle exit. No toast in this plan (a follow-up plan). A staged update with the setting off leaves no tray until the next logon (documented). Decline, then kill the tray: the relaunched tray prompts once more.
 Change: Current decisions only. Tray at logon: TrayAtLogon, HKCU, absent = on. Broker at logon: BrokerAtLogon, HKLM, absent = off, written only by an elevated pinned script run through a direct UAC launch (not scripthelper run). The logon prompt applies only to admin accounts. The broker prompts once per tray process start, with no persisted markers. While BrokerAtLogon is on, every broker start skips the idle exit. A crashed tray is relaunched only while the service runs. No toast (follow-up plan). Review findings folded in: shared contract in Common; uninstall removes both values only on a real uninstall; packaging and repins covered; Quit and per-session error handling; one-shot broker watchdog; defined Start and Restart behavior; test coverage for the Services page and install cases.
+Change: Current decisions only. Tray at logon: TrayAtLogon, HKCU, absent = on. Broker at logon: BrokerAtLogon, HKLM, absent = off, written only by an elevated pinned script run through a direct UAC launch, never through scripthelper and never with approval args. The logon prompt applies only to admin accounts (deny-only SID check). The broker prompts once per tray process start, with no persisted markers. A Start that is already waiting when the logon prompt is declined takes that decline; later clicks bypass the cooldown. While BrokerAtLogon is on, every broker start skips the idle exit. A crashed tray is relaunched only while the service runs. Uninstall: both settings are removed by the Services page Uninstall and by the Windows uninstall, through an explicit switch; a real uninstall also stops the elevated broker; a reinstall keeps both settings. No toast (follow-up plan). Review findings folded in.
 
 ## Units
 
 ### Unit 1: Logon settings contract and store
 Status: pending
 
-Shared contract in the Common project, so the tray, service and broker reference it. TrayAtLogon: HKCU\Software\AiDevHelpers, absent = on. BrokerAtLogon: HKLM\SOFTWARE\AiDevHelpers, absent = off. Wrong-type and junk values count as the default. The service reads TrayAtLogon at HKU\<SID> from UserSession.GetUserSid; a null SID or a hive that is not loaded reports 'unreadable'.
+Shared contract in Common, referenced by the tray, the service and the broker. TrayAtLogon: HKCU\Software\AiDevHelpers, absent = on. BrokerAtLogon: HKLM\SOFTWARE\AiDevHelpers, absent = off. Wrong-type and junk values count as the default. The service reads TrayAtLogon at HKU\<SID> from UserSession.GetUserSid; a null SID or a hive not loaded reports 'unreadable'.
 - [ ] Write failing tests with fake registry roots: absent, wrong type, junk, round trip, a null SID, an unloaded hive reported as unreadable.
-- [ ] Implement the contract and the store in Common.
+- [ ] Implement the contract and store in Common.
 - [ ] Switch the broker gate in TrayEntry.cs:97 to BrokerAtLogon here, with its gate tests ported, so no commit leaves the gate inert or always on.
 - [ ] Remove RunAtLogin, IRunKey, RegistryRunKey and their uses (TrayApp.cs:118, the ServicesViewModel uninstall branch, RunAtLoginTests, ServicesViewModelTests). The installer keeps deleting the old Run value.
-- [ ] Uninstall removes both values only on a real uninstall (the uninstall switch or the Inno uninstall path), not on reinstall, since service-reinstall.ps1 calls service-uninstall.ps1. Test that a reinstall keeps them. Repin service-uninstall.sha256 and re-approve it. Other users' TrayAtLogon values remain (documented).
+- [ ] Removal is a function with an injectable registry root, called only when the explicit switch '-RemoveLogonSettings' is passed. The switch is named in service-uninstall.ps1 and in its manifest entry (args allowed for this one script). The Services page Uninstall and the Inno UninstallRun line pass it. service-reinstall.ps1 does not. Tests: removal with the switch; reinstall without it keeps both values; the removal removes the HKCU value of the elevating account and the HKLM value (documented: other users' TrayAtLogon values remain).
+- [ ] Repin service-uninstall.sha256 and re-approve it. Update the Inno UninstallRun line.
 
 ### Unit 2: Elevated write for BrokerAtLogon
 Status: pending
 
-scripts/set-broker-at-logon.ps1, pinned by SHA-256. The tray runs it through UacScriptRunner with a direct runas launch, the same way stop-broker runs. It does not go through scripthelper run, so no already-running broker can skip the prompt.
-- [ ] Write failing tests: a value other than 0 or 1 is refused before the admin check, so the test runs unelevated; a hash that does not match the pin is refused; the write status strings are its own, not the reinstall strings.
-- [ ] Add the script and its pin. Add it to .aidevhelpers/elevated.json, to scripts/build-package.ps1 ($elevated), and check scripts/build-installer.ps1:30 so the installed tray ships it. Add a PackageScripts constant and PackageScriptsTests.
-- [ ] Ask the user to approve it: AskUserQuestion naming the exact scripthelper approve command and the script, before the first use.
-- [ ] Offer the BrokerAtLogon toggle only to admin accounts; standard users see it disabled with the reason.
+scripts/set-broker-at-logon.ps1, pinned by SHA-256, with a single argument -Value 0 or 1. The tray runs it with a direct runas launch through UacScriptRunner, the way stop-broker runs. It is never run through scripthelper run and never gets approval args: its .aidevhelpers/elevated.json entry lists the pin and no args, so an Allowlist ArgsMatch refuses -Value, and a test asserts that.
+- [ ] Write failing tests: a value other than 0 or 1 is refused before the admin check, so it runs unelevated; a pin mismatch is refused; the runner returns its own status strings (not the Reinstall strings); success, failure and a declined UAC are each covered by a seam in UacScriptRunner; the script writes 0 or 1 against a fake root.
+- [ ] Add the script and its pin to .aidevhelpers/elevated.json (no args) and to scripts/build-package.ps1 ($elevated). Add it to installer/package.elevated.json as well, since build-installer.ps1:46 copies that manifest over the package's. Add the .ps1 and .sha256 to the package. Add a PackageScripts constant and PackageScriptsTests.
+- [ ] The installed copy: script-helper-install.ps1:63-68 approves the installed scripts. Add this script there, repin script-helper-install.sha256, and re-approve script-helper-install.
+- [ ] Ask the user to approve the script: AskUserQuestion naming the exact scripthelper approve command and the script, before the first use.
 
 ### Unit 3: Service watchdog obeys TrayAtLogon
 Status: pending
 
-With TrayAtLogon off, the service does not launch the tray at logon. It still kills a hung tray. A crashed tray is relaunched only while the service runs. The service keeps a per-session 'tray seen running' flag in memory: it clears at logoff, and a Quit still wins over it. A service restart clears the flag (documented).
-- [ ] Write failing tests: off blocks the logon launch; off still kills a hung tray; a tray the watchdog started, then crashed, is relaunched while the service runs (on, then off); a hand-started tray that crashes is relaunched while the service runs; a hung tray is killed and relaunched with the setting off; Quit wins over the flag; the flag clears at logoff; two sessions with different settings; an unreadable setting launches nothing that tick and launches once readable; a throwing session does not stop the others.
-- [ ] Gate only the logon launch condition (TrayWatchdog.cs:96). Read the setting each tick, so a change applies within 10 s.
+With TrayAtLogon off, the service does not launch the tray at logon. It still kills a hung tray. A tray that crashes is relaunched only while the service runs. The service keeps a per-session 'tray seen running' flag in memory: it clears at logoff, and a Quit still wins over it. A session with the flag set relaunches regardless of the setting. A service restart clears the flag (documented).
+- [ ] Write failing tests: off blocks the logon launch; off still kills a hung tray; a tray the watchdog started, then crashed, is relaunched while the service runs (on, then off); a hand-started tray that crashes is relaunched while the service runs; a hung tray is killed and relaunched with the setting off; Quit wins over the flag; the flag clears at logoff; a flagged session relaunches with the setting off; two sessions with different settings; an unreadable setting launches nothing that tick and launches once readable; a throwing session does not stop the others.
+- [ ] Gate only the logon launch condition (TrayWatchdog.cs:96). Wire the reader at Program.cs:87. Read the setting each tick, so a change applies within 10 s.
 - [ ] Catch exceptions per session in Tick.
-- [ ] Log each launch and skip with its reason.
+- [ ] Log each launch and skip with its reason, only when the reason changes.
 
 ### Unit 4: Broker at logon: once per tray start, no idle exit
 Status: pending
 
-With BrokerAtLogon on and the tray running as an admin account, the tray prompts once per tray process start. A decline, a Stop or a broker exit does not prompt again in that tray process. A killed tray relaunches and prompts once more. The Services Start and Restart buttons always work and bypass the decline cooldown, on a background thread. While BrokerAtLogon is on, every broker start skips the 30-minute idle exit, chosen in a testable function outside broker/Program.cs using TimeSpan.MaxValue or an explicit flag.
-- [ ] Write failing tests: off gives no prompt; on prompts once per tray start; a Stop does not re-prompt; a killed tray prompts once more; a standard account gets no logon prompt; a broker with the setting on does not idle-exit, and one with it off does.
+With BrokerAtLogon on and the tray running as an admin account, the tray prompts once per tray process start. A decline, a Stop or a broker exit does not prompt again in that tray process. A killed tray relaunches and prompts once more. A Start already waiting on the logon prompt takes its decline; later Start and Restart clicks bypass the cooldown, on a background thread. While BrokerAtLogon is on, every broker start skips the 30-minute idle exit, chosen in a testable function outside broker/Program.cs using TimeSpan.MaxValue or an explicit flag. The admin check is the deny-only SID check (ElevatedSecretsHelper.cs:60-65) behind an injectable seam, because IsInRole is false in an admin's unelevated tray. Uninstall, through the Services page or the Windows uninstall, writes the broker stop file, so no elevated broker is left running after a real uninstall.
+- [ ] Write failing tests: off gives no prompt; on prompts once per tray start; a Stop does not re-prompt; a killed tray prompts once more; a standard account gets no logon prompt (seam); a broker with the setting on does not idle-exit, and one with it off does; a Start waiting on the logon prompt takes its decline; a later Start bypasses the cooldown; the stop file is written on a real uninstall.
 - [ ] Replace BrokerWatchdog's GaveUp and Interval with a one-shot check. Replace all five tests that use them: Each_tick_checks..., A_declined_prompt_stops..., A_silent_broker_is_retried..., With_run_at_login_off..., Turning_run_at_login_on....
-- [ ] Give BrokerSession an explicit bypass for Start and Restart. Expected result when Start is clicked while the logon prompt is pending: one shared prompt, and the second click waits for it. Test that no second prompt is queued after a decline.
-- [ ] Share one BrokerSession between the watchdog and the Services page (TrayEntry.cs:96, TrayApp.cs:126).
+- [ ] Give BrokerSession an explicit bypass for Start and Restart.
+- [ ] Share one BrokerSession between the watchdog and the Services page (TrayEntry.cs:96, TrayApp.cs:126). Document that scripthelper run uses its own BrokerSession in another process (client/Broker.cs:27), so it can raise a second prompt while the logon prompt is pending.
 - [ ] Log each prompt, skip and idle decision with its reason.
 
 ### Unit 5: Services page: two checkboxes
 Status: pending
 
-Start tray at logon (TrayAtLogon, written directly) and Start elevation broker at logon (BrokerAtLogon, through the elevated script). Strings in Strings.resx. When TrayAtLogon is off and BrokerAtLogon is on, the page shows a warning: the broker prompts only when the tray starts by hand. A change to BrokerAtLogon applies at the next tray start, and a running broker keeps its idle mode until its next start.
-- [ ] Write failing tests: the view model exposes both settings; each writes its own value; Refresh raises both properties; the warning covers all four combinations.
+Start tray at logon (TrayAtLogon, written directly) and Start elevation broker at logon (BrokerAtLogon, through the elevated script). Strings in Strings.resx. The BrokerAtLogon checkbox is enabled only for admin accounts. When TrayAtLogon is off and BrokerAtLogon is on, a warning shows for admin accounts: the broker prompts only when the tray starts by hand. Standard accounts get no such warning. A change to BrokerAtLogon applies at the next tray start, and a running broker keeps its idle mode until its next start.
+- [ ] Write failing tests: the view model exposes both settings; each writes its own value; Refresh raises both properties; the warning covers all four combinations; the warning is hidden for standard accounts; the BrokerAtLogon checkbox is disabled for standard accounts.
 - [ ] Write the BrokerAtLogon value async with IsBusy, the checkbox disabled meanwhile. Test that a second click starts no second prompt.
-- [ ] Show a write failure, including a declined UAC, on the status line and re-read the value; test that case.
+- [ ] Show a write failure, including a declined UAC, on the status line and re-read the value. A declined UAC leaves the value unchanged; test that case.
 - [ ] Add a XAML/StatusWindow test for both controls: initial state and click. Run resx_check for the new strings.
 
 ### Unit 6: Verify on an installed build
@@ -64,10 +66,12 @@ Each unit gets the lite gate and a merge into local wip. Install from wip (one U
 - [ ] Case B, tray off and broker on: the warning shows, no tray at logon, no prompt until the tray starts.
 - [ ] Case C, tray on and broker off: tray at logon, no prompt.
 - [ ] Case D, both off: nothing starts at logon.
-- [ ] Decline, then Start: one prompt, no cooldown block.
+- [ ] A standard account: no logon prompt; the BrokerAtLogon checkbox is disabled.
+- [ ] Decline, then Start: one prompt, no cooldown block. Stop: no re-prompt.
+- [ ] scripthelper run of set-broker-at-logon with -Value is refused.
 - [ ] Kill a hand-started tray with the setting off: it relaunches.
-- [ ] Uncheck broker-at-logon through its UAC prompt: the value is cleared.
-- [ ] Reinstall keeps both settings; uninstall removes them.
+- [ ] Uncheck broker-at-logon through its UAC prompt: the value is cleared; a declined UAC leaves it set.
+- [ ] Reinstall keeps both settings. Uninstall, from the Services page and from Windows, removes them and stops the broker.
 - [ ] Broker with the setting on, idle 35 minutes: still running, and the audit log has no 'idle timeout'.
 - [ ] A staged update with the setting off: no tray until the next logon (expected).
 - [ ] Upgrade with no values: tray on, broker off. A second user gets their own tray setting; BrokerAtLogon is machine-wide (documented).
