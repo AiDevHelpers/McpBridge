@@ -104,4 +104,35 @@ public sealed class ApprovalScopeTests
     {
         Assert.True(ApprovalScope.GateAsks("build", Args(@"C:\src\app\a.cs"), [], [], false));
     }
+
+    [Fact]
+    public void UnreadableArgumentsFailClosed()
+    {
+        Assert.True(ApprovalScope.RunsElevated("script_run", "{not json"));
+        Assert.False(ApprovalScope.RunsElevated("script_run", "[1]"));
+        Assert.Empty(ApprovalScope.PathsIn("{not json"));
+        Assert.Empty(ApprovalScope.PathsIn("[1]"));
+        Assert.Empty(ApprovalScope.PathsIn(null));
+        Assert.False(ApprovalScope.NeedsClaudeFolders(null, Ours, Claude));
+    }
+
+    [Fact]
+    public void ClaudeSettingsGiveOnlyTheirAdditionalDirectories()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "{\"permissions\":{\"additionalDirectories\":[\"C:\\\\claude\\\\extra\",\"\",3]}}");
+            Assert.Equal([@"C:\claude\extra"], ApprovalScope.RootsFromClaudeSettings(file));
+
+            File.WriteAllText(file, "not json");
+            Assert.Empty(ApprovalScope.RootsFromClaudeSettings(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        Assert.Empty(ApprovalScope.RootsFromClaudeSettings(file));
+    }
 }
