@@ -49,14 +49,16 @@ if (-not $vsSdkTargets) {
 }
 
 # The VSSDK does not replace $version$, and CreateVsixContainer regenerates the manifest from source, so the
-# version is written into the source manifest for this build only and restored afterwards. The version is the
-# git commit count, the height Nerdbank.GitVersioning would give (0.1.<height>).
+# version is written into the source manifest for this build only and restored afterwards. The version is the one
+# product version in version.txt, the same one every project builds with. The VSIX identity must be numeric
+# (Major.Minor.Build[.Revision]), so a pre-release suffix (-dev) stays out of the manifest; the full version goes to
+# the informational version.
 $sourceManifest = Join-Path (Split-Path -Parent $Project) "source.extension.vsixmanifest"
-$height = (& git -C $RepoRoot rev-list --count HEAD).Trim()
-$version = "0.1.$height"
+$version = (Get-Content -LiteralPath (Join-Path $RepoRoot "version.txt") -Raw).Trim()
+$identityVersion = ($version -split '-', 2)[0]
 $original = [IO.File]::ReadAllText($sourceManifest)
-$patched = [regex]::Replace($original, '(<Identity [^>]*?Version=")[^"]*(")', "`${1}$version`${2}", 1)
-Write-Host "VSIX version $version" -ForegroundColor Cyan
+$patched = [regex]::Replace($original, '(<Identity [^>]*?Version=")[^"]*(")', "`${1}$identityVersion`${2}", 1)
+Write-Host "VSIX version $version (manifest $identityVersion)" -ForegroundColor Cyan
 # CI has no F:\LocalNuget, so the restore uses nuget.ci.config (the feeds ci.yml uses). Local runs keep nuget.config.
 $restoreArgs = @()
 if ($env:CI) {
