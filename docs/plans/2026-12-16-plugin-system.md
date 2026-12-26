@@ -157,4 +157,5 @@ Verification so far (2026-12-25, sample Notes plugin from a dev folder):
 
 - Done: seeded deny default (`DeniedByPolicy`, no tools); enabled in allow mode through the CLI (`notes_list`, `notes_add` loaded, dev mode); `notes_list` and its approval prompt work in VS and VS Code (confirmed by the person); non-Tpm tests pass on wip 00c4a50c.
 - Found and fixed: the policy write failed when another process held `policy.json` open.
-- Not run: request mode, untrusted, tampered, safe-mode, wrong-key, shadowed-built-in and consumer-ticket cases; Tpm and npm tests; compatibility matrix, architecture tests, coverage gate, chaos, soak and perf benchmarks.
+- Done on the installed server: request mode loads and `notes_list` completes (the tray prompt itself was not observed); a changed dll in a dev folder is skipped (`HashMismatch`); an untrusted user plugin is skipped (`NotTrusted`); `Plugins__SafeMode=true` skips it (`SafeMode`).
+- Not run: wrong-key, shadowed-built-in and consumer-ticket cases; Tpm and npm tests; compatibility matrix, architecture tests, coverage gate, chaos, soak and perf benchmarks.
