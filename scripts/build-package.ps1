@@ -66,7 +66,7 @@ foreach ($name in $elevated) {
 }
 $manifest = [ordered]@{
     scripts = @(
-        [ordered]@{ path = 'service-install.ps1'; args = @('-SourceFolder', '*'); pins = @('service-install.sha256') },
+        [ordered]@{ path = 'service-install.ps1'; args = @('-SourceFolder', '%ProgramData%\AiDevHelpersStaging'); pins = @('service-install.sha256') },
         [ordered]@{ path = 'service-uninstall.ps1'; pins = @('service-uninstall.sha256') },
         [ordered]@{ path = 'sms-uninstall.ps1'; pins = @('sms-uninstall.sha256') },
         [ordered]@{ path = 'stop-broker.ps1'; pins = @('stop-broker.sha256') }
