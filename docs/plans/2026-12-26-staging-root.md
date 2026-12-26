@@ -1,5 +1,7 @@
 # Staging root for the elevated install scripts
-State: approved
+State: implementing
+Branch: plan/staging-root
+Worktree: F:\source\McpBridge-wt\plan-staging-root
 Concurrency: e005f9e0e6bf
 
 ## Units
