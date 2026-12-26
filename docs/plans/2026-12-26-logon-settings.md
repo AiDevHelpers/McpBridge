@@ -60,6 +60,8 @@ With BrokerAtLogon on and the tray running as an admin account, the tray prompts
 
 ### Unit 5: Services page: two checkboxes
 Status: pending
+Review: model=sonnet prompt=0191e6d6d62c
+[medium] The text says a running broker keeps its idle mode until its next start; state the same for the warning wording. [low] Test that a standard account sees the BrokerAtLogon checkbox disabled and no warning. [low] A declined UAC leaves the value unchanged; the test must re-read the value, not assume it.
 
 Start tray at logon (TrayAtLogon, written directly) and Start elevation broker at logon (BrokerAtLogon, through the elevated script). Strings in Strings.resx. The BrokerAtLogon checkbox is enabled only for admin accounts. When TrayAtLogon is off and BrokerAtLogon is on, a warning shows for admin accounts: the broker prompts only when the tray starts by hand. Standard accounts get no such warning. A change to BrokerAtLogon applies at the next tray start, and a running broker keeps its idle mode until its next start.
 - [ ] Write failing tests: the view model exposes both settings; each writes its own value; Refresh raises both properties; the warning covers all four combinations; the warning is hidden for standard accounts; the BrokerAtLogon checkbox is disabled for standard accounts.
