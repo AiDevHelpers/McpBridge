@@ -66,13 +66,28 @@ public sealed partial class SourceControlService
             return new CleanupOutcome(null, refusals);
         }
 
+        // Remote submodule branches the token leaves behind: listed in the description, deleted only by a separate approved step.
+        var leftovers = new List<string>();
+        foreach (var entry in scan.Worktrees.Where(w => w.Branch is not null && selected.Contains(w.Path, StringComparer.OrdinalIgnoreCase)))
+        {
+            foreach (var sub in entry.Submodules)
+            {
+                var remote = await git.RunAsync(Path.Combine(entry.Path, sub.Path), ["ls-remote", "--heads", "origin", entry.Branch!], ct);
+                if (remote.Ok && CleanupLeftovers.HasRemoteBranch(remote.Output, entry.Branch!))
+                {
+                    leftovers.Add(sub.Path + " " + entry.Branch);
+                }
+            }
+        }
+
         var fingerprints = scan.Worktrees
             .Where(w => selected.Contains(w.Path, StringComparer.OrdinalIgnoreCase))
             .ToDictionary(w => w.Path, WorktreeFingerprint.Of, StringComparer.OrdinalIgnoreCase);
         var sequence = new PendingSequence(
             Token: Guid.NewGuid().ToString("N"),
             Steps: steps,
-            Description: string.Join(" && ", steps.Select(s => s.Description)),
+            Description: string.Join(" && ", steps.Select(s => s.Description))
+                + (leftovers.Count == 0 ? string.Empty : " | leftover submodule remote branches (delete separately): " + string.Join(", ", leftovers)),
             WorktreePaths: plan.Actions.Where(a => a.Kind == CleanupKind.RemoveWorktree).Select(a => a.Target).ToList(),
             Snapshot: new CleanupSnapshot(repoPath, baseBranch, fingerprints));
         _sequences[sequence.Token] = sequence;
