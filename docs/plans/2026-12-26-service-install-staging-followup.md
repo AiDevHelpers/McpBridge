@@ -8,6 +8,8 @@ Change: Fold in the second re-review (commits 068c8776 to f5df6dea) and the user
 
 ### Unit 1: Installer fills staging, replacing any bad copy
 Status: pending
+Review: model=sonnet prompt=b579388b1b00
+[medium] The no-follow removal of a user-owned stale folder is check-then-recurse. A user can swap a subfolder for a junction mid-walk and make the elevated delete leave the tree. Take ownership and set an admin-only DACL on each directory top-down before enumerating it (also needed for the deny-ACE case). [low] The copy list is scripts/build-installer.ps1, not installer/build-installer.ps1, which does not exist.
 
 The installer (elevated) prepares %ProgramData%\AiDevHelpersStaging, copies the package in, then runs service-install with that path. Files: installer/AiDevHelpers.iss (pass {commonappdata}\AiDevHelpersStaging, call the fill first), scripts/fill-staging.ps1 with scripts/fill-staging.sha256 (new, shipped by scripts/build-package.ps1 and the installer/build-installer.ps1 copy list), src/Tray/Host/tests/InstallerScriptTests.cs. Logic lives in PowerShell functions with injectable seams for the owner, the security descriptor and the trusted SIDs, so most tests run without elevation.
 Preparation: remove any existing staging folder with a no-follow walk (a reparse point is deleted as a link, never followed, including nested links inside a stale folder); create the folder with an explicit security descriptor that has no non-admin ACEs at all (Administrators and SYSTEM only, inheritance off); then verify owner, ACL, non-reparse and empty before copying. Any failed check stops before copying.
