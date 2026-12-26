@@ -201,4 +201,52 @@ public sealed class WorktreeRemoveSequenceTests
 
         Assert.False(service.IsDestructive(sequence.Token));
     }
+
+    [Fact]
+    public async Task TheIdeHoldingTheWorktreeIsClosedBeforeTheRemove()
+    {
+        var runner = new Runner(dirty: false);
+        var removedBeforeClose = true;
+        var ide = new FakeIdeCloser { OnClose = () => removedBeforeClose = runner.Calls.Any(c => c.Line.StartsWith("worktree remove", StringComparison.Ordinal)) };
+        var service = new SourceControlService(runner, ide: ide);
+        var sequence = await service.PlanWorktreeRemoveAsync(Repo, Other, null);
+
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.True(result.Ok);
+        Assert.Equal([Path.GetFullPath(Path.Combine(Repo, Other))], ide.Folders);
+        Assert.False(removedBeforeClose);
+        Assert.Contains(runner.Calls, c => c.Line.StartsWith("worktree remove", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnIdeThatWillNotCloseStopsTheRemove()
+    {
+        var runner = new Runner(dirty: false);
+        var ide = new FakeIdeCloser { Error = "Unsaved documents" };
+        var service = new SourceControlService(runner, ide: ide);
+        var sequence = await service.PlanWorktreeRemoveAsync(Repo, Other, null);
+
+        var result = await service.ConfirmAsync(sequence.Token);
+
+        Assert.False(result.Ok);
+        Assert.Contains("Unsaved documents", result.Output);
+        Assert.DoesNotContain(runner.Calls, c => c.Line.StartsWith("worktree remove", StringComparison.Ordinal));
+    }
+
+    private sealed class FakeIdeCloser : IIdeCloser
+    {
+        public string? Error { get; init; }
+
+        public Action? OnClose { get; init; }
+
+        public List<string> Folders { get; } = [];
+
+        public Task<IdeClosed> CloseAsync(string folder, CancellationToken ct)
+        {
+            Folders.Add(folder);
+            OnClose?.Invoke();
+            return Task.FromResult(new IdeClosed(Error, _ => Task.FromResult<string?>(null)));
+        }
+    }
 }

@@ -166,5 +166,6 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="SafeSwitchNotReopened" xml:space="preserve">
     <value>The IDE solution was not reopened: {0}</value>
   </data>
+  <data name="WorktreeIdeNotClosed" xml:space="preserve"><value>The worktree was not removed: a Visual Studio instance with its solution open would not close ({0}). Save or close its documents yourself, then retry the removal.</value></data>
 </root>
 

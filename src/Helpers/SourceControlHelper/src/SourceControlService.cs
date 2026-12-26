@@ -1163,6 +1163,13 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         if (pending.Action == "worktree_remove")
         {
             var worktreePath = Path.GetFullPath(Path.Combine(pending.RepoPath, pending.Arguments[^1]));
+            // A Visual Studio instance with a solution in the worktree holds its files open. Close the solution first, saving
+            // its documents as safe_switch does. If it will not close, nothing is removed.
+            if (ide is not null && await ide.CloseAsync(worktreePath, ct) is { Error: { } closeError })
+            {
+                return new GitResult(false, -1, Strings.Format("WorktreeIdeNotClosed", closeError));
+            }
+
             // The pointers that were approved at plan time must still be the ones to record.
             if (!(await MovedSubmodulePointersAsync(worktreePath, ct)).SequenceEqual(pending.PointerSync, StringComparer.Ordinal))
             {
