@@ -1,5 +1,5 @@
 # Broker accepts install scripts only from an admin-owned staging folder
-State: draft
+State: approved
 
 ## Units
 
