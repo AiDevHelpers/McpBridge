@@ -47,7 +47,7 @@ The proxy, not the provider, redeems the ticket before it forwards, so a forgetf
 - [ ] Done: Approvals, Loader and Testing tests pass
 
 ### Unit 4: Host wiring: policy, tray prompt and scripts (repo: McpBridge)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=d8f8adde7510
 Sonnet review, folded in: [high] Always allow must never cover a cross-plugin request; existing approval path needs changes; timeout needs a pausable deadline; request policy must apply to every contract call (user: yes); [medium] late-bound decide, submodule reference and coverage list, design doc; [low] two prompts intended.
 
