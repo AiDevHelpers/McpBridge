@@ -169,9 +169,26 @@ public static class PolicyWriter
         var json = JsonSerializer.Serialize(new { categories = current });
         var temp = Path.Combine(folder, "policy." + Guid.NewGuid().ToString("N") + ".tmp");
         File.WriteAllText(temp, json);
-        File.Move(temp, path, overwrite: true);
+        Replace(temp, path);
 
         return new PolicyWriteResult(true, $"policy set: {wanted.Count} change(s)", current);
+    }
+
+    // A scanner or a reader can hold policy.json for a moment, and Windows refuses to replace an open file.
+    private static void Replace(string temp, string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 500 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+            }
+        }
     }
 
     private static bool IsTrayCaller(PolicyCaller caller) =>

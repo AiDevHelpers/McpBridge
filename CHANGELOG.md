@@ -7,6 +7,7 @@
 - Dev folders (`plugins dev add <folder>`, the folder that holds `<Name>\` plugin folders): code there runs in the server at start without a hash pin from you, so add only folders you build into yourself. Their tools always ask. `plugin.xml` hashes must match each rebuild.
 - The `help` tool lists each plugin and its state, and the tray approval window names the plugin a tool belongs to.
 - Three unexpected tool errors from one plugin within ten minutes block its tools until the server restarts.
+- Fixed: saving the policy no longer fails with "Access to the path is denied" when another process briefly holds `policy.json` open.
 
 ## gh helper (unreleased)
 

@@ -166,6 +166,26 @@ public sealed class PolicyWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task AWriteWaitsForAReaderThatHoldsThePolicyOpen()
+    {
+        SeedPolicy("""{"categories":{"git":"deny"}}""");
+
+        // A scanner or an unlocked Read holds the file without delete sharing, so the replace is refused until it closes.
+        var reader = new FileStream(PolicyPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(200);
+            await reader.DisposeAsync();
+        });
+
+        var result = PolicyWriter.Write(_folder, "files=deny", Tray());
+        await release;
+
+        Assert.True(result.Ok, result.Message);
+        Assert.Contains("files", File.ReadAllText(PolicyPath));
+    }
+
+    [Fact]
     public void ConcurrentWritersNeverLoseEachOthersChanges()
     {
         var categories = new[]
