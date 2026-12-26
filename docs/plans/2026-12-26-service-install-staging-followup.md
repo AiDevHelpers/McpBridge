@@ -47,6 +47,8 @@ scripts/script-helper-install.ps1 approves service-install, service-uninstall an
 
 ### Unit 5: Verify on an installed root
 Status: pending
+Review: model=sonnet prompt=9ce2fc2c5bee
+[medium] scripthelper verify shows approvals only and does not exercise the staging fill or the tray reinstall. Also check staging owner/ACL, run one brokered install from staging and one tray Reinstall (with the user's yes). Treat exit 2 (no broker answer) as not verified.
 
 Verify-only, needs the user's yes for the install. Run scripthelper verify in an elevated shell on the installed root and check every manifest script is Approved.
 - [ ] With the user's yes, install from wip and run scripthelper verify; record the output.
