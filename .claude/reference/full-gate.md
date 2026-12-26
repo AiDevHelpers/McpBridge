@@ -14,6 +14,7 @@ pwsh -NoProfile -File scripts/gate-plugins.ps1
 pwsh -NoProfile -File scripts/normalize-eol.ps1
 dotnet format AiDevHelpers.slnx --verify-no-changes --no-restore
 dotnet test AiDevHelpers.slnx -c Release --no-build --filter "Category!=Tpm"
+dotnet test external/Plugins/AiDevHelpers.Plugins.slnx -c Release
 pwsh -NoProfile -File scripts/gate-tpm.ps1
 npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core ci
 npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
