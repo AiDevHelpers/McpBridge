@@ -223,6 +223,22 @@ public sealed class SubmoduleSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Merge_leaves_an_uninitialized_submodule_initialized_at_the_recorded_commit()
+    {
+        var repos = Setup();
+        var service = new SourceControlService(new ProcessGitRunner());
+        var recorded = await RecordOnAnotherSubBranch(repos, service);
+        Git(repos.Super, "submodule", "deinit", "-f", "--all");
+
+        await ConfirmOk(service, (await service.PlanSyncMergeAsync(repos.Super, "feat/other")).Token);
+
+        var status = Git(repos.Super, "submodule", "status", "--", "external/Sub");
+        Assert.DoesNotContain(status[..1], "-+U");
+        Assert.Contains(recorded, status);
+        Assert.Equal("", Git(repos.Super, "status", "--porcelain"));
+    }
+
+    [Fact]
     public async Task Merge_merges_the_recorded_commit_into_a_submodule_that_has_diverged()
     {
         var repos = Setup();

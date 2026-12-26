@@ -1205,6 +1205,22 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         var result = await git.RunAsync(pending.RepoPath, args, ct);
+        if (pending.Action == "merge" && result.Ok)
+        {
+            // A merge can leave submodules uninitialized (status "-"). Initialize only those, at the commit the merge recorded;
+            // initialized submodules keep their merge commits, which the sync commit records afterwards.
+            var status = await git.RunAsync(pending.RepoPath, ["submodule", "status"], ct);
+            foreach (var line in status.Output.Split('\n').Where(l => l.StartsWith('-')))
+            {
+                var path = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
+                var synced = await git.RunAsync(pending.RepoPath, ["submodule", "update", "--init", "--", path], ct);
+                if (!synced.Ok)
+                {
+                    return new GitResult(false, synced.ExitCode, result.Output + synced.Output);
+                }
+            }
+        }
+
         if (pending.Action == "worktree_add" && result.Ok)
         {
             // A new worktree has empty submodules; init them at their pinned commits so the folder builds.
