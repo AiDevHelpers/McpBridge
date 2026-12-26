@@ -137,9 +137,9 @@ public sealed partial class SourceControlService
     }
 
     /// <summary>
-    /// Merge mergeRef into the current branch everywhere: each submodule merges its own mergeRef first, deepest first, then the
-    /// superproject merges. Every submodule must have a local mergeRef and be on the superproject's branch. Afterwards the moved
-    /// pointers are committed by a commit plan (PlanSyncCommitAsync), which records each submodule's merge commit.
+    /// Merge mergeRef into the current branch everywhere: each submodule first merges its local mergeRef, when it has one, and the
+    /// commit mergeRef records for it, deepest first, then the superproject merges. Every submodule must be on the superproject's
+    /// branch. A submodule merge commit leaves a moved pointer, which a commit plan (PlanSyncCommitAsync) records.
     /// </summary>
     public async Task<PendingSequence> PlanSyncMergeAsync(string repoPath, string mergeRef, CancellationToken ct = default)
     {
@@ -151,38 +151,63 @@ public sealed partial class SourceControlService
         var branch = await RequireRootBranchAsync(repoPath, null, ct);
         var prep = await PrepareSubmodulesForMergeAsync(repoPath, branch, mergeRef, ct);
         var subs = await RequireSubmodulesOnBranchAsync(repoPath, branch, ct, prep.Paths);
-        var moving = new HashSet<string>();
-        foreach (var sub in subs)
-        {
-            if (prep.Paths.Contains(sub.Path))
-            {
-                continue;
-            }
-
-            var has = await git.RunAsync(Path.Combine(repoPath, sub.Path), ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct);
-            if (!has.Ok && !await PointerChangesAsync(repoPath, branch, mergeRef, sub.Path, ct))
-            {
-                continue;
-            }
-
-            moving.Add(sub.Path);
-            if (!has.Ok)
-            {
-                throw new ArgumentException(Strings.Format("SyncSubmoduleNoRef", sub.Path, mergeRef), nameof(mergeRef));
-            }
-        }
-
         var high = await _base.NeedsHighAsync(repoPath, "merge", branch, ct);
         var steps = new List<PendingWrite>(prep.Steps);
-        foreach (var sub in subs.Where(s => moving.Contains(s.Path)))
+        foreach (var sub in subs)
         {
-            if (await BehindStepAsync(Path.Combine(repoPath, sub.Path), null, ct) is { } subSync)
+            var folder = Path.Combine(repoPath, sub.Path);
+            var hasRef = (await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct)).Ok;
+
+            // The commit mergeRef records for the submodule, when it differs from ours. It may sit on a submodule branch of any name.
+            var recorded = await PointerChangesAsync(repoPath, branch, mergeRef, sub.Path, ct)
+                ? await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", $"{mergeRef}:{sub.Path}"], ct)
+                : null;
+            var target = recorded is { Ok: true } ? recorded.Output.Trim() : null;
+            if (target is not null)
             {
-                steps.Add(subSync);
+                if (!(await git.RunAsync(folder, ["cat-file", "-e", $"{target}^{{commit}}"], ct)).Ok)
+                {
+                    throw new ArgumentException(Strings.Format("SyncSubmoduleMissingCommit", sub.Path, target, mergeRef), nameof(mergeRef));
+                }
+
+                if (await IsAncestorAsync(folder, target, "HEAD", ct)
+                    || (hasRef && await IsAncestorAsync(folder, target, $"refs/heads/{mergeRef}", ct)))
+                {
+                    target = null;
+                }
+            }
+
+            if (!hasRef && target is null)
+            {
+                continue;
+            }
+
+            var behind = prep.Paths.Contains(sub.Path) ? null : await BehindStepAsync(folder, null, ct);
+            if (behind is not null)
+            {
+                steps.Add(behind);
             }
 
             var overridden = await CheckRulesAsync(repoPath, "merge", mergeRef, ct);
-            steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "merge", null, null, mergeRef, overridden));
+            if (hasRef)
+            {
+                steps.Add(BuildPending(folder, "merge", null, null, mergeRef, overridden));
+            }
+
+            if (target is null)
+            {
+                continue;
+            }
+
+            var merge = BuildPending(folder, "merge", null, null, target, overridden);
+
+            // A fast-forward leaves the checkout at exactly the recorded commit, so the superproject stays clean.
+            if (!hasRef && behind is null && await IsAncestorAsync(folder, "HEAD", target, ct))
+            {
+                merge = merge with { Arguments = ["merge", "--ff-only", target], Description = "git " + string.Join(" ", ["merge", "--ff-only", target]) };
+            }
+
+            steps.Add(merge);
         }
 
         if (await BehindStepAsync(repoPath, null, ct) is { } sync)
@@ -203,9 +228,8 @@ public sealed partial class SourceControlService
     }
 
     /// <summary>
-    /// The steps a merge adds before its own, so each submodule is on the base branch with a local mergeRef. A submodule that
-    /// lacks mergeRef gets it at its commit; a submodule detached at its pin is switched to the base branch when that branch is
-    /// at the same commit. Anything else is left for the merge planner to refuse.
+    /// The steps a merge adds before its own, so each submodule it touches is on the base branch: one detached at its pin is
+    /// switched to that branch when the branch is at the same commit. Anything else is left for the merge planner to refuse.
     /// </summary>
     private async Task<(IReadOnlySet<string> Paths, List<PendingWrite> Steps)> PrepareSubmodulesForMergeAsync(string repoPath, string branch, string mergeRef, CancellationToken ct)
     {
@@ -224,23 +248,9 @@ public sealed partial class SourceControlService
             }
 
             var head = (await git.RunAsync(folder, ["rev-parse", "HEAD"], ct)).Output.Trim();
-            var hasMerge = (await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{mergeRef}"], ct)).Ok;
             var baseAtHead = (await git.RunAsync(folder, ["rev-parse", "--verify", "-q", $"refs/heads/{branch}"], ct)) is { Ok: true } baseRef
                 && baseRef.Output.Trim() == head;
-            var detachedAtBase = sub.Branch == "HEAD" && baseAtHead;
-            if (!hasMerge)
-            {
-                if (sub.Branch != branch && !detachedAtBase)
-                {
-                    continue;
-                }
-
-                // Creating mergeRef switches to it, so the submodule goes back to the base branch after.
-                steps.Add(BuildPending(folder, "create_branch", null, null, mergeRef, false));
-                steps.Add(BuildPending(folder, "switch", null, null, branch, false));
-                paths.Add(sub.Path);
-            }
-            else if (detachedAtBase)
+            if (sub.Branch == "HEAD" && baseAtHead)
             {
                 steps.Add(BuildPending(folder, "switch", null, null, branch, false));
                 paths.Add(sub.Path);
@@ -249,6 +259,8 @@ public sealed partial class SourceControlService
 
         return (paths, steps);
     }
+
+
 
     /// <summary>
     /// Pin every submodule to branch: switch it to the local branch when that is at the submodule's commit, or create the branch
