@@ -139,7 +139,7 @@ internal sealed class SourceControlTools
     }
     private static readonly GitHubService GitHub = new(new ProcessGhRunner());
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Branch, upstream, ahead and behind counts, and changed paths for a git repo folder.")]
     public static async Task<string> GitStatus(
@@ -184,7 +184,7 @@ internal sealed class SourceControlTools
         && !string.IsNullOrEmpty(i.SolutionPath)
         && string.Equals(Path.GetFullPath(i.SolutionPath), fullPath, StringComparison.OrdinalIgnoreCase));
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Read only: whether a version tag is ready to release. tagOnOrigin: the tag is on origin. commitOnOrigin: its commit is on an origin branch (after a fetch). ready is true, false, or null when origin cannot be read. Changes nothing.")]
     public static async Task<string> GitReleaseReady(
@@ -195,7 +195,7 @@ internal sealed class SourceControlTools
         return Json(new { ok = true, tag = check.Tag, tagOnOrigin = check.TagOnOrigin, commitOnOrigin = check.CommitOnOrigin, ready = check.Ready });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Diff of the working tree (or the staged changes when staged is true), optionally for one path.")]
     public static async Task<string> GitDiff(
@@ -207,48 +207,11 @@ internal sealed class SourceControlTools
         return Json(new { ok = result.Ok, output = result.Output });
     }
 
-    [McpServerTool]
-    [SafeTool]
-    [Description("Summarize a git diff as a commit message (one summary line and up to 4 bullets) instead of the raw diff. " +
-                 "Uses the local model; when no model answers, returns the raw diff, capped.")]
-    public static async Task<string> DiffSummarize(
-        [Description("Repo folder")] string repoPath,
-        [Description("Summarize staged changes only")] bool staged = false,
-        CancellationToken ct = default)
-    {
-        if (!Directory.Exists(repoPath))
-        {
-            return Json(new { ok = false, error = Strings.Format("DevLoopFolderMissing", repoPath) });
-        }
-
-        var result = await CommandRunner.RunAsync(new CommandRequest
-        {
-            FileName = "git",
-            Arguments = staged ? ["diff", "--staged"] : ["diff"],
-            WorkingDirectory = repoPath,
-        }, ct);
-        if (!result.Launched || result.ExitCode != 0)
-        {
-            return Json(new { ok = false, error = Strings.Format("DevLoopDiffNotRepo", repoPath) });
-        }
-
-        var diff = result.StdOut;
-        if (string.IsNullOrWhiteSpace(diff))
-        {
-            return Json(new { ok = true, summarized = false, summary = Strings.Get("DevLoopDiffNoChanges") });
-        }
-
-        var summary = await DevLoopDistiller.SummarizeAsync(DevLoopDistiller.Client.Value, Strings.Get("DevLoopDiffInstruction"), diff, ct);
-        return summary is null
-            ? Json(new { ok = true, summarized = false, summary = DevLoopDistiller.Capped(diff), note = Strings.Get("DevLoopModelUnavailable") })
-            : Json(new { ok = true, summarized = true, summary });
-    }
-
     [SafeTool]
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
                  "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
-                 "and the first failure stops the rest. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
+                 "and the first failure stops the rest. A push or merge on a checked-out branch that is behind origin first merges origin's branch (the plan fetches it and shows the step); a conflict is aborted and nothing later runs. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
     public static async Task<string> PlanGit(
         [Description("Repo folder")] string repoPath,
         [Description("One of the write actions above (leave out when sequence is given)")] string action = "",
@@ -366,7 +329,7 @@ internal sealed class SourceControlTools
         return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan a write in git or gh and return its exact command and a token. Nothing runs until git_confirm. " +
                  "tool: git or gh. git: action or sequence (stage, commit, pull, fetch, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove). " +
@@ -433,7 +396,7 @@ internal sealed class SourceControlTools
         return Json(new { ok = false, error = Strings.Get("PlanToolUnknown") });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Read only: the linked worktrees of a repo for branch cleanup, each with its branch, state, prunable flag, owner (and whether that chat is active), and submodule state (dirty, branch, unpushed commits, pointer mismatch). Changes nothing.")]
     public static async Task<string> CleanupScan(
@@ -447,7 +410,7 @@ internal sealed class SourceControlTools
         return CleanupScanReply(scan);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan a branch cleanup of the given linked worktrees: publish dirty submodules, merge into the base, remove each worktree and delete its branch. One token covers every accepted worktree; run it with git_confirm. Refused worktrees (main checkout, locked, detached, prunable, unmerged, unpushed submodule commits, owned by another active chat) are listed and left out. Nothing runs until git_confirm.")]
     public static async Task<string> CleanupPlan(
@@ -540,7 +503,7 @@ internal sealed class SourceControlTools
         return reply;
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
     [Description("Run a write planned by git_plan, once, for git or gh. The token is single use. A delete or a forced push asks the person at High before it runs.")]
     public static Task<string> GitConfirm(
@@ -548,7 +511,7 @@ internal sealed class SourceControlTools
         CancellationToken ct = default,
         RequestContext<CallToolRequestParams>? context = null) => ConfirmToken(token, ct, context);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Status of each CI check of a pull request, read through the GitHub CLI (gh). Read only. " +
                  "bucket is pass, fail, pending, skipping or cancel. Use it instead of waiting in a loop.")]
@@ -573,7 +536,7 @@ internal sealed class SourceControlTools
         });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("The first failing CI job of a pull request and the error lines of its log, through gh. Read only. " +
                  "When no line looks like an error, the end of the log is returned. maxLines caps the lines.")]
@@ -598,7 +561,7 @@ internal sealed class SourceControlTools
 [McpServerToolType]
 internal sealed class GitHubTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Pull requests through gh, read only. action: view (number), list, checks (number; each CI check and its bucket), diff (number). limit caps list (1 to 100).")]
     public static Task<string> GhPr(
@@ -609,7 +572,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("pr", action, Number: number, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Issues through gh, read only. action: view (number) or list. limit caps list (1 to 100).")]
     public static Task<string> GhIssue(
@@ -620,7 +583,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("issue", action, Number: number, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Workflow runs through gh, read only. action: view (number), view_log_failed (number; the failed steps' log) or list. limit caps list (1 to 100).")]
     public static Task<string> GhRun(
@@ -631,7 +594,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("run", action, Number: number, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Workflows through gh, read only. action: list or view (name: workflow file name or id). limit caps list (1 to 100).")]
     public static Task<string> GhWorkflow(
@@ -642,7 +605,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("workflow", action, Target: name, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Releases through gh, read only. action: list or view (name: the tag). limit caps list (1 to 100).")]
     public static Task<string> GhRelease(
@@ -653,7 +616,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("release", action, Target: name, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("The repo through gh, read only. action: view.")]
     public static Task<string> GhRepo(
@@ -662,7 +625,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("repo", action), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Labels through gh, read only. action: list. limit caps the results (1 to 100).")]
     public static Task<string> GhLabel(
@@ -672,7 +635,7 @@ internal sealed class GitHubTools
         CancellationToken ct = default) =>
         RunRead(repoPath, new GhReadRequest("label", action, Limit: limit), ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Search through gh, read only. action: repos, issues or prs. query is the search text (it may start with a dash). limit caps the results (1 to 100).")]
     public static Task<string> GhSearch(

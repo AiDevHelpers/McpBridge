@@ -20,7 +20,7 @@ internal sealed class DotnetDiagTools(DotnetDiagService service)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description(
         "Wrap the .NET diagnostic tools. action 'status' lists each tool with its path and version, or that it is missing (with the " +

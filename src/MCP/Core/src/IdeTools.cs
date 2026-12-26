@@ -125,11 +125,11 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("stopDebugging", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "run_tests")]
+    [McpServerTool(Name = "run_tests", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Run all tests in the solution. The server setting IdeTestRunMode picks the method: 'TestExplorer' " +
                  "(default) triggers Test Explorer in the IDE; 'DotnetTest' runs dotnet test with a TRX file. " +
-                 "Pass solutionPath when several instances are open. Use IdeGetTestResults for the outcome. " +
+                 "Pass solutionPath when several instances are open. Use get_test_results for the outcome. " +
                  "Pass project (a .csproj path, relative to the solution or absolute) to run only that project; it always uses dotnet test, " +
                  "so it can run while a whole-solution Test Explorer run is going.")]
     public Task<string> IdeRunTests(
@@ -137,6 +137,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         [Description("Optional: one test project (.csproj) to run instead of the whole solution. Uses dotnet test.")] string? project = null,
+        [Description("Optional: a dotnet test --filter expression, for example FullyQualifiedName~Login. Test Explorer cannot take a filter, so this always uses dotnet test.")] string? filter = null,
         [Description("Optional: seconds to wait for a Test Explorer run to finish (1 to 3600). Overrides eventFilter.waitSeconds for this call.")] int? waitSeconds = null,
         [Description("Optional: seconds between progress notices while tests run (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
         [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 120).")] int? stallSeconds = null,
@@ -159,12 +160,12 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
                 ProgressReporter.EffectiveStallSeconds(stallSeconds, options.Value.ProgressStallSeconds), work,
                 instancePid ?? EventSubscriptions.TryOnlySubscribedPid(), progressEvents);
 
-        if (project is not null)
+        if (project is not null || !string.IsNullOrWhiteSpace(filter))
         {
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project));
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project, filter));
         }
 
         if (EffectiveTestRunMode(solutionPath) == IdeTestRunService.DotnetTestMode)
@@ -198,7 +199,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     private async Task<string> RunTestsAndSummarizeAsync(string? solutionPath, string? ide, int? instancePid, int? waitOverride, CancellationToken ct)
     {
         var (settings, warnings) = LoadEventFilter(solutionPath);
-        var baseline = await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+        var baseline = await IdeGetTestSummary(solutionPath, ide, instancePid, null, ct);
         var started = await RunTestExplorerWithRetryAsync(solutionPath, ide, instancePid, ct);
         using (var startedDoc = JsonDocument.Parse(started))
         {
@@ -213,7 +214,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         while (DateTime.UtcNow < deadline)
         {
             await Task.Delay(TimeSpan.FromSeconds(2), ct);
-            var now = await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+            var now = await IdeGetTestSummary(solutionPath, ide, instancePid, null, ct);
             using var doc = JsonDocument.Parse(now);
             if (doc.RootElement.TryGetProperty("ok", out var ok) && ok.GetBoolean() && now != baseline)
             {
@@ -273,7 +274,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
             && result.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.True;
     }
 
-    [McpServerTool(Name = "go_to_definition")]
+    [McpServerTool(Name = "go_to_definition", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Go to the definition of the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. Moves the IDE's active document and caret. Returns the IDE state, not the target location. Visual Studio only.")]
     public Task<string> IdeGoToDefinition(
@@ -286,7 +287,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         CancellationToken ct = default) =>
         bridge.CallRawAsync("goToDefinition", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
-    [McpServerTool(Name = "find_all_references")]
+    [McpServerTool(Name = "find_all_references", ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Find all references to the symbol at file:line:column in an IDE instance. Places the caret, then runs the IDE command. The results open in the IDE's Find All References window, which this tool does not read.")]
     public Task<string> IdeFindAllReferences(
@@ -300,26 +301,35 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("findAllReferences", new { file, line, column }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "get_test_results")]
+    [McpServerTool(Name = "get_test_results", ReadOnly = true)]
     [SafeTool]
     [Description("Get the outcome of the newest test run for the solution. In 'TestExplorer' mode (default) it reads the IDE's Tests output pane: " +
                  "counts, failing test names and failure_details with each failure's message. In 'DotnetTest' mode it reads the run's TRX file, " +
-                 "which also covers TRX files written by other test runs in the solution's TestResults folder.")]
+                 "which also covers TRX files written by other test runs in the solution's TestResults folder. " +
+                 "Failures are paged: failure_count is the total and next_offset is present while more is left.")]
     public async Task<string> IdeGetTestResults(
         [Description("Optional: full path of the solution to read results for")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open (TestExplorer mode).")] string? ide = null,
         [Description("Optional: process id of the instance to read (TestExplorer mode).")] int? instancePid = null,
+        [Description("Optional: seconds to wait for a run to start or finish (1 to 300), for a fresh instance. Omit to read once.")] int? timeoutSeconds = null,
+        [Description("Optional: most failures to return, 1 to 500 (default 20)")] int limit = 20,
+        [Description("Optional: failures to skip, from next_offset")] int offset = 0,
         CancellationToken ct = default)
     {
+        string reply;
         if (EffectiveTestRunMode(solutionPath) != IdeTestRunService.DotnetTestMode)
         {
-            return await IdeGetTestSummary(solutionPath, ide, instancePid, ct);
+            reply = await IdeGetTestSummary(solutionPath, ide, instancePid, timeoutSeconds, ct);
+        }
+        else
+        {
+            var solution = ResolveSolution(solutionPath);
+            reply = solution is null
+                ? JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") })
+                : IdeTestRunService.GetLatestResult(solution);
         }
 
-        var solution = ResolveSolution(solutionPath);
-        return solution is null
-            ? JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") })
-            : IdeTestRunService.GetLatestResult(solution);
+        return ReplyPaging.Page(reply, offset, limit, "failures", "failure_details", "summary.failures");
     }
 
     [ToolCategory("build-test")]
@@ -327,11 +337,25 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     [SafeTool]
     [Description("Get the counts of the newest finished Test Explorer run, read from the Visual Studio Tests output pane. " +
                  "Works in TestExplorer mode, where no TRX is written. failures lists the tests the runner marked [FAIL] in that run; it is empty when the pane has no such lines.")]
-    public async Task<string> IdeGetTestSummary(
+    public Task<string> IdeGetTestSummary(
         [Description("Optional: full path of the solution to target")] string? solutionPath = null,
         [Description("Optional: VisualStudio or VsCode. Picks the IDE when several are open.")] string? ide = null,
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
+        [Description("Optional: seconds to wait for a run to start or finish (1 to 300), for a fresh instance. Omit to read once.")] int? timeoutSeconds = null,
         CancellationToken ct = default)
+    {
+        if (timeoutSeconds is { } seconds && (seconds < 1 || seconds > 300))
+        {
+            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("TimeoutSecondsRange") }));
+        }
+
+        Task<string> ReadOnce() => ReadTestSummaryAsync(solutionPath, ide, instancePid, ct);
+        return timeoutSeconds is null
+            ? ReadOnce()
+            : TestResultWait.WaitAsync(ReadOnce, timeoutSeconds.Value, (delay, token) => Task.Delay(delay, token), ct);
+    }
+
+    private async Task<string> ReadTestSummaryAsync(string? solutionPath, string? ide, int? instancePid, CancellationToken ct)
     {
         var raw = await bridge.CallRawAsync(
             "searchOutput",
@@ -375,7 +399,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         bridge.CallRawAsync("formatDocument", new { }, solutionPath, ct, ide, instancePid);
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "build")]
+    [McpServerTool(Name = "build", ReadOnly = false, Destructive = false)]
     [DangerousTool(DangerLevel.Low)]
     [Description("Build the solution in an IDE instance and report whether it succeeded. " +
                  "Pass solutionPath when several instances are open. Use get_build_diagnostics for the errors.")]
@@ -427,7 +451,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
     }
 
     [ToolCategory("build-test")]
-    [McpServerTool(Name = "get_build_diagnostics")]
+    [McpServerTool(Name = "get_build_diagnostics", ReadOnly = true)]
     [SafeTool]
     [Description("Read build errors and warnings from an IDE instance's Error List (the last build's results).")]
     public Task<string> IdeGetBuildDiagnostics(

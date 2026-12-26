@@ -32,15 +32,11 @@ public static class McpServiceCollectionExtensions
     {
         services.Configure<IdeToolsOptions>(configuration.GetSection("IdeTools"));
         services.Configure<ModelServerOptions>(options =>
-        {
-            var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
-                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null);
-            // Built-in defaults first (calling-ai); the settings file overrides or adds types by name.
-            foreach (var pair in settings.GlobalModelTypes())
-            {
-                options.ModelTypes[pair.Key] = new ModelTypeSetting { Target = pair.Value.Target, Model = pair.Value.Model };
-            }
-        });
+            options.Apply(new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)));
+        services.Configure<PlanOptions>(options =>
+            options.Apply(new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+                AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(), null)));
         services.Configure<CodeWorkOptions>(options =>
         {
             var settings = new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
@@ -231,151 +227,7 @@ public static class McpServiceCollectionExtensions
                 return result;
             }))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
-            {
-                // Remember this chat's server so a control change can be pushed to it, and refuse calls while not running.
-                AiDevHelpers.MCP.Core.Services.ControlSession.Remember(context.Server);
-                // Only tool calls count as activity: a ping keeps a session open but not a chat at work.
-                AiDevHelpers.MCP.Core.Services.ActiveChats.Shared.Touch(context.Server.SessionId, AiDevHelpers.MCP.Core.Services.ChatRequest.CurrentFolder);
-                var refusal = AiDevHelpers.MCP.Core.Services.ServerControlGate.Refusal(
-                    context.Params?.Name,
-                    AiDevHelpers.MCP.Core.Services.ServerControl.Read());
-                if (refusal is not null)
-                {
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        IsError = true,
-                        Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = refusal }],
-                    };
-                }
-
-                // The policy comes first, before any shortcut below (the IDE file_edit path included), so a denied or requested tool cannot skip it.
-                var (policyResult, promptedByPolicy) = await ToolPolicyFilter.CheckAsync(context, ct);
-                if (policyResult is not null)
-                {
-                    return policyResult;
-                }
-
-                // A token planned in another chat session cannot be confirmed here.
-                var sessionId = context.Server.SessionId ?? string.Empty;
-                if (context.Params?.Arguments is { } arguments
-                    && arguments.TryGetValue("token", out var suppliedToken)
-                    && suppliedToken.ValueKind == System.Text.Json.JsonValueKind.String
-                    && !PlanOwnership.MayUse(suppliedToken.GetString() ?? string.Empty, sessionId))
-                {
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        IsError = true,
-                        Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = Strings.Get("TokenOtherSession") }],
-                    };
-                }
-
-                // Lock this session to its repo's toolset path at the first call that finds a repo. Routing by the locked path comes next.
-                var toolsetLocks = context.Services?.GetService<AiDevHelpers.MCP.Core.Services.ToolsetSessionLock>();
-                var toolsetOptions = context.Services?.GetService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.MCP.Core.Services.IdeToolsOptions>>();
-                // The path this call runs on: the locked one, or the server default while no repo is found.
-                var toolsetPath = AiDevHelpers.MCP.Core.Services.ToolsetPaths.Standalone;
-                AiDevHelpers.MCP.Core.Services.ToolsetLock? toolsetLock = null;
-                // Warnings from the repo settings are shown on the call that takes the lock, and on no later call.
-                IReadOnlyList<string> lockWarnings = [];
-                if (toolsetLocks is not null && toolsetOptions is not null)
-                {
-                    var lockedBefore = toolsetLocks.Find(sessionId);
-                    var locked = AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.LockFor(
-                        toolsetLocks,
-                        sessionId,
-                        toolsetOptions.Value,
-                        AiDevHelpers.MCP.Core.Services.ToolsetRepoDiscovery.ExplicitRepoArgument(context.Params?.Arguments),
-                        Directory.GetCurrentDirectory());
-                    toolsetLock = locked;
-                    if (locked is not null && !ReferenceEquals(lockedBefore, locked) && locked.Warnings is { Count: > 0 } fresh)
-                    {
-                        lockWarnings = fresh;
-                    }
-
-                    toolsetPath = locked?.Path ?? AiDevHelpers.MCP.Core.Services.ToolsetPaths.Normalize(toolsetOptions.Value.ToolsetPath);
-                }
-
-                var routingRefusal = AiDevHelpers.MCP.Core.Services.ToolsetRouting.RefusalFor(context.Params?.Name, toolsetPath);
-                if (routingRefusal is not null)
-                {
-                    return new ModelContextProtocol.Protocol.CallToolResult
-                    {
-                        IsError = true,
-                        Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = routingRefusal }],
-                    };
-                }
-
-                // On a locked toolset, file_edit with no root plans in the locked repo (before the approval gate reads the root).
-                var injectedRoot = AiDevHelpers.MCP.Core.Services.FileEditLockedRoot.RootToInject(
-                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.RepoRoot);
-                if (injectedRoot is not null && context.Params?.Arguments is not null)
-                {
-                    context.Params.Arguments["root"] = System.Text.Json.JsonSerializer.SerializeToElement(injectedRoot);
-                }
-
-                // A dangerous tool needs the person's yes on the tray for this exact call. Only a host that registers a channel (HTTP) asks;
-                // stdio registers none and keeps its behaviour.
-                var approvalChannel = context.Services?.GetService<IApprovalChannel>();
-                var toolName = context.Params?.Name;
-                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.RequiresApproval(toolName))
-                {
-                    var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
-                    // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
-                    // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
-                    var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
-                        .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
-                        .ToList());
-                    var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
-                        Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
-                    var claudeAllowed = ApprovalScope.ClaudeFoldersAllowed();
-                    // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
-                    // A confirm that runs a delete or a forced push asks at High even though the tool itself is Low.
-                    var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
-                    if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
-                    {
-                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
-                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))
-                        {
-                            return new ModelContextProtocol.Protocol.CallToolResult
-                            {
-                                IsError = true,
-                                Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
-                            };
-                        }
-
-                        if (askingForClaude)
-                        {
-                            ApprovalScope.RememberClaudeFolders(true);
-                        }
-                    }
-                }
-
-                var result = await next(context, ct);
-                if (lockWarnings.Count > 0)
-                {
-                    result.Content = [.. lockWarnings.Select(w => (ModelContextProtocol.Protocol.ContentBlock)new ModelContextProtocol.Protocol.TextContentBlock { Text = w }), .. result.Content];
-                }
-
-                foreach (var block in result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>())
-                {
-                    PlanOwnership.RecordFrom(block.Text, sessionId);
-                }
-
-                // Fit the text to this caller's token budget (AgentHelpers). Runs after the plan tokens are recorded, so a cut never hides one.
-                var registry = context.Services?.GetService<AgentAdapterRegistry>();
-                if (registry is not null)
-                {
-                    var caller = AgentFormatting.CallerFrom(context.Server.ClientInfo?.Name, context.Server.ClientInfo?.Version, null, null);
-                    var format = AgentFormatting.FormatFor(registry, caller);
-                    result.Content = result.Content
-                        .Select(block => block is ModelContextProtocol.Protocol.TextContentBlock text
-                            ? new ModelContextProtocol.Protocol.TextContentBlock { Text = AgentFormatting.Fit(text.Text, format) }
-                            : block)
-                        .ToList();
-                }
-
-                return result;
-            }))
+                await CallToolStages.RunAsync(context, next, ct)))
             .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
             {
                 // intercepts.contextClean: clean build_adaptive_context's prompt before the tool runs (AiDevHelpers's step 1).
@@ -501,46 +353,4 @@ public static class McpServiceCollectionExtensions
 
         return mcpBuilder;
     }
-}
-
-/// <summary>
-/// Marks an MCP tool that only reads or changes nothing outside the chat. Every tool carries exactly one of <see cref="SafeToolAttribute"/>
-/// or <see cref="DangerousToolAttribute"/>; a test fails for a tool with neither.
-/// </summary>
-[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-public sealed class SafeToolAttribute : Attribute
-{
-}
-
-/// <summary>
-/// How much harm a dangerous tool can do. Low: changes files; asks only for paths outside the person's folders.
-/// High: runs commands or changes configuration; always asks. Critical: runs arbitrary code, elevates, kills processes or stops
-/// test hosts; always asks.
-/// </summary>
-public enum DangerLevel
-{
-    None = 0,
-    Low = 1,
-    High = 2,
-    Critical = 3,
-}
-
-/// <summary>
-/// Marks an MCP tool that changes something outside the chat. Over HTTP the call needs the person's confirmation on the tray before it
-/// runs (unit 1c of docs/plans/2026-11-26-tray-service.md). The default level is High.
-/// </summary>
-[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-public sealed class DangerousToolAttribute(DangerLevel level = DangerLevel.High) : Attribute
-{
-    public DangerLevel Level { get; } = level;
-}
-
-/// <summary>
-/// The policy category of an MCP tool. On a tool class it sets the default for every tool in it; on a tool method it overrides the class.
-/// Every registered tool must resolve to a category, and the server's per-category mode (allow, request, deny) applies to it.
-/// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
-public sealed class ToolCategoryAttribute(string name) : Attribute
-{
-    public string Name { get; } = name;
 }

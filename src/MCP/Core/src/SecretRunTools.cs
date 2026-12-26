@@ -14,7 +14,7 @@ public interface IElevSecretRunner
 [McpServerToolType]
 internal sealed class SecretRunTools(IElevSecretRunner runner)
 {
-    [McpServerTool(Name = "secret_run")]
+    [McpServerTool(Name = "secret_run", ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run a program with a secret from the vault, without seeing the value. The secret is named, never sent; the program gets it on " +

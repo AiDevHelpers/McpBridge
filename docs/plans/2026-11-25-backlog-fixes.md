@@ -1,7 +1,7 @@
 # Backlog fixes: implementation plan, 2026-11-25
 
 Source: `C:\Users\rsper\.claude\docs\tool-backlog.md` (the 14 open table rows).
-Status (2026-12-06, audited against wip): NOT_STARTED. Units 10b and 10c partly built via chat-first approvals; units 1-9 not started; Q2, Q3, Q5, Q6, Q7 and Q8 answered 2026-12-07 (see section 5); the unit 2 cancel item is dropped. Not approved for implementation.
+Status (2026-12-25, checked against wip): PARTLY DONE. Done: unit 10a (sudo marker, 4d935842), unit 2 filter part (7e750d04), unit 3 wait with timeout_seconds (9bba9740), all merged into local wip, not pushed. Units 10b and 10c partly built via chat-first approvals. Open: units 1, 4, 5, 6, 6b, 7, 8, 9, and the rest of 10b/10c. Units 1 (lite gate needs a test_affected step the CLI runner cannot run) and 6, 6b, 7, 8 (live IDE checks) are blocked on decisions or a live check. Q2, Q3, Q5, Q6, Q7 and Q8 answered 2026-12-07 (see section 5); the unit 2 cancel item is dropped.
 
 ## 1. Scope
 

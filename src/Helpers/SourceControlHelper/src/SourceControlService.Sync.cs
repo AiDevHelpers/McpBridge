@@ -102,8 +102,18 @@ public sealed partial class SourceControlService
         var steps = new List<PendingWrite>();
         foreach (var sub in subs)
         {
+            if (await BehindStepAsync(Path.Combine(repoPath, sub.Path), target, ct) is { } subSync)
+            {
+                steps.Add(subSync);
+            }
+
             var overridden = await CheckRulesAsync(repoPath, "push", target, ct);
             steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "push", null, null, target, overridden) with { RulesPath = repoPath, RequiresHigh = high });
+        }
+
+        if (await BehindStepAsync(repoPath, target, ct) is { } sync)
+        {
+            steps.Add(sync);
         }
 
         var rootOverridden = await CheckRulesAsync(repoPath, "push", target, ct);
@@ -151,8 +161,18 @@ public sealed partial class SourceControlService
         var steps = new List<PendingWrite>(prep.Steps);
         foreach (var sub in subs.Where(s => moving.Contains(s.Path)))
         {
+            if (await BehindStepAsync(Path.Combine(repoPath, sub.Path), null, ct) is { } subSync)
+            {
+                steps.Add(subSync);
+            }
+
             var overridden = await CheckRulesAsync(repoPath, "merge", mergeRef, ct);
             steps.Add(BuildPending(Path.Combine(repoPath, sub.Path), "merge", null, null, mergeRef, overridden));
+        }
+
+        if (await BehindStepAsync(repoPath, null, ct) is { } sync)
+        {
+            steps.Add(sync);
         }
 
         steps.Add(BuildPending(repoPath, "merge", null, null, mergeRef, await CheckRulesAsync(repoPath, "merge", mergeRef, ct)) with { RequiresHigh = high });

@@ -29,7 +29,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
 
     private static ModelServerGenerator Generator() => GeneratorFactory?.Invoke() ?? SharedGenerator.Value;
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("SimpleModelServer router status: whether it is reachable, the models it lists, which are loaded in VRAM, and whether it is healthy. An unreachable router is ok with running=false.")]
     public async Task<string> ModelServerStatus(CancellationToken ct = default)
@@ -45,7 +45,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("SimpleModelServer router capacity: CPU threads, GPU layers, whether a GPU is detected, and how many summary requests may run at once (at least 1). fromFallback is true when the router could not be read. refresh=true skips the 60 second cache.")]
     public async Task<string> ModelServerCapacity(
@@ -63,7 +63,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Generate text (non-streaming). Give either modelType (a name from the ModelServer:ModelTypes settings) or model (a model name the router lists), not both. A router type runs on the router; a chat type returns handoff=true with the model and a prompt that asks chat to use it. The reply is capped at 20,000 characters.")]
     public async Task<string> ModelGenerate(
@@ -91,7 +91,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Chat (non-streaming). Give either modelType (from the ModelServer:ModelTypes settings) or model, not both. Messages take role system, user or assistant. A chat type returns handoff=true with the model and the messages, for chat to answer. The reply is capped at 20,000 characters.")]
     public async Task<string> ModelChat(
@@ -118,7 +118,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Clean a prompt (trim, remove control characters, 20,000 character limit), send it with earlier history in one chat call. Give either modelType or model, not both. The 20 most recent history entries are sent; historyTrimmed counts the rest. A chat type returns handoff=true with the model and the cleaned prompt instead.")]
     public async Task<string> CleanAndChat(
@@ -146,7 +146,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Resolve a model type from the ModelServer:ModelTypes settings: the target (router or chat) and the model. Does not call the router. An unknown type or one with a bad target returns ok=false.")]
     public string ModelRoute(
@@ -165,7 +165,7 @@ internal sealed class ModelServerTools(IOptions<ModelServerOptions> options, str
 
     private static readonly Lazy<HttpClient> ProbeHttp = new(() => new HttpClient());
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Ollama endpoints from the ollama.endpoints setting, each probed now for reachability and installed models, with the selection strategy (failover, roundrobin or explicit). A repo's list replaces the global list. Give solutionPath or projectPath to read that repo's settings.")]
     public async Task<string> ListOllamaEndpoints(

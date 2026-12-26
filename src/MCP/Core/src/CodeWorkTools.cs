@@ -37,7 +37,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
             ? IdeCall(action, args, ct)
             : ideBridge.CallRawAsync(action, args, null, ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("code_work start: save a plan (a JSON array of steps, each with id, project, file and template) under the repo's .aidevhelpers/code-work. Without confirm it only saves the plan. With confirm true it creates each file from its Visual Studio item template through the IDE bridge (needs an open Visual Studio instance). Off unless the CodeWork:Enabled setting is on.")]
     public async Task<string> CodeWorkStart(
@@ -104,7 +104,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("code_work continue: draft the file content for one plan step on the local model (the CodeWork:DraftModelType type, a router type). Writes nothing. Returns the content and a token; the calling AI checks the content, then calls code_work confirm with the token.")]
     public async Task<string> CodeWorkContinue(
@@ -154,7 +154,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("code_work confirm: write the drafted content of one step to its file through file_edit (backed up first). Needs the token that continue returned; a file that is empty or missing is refused.")]
     public async Task<string> CodeWorkConfirm(
@@ -208,7 +208,7 @@ internal sealed class CodeWorkTools(IOptions<CodeWorkOptions> options, IOptions<
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Low)]
     [Description("code_work execute: run the next action for one plan step. A pending step is created from its template (through the IDE bridge). A created step is drafted (as continue does). A drafted step waits for code_work confirm with its token. A written step is done. Changes one step per call.")]
     public async Task<string> CodeWorkExecute(

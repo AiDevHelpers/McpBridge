@@ -35,6 +35,7 @@ public sealed class GlobalSettingsFormTests : IDisposable
         Assert.Equal(ModelStrategies.Failover, draft.Strategy);
         Assert.Equal(string.Empty, draft.DraftModelType);
         Assert.Equal(string.Empty, draft.DifficultModelType);
+        Assert.Equal(string.Empty, draft.PlanOrchestratorModelType);
     }
 
     [Fact]
@@ -100,6 +101,31 @@ public sealed class GlobalSettingsFormTests : IDisposable
     }
 
     [Fact]
+    public void Plan_orchestrator_type_is_read_from_its_key()
+    {
+        File.WriteAllText(_path, """{ "plan.orchestratorModelType": "plan-orchestrator" }""");
+
+        var draft = new GlobalSettingsForm(_path).Load();
+
+        Assert.Equal("plan-orchestrator", draft.PlanOrchestratorModelType);
+    }
+
+    [Fact]
+    public void Plan_orchestrator_type_is_saved_and_a_blank_value_clears_it()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { PlanOrchestratorModelType = " planner " });
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.Equal("planner", saved["plan.orchestratorModelType"]!.GetValue<string>());
+
+        form.Save(form.Load() with { PlanOrchestratorModelType = "   " });
+        saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.False(saved.ContainsKey(SettingKeys.PlanOrchestratorModelType));
+    }
+
+    [Fact]
     public void Every_global_setting_is_on_the_form_or_listed_as_left_out()
     {
         var known = typeof(SettingKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -121,5 +147,68 @@ public sealed class GlobalSettingsFormTests : IDisposable
 
         Assert.Throws<ArgumentException>(() => form.Save(form.Load() with { Backend = "made-up" }));
         Assert.Throws<ArgumentException>(() => form.Save(form.Load() with { Strategy = "made-up" }));
+    }
+
+    [Fact]
+    public void Max_concurrent_units_loads_4_when_the_file_is_missing()
+    {
+        Assert.Equal(4, new GlobalSettingsForm(_path).Load().MaxConcurrentUnits);
+    }
+
+    [Fact]
+    public void Max_concurrent_units_reads_a_stored_text_value()
+    {
+        File.WriteAllText(_path, """{ "plan.maxConcurrentUnits": "6" }""");
+
+        Assert.Equal(6, new GlobalSettingsForm(_path).Load().MaxConcurrentUnits);
+    }
+
+    [Theory]
+    [InlineData("\"9\"")]
+    [InlineData("\"x\"")]
+    [InlineData("6")]
+    public void Max_concurrent_units_loads_4_for_a_stored_value_that_is_not_1_to_8_text(string json)
+    {
+        File.WriteAllText(_path, $$"""{ "plan.maxConcurrentUnits": {{json}} }""");
+
+        Assert.Equal(4, new GlobalSettingsForm(_path).Load().MaxConcurrentUnits);
+    }
+
+    [Fact]
+    public void Save_writes_max_concurrent_units_as_text()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { MaxConcurrentUnits = 6 });
+
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.Equal("6", saved[SettingKeys.PlanMaxConcurrentUnits]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Save_of_the_default_clears_max_concurrent_units_even_when_a_value_was_stored()
+    {
+        File.WriteAllText(_path, """{ "plan.maxConcurrentUnits": "6" }""");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { MaxConcurrentUnits = 4 });
+
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.False(saved.ContainsKey(SettingKeys.PlanMaxConcurrentUnits));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public void Save_refuses_max_concurrent_units_outside_1_to_8_and_writes_nothing(int value)
+    {
+        const string original = """{ "plan.maxConcurrentUnits": "6" }""";
+        File.WriteAllText(_path, original);
+        var form = new GlobalSettingsForm(_path);
+
+        Assert.Throws<ArgumentException>(() => form.Save(form.Load() with { MaxConcurrentUnits = value }));
+
+        Assert.Equal(original, File.ReadAllText(_path));
     }
 }

@@ -1,3 +1,4 @@
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Helpers.ModelServerHelper;
 
 namespace AiDevHelpers.MCP.Core.Tools;
@@ -18,7 +19,18 @@ public sealed class ModelServerOptions
     {
         // The default difficult model: hand the step to the calling AI, with Sonnet as the model it asks for.
         ["calling-ai"] = new ModelTypeSetting { Target = "chat", Model = "sonnet" },
+        // The default plan orchestrator: a chat type for Haiku. The alias haiku always means the latest Haiku.
+        ["plan-orchestrator"] = new ModelTypeSetting { Target = "chat", Model = "haiku" },
     };
+
+    /// <summary>Reads the global model types over the built-in ones: a settings entry overrides or adds a type by name.</summary>
+    public void Apply(SettingsResolver settings)
+    {
+        foreach (var pair in settings.GlobalModelTypes())
+        {
+            ModelTypes[pair.Key] = new ModelTypeSetting { Target = pair.Value.Target, Model = pair.Value.Model };
+        }
+    }
 
     public IReadOnlyDictionary<string, ModelTypeRoute> ToRoutes() =>
         ModelTypes.ToDictionary(

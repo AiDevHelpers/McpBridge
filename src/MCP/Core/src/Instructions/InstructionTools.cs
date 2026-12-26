@@ -12,7 +12,7 @@ namespace AiDevHelpers.MCP.Core.Instructions;
 [McpServerToolType]
 internal sealed class InstructionTools(InstructionStoreService store)
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description(
         "List the editable instruction store: the name and one-line description of each skill. " +
@@ -34,7 +34,7 @@ internal sealed class InstructionTools(InstructionStoreService store)
         return sb.ToString().TrimEnd();
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Return the full text of one instruction from the store. Use list_instructions to find names.")]
     public string GetInstruction(

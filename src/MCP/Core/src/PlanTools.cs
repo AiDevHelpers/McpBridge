@@ -13,7 +13,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Plan documents under docs/plans: create one with its units, read it back, and set a unit's status.</summary>
 [ToolCategory("planning")]
 [McpServerToolType]
-internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<ModelServerOptions> models)
+internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<ModelServerOptions> models, IOptions<PlanOptions> planOptions)
 {
     private const int ReviewTimeoutSeconds = 120;
 
@@ -24,16 +24,16 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
 
     private static ModelServerGenerator Generator() => GeneratorFactory?.Invoke() ?? SharedGenerator.Value;
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
-    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps; needs the worktree path and branch the calling AI created), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review; questions true or false stores or clears a Questions line for the unit). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
+    [Description("Plan documents in docs/plans of a repo. action: create (writes a new plan with units, all pending; refuses an existing name), read (returns the plan's units and statuses), approve (draft to approved), next (the first unit not done, with its body and the orchestrator model that runs each unit: orchestrator {modelType, model}, or orchestratorError when the orchestrator type cannot run a unit), revise (replaces the units not done, keeps the done ones, and records the reason as a Change line; not after done or archived), archive (moves a done plan to docs/plans/archived), implement (approved to implementing; writes docs/plans/implement-<name>.md with each unit as steps, each ending with a merge step; needs the worktree path and branch the calling AI created; returns the orchestrator model that runs each unit too), review (runs the review of one unit on the difficult model: a router type gets the model's findings, a chat type gets a handoff prompt, and the calling AI then sends its findings back in findings to record them), consult (asks the difficult model a question about one unit: a router type returns the model's answer, a chat type returns a handoff prompt; the plan does not change), set_status (sets one unit's status: pending, in progress, done or held; in progress is refused until the unit has a review; questions true or false stores or clears a Questions line for the unit). Name is a lowercase slug and becomes docs/plans/<name>.md. Units is a JSON array of {title, body}; unit numbers start at 1.")]
     public async Task<string> Plan(
         [Description("Repo root")] string root,
-        [Description("create, read or set_status")] string action,
+        [Description("Every action: create, read, approve, next, revise, archive, implement, review, consult or set_status")] string action,
         [Description("Plan name: lowercase letters, digits and hyphens, e.g. 2026-12-15-repo-management")] string name,
         [Description("Plan title (create)")] string? title = null,
-        [Description("Units as a JSON array of {title, body} (create)")] string? units = null,
-        [Description("Unit number, from 1 (set_status)")] int unit = 0,
+        [Description("Units as a JSON array of {title, body} (create, revise)")] string? units = null,
+        [Description("Unit number, from 1 (review, consult and set_status)")] int unit = 0,
         [Description("New status for the unit (set_status): pending, in progress, done or held")] string? status = null,
         [Description("The calling AI's review findings for a chat-type difficult model (review)")] string? findings = null,
         [Description("Why the plan changes (revise): kept in a Change line")] string? reason = null,
@@ -41,6 +41,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Branch of that worktree (implement)")] string? branch = null,
         [Description("Commit that finished a unit (set_status done)")] string? commit = null,
         [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
+        [Description("The stuck orchestrator's question, with what it tried (consult)")] string? question = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -50,10 +51,11 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "create" => PlanDocument.Create(root, name, title, units),
                 "read" => PlanDocument.Read(root, name),
                 "set_status" => PlanDocument.SetStatus(root, name, unit, status, commit, questions),
-                "implement" => PlanDocument.Implement(root, name, worktree, branch),
+                "implement" => Implement(root, name, worktree, branch),
                 "review" => await Review(root, name, unit, findings, cancellationToken),
+                "consult" => await Consult(root, name, unit, question, cancellationToken),
                 "approve" => PlanDocument.Approve(root, name),
-                "next" => PlanDocument.Next(root, name),
+                "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),
                 _ => Json(new { ok = false, error = Strings.Format("PlanUnknownAction", action) }),
@@ -63,6 +65,104 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         {
             return Json(new { ok = false, error = ex.Message });
         }
+    }
+
+    /// <summary>The model that runs each unit: the orchestrator type must resolve to a chat target. Error when it cannot.</summary>
+    private (string? ModelType, string? Model, string? Error) Orchestrator()
+    {
+        var typeName = planOptions.Value.OrchestratorModelType;
+        if (string.IsNullOrWhiteSpace(typeName))
+        {
+            return (null, null, Strings.Get("PlanOrchestratorNotSet"));
+        }
+
+        var route = ModelRouter.Resolve(typeName, models.Value.ToRoutes());
+        if (!route.Ok)
+        {
+            return (null, null, route.Error);
+        }
+
+        if (route.Target != ModelRouter.ChatTarget)
+        {
+            return (null, null, Strings.Format("PlanOrchestratorNotChat", typeName));
+        }
+
+        return (typeName, route.Model, null);
+    }
+
+    /// <summary>The difficult model route for review and consult. An unset type is an error, as is an unresolved one.</summary>
+    private RouteChoice DifficultRoute()
+    {
+        var typeName = codeWork.Value.DifficultModelType;
+        return string.IsNullOrWhiteSpace(typeName)
+            ? new RouteChoice(false, null, null, Strings.Get("PlanReviewNoModelType"))
+            : ModelRouter.Resolve(typeName, models.Value.ToRoutes());
+    }
+
+    private string NextUnit(string root, string name)
+    {
+        var orchestrator = Orchestrator();
+        return PlanDocument.Next(root, name, orchestrator.ModelType, orchestrator.Model, orchestrator.Error);
+    }
+
+    /// <summary>Resolves the orchestrator before anything is written, so a bad type leaves the plan and the steps file alone.</summary>
+    private string Implement(string root, string name, string? worktree, string? branch)
+    {
+        var orchestrator = Orchestrator();
+        if (orchestrator.Error is not null)
+        {
+            return PlanDocument.Fail(orchestrator.Error);
+        }
+
+        return PlanDocument.Implement(root, name, worktree, branch, orchestrator.ModelType!, orchestrator.Model!);
+    }
+
+    private async Task<string> Consult(string root, string name, int unit, string? question, CancellationToken ct)
+    {
+        if (!PlanDocument.TryLoad(root, name, out _, out var text, out var error))
+        {
+            return PlanDocument.Fail(error);
+        }
+
+        var unitTitle = PlanDocument.UnitTitle(text, unit);
+        if (unitTitle is null)
+        {
+            return PlanDocument.Fail(Strings.Format("PlanUnitMissing", unit));
+        }
+
+        if (string.IsNullOrWhiteSpace(question))
+        {
+            return PlanDocument.Fail(Strings.Get("PlanConsultNeedsQuestion"));
+        }
+
+        var typeName = codeWork.Value.DifficultModelType;
+        var route = DifficultRoute();
+        if (!route.Ok)
+        {
+            return PlanDocument.Fail(route.Error!);
+        }
+
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var unitBody = PlanDocument.UnitBody(lines, PlanDocument.UnitIndex(lines, unit));
+        var request = Strings.Format("PlanConsultRequest", unit, unitTitle, unitBody, question.Trim());
+
+        if (route.Target == ModelRouter.ChatTarget)
+        {
+            return Json(new { ok = true, handoff = true, unit, modelType = typeName, model = route.Model, prompt = Strings.Format("HandoffPrompt", route.Model, request) });
+        }
+
+        var reply = await Generator().GenerateAsync(route.Model!, request, null, ReviewTimeoutSeconds, ct);
+        if (!reply.Ok)
+        {
+            return PlanDocument.Fail(reply.Error ?? Strings.Get("PlanConsultEmpty"));
+        }
+
+        if (string.IsNullOrWhiteSpace(reply.Text))
+        {
+            return PlanDocument.Fail(Strings.Get("PlanConsultEmpty"));
+        }
+
+        return Json(new { ok = true, unit, modelType = typeName, model = route.Model, answer = reply.Text });
     }
 
     private async Task<string> Review(string root, string name, int unit, string? findings, CancellationToken ct)
@@ -79,12 +179,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         }
 
         var typeName = codeWork.Value.DifficultModelType;
-        if (string.IsNullOrWhiteSpace(typeName))
-        {
-            return PlanDocument.Fail(Strings.Get("PlanReviewNoModelType"));
-        }
-
-        var route = ModelRouter.Resolve(typeName, models.Value.ToRoutes());
+        var route = DifficultRoute();
         if (!route.Ok)
         {
             return PlanDocument.Fail(route.Error!);
@@ -293,7 +388,7 @@ internal static class PlanDocument
     private const string StatePrefix = "State: ";
     private const string ChangePrefix = "Change: ";
 
-    internal static string Implement(string root, string name, string? worktree, string? branch)
+    internal static string Implement(string root, string name, string? worktree, string? branch, string modelType, string model)
     {
         if (!TryLoad(root, name, out var path, out var text, out var error))
         {
@@ -336,7 +431,8 @@ internal static class PlanDocument
                 .Append(Strings.Get("PlanStepRed")).Append('\n')
                 .Append(Strings.Get("PlanStepImplement")).Append('\n')
                 .Append(Strings.Get("PlanStepVerify")).Append('\n')
-                .Append(Strings.Get("PlanStepCommit")).Append('\n');
+                .Append(Strings.Get("PlanStepCommit")).Append('\n')
+                .Append(Strings.Get("PlanStepMerge")).Append('\n');
             if (unit.Body.Length > 0)
             {
                 output.Append('\n').Append(unit.Body).Append('\n');
@@ -350,7 +446,7 @@ internal static class PlanDocument
         UpsertHeader(planLines, "Worktree: ", worktree.Trim());
         UpsertHeader(planLines, "Branch: ", branch.Trim());
         File.WriteAllLines(path, planLines);
-        return PlanTools.Json(new { ok = true, path = stepsPath, plan = path, units = units.Count, state = "implementing" });
+        return PlanTools.Json(new { ok = true, path = stepsPath, plan = path, units = units.Count, state = "implementing", orchestrator = new { modelType, model } });
     }
 
     private static void UpsertHeader(List<string> lines, string prefix, string value)
@@ -428,7 +524,7 @@ internal static class PlanDocument
         return PlanTools.Json(new { ok = true, path, state = "approved" });
     }
 
-    internal static string Next(string root, string name)
+    internal static string Next(string root, string name, string? orchestratorModelType, string? orchestratorModel, string? orchestratorError)
     {
         if (!TryLoad(root, name, out var path, out var text, out var error))
         {
@@ -480,6 +576,8 @@ internal static class PlanDocument
                 title = header.Groups[2].Value,
                 status,
                 body = string.Join('\n', body).Trim(),
+                orchestrator = orchestratorModelType is null ? (object?)null : new { modelType = orchestratorModelType, model = orchestratorModel },
+                orchestratorError,
             });
         }
 

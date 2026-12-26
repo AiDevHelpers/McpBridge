@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="AiDevHelpers.Plugins" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.analyzers" />
@@ -26,9 +30,32 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="TestBackend\**" />
-    <None Remove="TestBackend\**" />
+    <Compile Remove="TestBackend\**;PluginFixture\**" />
+    <None Remove="TestBackend\**;PluginFixture\**" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="PluginFixture\PluginFixture.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyPluginFixture" AfterTargets="Build">
+    <ItemGroup>
+      <PluginFixtureDll Include="PluginFixture\bin\$(Configuration)\net10.0\PluginFixture.dll;PluginFixture\bin\$(Configuration)\net10.0\Fixture.Common.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFixtureDll)" DestinationFolder="$(OutDir)pluginfixture" />
+  </Target>
+
+  <!-- The released sample plugin (external/PluginSample), built and packaged as a third party would: from the AiDevHelpers.Plugins
+       release packages, which are downloaded into its feed once. -->
+  <PropertyGroup>
+    <PluginSampleDir>$(MSBuildThisFileDirectory)..\..\..\..\external\PluginSample\</PluginSampleDir>
+  </PropertyGroup>
+
+  <Target Name="PackPluginSample" AfterTargets="Build">
+    <Exec Condition="!Exists('$(PluginSampleDir)feed\AiDevHelpers.Plugins.Abstractions.1.0.2-alpha.nupkg')" Command="pwsh -NoProfile -File &quot;$(PluginSampleDir)scripts\get-plugin-packages.ps1&quot; -Version 1.0.2-alpha -Destination &quot;$(PluginSampleDir)feed&quot; -NoPause" />
+    <Exec Command="dotnet build &quot;$(PluginSampleDir)src\Notes.Core\Notes.Core.csproj&quot; -c $(Configuration) --nologo -v:q" />
+    <Exec Command="pwsh -NoProfile -File &quot;$(PluginSampleDir)scripts\pack-plugin.ps1&quot; -PluginFolder &quot;$(PluginSampleDir)src\Notes.Core&quot; -BuildOutput &quot;$(PluginSampleDir)src\Notes.Core\bin\$(Configuration)\net10.0&quot; -Version 1.0.0 -OutputDir &quot;$(OutDir)samplefixture&quot; -NoPause" />
+  </Target>
 
   <!-- The custom backend test runs a single-file copy of TestBackend. Publish it next to the test output. -->
   <Target Name="PublishTestBackend" AfterTargets="Build">

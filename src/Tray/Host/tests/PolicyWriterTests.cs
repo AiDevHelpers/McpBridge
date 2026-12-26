@@ -81,6 +81,28 @@ public sealed class PolicyWriterTests : IDisposable
     }
 
     [Fact]
+    public void APluginEntryKeepsAnExplicitAllow()
+    {
+        // No entry means deny for a plugin, so allow must be stored, not removed.
+        SeedPolicy("""{"categories":{"acme.demo":"deny","git":"deny"}}""");
+
+        var result = PolicyWriter.Write(_folder, "acme.demo=allow;git=allow", Tray());
+
+        Assert.True(result.Ok, result.Message);
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var categories = doc.RootElement.GetProperty("categories");
+        Assert.Equal("allow", categories.GetProperty("acme.demo").GetString());
+        Assert.False(categories.TryGetProperty("git", out _));
+    }
+
+    [Theory]
+    [InlineData("acme=allow")]
+    [InlineData("Acme.Demo=allow")]
+    [InlineData("acme..demo=allow")]
+    public void AMalformedPluginIdIsRefused(string change)
+        => Assert.False(PolicyWriter.Write(_folder, change, Tray()).Ok);
+
+    [Fact]
     public void ImagePathIsComparedWithoutRegardToCase()
     {
         var result = PolicyWriter.Write(_folder, "files=deny", new PolicyCaller(TrayExe.ToUpperInvariant(), TrayExe, true));
@@ -141,5 +163,24 @@ public sealed class PolicyWriterTests : IDisposable
 
         Assert.False(result.Ok);
         Assert.False(File.Exists(PolicyPath));
+    }
+
+    [Fact]
+    public void ConcurrentWritersNeverLoseEachOthersChanges()
+    {
+        var categories = new[]
+        {
+            "ide-read", "ide-edit", "ide-debug", "code-index", "semantic-index", "planning", "token-economy", "code-work", "files", "git",
+            "build-test", "process-exec", "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "timers", "other",
+        };
+
+        var results = new PolicyWriteResult[categories.Length];
+        Parallel.For(0, categories.Length, new ParallelOptions { MaxDegreeOfParallelism = categories.Length }, i =>
+            results[i] = PolicyWriter.Write(_folder, categories[i] + "=deny", Tray()));
+
+        Assert.All(results, r => Assert.True(r.Ok, r.Message));
+        using var doc = JsonDocument.Parse(File.ReadAllText(PolicyPath));
+        var stored = doc.RootElement.GetProperty("categories").EnumerateObject().Select(p => p.Name).Order().ToList();
+        Assert.Equal(categories.Order().ToList(), stored);
     }
 }

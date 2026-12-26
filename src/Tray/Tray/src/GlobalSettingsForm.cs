@@ -1,3 +1,4 @@
+using System.Globalization;
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
 
 namespace AiDevHelpers.Tray;
@@ -9,17 +10,19 @@ public sealed record GlobalSettingsDraft(
     string Strategy,
     string DraftModelType,
     string DifficultModelType,
+    string PlanOrchestratorModelType,
+    int MaxConcurrentUnits,
     string ReviewPrompt,
     string RequestTemplate);
 
 /// <summary>
-/// The global settings form on the Config page: every toggle, the model backend and endpoint strategy, and the two code_work model
-/// types. Secret and list-valued keys (ollama.endpoints, modelServer.modelTypes) are not on the form. Only the tray writes the file,
+/// The global settings form on the Config page: every toggle, the model backend and endpoint strategy, and the code_work and plan
+/// orchestrator model types. Secret and list-valued keys (ollama.endpoints, modelServer.modelTypes) are not on the form. Only the tray writes the file,
 /// and it keeps every other key in it.
 /// </summary>
 public sealed class GlobalSettingsForm
 {
-    /// <summary>Every global key the form shows: the toggles, the backend and strategy, and the two code_work model types.</summary>
+    /// <summary>Every global key the form shows: the toggles, the backend and strategy, and the code_work and plan orchestrator model types.</summary>
     public static IReadOnlyList<string> FormKeys { get; } =
     [
         .. SettingKeys.Defaults.Keys,
@@ -27,6 +30,8 @@ public sealed class GlobalSettingsForm
         SettingKeys.OllamaStrategy,
         SettingKeys.CodeWorkDraftModelType,
         SettingKeys.CodeWorkDifficultModelType,
+        SettingKeys.PlanOrchestratorModelType,
+        SettingKeys.PlanMaxConcurrentUnits,
         SettingKeys.ReviewPrompt,
         SettingKeys.ReviewRequestTemplate,
     ];
@@ -52,6 +57,8 @@ public sealed class GlobalSettingsForm
             SettingsFile.LoadText(_path, SettingKeys.OllamaStrategy) ?? ModelStrategies.Failover,
             SettingsFile.LoadText(_path, SettingKeys.CodeWorkDraftModelType) ?? string.Empty,
             SettingsFile.LoadText(_path, SettingKeys.CodeWorkDifficultModelType) ?? string.Empty,
+            SettingsFile.LoadText(_path, SettingKeys.PlanOrchestratorModelType) ?? string.Empty,
+            PlanConcurrency.Parse(SettingsFile.LoadText(_path, SettingKeys.PlanMaxConcurrentUnits)),
             SettingsFile.LoadText(_path, SettingKeys.ReviewPrompt) ?? SettingsResolver.DefaultReviewPrompt,
             SettingsFile.LoadText(_path, SettingKeys.ReviewRequestTemplate) ?? SettingsResolver.DefaultPlanReviewRequest);
     }
@@ -74,6 +81,11 @@ public sealed class GlobalSettingsForm
             throw new ArgumentException($"Unknown endpoint strategy '{draft.Strategy}'.", nameof(draft));
         }
 
+        if (draft.MaxConcurrentUnits < PlanConcurrency.Min || draft.MaxConcurrentUnits > PlanConcurrency.Max)
+        {
+            throw new ArgumentException($"Concurrent plan units must be {PlanConcurrency.Min} to {PlanConcurrency.Max}.", nameof(draft));
+        }
+
         foreach (var (key, value) in draft.Toggles)
         {
             SettingsWriter.Set(_path, key, value);
@@ -83,6 +95,8 @@ public sealed class GlobalSettingsForm
         SettingsWriter.SetText(_path, SettingKeys.OllamaStrategy, draft.Strategy);
         WriteModelType(SettingKeys.CodeWorkDraftModelType, draft.DraftModelType);
         WriteModelType(SettingKeys.CodeWorkDifficultModelType, draft.DifficultModelType);
+        WriteModelType(SettingKeys.PlanOrchestratorModelType, draft.PlanOrchestratorModelType);
+        WriteMaxConcurrentUnits(draft.MaxConcurrentUnits);
         WriteDefaultable(SettingKeys.ReviewPrompt, draft.ReviewPrompt, SettingsResolver.DefaultReviewPrompt);
         WriteDefaultable(SettingKeys.ReviewRequestTemplate, draft.RequestTemplate, SettingsResolver.DefaultPlanReviewRequest);
     }
@@ -98,6 +112,19 @@ public sealed class GlobalSettingsForm
         else
         {
             SettingsWriter.SetText(_path, key, trimmed);
+        }
+    }
+
+    // The default removes the key, so it stays live; any other value is stored as text.
+    private void WriteMaxConcurrentUnits(int value)
+    {
+        if (value == PlanConcurrency.Default)
+        {
+            SettingsWriter.Clear(_path, SettingKeys.PlanMaxConcurrentUnits);
+        }
+        else
+        {
+            SettingsWriter.SetText(_path, SettingKeys.PlanMaxConcurrentUnits, value.ToString(CultureInfo.InvariantCulture));
         }
     }
 

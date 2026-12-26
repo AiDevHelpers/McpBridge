@@ -8,7 +8,7 @@ namespace AiDevHelpers.MCP.Core.Context;
 [McpServerToolType]
 internal sealed class AdaptiveContextTools(IContextSegmentSource source)
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan which context segments to load for a prompt, within a token budget. Returns the segment list as path patterns.")]
     public async Task<string> BuildAdaptiveContext(

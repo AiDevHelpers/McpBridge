@@ -20,7 +20,7 @@ internal sealed class SemanticIndexTools(SemanticIndexRuntime runtime)
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Build or update the semantic index of a repo's text files. Unchanged windows are kept; build folders and binaries are skipped. Refused while index_pause is on.")]
     public async Task<string> IndexRepo(
@@ -30,7 +30,7 @@ internal sealed class SemanticIndexTools(SemanticIndexRuntime runtime)
         return await RunIndexAsync(root, ct);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Re-index a repo after files changed. The index is incremental, so this reads the whole root and embeds only the windows whose text changed. Refused while index_pause is on.")]
     public async Task<string> IndexFilesChanged(
@@ -40,7 +40,7 @@ internal sealed class SemanticIndexTools(SemanticIndexRuntime runtime)
         return await RunIndexAsync(root, ct);
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Show how many index windows a repo has and whether indexing is paused.")]
     public async Task<string> IndexStatus(
@@ -57,7 +57,7 @@ internal sealed class SemanticIndexTools(SemanticIndexRuntime runtime)
         return Json(new { ok = true, chunks, paused = runtime.Paused });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Pause or resume semantic indexing. While paused, index_repo and index_files_changed refuse to run; searches still work.")]
     public Task<string> IndexPause(
@@ -67,7 +67,7 @@ internal sealed class SemanticIndexTools(SemanticIndexRuntime runtime)
         return Task.FromResult(Json(new { ok = true, paused }));
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Search a repo's semantic index by meaning. Returns the best matching windows with file path, line range and score.")]
     public async Task<string> SemanticGrep(

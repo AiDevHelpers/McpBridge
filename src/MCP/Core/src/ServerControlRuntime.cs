@@ -105,7 +105,7 @@ public static class PlanOwnership
 }
 
 /// <summary>A request, through the tray, for the person's yes on one call to a dangerous tool. The reply must echo the nonce and hash.</summary>
-public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", ApprovalSubject? Subject = null);
+public sealed record ApprovalRequest(string Nonce, string ToolName, string ArgumentsHash, DateTime ExpiresUtc, string Action = "", string Target = "", string Reason = "", string Level = "", ApprovalSubject? Subject = null, string Plugin = "");
 
 /// <summary>
 /// The one thing a call acts on, in words the person can read. Any tool can give one: the prompt then shows it and offers only Allow
@@ -144,13 +144,21 @@ public static class ApprovalGate
             Target: StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
             Level: (level ?? ToolClassification.LevelOf(toolName)).ToString(),
-            Subject: subject);
+            Subject: subject,
+            Plugin: PluginOf(toolName));
+
+    /// <summary>The id of the plugin that owns the tool, or empty for a built-in tool.</summary>
+    private static string PluginOf(string toolName) =>
+        ToolRegistry.Default.Find(toolName) is { IsPlugin: true } tool ? tool.Category : string.Empty;
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
         Strings.Format("ApprovalRefusedFor", toolName, ToolClassification.LevelOf(toolName).ToString(), ReasonOf(argumentsJson) ?? Strings.Get("ApprovalNoReason"));
 
-    /// <summary>The schema text of the reason argument. Every tool's schema carries it (see ToolPolicyFilter.AddReasonSchema).</summary>
+    /// <summary>The reason text for a tool that asks only sometimes: a policy of "request", or a path outside the person's folders.</summary>
+    public const string OptionalReasonDescription = "Why this call is needed, in a sentence. Needed when the call asks the person for approval: they see it, and without it the call is refused.";
+
+    /// <summary>The reason text for a tool that always asks. Every tool's schema carries one of the two (see ToolPolicyFilter.AddReasonSchema).</summary>
     public const string ReasonDescription = "Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.";
 
     /// <summary>A string argument, trimmed, or empty when it is missing, not a string, or the arguments are not an object.</summary>
@@ -246,44 +254,18 @@ public static class ApprovalGate
 /// <summary>Which MCP tools are dangerous, read from their [DangerousTool] attribute. A tool's name is its method name in snake_case.</summary>
 public static class ToolClassification
 {
-    private static readonly Lazy<IReadOnlyDictionary<string, DangerLevel>> Levels = new(Collect, isThreadSafe: true);
-
-    /// <summary>The tool's danger level; None for a safe tool or an unknown name.</summary>
-    public static DangerLevel LevelOf(string? toolName) =>
-        toolName is not null && Levels.Value.TryGetValue(toolName, out var level) ? level : DangerLevel.None;
+    /// <summary>The tool's danger level; None for a safe tool or an unknown name (see <see cref="RequiresApproval"/> for the unknown case).</summary>
+    public static DangerLevel LevelOf(string? toolName) => ToolRegistry.Default.Find(toolName)?.Level ?? DangerLevel.None;
 
     /// <summary>True for any dangerous tool (Low and up). The gate looks at these calls.</summary>
     public static bool IsDangerous(string? toolName) => LevelOf(toolName) != DangerLevel.None;
 
-    /// <summary>True when the person must approve every call (High and Critical), whatever the paths say.</summary>
-    public static bool RequiresApproval(string? toolName) => LevelOf(toolName) >= DangerLevel.High;
-
-    private static IReadOnlyDictionary<string, DangerLevel> Collect()
-    {
-        var names = new Dictionary<string, DangerLevel>(StringComparer.Ordinal);
-        foreach (var type in typeof(ToolClassification).Assembly.GetTypes())
-        {
-            if (type.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolTypeAttribute), false).Length == 0)
-            {
-                continue;
-            }
-
-            foreach (var method in type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
-                                                   | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
-            {
-                var danger = method.GetCustomAttributes(typeof(DangerousToolAttribute), false).OfType<DangerousToolAttribute>().FirstOrDefault();
-                var toolAttribute = method.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
-                    .OfType<ModelContextProtocol.Server.McpServerToolAttribute>().FirstOrDefault();
-                if (danger is not null && toolAttribute is not null)
-                {
-                    // The name the client calls: an explicit [McpServerTool(Name = ...)], else the method name in snake_case (as ToolCatalog does).
-                    names[toolAttribute.Name ?? Regex.Replace(method.Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant()] = danger.Level;
-                }
-            }
-        }
-
-        return names;
-    }
+    /// <summary>
+    /// True when the person must approve every call: High and Critical tools, whatever the paths say, and any name the registry does not know
+    /// (fail closed: a tool with no descriptor is never treated as safe).
+    /// </summary>
+    public static bool RequiresApproval(string? toolName) =>
+        toolName is not null && (ToolRegistry.Default.Find(toolName) is not { } descriptor || descriptor.Level >= DangerLevel.High);
 }
 
 /// <summary>
@@ -299,7 +281,7 @@ public static class ApprovalWire
         PipeNamePrefix + System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     public static string Encode(ApprovalRequest request) =>
-        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, subject = request.Subject });
+        System.Text.Json.JsonSerializer.Serialize(new { nonce = request.Nonce, tool = request.ToolName, argumentsHash = request.ArgumentsHash, expiresUtc = request.ExpiresUtc, action = request.Action, target = request.Target, reason = request.Reason, level = request.Level, subject = request.Subject, plugin = request.Plugin });
 
     public static string Encode(ApprovalReply reply) =>
         System.Text.Json.JsonSerializer.Serialize(new { nonce = reply.Nonce, argumentsHash = reply.ArgumentsHash, approved = reply.Approved });
@@ -319,7 +301,8 @@ public static class ApprovalWire
                 Target: OptionalString(root, "target"),
                 Reason: OptionalString(root, "reason"),
                 Level: OptionalString(root, "level"),
-                Subject: OptionalSubject(root));
+                Subject: OptionalSubject(root),
+                Plugin: OptionalString(root, "plugin"));
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

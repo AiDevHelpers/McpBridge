@@ -12,7 +12,7 @@ internal sealed class PackageTools
 {
     internal static readonly HttpClient SharedHttp = new();
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the outdated NuGet packages of the solution at a folder, with the version to move to. A package that versions with .NET " +
                  "(System.*, Microsoft.Extensions.* and the like) is never moved past the .NET major of its project, so a net10.0 project does not " +
@@ -49,7 +49,7 @@ internal sealed class PackageTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [ToolCategory("build-test")]
     [DangerousTool]
     [Description("Restore the NuGet packages of the solution at a folder (dotnet restore). Use it before a build, a format check or " +
@@ -80,7 +80,7 @@ internal sealed class PackageTools
         }
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("Plan NuGet updates for the solution at a folder, with the same version rule as package_outdated. Returns the changes, the " +
                  "skipped packages with why, and a token. Edits nothing until package_update_confirm is called with the token. Restore first.")]
@@ -93,7 +93,7 @@ internal sealed class PackageTools
         CancellationToken ct = default) =>
         updates.PlanAsync(root, new PackagePlanOptions(packages, noNewMajor), ide, ct);
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [ToolCategory("build-test")]
     [DangerousTool]
     [Description("Apply a planned NuGet update. Visual Studio applies it (and is opened on the solution when no instance has it); for " +

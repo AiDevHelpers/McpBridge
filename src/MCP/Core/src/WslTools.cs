@@ -17,7 +17,7 @@ internal sealed class WslTools
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "WSL actions. action: 'status' (distros, default, state), 'health' (OS, kernel, user, apt and sudo usable), " +

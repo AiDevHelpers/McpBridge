@@ -22,7 +22,7 @@ internal sealed class ScriptRunTools(ScriptRunService service, IOptions<ScriptWa
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.Critical)]
     [Description(
         "Run a script from a repo (.ps1, .cmd, .bat, .sh, .py, .js) with the interpreter that fits it: PowerShell 7 or 5.1 from " +

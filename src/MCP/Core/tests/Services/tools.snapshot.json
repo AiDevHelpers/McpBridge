@@ -1,0 +1,2066 @@
+[
+  {
+    "Name": "agent_config",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EC636D1E6DBEF3F2",
+    "SchemaHash": "D09CF28A22AF56B4"
+  },
+  {
+    "Name": "bookmark_get",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "185C75CBA8CB6072",
+    "SchemaHash": "198E2CD1C433B003"
+  },
+  {
+    "Name": "bookmark_list",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "73862FCF767323D1",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "bookmark_remove",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0CAACB600C250ACB",
+    "SchemaHash": "198E2CD1C433B003"
+  },
+  {
+    "Name": "bookmark_set",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "9DEA47A39E6903AB",
+    "SchemaHash": "819CAA5C9CF4AF05"
+  },
+  {
+    "Name": "build",
+    "Category": "build-test",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B64C3DBCD1ED80C4",
+    "SchemaHash": "529F27359EFE4F01"
+  },
+  {
+    "Name": "build_adaptive_context",
+    "Category": "code-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "66B904BE85BCD1E7",
+    "SchemaHash": "15E87287632F060D"
+  },
+  {
+    "Name": "build_env",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "24207DF9F770FE31",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "build_watch",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "58DE73AEA8F1A18A",
+    "SchemaHash": "65BEE93FDA58EAC9"
+  },
+  {
+    "Name": "ci_failure",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1B8AE7795B55835B",
+    "SchemaHash": "9E09A04C3692F6B3"
+  },
+  {
+    "Name": "clean_and_chat",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "702D43B6CFA68A40",
+    "SchemaHash": "495AB6FD528DAE2A"
+  },
+  {
+    "Name": "cleanup_plan",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4E1246CBEF187988",
+    "SchemaHash": "5BC6A873E0575949"
+  },
+  {
+    "Name": "cleanup_scan",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EE33182E75FA3D2D",
+    "SchemaHash": "07B956C0CB071FCB"
+  },
+  {
+    "Name": "clear_all_diagnostics",
+    "Category": "diagnostics",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "47F57BBBDF795D6D",
+    "SchemaHash": "55D07DD3BFFAE880"
+  },
+  {
+    "Name": "code_changes",
+    "Category": "code-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1FDDF027E12DBFCB",
+    "SchemaHash": "19B5A8E6F9F3F89F"
+  },
+  {
+    "Name": "code_context",
+    "Category": "code-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EB5C6286901CC349",
+    "SchemaHash": "BACE35173CC7D014"
+  },
+  {
+    "Name": "code_refresh",
+    "Category": "code-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F817B8AC16ADD68A",
+    "SchemaHash": "5A9A093AA7012DCC"
+  },
+  {
+    "Name": "code_work_confirm",
+    "Category": "code-work",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "A4C13F90B7162D2D",
+    "SchemaHash": "6792D037F9A045FC"
+  },
+  {
+    "Name": "code_work_continue",
+    "Category": "code-work",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "400B5E79E08682BC",
+    "SchemaHash": "76C26FD36F719DFA"
+  },
+  {
+    "Name": "code_work_execute",
+    "Category": "code-work",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5546D70438F55168",
+    "SchemaHash": "16D94A2F809469CE"
+  },
+  {
+    "Name": "code_work_start",
+    "Category": "code-work",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C6765E30D56A2B98",
+    "SchemaHash": "C8A809603ED54075"
+  },
+  {
+    "Name": "config_read",
+    "Category": "config",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "87B43D1F1B3B28EA",
+    "SchemaHash": "76C84A8FA3ABC409"
+  },
+  {
+    "Name": "config_resolve",
+    "Category": "config",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "77A823BA5670887E",
+    "SchemaHash": "C3DAE31248AB7E87"
+  },
+  {
+    "Name": "container",
+    "Category": "containers-wsl",
+    "Level": "Critical",
+    "StandaloneOnly": true,
+    "DescriptionHash": "1CA2E30652C4F0D4",
+    "SchemaHash": "A9084236ABCCAE4D"
+  },
+  {
+    "Name": "diff_summarize",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B0228345CBCD7F22",
+    "SchemaHash": "D7FABB3B208BD1F9"
+  },
+  {
+    "Name": "dotnet_diag",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "135ED2C86FC3F2D0",
+    "SchemaHash": "E111823A427DAAB4"
+  },
+  {
+    "Name": "error_changes",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1467B993ED2E2878",
+    "SchemaHash": "4C160602336C1E00"
+  },
+  {
+    "Name": "error_ingest",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "41283EED87C8E01A",
+    "SchemaHash": "419A08835D921707"
+  },
+  {
+    "Name": "error_list",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "DE60B3FF509B12ED",
+    "SchemaHash": "F991D06A9D4EC92A"
+  },
+  {
+    "Name": "error_snapshot",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "91329CBDEBE8C380",
+    "SchemaHash": "9A93D113C79B4348"
+  },
+  {
+    "Name": "extension_add_confirm",
+    "Category": "install-setup",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8BD0459B69987256",
+    "SchemaHash": "FCAD3481B107B7D7"
+  },
+  {
+    "Name": "extension_add_plan",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "E740AC4ABAF58495",
+    "SchemaHash": "D53B6AD249074996"
+  },
+  {
+    "Name": "extension_info",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5BFCE51C827A6674",
+    "SchemaHash": "4FBE3D6E56A8EB41"
+  },
+  {
+    "Name": "extension_list",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "01C86EC3CBCF65C1",
+    "SchemaHash": "13A9A4ABDFA64BE2"
+  },
+  {
+    "Name": "extension_workspace_setup",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B0D9B9F9A72A8A98",
+    "SchemaHash": "E7C5E8A945BD9AD2"
+  },
+  {
+    "Name": "file_edit",
+    "Category": "files",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C0855C79E8BED993",
+    "SchemaHash": "BE03D6C9B8324035"
+  },
+  {
+    "Name": "find_all_references",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1F17E4B6CDE6A667",
+    "SchemaHash": "77BA874F57B17536"
+  },
+  {
+    "Name": "fix_code",
+    "Category": "code-work",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F6A0625AEA42E161",
+    "SchemaHash": "8DC62FFBC5151A0D"
+  },
+  {
+    "Name": "gate_plan",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D0CE64F42520125E",
+    "SchemaHash": "5D30AB3508A60C85"
+  },
+  {
+    "Name": "gate_run",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "80BF62878A796F22",
+    "SchemaHash": "5D30AB3508A60C85"
+  },
+  {
+    "Name": "get_build_diagnostics",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "396516A0A248F0FE",
+    "SchemaHash": "88892298FBD98ED5"
+  },
+  {
+    "Name": "get_captured_problems",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "85F321550E2B03D2",
+    "SchemaHash": "971F04DB668C2680"
+  },
+  {
+    "Name": "get_debug_events",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "905D9EADA18D192D",
+    "SchemaHash": "7EB60B3DBAF00591"
+  },
+  {
+    "Name": "get_high_priority_issues",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "264D8EEDD5E64265",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "get_instruction",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C956310A729177C9",
+    "SchemaHash": "A1269C44C505B98A"
+  },
+  {
+    "Name": "get_problem_summary",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "56484F6100F59DDD",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "get_problems_by_file",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "9112F1595725462E",
+    "SchemaHash": "BE8F368F02387310"
+  },
+  {
+    "Name": "get_problems_by_severity",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "27185B7022ABE7F9",
+    "SchemaHash": "BE8F368F02387310"
+  },
+  {
+    "Name": "get_symbol",
+    "Category": "code-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "79CCE841D1E926C7",
+    "SchemaHash": "A1E97C8454855C09"
+  },
+  {
+    "Name": "get_test_results",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "771087CD79DBE717",
+    "SchemaHash": "806F4CB28C474821"
+  },
+  {
+    "Name": "gh_issue",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D7318CF6679E8868",
+    "SchemaHash": "60E248D571095731"
+  },
+  {
+    "Name": "gh_label",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "714E692DAF35CB74",
+    "SchemaHash": "30C3357338A4ADF1"
+  },
+  {
+    "Name": "gh_pr",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D694420DB22D96B2",
+    "SchemaHash": "1260940800D53B75"
+  },
+  {
+    "Name": "gh_release",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "97BD7E5D88C686BB",
+    "SchemaHash": "0C97B94A1C9CFE30"
+  },
+  {
+    "Name": "gh_repo",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3C7F3EBF83DDE529",
+    "SchemaHash": "A34997CE88FC3BA5"
+  },
+  {
+    "Name": "gh_run",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "201FB1905526BF20",
+    "SchemaHash": "67B68BF642D90015"
+  },
+  {
+    "Name": "gh_search",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1349C7F57BC4AD80",
+    "SchemaHash": "B49E0313784BE71B"
+  },
+  {
+    "Name": "gh_workflow",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5335869470B28CDE",
+    "SchemaHash": "98381F8E33133A9E"
+  },
+  {
+    "Name": "git_confirm",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "BA129A87681862E5",
+    "SchemaHash": "7B8007D233751A77"
+  },
+  {
+    "Name": "git_diff",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B253F4B2BB65CA11",
+    "SchemaHash": "28DFB5837B52E6E5"
+  },
+  {
+    "Name": "git_plan",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CC01DA15B5D8412F",
+    "SchemaHash": "B678294743547982"
+  },
+  {
+    "Name": "git_release_ready",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1F708ABB90A3A6B4",
+    "SchemaHash": "86DED19F2537A216"
+  },
+  {
+    "Name": "git_status",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "882D7E8A68CCB042",
+    "SchemaHash": "4492A9A8802CD4DA"
+  },
+  {
+    "Name": "go_to_definition",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EA93880D5D0F7CC4",
+    "SchemaHash": "77BA874F57B17536"
+  },
+  {
+    "Name": "help",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F39ACECA8F965173",
+    "SchemaHash": "42972F35F9AC2385"
+  },
+  {
+    "Name": "ide_add_enum_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "E1E2602ADB1716D9",
+    "SchemaHash": "6C48B83F5EF3B43E"
+  },
+  {
+    "Name": "ide_add_interface_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2652CF02D07983EA",
+    "SchemaHash": "7E159F5CB6BC8AB4"
+  },
+  {
+    "Name": "ide_add_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2ECF43128A6DAF09",
+    "SchemaHash": "B895ECF214F316AB"
+  },
+  {
+    "Name": "ide_add_method",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "97049AB50EBF722C",
+    "SchemaHash": "CCCCCAC70A1D9C4B"
+  },
+  {
+    "Name": "ide_add_overload",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D42D3D8D2904500A",
+    "SchemaHash": "3417243B8218D368"
+  },
+  {
+    "Name": "ide_add_project_item",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1F64BDE0E0684305",
+    "SchemaHash": "010AEFDDE0D09145"
+  },
+  {
+    "Name": "ide_add_snippet",
+    "Category": "files",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4226459586A45158",
+    "SchemaHash": "1D191178FDB2B453"
+  },
+  {
+    "Name": "ide_add_task",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "6757B57F60E6EEEA",
+    "SchemaHash": "81B093B8E8433D98"
+  },
+  {
+    "Name": "ide_add_type",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4EAEE6747DA8DC34",
+    "SchemaHash": "9424D6D519598D79"
+  },
+  {
+    "Name": "ide_add_watch",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1FE7BFF6CD8A6EB6",
+    "SchemaHash": "F1F2CDE47B4F44E8"
+  },
+  {
+    "Name": "ide_apply_code_action",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B7C814983229802F",
+    "SchemaHash": "D8BA691208C95156"
+  },
+  {
+    "Name": "ide_attach_process",
+    "Category": "ide-debug",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "9D127401B28B6975",
+    "SchemaHash": "77E67306FB8BE196"
+  },
+  {
+    "Name": "ide_bridge_health",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4F0CF3790F08A660",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_change_signature",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "AD2A6483964F5A4C",
+    "SchemaHash": "4491CFCD13341845"
+  },
+  {
+    "Name": "ide_check_docs",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1BB0C20531084266",
+    "SchemaHash": "C546FB8A63B7840E"
+  },
+  {
+    "Name": "ide_clean",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B331454034C41210",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_clear_output",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "677C8AEA297F77DD",
+    "SchemaHash": "47FD7505DEC2D110"
+  },
+  {
+    "Name": "ide_clear_tasks",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3A21B324FF75B7D6",
+    "SchemaHash": "509221AA268C527B"
+  },
+  {
+    "Name": "ide_close_document",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2C460AC504D8FD5C",
+    "SchemaHash": "7534F5E3FF47B809"
+  },
+  {
+    "Name": "ide_close_solution",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "ABEEE7F2C4F35A98",
+    "SchemaHash": "123E069A5F59D756"
+  },
+  {
+    "Name": "ide_code_cleanup",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D7BED570A3C45CAA",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_complete_at",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "72295751904D76D3",
+    "SchemaHash": "502619C77B61EF1E"
+  },
+  {
+    "Name": "ide_convert",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1B281D84DFA0DE46",
+    "SchemaHash": "5991C8C39917EF24"
+  },
+  {
+    "Name": "ide_delete_member",
+    "Category": "ide-edit",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0B3D5C6C28A7F89B",
+    "SchemaHash": "55EC749F381FE456"
+  },
+  {
+    "Name": "ide_delete_type",
+    "Category": "ide-edit",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D8BEE506EA8057A1",
+    "SchemaHash": "1ED44A265916D878"
+  },
+  {
+    "Name": "ide_detach_all",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "BBFE5068D981BA98",
+    "SchemaHash": "509221AA268C527B"
+  },
+  {
+    "Name": "ide_disable_breakpoint",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8E66AFCD6807208B",
+    "SchemaHash": "EC359D0109D8DCE5"
+  },
+  {
+    "Name": "ide_edit_enum_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "30C1FC3DF4F0811D",
+    "SchemaHash": "8BDD657BBE8021AB"
+  },
+  {
+    "Name": "ide_edit_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "662FE6EB89D87953",
+    "SchemaHash": "85ADFD65BE39762E"
+  },
+  {
+    "Name": "ide_edit_method",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5B7E32A9BBB9661E",
+    "SchemaHash": "135F3BE10828D6CA"
+  },
+  {
+    "Name": "ide_edit_type",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "00A9020F4B83DFB4",
+    "SchemaHash": "F9D6E9C8759D3147"
+  },
+  {
+    "Name": "ide_enable_breakpoint",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "83A48E30A413BF9F",
+    "SchemaHash": "EC359D0109D8DCE5"
+  },
+  {
+    "Name": "ide_evaluate",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "6D5945DB3BD4B45E",
+    "SchemaHash": "14469A985D17FBBA"
+  },
+  {
+    "Name": "ide_extract_interface",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D28248F63199E1C2",
+    "SchemaHash": "C3923FE49F4E73B1"
+  },
+  {
+    "Name": "ide_extract_method",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C500DE102C5A46A8",
+    "SchemaHash": "A0294667AA238462"
+  },
+  {
+    "Name": "ide_extract_partial",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "905C8C730C9B5606",
+    "SchemaHash": "C94978EAB8D6AD9E"
+  },
+  {
+    "Name": "ide_extract_value",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F4ADCF42E215630C",
+    "SchemaHash": "7C546D94C9C9DCFF"
+  },
+  {
+    "Name": "ide_find_in_files",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "90B5269812CD0799",
+    "SchemaHash": "7594A726521983E4"
+  },
+  {
+    "Name": "ide_format_document",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4213F1E125892226",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_format_solution",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "6E9946B4AA66A038",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_generate_constructor",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "73354105AD6C503C",
+    "SchemaHash": "8AA3D985E90B43C8"
+  },
+  {
+    "Name": "ide_generate_members",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C31ADDE384334137",
+    "SchemaHash": "B287A0EB1E18802A"
+  },
+  {
+    "Name": "ide_get_debug_state",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F40EB78E82A88893",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_get_locals",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "68F5DFF04DDDD230",
+    "SchemaHash": "A4E3B84AAE2A66D5"
+  },
+  {
+    "Name": "ide_get_output",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8AB1998F03001C8F",
+    "SchemaHash": "1AFB68E5BB6D7BBF"
+  },
+  {
+    "Name": "ide_get_preferred",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "66B04C7144536A82",
+    "SchemaHash": "2FF938599A9470AD"
+  },
+  {
+    "Name": "ide_get_setting",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "90654219760BEAFC",
+    "SchemaHash": "93D9C14FF73039E1"
+  },
+  {
+    "Name": "ide_get_test_summary",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EE2C13768BED167E",
+    "SchemaHash": "AB7961AE108C9DC1"
+  },
+  {
+    "Name": "ide_implement_members",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3E29FA6BDD387A67",
+    "SchemaHash": "B225392DFDC124A3"
+  },
+  {
+    "Name": "ide_inline_method",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C40D0C3E7D025D8F",
+    "SchemaHash": "626ADE2CDC3A1267"
+  },
+  {
+    "Name": "ide_kill_instance",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "929771925D217F92",
+    "SchemaHash": "6D0DB083064E2D2E"
+  },
+  {
+    "Name": "ide_kill_process",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "44FB28B78457D620",
+    "SchemaHash": "BA2C616A059673DF"
+  },
+  {
+    "Name": "ide_launch_instance",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "62299490E61B5477",
+    "SchemaHash": "14CBBF9813A31414"
+  },
+  {
+    "Name": "ide_list_breakpoints",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "49D29F1FBE1C2185",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_code_actions",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B45580107314A6A3",
+    "SchemaHash": "3673D3B5F7481112"
+  },
+  {
+    "Name": "ide_list_code_elements",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4DB51C769DA13935",
+    "SchemaHash": "C546FB8A63B7840E"
+  },
+  {
+    "Name": "ide_list_configurations",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "613FFFD2AFAF5D42",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_debugged_processes",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "26D9E4F14D9F40D0",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_documents",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "81DB77F490AB900C",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_exceptions",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8DEC566C6BF1ED3B",
+    "SchemaHash": "8ED00F893443D3BE"
+  },
+  {
+    "Name": "ide_list_instances",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "81F08C31C4282030",
+    "SchemaHash": "8FC9518349784115"
+  },
+  {
+    "Name": "ide_list_item_templates",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2609003F4521F448",
+    "SchemaHash": "1F05852A43B20D99"
+  },
+  {
+    "Name": "ide_list_processes",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "004D4091D785260F",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_projects",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C4D51C69663EDDDA",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_snippets",
+    "Category": "files",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4BE2664456837916",
+    "SchemaHash": "147D033E4A6D1869"
+  },
+  {
+    "Name": "ide_list_stack_frames",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "922179E65C3A358B",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_tasks",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0382064F42939155",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_threads",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C60F7730CA891F1F",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_list_unused",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CAEE9541B07ACBB3",
+    "SchemaHash": "1370FA9F3068BDD8"
+  },
+  {
+    "Name": "ide_list_watches",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "033A91D75D828365",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_merge_partial",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1257DD8FACC25B45",
+    "SchemaHash": "AD606D8654EFEFA7"
+  },
+  {
+    "Name": "ide_move_member",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4CF5F12040F90FCF",
+    "SchemaHash": "1F54EE97FD872A69"
+  },
+  {
+    "Name": "ide_move_type",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "660B728DDDC43298",
+    "SchemaHash": "62B134D38A3AE144"
+  },
+  {
+    "Name": "ide_open_document",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8727F8E73387DBDB",
+    "SchemaHash": "119FA8447E509C0A"
+  },
+  {
+    "Name": "ide_open_solution",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1FD3EEC4FE7B1566",
+    "SchemaHash": "2FF938599A9470AD"
+  },
+  {
+    "Name": "ide_organize_file",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B0C3140994AFE1C4",
+    "SchemaHash": "57CC8EF745A5F9C6"
+  },
+  {
+    "Name": "ide_project_properties",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8A66B69AE4F37055",
+    "SchemaHash": "39D47E09650610BC"
+  },
+  {
+    "Name": "ide_publish",
+    "Category": "build-test",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3D860F9273623745",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_quit_instance",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "79666ED58E5F8D09",
+    "SchemaHash": "509221AA268C527B"
+  },
+  {
+    "Name": "ide_read_events",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C4952EAD81BA13AD",
+    "SchemaHash": "75C074A147C307FA"
+  },
+  {
+    "Name": "ide_remove_breakpoint",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "747914E95FDCFABF",
+    "SchemaHash": "0762D6E5CF8A1ACC"
+  },
+  {
+    "Name": "ide_remove_project_item",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "24F0F1D1EDD40BBC",
+    "SchemaHash": "978A941920509153"
+  },
+  {
+    "Name": "ide_remove_unused",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F53A30D86848F913",
+    "SchemaHash": "00B2AC1D1AC35F93"
+  },
+  {
+    "Name": "ide_remove_watch",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "25284F7C1F4E49A5",
+    "SchemaHash": "86516F55814D81AC"
+  },
+  {
+    "Name": "ide_rename_namespace",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "834EF8B576B2F18C",
+    "SchemaHash": "4926FF4E7566DA6C"
+  },
+  {
+    "Name": "ide_rename_symbol",
+    "Category": "ide-edit",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D9D2B9A0A28E23FB",
+    "SchemaHash": "B9B985463725B120"
+  },
+  {
+    "Name": "ide_replace_in_files",
+    "Category": "ide-edit",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1D6084CB5321F148",
+    "SchemaHash": "1BEDCFDDFAA8899B"
+  },
+  {
+    "Name": "ide_reset_instance",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "A9E8CAA231FBB9AC",
+    "SchemaHash": "394308E6FDA44A66"
+  },
+  {
+    "Name": "ide_save_document",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "106664E9B50DA59B",
+    "SchemaHash": "E5458BAC8DA20799"
+  },
+  {
+    "Name": "ide_search_output",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "20EC642F8E096AD4",
+    "SchemaHash": "0D6AE60B526E728D"
+  },
+  {
+    "Name": "ide_semantic_definition",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "6B6352D99A5C4369",
+    "SchemaHash": "E98BB29597389805"
+  },
+  {
+    "Name": "ide_semantic_references",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "48C23016C33062FE",
+    "SchemaHash": "E98BB29597389805"
+  },
+  {
+    "Name": "ide_set_breakpoint",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "842E1CAAC261ECBE",
+    "SchemaHash": "0762D6E5CF8A1ACC"
+  },
+  {
+    "Name": "ide_set_breakpoint_condition",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "01562089F9B4ED85",
+    "SchemaHash": "56D18A4FD14730C9"
+  },
+  {
+    "Name": "ide_set_configuration",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5172B3C6BE21E5FB",
+    "SchemaHash": "EE63352A9746CBBD"
+  },
+  {
+    "Name": "ide_set_exception_break",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "E149CB1D0E28D3C1",
+    "SchemaHash": "A798AA756A32D959"
+  },
+  {
+    "Name": "ide_set_preferred",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "07523A0E32AD5FB3",
+    "SchemaHash": "D9EBA65BD42337C2"
+  },
+  {
+    "Name": "ide_set_startup_project",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2DC775031CE1F10F",
+    "SchemaHash": "B8F284F0B9FD58E3"
+  },
+  {
+    "Name": "ide_set_status",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "021F065E646622CC",
+    "SchemaHash": "E908684642149383"
+  },
+  {
+    "Name": "ide_show_info_bar",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5E8F5ECB614363FE",
+    "SchemaHash": "2641E1353545468F"
+  },
+  {
+    "Name": "ide_start_debugging",
+    "Category": "ide-debug",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "ED3B186608490720",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_step",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4192A3E6DE2812C4",
+    "SchemaHash": "624474FE2C0A7BD4"
+  },
+  {
+    "Name": "ide_stop_debugging",
+    "Category": "ide-debug",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "AF6080AABDEB2D62",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_subscribe_events",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2CB834E2AB12A2C2",
+    "SchemaHash": "B1217137E95E3A8E"
+  },
+  {
+    "Name": "ide_tdd_add_test",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CC8FBF65A46E86B3",
+    "SchemaHash": "64F76E1995912374"
+  },
+  {
+    "Name": "ide_tdd_update_test",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "36C901E74C281017",
+    "SchemaHash": "60A2DD8CA9E9798B"
+  },
+  {
+    "Name": "ide_thread_parameter",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "600DF81D80751A1F",
+    "SchemaHash": "BB6D4A5C03EF4958"
+  },
+  {
+    "Name": "ide_undo_group",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "19366467F19F923E",
+    "SchemaHash": "8892612C02D94D88"
+  },
+  {
+    "Name": "ide_unsubscribe_events",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B9175F961800D8E6",
+    "SchemaHash": "9A631AC7B332D06C"
+  },
+  {
+    "Name": "ide_update_docs",
+    "Category": "ide-edit",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "18AF76DF4D85E6C5",
+    "SchemaHash": "56C2646721074345"
+  },
+  {
+    "Name": "ide_write_activity_log",
+    "Category": "ide-read",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "2F4ED667FCECA417",
+    "SchemaHash": "B2DECCED65106F90"
+  },
+  {
+    "Name": "index_files_changed",
+    "Category": "semantic-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "14EA1A11B7ADBD28",
+    "SchemaHash": "7F1484414BE47739"
+  },
+  {
+    "Name": "index_pause",
+    "Category": "semantic-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1341D3AE79DBF235",
+    "SchemaHash": "BBA73AE9E4B450C5"
+  },
+  {
+    "Name": "index_repo",
+    "Category": "semantic-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "12A7FBCB4249E2AE",
+    "SchemaHash": "7F1484414BE47739"
+  },
+  {
+    "Name": "index_status",
+    "Category": "semantic-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C8A66567D17181FF",
+    "SchemaHash": "7F1484414BE47739"
+  },
+  {
+    "Name": "lint_check",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "30C5C10B6BA8FC1F",
+    "SchemaHash": "CAC133F186BBB201"
+  },
+  {
+    "Name": "lint_fix",
+    "Category": "localization-lint",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "53ED25C20CB41E8F",
+    "SchemaHash": "A389DDDCF60C1CAD"
+  },
+  {
+    "Name": "list_instructions",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "9D4C23769C47D50C",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "list_ollama_endpoints",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "40D3AA917C7A6780",
+    "SchemaHash": "CB5513F95C1B3293"
+  },
+  {
+    "Name": "live_test_start",
+    "Category": "build-test",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8C0F9A8F44CE05D3",
+    "SchemaHash": "CD0CA251245D59B0"
+  },
+  {
+    "Name": "live_test_stop",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "327BF607D4ACACAB",
+    "SchemaHash": "CD0CA251245D59B0"
+  },
+  {
+    "Name": "localization_culture_check",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "6AAB3B0CC51EBA1D",
+    "SchemaHash": "36FEE402C73522D8"
+  },
+  {
+    "Name": "localization_extract",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D7E90DE15AA0CE56",
+    "SchemaHash": "13F1F064D4EBB964"
+  },
+  {
+    "Name": "localization_pseudo",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B4DC9DA40547E4EB",
+    "SchemaHash": "D172EF547CBB9080"
+  },
+  {
+    "Name": "localization_sync",
+    "Category": "localization-lint",
+    "Level": "Low",
+    "StandaloneOnly": false,
+    "DescriptionHash": "05AFE75973E40EBA",
+    "SchemaHash": "FE6ABC5B06A805BA"
+  },
+  {
+    "Name": "localization_sync_check",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "092D7DA1814E6B78",
+    "SchemaHash": "F79818933CA923A0"
+  },
+  {
+    "Name": "localization_translate",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B52E77818E329046",
+    "SchemaHash": "4917A4E9A58348C7"
+  },
+  {
+    "Name": "model_chat",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "862DB255FCA44A62",
+    "SchemaHash": "20B2277FB915095C"
+  },
+  {
+    "Name": "model_generate",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0C6FCD6CC1D0ECCE",
+    "SchemaHash": "3516E7BF0D841E6F"
+  },
+  {
+    "Name": "model_route",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4753AB7ABE1C7EDD",
+    "SchemaHash": "A37E05F0059B68A0"
+  },
+  {
+    "Name": "model_server_capacity",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8575598A8FE4B205",
+    "SchemaHash": "D2A32E98E992DC77"
+  },
+  {
+    "Name": "model_server_status",
+    "Category": "models",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "FDCA2CB4A833E807",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "output_channel_set",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "31EE9AC2EC623268",
+    "SchemaHash": "503E92AB0BFC955F"
+  },
+  {
+    "Name": "output_write",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "697F950893034B85",
+    "SchemaHash": "29711CBB5B430A5F"
+  },
+  {
+    "Name": "package_check",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8CC3CD1BE70DFBBD",
+    "SchemaHash": "F79818933CA923A0"
+  },
+  {
+    "Name": "package_outdated",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "420AA28E842167CF",
+    "SchemaHash": "32E71F9B9E6788C7"
+  },
+  {
+    "Name": "package_restore",
+    "Category": "build-test",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "7C52850F5448D8F1",
+    "SchemaHash": "32E71F9B9E6788C7"
+  },
+  {
+    "Name": "package_update_confirm",
+    "Category": "build-test",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "A87F7FA23B5B9D4F",
+    "SchemaHash": "154A070DA58F5C7F"
+  },
+  {
+    "Name": "package_update_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3DD9E7C669A60BA2",
+    "SchemaHash": "6C1491037147F832"
+  },
+  {
+    "Name": "plan",
+    "Category": "planning",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CF3FD9ACE7FC467D",
+    "SchemaHash": "96312391853CA241"
+  },
+  {
+    "Name": "pr_checks",
+    "Category": "git",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "8E6FE55065255E75",
+    "SchemaHash": "9B4C00C27A37DBC2"
+  },
+  {
+    "Name": "process_kill",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "FC623FACEAF0F142",
+    "SchemaHash": "D2931B6325C4668A"
+  },
+  {
+    "Name": "process_list",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "DC37C6142967564E",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "project_add_confirm",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "BE1EF22B954D80FE",
+    "SchemaHash": "67ED65614ADD968B"
+  },
+  {
+    "Name": "project_add_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D0692DFA31024C82",
+    "SchemaHash": "0B4FC66790629D6D"
+  },
+  {
+    "Name": "project_add_test_confirm",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "805ADE0689FEEDC2",
+    "SchemaHash": "D5F9717137684545"
+  },
+  {
+    "Name": "project_add_test_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "457201F3170E67FF",
+    "SchemaHash": "330AA45575B809F7"
+  },
+  {
+    "Name": "project_audit",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3218E66A98175CD3",
+    "SchemaHash": "841AC1F1B672FE3B"
+  },
+  {
+    "Name": "project_fix_confirm",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "555B9D0F931A931C",
+    "SchemaHash": "93440B5A03BA4679"
+  },
+  {
+    "Name": "project_fix_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "DBA8B8115C664175",
+    "SchemaHash": "F309315C53653608"
+  },
+  {
+    "Name": "project_types_list",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1A0BFB22D39246A9",
+    "SchemaHash": "6DA31CE9021DF62F"
+  },
+  {
+    "Name": "register_mcp_providers",
+    "Category": "diagnostics",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CD16018ABA020C5F",
+    "SchemaHash": "8F2B7268943022F0"
+  },
+  {
+    "Name": "repo_setup",
+    "Category": "install-setup",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "59FA23771EEF15D4",
+    "SchemaHash": "C8C3D28D366CEF64"
+  },
+  {
+    "Name": "resx_check",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CA6BFCC33D0ED2ED",
+    "SchemaHash": "F79818933CA923A0"
+  },
+  {
+    "Name": "run_elevated_script",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "7BA0A1E68C003935",
+    "SchemaHash": "628BA959A5513940"
+  },
+  {
+    "Name": "run_tests",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1414E936F0636E52",
+    "SchemaHash": "227527BC52B763F2"
+  },
+  {
+    "Name": "script_run",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C8979F4E814A59B4",
+    "SchemaHash": "13C200C719F8A633"
+  },
+  {
+    "Name": "secret_run",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "84D813DB82E38115",
+    "SchemaHash": "35275DBF9E0867DA"
+  },
+  {
+    "Name": "self_test_list",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "5979FBCB2BD31E11",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "self_test_read",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "D168F0ED89E51848",
+    "SchemaHash": "3567784D233D8CA5"
+  },
+  {
+    "Name": "self_test_run_all",
+    "Category": "diagnostics",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4A97A4A7E91B2305",
+    "SchemaHash": "FACA0188264C4B2A"
+  },
+  {
+    "Name": "self_test_status",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1CC8A06FF3D9546D",
+    "SchemaHash": "9D64F63CD6DD149E"
+  },
+  {
+    "Name": "semantic_grep",
+    "Category": "semantic-index",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3CCE215E6DC45275",
+    "SchemaHash": "1FFE5E1E5CA3EF1D"
+  },
+  {
+    "Name": "server_control_set",
+    "Category": "server-control",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "886184DC8767A15B",
+    "SchemaHash": "75FFA2791AE12C11"
+  },
+  {
+    "Name": "server_control_status",
+    "Category": "server-control",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "FCD8135A483FD728",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "session_restore",
+    "Category": "token-economy",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "814E86C77A139108",
+    "SchemaHash": "E0E7550E7EEA358E"
+  },
+  {
+    "Name": "session_snapshot",
+    "Category": "token-economy",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "60CF9818F63033A1",
+    "SchemaHash": "4CD9041DF6E73B94"
+  },
+  {
+    "Name": "set_agent_preference",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C4B2EF63ED796757",
+    "SchemaHash": "72996A8362AD72ED"
+  },
+  {
+    "Name": "solution_new_confirm",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "69E2692ADA19769D",
+    "SchemaHash": "2B2C667EC445F621"
+  },
+  {
+    "Name": "solution_new_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "FD3349F909FDF8A3",
+    "SchemaHash": "0073DC5619B92021"
+  },
+  {
+    "Name": "string_scan",
+    "Category": "localization-lint",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "AE1C54DA6A3B0BE3",
+    "SchemaHash": "36FEE402C73522D8"
+  },
+  {
+    "Name": "template_install_confirm",
+    "Category": "install-setup",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CCFC82137430B268",
+    "SchemaHash": "ACBFB7193B0404D6"
+  },
+  {
+    "Name": "template_install_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "940D6DAE69F6FBC4",
+    "SchemaHash": "EC010842C996EB3A"
+  },
+  {
+    "Name": "terminal_session",
+    "Category": "process-exec",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1C9A5693B9F5C76D",
+    "SchemaHash": "C30B0AB4C43ABB3F"
+  },
+  {
+    "Name": "test_affected",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "210614FFA7D0D8C8",
+    "SchemaHash": "20F072F465BD68FB"
+  },
+  {
+    "Name": "test_coverage",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B8F74DCFFB78DA50",
+    "SchemaHash": "C4A9280C8A38EF1A"
+  },
+  {
+    "Name": "test_failures",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "4EBB985684ED5274",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "test_hosts_list",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "F68A2BCE9B6770ED",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "test_hosts_stop",
+    "Category": "build-test",
+    "Level": "Critical",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0D3E19238B123557",
+    "SchemaHash": "807AB09E139A7122"
+  },
+  {
+    "Name": "test_unwatch",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "E1B063413F76112E",
+    "SchemaHash": "CD0CA251245D59B0"
+  },
+  {
+    "Name": "test_watch",
+    "Category": "build-test",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "0C22295444D9B048",
+    "SchemaHash": "1B8D68CEECE73EEC"
+  },
+  {
+    "Name": "timer_cancel",
+    "Category": "timers",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "271A33380BF1CC48",
+    "SchemaHash": "DA43C332FBEE6B4F"
+  },
+  {
+    "Name": "timer_list",
+    "Category": "timers",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B30340AB316F86A1",
+    "SchemaHash": "8243F0AF367F188A"
+  },
+  {
+    "Name": "timer_start",
+    "Category": "timers",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1D829FD15E5D89CE",
+    "SchemaHash": "23A63637F3B87F15"
+  },
+  {
+    "Name": "token_budget",
+    "Category": "token-economy",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "1A07A63C515082A7",
+    "SchemaHash": "1BEF3ADE5F29FD26"
+  },
+  {
+    "Name": "token_savings_report",
+    "Category": "token-economy",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "C548AC4069949B0C",
+    "SchemaHash": "4DC7813C1BD850AD"
+  },
+  {
+    "Name": "tool_install",
+    "Category": "install-setup",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "3D62EC9E727BFBF8",
+    "SchemaHash": "A6D2A7F1D914EC6B"
+  },
+  {
+    "Name": "workload_check",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "699637A768E6F5CA",
+    "SchemaHash": "B33E069E10648D1C"
+  },
+  {
+    "Name": "workload_install_confirm",
+    "Category": "install-setup",
+    "Level": "High",
+    "StandaloneOnly": false,
+    "DescriptionHash": "A7646B7F4A84FE31",
+    "SchemaHash": "0CFFD4330E767AA4"
+  },
+  {
+    "Name": "workload_install_plan",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "CD0A5F26ADF498BA",
+    "SchemaHash": "37B5C81E89056C61"
+  },
+  {
+    "Name": "workload_list",
+    "Category": "other",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "EE39C55C5EAD446D",
+    "SchemaHash": "277CAA03D8E7CFA0"
+  },
+  {
+    "Name": "worth_keeping",
+    "Category": "token-economy",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "422350D4DF262BB4",
+    "SchemaHash": "481E6184776BF6D8"
+  },
+  {
+    "Name": "wsl",
+    "Category": "containers-wsl",
+    "Level": "Critical",
+    "StandaloneOnly": true,
+    "DescriptionHash": "3607641BB06B0748",
+    "SchemaHash": "264EF3137DF5FC81"
+  }
+]

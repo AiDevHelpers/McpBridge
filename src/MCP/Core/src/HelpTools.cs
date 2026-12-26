@@ -10,7 +10,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 [McpServerToolType]
 internal sealed class HelpTools
 {
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List the tools this server registers with their categories. Pass a category to list only its tools.")]
     public string Help(
@@ -31,6 +31,11 @@ internal sealed class HelpTools
             .OrderBy(t => t.category, StringComparer.Ordinal)
             .ThenBy(t => t.name, StringComparer.Ordinal)
             .ToList();
-        return JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools });
+        var plugins = ToolRegistry.Default.Plugins
+            .Select(p => new { name = p.Name, state = p.State, reason = p.Reason, devMode = p.DevMode })
+            .ToList();
+        return plugins.Count == 0
+            ? JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools })
+            : JsonSerializer.Serialize(new { ok = true, count = tools.Count, tools, plugins });
     }
 }

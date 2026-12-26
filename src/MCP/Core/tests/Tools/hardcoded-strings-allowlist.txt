@@ -406,6 +406,7 @@ MCP.Core|I don't understand
 MCP.Core|in progress
 # Tool schema text for the required reason argument (metadata the client reads, not UI text).
 MCP.Core|Required: why this call is needed, in a sentence. The person sees it before approving; a call without it is refused.
+MCP.Core|Why this call is needed, in a sentence. Needed when the call asks the person for approval: they see it, and without it the call is refused.
 # ProcessStopper stop reasons: internal log text written to process-stops.log, never shown to a user.
 CodeIndexHelper|git history read timed out
 TerminalControl|terminal session close

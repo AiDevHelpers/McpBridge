@@ -9,6 +9,7 @@ Change: User requires .sln and .slnx support in every solution path; .slnx moves
 Change: User decisions on the open questions: (1) an explicit per-call edition argument on ide_open_solution and ide_launch_instance overrides the repo and global settings, including reusing an open instance of the other edition; (2) a folder with both .sln and .slnx prefers .slnx; (3) the tray's per-repo write goes through the service pipe; (4) when Normal is chosen but only Preview/Insiders is installed, fall back and warn, without asking first.
 Change: User decision on unit 7: when an approved repo's open-solution.ps1 has no -Edition parameter, the broker launches with the default edition (Normal). No compatibility code is added.
 Change: User answers: (a) EditionResolver tests live in src/Common/tests; DevenvLauncherTests covers only Find and FellBack. (b) Unit 8 case 6 (non-admin tray write through the service pipe) runs under the current user's account with the tray run unelevated.
+Status (2026-12-25, checked against wip): units 2, 3, 6 (.slnx preference), 7 (superseded by the broker open kind, which passes the edition) are on wip. Unit 4 is partly done: the global write goes through the Host pipe; the per-repo control is not verified. Unit 5 is not done: ExecutablePathOf is still private in IdeInstanceLifecycle. Unit 8, the live check, needs you.
 Branch: feat/vs-edition-setting
 Worktree: F:\source\McpBridge-wt\vs-edition-setting
 
@@ -23,7 +24,7 @@ Commit: 592120cf
 Repo: move preferredIde and eventFilter, and add visualStudioEdition, to <repo root>\.aidevhelpers\settings.json through RepoConfig (keep unknown keys). Reuse RepoSettingsFile.FindRepoRootFromFolder for the repo root; remove the duplicates in RepoSettings.FindRepoRoot and IdeSolutionOpener.TryBrokerLaunchAsync. Existing .claude\aidevhelpers.json values are read as a fallback once, then the new file is written. Global: %ProgramData%\AiDevHelpers\settings.json, read by EditionResolver. The tray writes it through the service pipe (as policy.json is written), not directly, because the user cannot write ProgramData. TraySettings.Write must keep unknown keys (today it writes only startup). Green on unit 1 tests.
 
 ### Unit 3: Failing tests for edition resolution
-Status: pending
+Status: done (DevenvLauncherTests covers FellBack; on wip)
 Review: model=sonnet prompt=f3d489d94293
 [high] EditionResolver already exists in src/Common/src/RepoSettingsFile.cs (Resolve, ResolveForSolution, EditionChoice, EditionSource); the unit reads as if it is new -- Fix: rewrite as tests against the existing API and state what is red (FellBack, warning, Find result record). [medium] Test file conflict: Files line names src/MCP/Core/tests/Services/DevenvLauncherTests.cs, body says src/Common/tests -- Fix: Common tests for Resolve; DevenvLauncherTests for Find and FellBack. [high] The warning on unknown value and fallback is untested -- Fix: inject a logger or sink and assert the warning (decision 4). [medium] Missing cases: absent repo file, malformed JSON, unreadable global file -- Fix: three tests, each falls back with a warning. [low] No test where Normal is the only install and is chosen -- Fix: add it. [medium] Normal maps to null in DevenvLauncher.Select, and src/OpenSolution/Program.cs does the same mapping -- Fix: cover both callers or move the mapping to one place. QUESTION: none.
 

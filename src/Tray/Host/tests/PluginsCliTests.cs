@@ -1,0 +1,156 @@
+using AiDevHelpers.Common;
+using Xunit;
+
+namespace AiDevHelpers.Host.Tests;
+
+public sealed class PluginsCliTests : IDisposable
+{
+    private readonly string temp = Path.Combine(Path.GetTempPath(), "plugins-cli-" + Guid.NewGuid().ToString("N"));
+    private readonly StringWriter output = new();
+    private readonly StringWriter error = new();
+
+    private string Store => Path.Combine(temp, "store");
+
+    private string Policy => Path.Combine(temp, "policy");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(temp))
+        {
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    private int Run(string[] args, bool admin = true, string input = "") => PluginsCli.Run(args, new PluginsCliContext(
+        Store, Policy, Path.Combine(temp, "builtin"), () => admin, f => Directory.CreateDirectory(f), new StringReader(input), output, error));
+
+    private void AddPlugin(string root, string name, string id)
+    {
+        var folder = Path.Combine(temp, root, name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "plugin.xml"), $"""
+            <Plugin xmlns="urn:aidevhelpers:plugin:1" SchemaVersion="1" Id="{id}" Name="{name}" DisplayNameKey="Plugin_Name"
+                    Version="1.0.0" ApiVersion="1" Type="Other" IsIdeBased="false">
+              <SupportedIdes />
+              <Assemblies><Common File="C.dll" Sha256="{new string('A', 64)}" /><Core File="P.dll" Sha256="{new string('B', 64)}" /></Assemblies>
+              <Tools><Tool Name="a_tool" /></Tools>
+              <DataEntries />
+            </Plugin>
+            """);
+    }
+
+    private void AddUserPlugin() => AddPlugin(Path.Combine("store", "user"), "Fixture", "acme.fixture");
+
+    private string Mode() => PolicyWriter.Read(Policy).GetValueOrDefault("acme.fixture", "none");
+
+    [Theory]
+    [InlineData("enable", "acme.fixture")]
+    [InlineData("disable", "acme.fixture")]
+    [InlineData("trust", "acme.fixture")]
+    [InlineData("remove", "acme.fixture")]
+    public void AChangeWithoutElevationWritesNothing(string verb, string id)
+    {
+        Assert.Equal(1, Run([verb, id], admin: false));
+        Assert.False(Directory.Exists(temp));
+    }
+
+    [Fact]
+    public void EnableDefaultsToRequestAndDisableDenies()
+    {
+        Assert.Equal(0, Run(["enable", "acme.fixture"]));
+        Assert.Equal("request", Mode());
+        Assert.Equal(0, Run(["enable", "acme.fixture", "--mode", "allow"]));
+        Assert.Equal("allow", Mode());
+        Assert.Equal(0, Run(["disable", "acme.fixture"]));
+        Assert.Equal("deny", Mode());
+    }
+
+    [Theory]
+    [InlineData("enable", "files")]
+    [InlineData("nonsense", "x")]
+    public void ACoreCategoryOrAnUnknownVerbIsRefused(string verb, string id)
+    {
+        Assert.NotEqual(0, Run([verb, id]));
+        Assert.Empty(PolicyWriter.Read(Policy));
+    }
+
+    [Fact]
+    public void TrustShowsThePluginAndStoresTheShownHashOnAYes()
+    {
+        AddUserPlugin();
+
+        Assert.Equal(1, Run(["trust", "acme.fixture"], input: "n\n"));
+        Assert.Empty(PluginStore.Load(Store).Trusted);
+        Assert.Equal(0, Run(["trust", "acme.fixture"], input: "y\n"));
+
+        var hash = PluginStore.Load(Store).Trusted["acme.fixture"];
+        Assert.Contains(hash, output.ToString());
+        Assert.Contains("a_tool", output.ToString());
+    }
+
+    [Fact]
+    public void AnApprovalFromChatNeedsTheRightHash()
+    {
+        AddUserPlugin();
+
+        Assert.Equal(1, Run(["trust", "acme.fixture", "--approved-in-chat", "--hash", "00"]));
+        Assert.Empty(PluginStore.Load(Store).Trusted);
+    }
+
+    [Fact]
+    public void RemoveForgetsTrustAndThePolicyEntry()
+    {
+        AddUserPlugin();
+        Run(["trust", "acme.fixture"], input: "y\n");
+        Run(["enable", "acme.fixture"]);
+
+        Assert.Equal(0, Run(["remove", "acme.fixture"]));
+
+        Assert.Empty(PluginStore.Load(Store).Trusted);
+        Assert.Equal("none", Mode());
+        Assert.True(Directory.Exists(Path.Combine(Store, "user", "Fixture")));
+    }
+
+    [Fact]
+    public void ABuiltInPluginCannotBeRemoved()
+    {
+        AddPlugin("builtin", "Fixture", "acme.fixture");
+
+        Assert.Equal(1, Run(["remove", "acme.fixture"]));
+    }
+
+    [Theory]
+    [InlineData(@"relative\folder")]
+    [InlineData(@"\\server\share")]
+    public void ADevFolderMustBeAFullLocalPath(string folder)
+    {
+        Assert.Equal(1, Run(["dev", "add", folder]));
+        Assert.Empty(PluginStore.Load(Store).DevFolders);
+    }
+
+    [Fact]
+    public void DevFoldersAreAddedOnceAndRemoved()
+    {
+        var folder = Path.Combine(temp, "dev");
+        Run(["dev", "add", folder]);
+        Run(["dev", "add", folder]);
+        Assert.Equal(folder, Assert.Single(PluginStore.Load(Store).DevFolders));
+
+        Run(["dev", "remove", folder]);
+        Assert.Empty(PluginStore.Load(Store).DevFolders);
+    }
+
+    [Fact]
+    public void ListAsJsonNamesEachPluginWithItsModeAndTrust()
+    {
+        AddUserPlugin();
+
+        Assert.Equal(0, Run(["list", "--json"], admin: false));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(output.ToString());
+        var plugin = Assert.Single(doc.RootElement.GetProperty("plugins").EnumerateArray().ToList());
+        Assert.Equal("acme.fixture", plugin.GetProperty("id").GetString());
+        Assert.Equal("deny", plugin.GetProperty("mode").GetString());
+        Assert.False(plugin.GetProperty("trusted").GetBoolean());
+    }
+}

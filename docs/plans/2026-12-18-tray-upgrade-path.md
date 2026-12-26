@@ -2,7 +2,7 @@
 
 > Update 2026-12-23: the code is on wip (TrayUpdateControl). Unit 5 ran: Debug 1.0.21 installed, then 1.0.22 staged and applied by the Host (497 files written, 20 removed) with the tray running again afterwards. The Always allowed tab was not looked at.
 
-Status: draft, not started. Needs your go-ahead to implement.
+Status (2026-12-25, checked against wip): done. TrayUpdateControl and UpdateHold are on wip; Host tests pass (82). The live check ran on 2026-12-23.
 
 ## What exists
 

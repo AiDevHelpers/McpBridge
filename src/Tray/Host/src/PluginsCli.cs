@@ -1,0 +1,267 @@
+using System.Security.Principal;
+using System.Text.Json;
+using AiDevHelpers.Common;
+using AiDevHelpers.Plugins;
+using AiDevHelpers.Plugins.Loader;
+using AiDevHelpers.Updates;
+
+namespace AiDevHelpers.Host;
+
+/// <summary>What the plugins command works on. Tests give temporary folders and their own console.</summary>
+public sealed record PluginsCliContext(
+    string StoreFolder,
+    string PolicyFolder,
+    string BuiltInFolder,
+    Func<bool> IsAdmin,
+    Action<string> Protect,
+    TextReader Input,
+    TextWriter Output,
+    TextWriter Error)
+{
+    public static PluginsCliContext Installed() => new(
+        PluginStore.DefaultFolder,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "mcp-http", "policy"),
+        Path.Combine(AppContext.BaseDirectory, "Plugins"),
+        () =>
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        },
+        UpdatesFolderAcl.Apply,
+        Console.In,
+        Console.Out,
+        Console.Error);
+}
+
+/// <summary>
+/// <c>AiDevHelpers.Host plugins …</c>: list, enable, disable, trust, remove and the dev folders. It reads manifests only and never loads a
+/// plugin's code. Every change needs an elevated terminal.
+/// </summary>
+public static class PluginsCli
+{
+    private const int Ok = 0;
+    private const int Refused = 1;
+    private const int BadUsage = 2;
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    public static int Run(string[] args, PluginsCliContext context)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(context);
+        try
+        {
+            return args switch
+            {
+                ["list"] => List(context, json: false),
+                ["list", "--json"] => List(context, json: true),
+                ["enable", var id] => Enable(context, id, "request"),
+                ["enable", var id, "--mode", "request" or "allow"] => Enable(context, id, args[3]),
+                ["disable", var id] => Write(context, () => SetPolicy(context, id, "deny")),
+                ["trust", var id] => Trust(context, id, approved: false, hash: null),
+                ["trust", var id, "--approved-in-chat", "--hash", var hash] => Trust(context, id, approved: true, hash),
+                ["remove", var id] => Remove(context, id),
+                ["dev", "list"] => DevList(context),
+                ["dev", "add", var folder] => DevAdd(context, folder),
+                ["dev", "remove", var folder] => DevRemove(context, folder),
+                _ => Fail(context, Strings.Get("Usage"), BadUsage),
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail(context, ex.Message, Refused);
+        }
+    }
+
+    private static DiscoveryResult Discover(PluginsCliContext context)
+    {
+        var roots = new List<PluginRoot>
+        {
+            new(context.BuiltInFolder, PluginSource.BuiltIn),
+            new(PluginStore.UserPluginsIn(context.StoreFolder), PluginSource.User),
+        };
+        roots.AddRange(PluginStore.Load(context.StoreFolder).DevFolders.Select(f => new PluginRoot(f, PluginSource.Dev)));
+        return PluginDiscovery.Discover(roots, safeMode: false);
+    }
+
+    private static DiscoveredPlugin? Find(PluginsCliContext context, string id) =>
+        Discover(context).Plugins.FirstOrDefault(p => string.Equals(p.Manifest.Id, id, StringComparison.Ordinal));
+
+    private static int List(PluginsCliContext context, bool json)
+    {
+        var found = Discover(context);
+        var store = PluginStore.Load(context.StoreFolder);
+        var modes = PolicyWriter.Read(context.PolicyFolder);
+        var plugins = found.Plugins.Select(p => new
+        {
+            p.Manifest.Id,
+            p.Manifest.Name,
+            Version = p.Manifest.Version.ToString(),
+            Source = p.Source.ToString(),
+            p.Folder,
+            Hash = p.ManifestSha256,
+            Mode = modes.GetValueOrDefault(p.Manifest.Id, "deny"),
+            Trusted = p.Source != PluginSource.User || IsTrusted(store, p),
+        }).ToList();
+        var skipped = found.Skipped.Select(s => new { s.Folder, Reason = s.Reason.ToString(), s.Message }).ToList();
+        if (json)
+        {
+            context.Output.WriteLine(JsonSerializer.Serialize(new { plugins, skipped }, Json));
+            return Ok;
+        }
+
+        foreach (var p in plugins)
+        {
+            context.Output.WriteLine($"{p.Id} {p.Version} {p.Source} mode={p.Mode} trusted={p.Trusted}");
+        }
+
+        foreach (var s in skipped)
+        {
+            context.Output.WriteLine($"skipped {s.Folder}: {s.Reason} {s.Message}");
+        }
+
+        return Ok;
+    }
+
+    private static bool IsTrusted(PluginStoreData store, DiscoveredPlugin plugin) =>
+        store.Trusted.TryGetValue(plugin.Manifest.Id, out var hash) && string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase);
+
+    // Enabling is never trusting: an untrusted user plugin still does not load.
+    private static int Enable(PluginsCliContext context, string id, string mode) => Write(context, () =>
+    {
+        var plugin = Find(context, id);
+        if (plugin is null)
+        {
+            context.Error.WriteLine(Strings.Format("NoPlugin", id));
+        }
+        else if (plugin.Source == PluginSource.User && !IsTrusted(PluginStore.Load(context.StoreFolder), plugin))
+        {
+            context.Error.WriteLine(Strings.Format("NotTrustedYet", id));
+        }
+
+        return SetPolicy(context, id, mode);
+    });
+
+    private static int Trust(PluginsCliContext context, string id, bool approved, string? hash) => Write(context, () =>
+    {
+        var plugin = Find(context, id);
+        if (plugin is not { Source: PluginSource.User })
+        {
+            return Fail(context, Strings.Format("NotUserPlugin", id), Refused);
+        }
+
+        var manifest = plugin.Manifest;
+        context.Output.WriteLine($"Name: {manifest.Name}");
+        context.Output.WriteLine($"Id: {manifest.Id}");
+        context.Output.WriteLine($"Version: {manifest.Version}");
+        context.Output.WriteLine($"Folder: {plugin.Folder}");
+        context.Output.WriteLine(Strings.Format("ManifestHash", plugin.ManifestSha256));
+        context.Output.WriteLine($"Tools: {string.Join(", ", manifest.Tools)}");
+        context.Output.WriteLine(Strings.Get("NoCapabilities"));
+
+        if (approved)
+        {
+            if (!string.Equals(hash, plugin.ManifestSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                return Fail(context, Strings.Get("WrongHash"), Refused);
+            }
+        }
+        else
+        {
+            context.Output.Write(Strings.Get("TrustQuestion"));
+            if (!string.Equals(context.Input.ReadLine()?.Trim(), "y", StringComparison.OrdinalIgnoreCase))
+            {
+                return Fail(context, Strings.Get("Declined"), Refused);
+            }
+        }
+
+        var store = PluginStore.Load(context.StoreFolder);
+        var trusted = new Dictionary<string, string>(store.Trusted, StringComparer.Ordinal) { [id] = plugin.ManifestSha256 };
+        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted });
+        context.Output.WriteLine($"trusted {id}");
+        return Ok;
+    });
+
+    private static int Remove(PluginsCliContext context, string id) => Write(context, () =>
+    {
+        if (Find(context, id) is { Source: PluginSource.BuiltIn })
+        {
+            return Fail(context, Strings.Format("BuiltInKept", id), Refused);
+        }
+
+        var store = PluginStore.Load(context.StoreFolder);
+        var trusted = store.Trusted.Where(t => t.Key != id).ToDictionary(StringComparer.Ordinal);
+        PluginStore.Save(context.StoreFolder, store with { Trusted = trusted });
+        return SetPolicy(context, id, null);
+    });
+
+    private static int DevList(PluginsCliContext context)
+    {
+        foreach (var folder in PluginStore.Load(context.StoreFolder).DevFolders)
+        {
+            context.Output.WriteLine(folder);
+        }
+
+        return Ok;
+    }
+
+    private static int DevAdd(PluginsCliContext context, string folder) => Write(context, () =>
+    {
+        if (!Path.IsPathFullyQualified(folder) || folder.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return Fail(context, Strings.Get("NotLocalPath"), Refused);
+        }
+
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (!Directory.Exists(full))
+        {
+            context.Error.WriteLine(Strings.Format("DevFolderMissing", full));
+        }
+
+        context.Error.WriteLine(Strings.Get("DevWarning"));
+        var store = PluginStore.Load(context.StoreFolder);
+        PluginStore.Save(context.StoreFolder, store with { DevFolders = [.. store.DevFolders.Append(full).Distinct(StringComparer.OrdinalIgnoreCase)] });
+        context.Output.WriteLine(Strings.Format("DevAdded", full));
+        return Ok;
+    });
+
+    private static int DevRemove(PluginsCliContext context, string folder) => Write(context, () =>
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var store = PluginStore.Load(context.StoreFolder);
+        PluginStore.Save(context.StoreFolder, store with { DevFolders = [.. store.DevFolders.Where(f => !string.Equals(f, full, StringComparison.OrdinalIgnoreCase))] });
+        context.Output.WriteLine($"removed {full}");
+        return Ok;
+    });
+
+    private static int SetPolicy(PluginsCliContext context, string id, string? mode)
+    {
+        var result = PolicyWriter.SetPlugin(context.PolicyFolder, id, mode);
+        if (!result.Ok)
+        {
+            return Fail(context, result.Message, Refused);
+        }
+
+        context.Output.WriteLine(Strings.Format("PolicySet", id, mode ?? "-"));
+        return Ok;
+    }
+
+    // Changes need an elevated terminal, and the folders they write are locked to administrators first.
+    private static int Write(PluginsCliContext context, Func<int> change)
+    {
+        if (!context.IsAdmin())
+        {
+            return Fail(context, Strings.Get("NeedsElevation"), Refused);
+        }
+
+        context.Protect(context.StoreFolder);
+        context.Protect(PluginStore.UserPluginsIn(context.StoreFolder));
+        return change();
+    }
+
+    private static int Fail(PluginsCliContext context, string message, int code)
+    {
+        context.Error.WriteLine(message);
+        return code;
+    }
+}

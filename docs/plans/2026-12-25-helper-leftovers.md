@@ -18,7 +18,7 @@ Replace the direct `Convert.ToHexString(SHA256...)` / `ToHexStringLower` calls o
 Check: solution build, tests of every touched project, lite gate.
 
 ### Unit 2: Shared test stand-ins
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=cdb9feafc81c
 [medium] TextOfAsync: move only the 21 identical copies (internal static class + global using static); leave the two name/path variants. [medium] XOR fakes: name the shared one XorKeyProtector so differently-behaving FakeProtector types do not shadow it. [medium] IGitRunner: share the recording dictionary runner (Git in CleanupPublish, WorktreeOwnChat, WorktreeScanGap, CleanupService, WorktreeOwnership, WorktreeSnapshot; Fixed; FakeGit in CleanupScan) and the always-success runner (NoopRunner x2, Ok, OkRunner); leave the rest. [medium] Record passed and skipped counts per project before the first edit and compare. [low] Quote file must not sit under Fixtures.
 

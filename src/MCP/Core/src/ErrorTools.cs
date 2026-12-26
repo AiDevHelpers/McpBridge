@@ -17,7 +17,7 @@ internal sealed class ErrorTools
     private static readonly Dictionary<string, ErrorService> Services = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description(
         "Reads lines appended to a build log since sinceLine and returns them as new_lines, with last_line to pass back " +
@@ -49,7 +49,7 @@ internal sealed class ErrorTools
         return Json(new { ok = true, new_lines = newLines, last_line = lines.Length });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Store build output (dotnet build or MSBuild text) so error_list and error_changes can answer from it. Replaces the previous output for the same solution.")]
     public static string ErrorIngest(
@@ -60,15 +60,18 @@ internal sealed class ErrorTools
         return Json(new { ok = true });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List diagnostics from the last ingested build. kind is errors, warnings or notices. " +
-                 "codes and sources are optional comma-separated filters (sources: Compiler, CodeAnalysis, NuGet, Other).")]
+                 "codes and sources are optional comma-separated filters (sources: Compiler, CodeAnalysis, NuGet, Other). " +
+                 "count is the total; next_offset is present while more is left.")]
     public static string ErrorList(
         [Description("errors, warnings or notices")] string kind,
         [Description("Optional: comma-separated codes, e.g. CS1002,CA1822")] string? codes = null,
         [Description("Optional: comma-separated sources, e.g. NuGet,CodeAnalysis")] string? sources = null,
-        [Description("Optional: full path of the .sln")] string? solutionPath = null)
+        [Description("Optional: full path of the .sln")] string? solutionPath = null,
+        [Description("Optional: most items to return, 1 to 500 (default 50)")] int limit = 50,
+        [Description("Optional: items to skip, from next_offset")] int offset = 0)
     {
         if (!TryParseFilter(codes, sources, out var filter, out var error))
         {
@@ -84,17 +87,22 @@ internal sealed class ErrorTools
             case "notices": items = service.GetNotices(filter); break;
             default: return Json(new { ok = false, error = Strings.Format("UnknownErrorKind", kind) });
         }
-        return Json(new { ok = true, count = items.Count, items = items.Select(Project) });
+        offset = Math.Max(offset, 0);
+        limit = Math.Clamp(limit, 1, ReplyPaging.MaxLimit);
+        var page = items.Skip(offset).Take(limit).Select(Project);
+        return offset + limit < items.Count
+            ? Json(new { ok = true, count = items.Count, items = page, next_offset = offset + limit })
+            : Json(new { ok = true, count = items.Count, items = page });
     }
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = false, Destructive = false)]
     [SafeTool]
     [Description("Record the current diagnostics under a new snapshot id. Returns only the id; call error_changes with it later.")]
     public static string ErrorSnapshot(
         [Description("Optional: full path of the .sln")] string? solutionPath = null) =>
         Json(new { ok = true, snapshotId = For(solutionPath).TakeSnapshot() });
 
-    [McpServerTool]
+    [McpServerTool(ReadOnly = true)]
     [SafeTool]
     [Description("List diagnostics that appeared after the given snapshot. Optional codes and sources filters as in error_list.")]
     public static string ErrorChanges(
