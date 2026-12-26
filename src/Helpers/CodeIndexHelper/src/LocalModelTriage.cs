@@ -61,7 +61,7 @@ public sealed class LocalModelTriage : ISecretTriage
 
     public bool? IsSecret(string candidate, string? name)
     {
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name + "\0" + candidate)));
+        var key = AiDevHelpers.Common.Sha256Hex.OfText(name + "\0" + candidate);
         if (_cache.TryGetValue(key, out var known))
             return known;
 

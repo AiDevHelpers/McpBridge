@@ -9,7 +9,7 @@ public sealed record FingerprintPart(string Name, byte[] Content);
 public static class Fingerprint
 {
     public static string Sha256Hex(byte[] data) =>
-        Convert.ToHexString(SHA256.HashData(data));
+        AiDevHelpers.Common.Sha256Hex.OfBytes(data);
 
     /// <summary>
     /// Combines parts into one digest. Parts are sorted by name so order does not matter.

@@ -184,7 +184,7 @@ public static class ApprovalGate
     }
 
     public static string HashOf(string toolName, string argumentsJson) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(toolName + "\n" + argumentsJson)));
+        Sha256Hex.OfText(toolName + "\n" + argumentsJson);
 
     /// <summary>True only for a yes that echoes this request's nonce and argument hash, before it expires.</summary>
     public static bool Accepts(ApprovalRequest request, ApprovalReply? reply, DateTime nowUtc)

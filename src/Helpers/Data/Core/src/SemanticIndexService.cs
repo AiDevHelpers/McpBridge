@@ -137,7 +137,7 @@ public sealed class SemanticIndexService(IUnitOfWork uow, IEmbedder embedder)
                 continue;
             }
 
-            string hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+            string hash = AiDevHelpers.Common.Sha256Hex.OfText(text).ToLowerInvariant();
             yield return new Desired(file.RelativePath, start + 1, start + count, text, hash);
         }
     }

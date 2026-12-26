@@ -116,7 +116,7 @@ public static class TemplateSourceInstall
             var info = new FileInfo(e);
             return $"{Path.GetRelativePath(path, e)}|{(info.Exists ? info.Length : -1)}|{(info.Exists ? info.LastWriteTimeUtc.Ticks : 0)}";
         }));
-        return AiDevHelpers.Common.Sha256Hex.OfText(text);
+        return Sha256Hex.OfText(text);
     }
 
     private static string Tail(string text) => TextLimit.Tail(text, 2000);

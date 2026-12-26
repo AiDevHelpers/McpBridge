@@ -415,8 +415,7 @@ internal sealed partial class InstructionCacheService : IDisposable
             sb.Append(' ').Append(doc.RelativeSourcePath).Append(' ').Append(doc.RawContent);
         }
 
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
-        return Convert.ToHexStringLower(hash);
+        return AiDevHelpers.Common.Sha256Hex.OfText(sb.ToString()).ToLowerInvariant();
     }
 
     // ── File-system watcher ──────────────────────────────────────────────────────

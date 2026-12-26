@@ -285,7 +285,7 @@ public sealed partial class SecretVault
 
     /// <summary>One writer at a time across processes, so two changes cannot overwrite each other or create two data keys.</summary>
     private HeldMutex CrossProcessLock() =>
-        new("Global\\AiDevHelpers.SecretVault." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_keyPath.ToUpperInvariant())))[..32]);
+        new("Global\\AiDevHelpers.SecretVault." + AiDevHelpers.Common.Sha256Hex.OfText(_keyPath.ToUpperInvariant())[..32]);
 
     private sealed class HeldMutex : IDisposable
     {

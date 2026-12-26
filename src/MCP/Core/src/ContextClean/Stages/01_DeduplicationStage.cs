@@ -192,8 +192,7 @@ public partial class DeduplicationStage : IPipelineStage
 
     private static string HashString(string str)
     {
-        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(str));
-        return Convert.ToHexString(bytes)[..16].ToUpperInvariant();
+        return AiDevHelpers.Common.Sha256Hex.OfText(str)[..16];
     }
 
     private static string GuessSource(string text, int position)

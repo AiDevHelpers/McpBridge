@@ -198,8 +198,7 @@ public sealed class ExtensionsService
 
     private static string Hash(string path)
     {
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        return AiDevHelpers.Common.Sha256Hex.OfFile(path);
     }
 
     private PendingAdd Store(PendingAdd plan)

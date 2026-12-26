@@ -155,7 +155,7 @@ public sealed class CodeIndex : IDisposable
             }
 
             hashed++;
-            var hash = Convert.ToHexString(SHA256.HashData(bytes));
+            var hash = AiDevHelpers.Common.Sha256Hex.OfBytes(bytes);
             if (indexed && string.Equals(hash, knownHash, StringComparison.Ordinal) && force?.Contains(path) != true)
             {
                 Execute(_connection, "UPDATE files SET size = $z, mtime_ticks = $t WHERE id = $f", ("$z", bytes.Length), ("$t", info.LastWriteTimeUtc.Ticks), ("$f", fileId));
@@ -211,7 +211,7 @@ public sealed class CodeIndex : IDisposable
             if (!string.Equals(path, full, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+            var hash = AiDevHelpers.Common.Sha256Hex.OfText(text);
             StoreFile(fileId, path, hash, -1, -1, text);
             return true;
         }

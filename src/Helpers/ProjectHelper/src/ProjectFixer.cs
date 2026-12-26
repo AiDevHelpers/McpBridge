@@ -366,7 +366,7 @@ public static class ProjectFixer
     private static string FullPath(string root, string project) =>
         Path.Combine(root, project.Replace('/', Path.DirectorySeparatorChar));
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes) => Sha256Hex.OfBytes(bytes);
 
     private static string Tail(string text) => TextLimit.Tail(text, 2000);
 

@@ -102,7 +102,6 @@ public partial class CodeBlockCollapsingStage(IOptions<ContextHelperConfig> conf
 
     private static string HashContent(string content)
     {
-        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(content));
-        return Convert.ToHexString(bytes)[..16].ToUpperInvariant();
+        return AiDevHelpers.Common.Sha256Hex.OfText(content)[..16];
     }
 }

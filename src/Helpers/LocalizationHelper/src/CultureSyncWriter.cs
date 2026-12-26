@@ -118,5 +118,5 @@ public sealed class CultureSyncWriter(PlanStore<SyncPlan> store)
     }
 
     private static string Hash(string path) =>
-        File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) : string.Empty;
+        File.Exists(path) ? AiDevHelpers.Common.Sha256Hex.OfFile(path) : string.Empty;
 }

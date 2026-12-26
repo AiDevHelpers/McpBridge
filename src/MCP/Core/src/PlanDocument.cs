@@ -632,7 +632,7 @@ internal static class PlanDocument
     internal static string ReviewHash(string prompt, IReadOnlyList<string> lines, int header)
     {
         var input = prompt + "\0" + UnitBody(lines, header);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..12].ToLowerInvariant();
+        return AiDevHelpers.Common.Sha256Hex.OfText(input)[..12].ToLowerInvariant();
     }
 
     /// <summary>The unit's body: the lines after its status block up to the next unit or section.</summary>

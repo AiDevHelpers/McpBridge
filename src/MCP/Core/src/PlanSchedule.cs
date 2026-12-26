@@ -93,7 +93,7 @@ internal static class PlanSchedule
             input.Append(unit.Number).Append('\0').Append(unit.Title).Append('\0').Append(unit.Body).Append('\n');
         }
 
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input.ToString())))[..12].ToLowerInvariant();
+        return AiDevHelpers.Common.Sha256Hex.OfText(input.ToString())[..12].ToLowerInvariant();
     }
 
     /// <summary>The Depends line text: "Depends: none" or "Depends: 1, 2".</summary>

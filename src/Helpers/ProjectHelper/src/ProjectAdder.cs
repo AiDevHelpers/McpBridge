@@ -389,7 +389,7 @@ public static class ProjectAdder
     private static string FolderFull(string root, string projectPath) =>
         Path.Combine(root, projectPath[..projectPath.LastIndexOf('/')].Replace('/', Path.DirectorySeparatorChar));
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes) => Sha256Hex.OfBytes(bytes);
 
     private static string Tail(string text) => TextLimit.Tail(text, 2000);
 

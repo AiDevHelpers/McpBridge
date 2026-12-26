@@ -59,7 +59,7 @@ public static class IndexLocator
 
     private static string FileFor(string key, string label, string? indexDirectory)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.TrimEnd('\\', '/').ToLowerInvariant())))[..HashLength].ToLowerInvariant();
+        var hash = AiDevHelpers.Common.Sha256Hex.OfText(key.TrimEnd('\\', '/').ToLowerInvariant())[..HashLength].ToLowerInvariant();
         var safe = new string(label.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
         return Path.Combine(string.IsNullOrWhiteSpace(indexDirectory) ? DefaultDirectory : indexDirectory, $"{safe}-{hash}.db");
     }
@@ -67,7 +67,7 @@ public static class IndexLocator
     /// <summary>The database of a root (or any folder) directly.</summary>
     public static string DatabasePathForFolder(string folder, string? indexDirectory)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.TrimEnd('\\', '/').ToLowerInvariant())))[..HashLength].ToLowerInvariant();
+        var hash = AiDevHelpers.Common.Sha256Hex.OfText(folder.TrimEnd('\\', '/').ToLowerInvariant())[..HashLength].ToLowerInvariant();
         var label = Path.GetFileName(folder.TrimEnd('\\', '/'));
         var safe = new string(label.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
         return Path.Combine(string.IsNullOrWhiteSpace(indexDirectory) ? DefaultDirectory : indexDirectory, $"{safe}-{hash}.db");
