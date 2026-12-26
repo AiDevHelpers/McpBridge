@@ -62,7 +62,7 @@ User decisions (2026-12-26): every contract call follows the same rules as a dir
 - [ ] Done: MCP.Core and Host tests and the coverage gate pass
 
 ### Unit 5: Sample provider and consumer, release and compatibility (repos: Plugins.Sample, Plugins, McpBridge)
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=5870539419e7
 Sonnet review, folded in: [high] Sample consumes released packages, so pack a local prerelease first; [medium] name the second sample and its tools, wider integration tests; [low] old host behaviour, all three repos in the gate.
 
