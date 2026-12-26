@@ -186,6 +186,90 @@ public sealed class SubmoduleSyncTests : IDisposable
         Assert.Equal(Git(repos.Sub, "rev-parse", "HEAD"), Git(repos.Super, "rev-parse", "HEAD:external/Sub"));
     }
 
+    /// <summary>feat/other records a submodule commit that lives on a submodule branch with another name. Leaves feat/sync checked out.</summary>
+    private static async Task<string> RecordOnAnotherSubBranch(Repos repos, SourceControlService service)
+    {
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        await ConfirmOk(service, (await service.PlanSyncPinAsync(repos.Super, null)).Token);
+
+        Git(repos.Sub, "checkout", "-b", "chore/x");
+        File.WriteAllText(Path.Combine(repos.Sub, "b.txt"), "other");
+        Git(repos.Sub, "add", "b.txt");
+        Git(repos.Sub, "commit", "-m", "sub other");
+        var recorded = Git(repos.Sub, "rev-parse", "HEAD");
+
+        Git(repos.Super, "checkout", "-b", "feat/other");
+        Git(repos.Super, "add", "external/Sub");
+        Git(repos.Super, "commit", "-m", "move the pointer");
+        Git(repos.Super, "checkout", "feat/sync");
+        Git(repos.Sub, "checkout", "feat/sync");
+        return recorded;
+    }
+
+    [Fact]
+    public async Task Merge_moves_the_submodule_to_the_commit_the_merged_branch_records()
+    {
+        var repos = Setup();
+        var service = new SourceControlService(new ProcessGitRunner());
+        var recorded = await RecordOnAnotherSubBranch(repos, service);
+
+        var plan = await service.PlanSyncMergeAsync(repos.Super, "feat/other");
+        Assert.False(service.IsDestructive(plan.Token));
+        await ConfirmOk(service, plan.Token);
+
+        Assert.Equal(recorded, Git(repos.Sub, "rev-parse", "HEAD"));
+        Assert.Equal("feat/sync", Git(repos.Sub, "rev-parse", "--abbrev-ref", "HEAD"));
+        Assert.Equal("", Git(repos.Super, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public async Task Merge_merges_the_recorded_commit_into_a_submodule_that_has_diverged()
+    {
+        var repos = Setup();
+        var service = new SourceControlService(new ProcessGitRunner());
+        var recorded = await RecordOnAnotherSubBranch(repos, service);
+        Git(repos.Sub, "commit", "--allow-empty", "-m", "own work");
+        var own = Git(repos.Sub, "rev-parse", "HEAD");
+        Git(repos.Super, "add", "external/Sub");
+        Git(repos.Super, "commit", "-m", "own pointer");
+
+        // The superproject pointers conflict; the submodule merge still has to bring in the recorded commit.
+        _ = await service.ConfirmAsync((await service.PlanSyncMergeAsync(repos.Super, "feat/other")).Token);
+
+        _ = Git(repos.Sub, "merge-base", "--is-ancestor", recorded, "HEAD");
+        _ = Git(repos.Sub, "merge-base", "--is-ancestor", own, "HEAD");
+    }
+
+    [Fact]
+    public async Task Merge_refuses_when_the_submodule_does_not_have_the_recorded_commit()
+    {
+        var repos = Setup();
+        var service = new SourceControlService(new ProcessGitRunner());
+        _ = await RecordOnAnotherSubBranch(repos, service);
+        Git(repos.Super, "checkout", "feat/other");
+        Git(repos.Super, "update-index", "--cacheinfo", "160000," + new string('1', 40) + ",external/Sub");
+        Git(repos.Super, "commit", "-m", "pointer to a commit nobody has here");
+        Git(repos.Super, "checkout", "feat/sync");
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanSyncMergeAsync(repos.Super, "feat/other"));
+
+        Assert.Contains("external/Sub", error.Message);
+        Assert.Contains("Fetch", error.Message);
+    }
+
+    [Fact]
+    public async Task A_merge_refused_for_uncommitted_changes_names_them()
+    {
+        var repos = Setup();
+        Git(repos.Super, "checkout", "-b", "feat/sync");
+        File.WriteAllText(Path.Combine(repos.Super, "root.txt"), "changed");
+        var service = new SourceControlService(new ProcessGitRunner());
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.PlanAsync(repos.Super, "merge", branch: "main"));
+
+        Assert.Contains("root.txt", error.Message);
+    }
+
     [Fact]
     public async Task Merge_does_not_branch_a_submodule_whose_pointer_is_unchanged()
     {
