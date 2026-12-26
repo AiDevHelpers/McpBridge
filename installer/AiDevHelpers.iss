@@ -57,6 +57,16 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue uninsdeletevalue
 
 [Code]
+// Same version already installed: ask before reinstalling it. A newer version installs as an upgrade without asking.
+function InitializeSetup(): Boolean;
+var
+  Installed: String;
+begin
+  Result := True;
+  if RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1E-5B7D-4E9A-B6C2-1D0E4F7A9B31}_is1', 'DisplayVersion', Installed) and (Installed = '{#AppVersion}') then
+    Result := MsgBox('AiDevHelpers ' + Installed + ' is already installed. Reinstall this version?', mbConfirmation, MB_YESNO) = IDYES;
+end;
+
 // Repair: Apps & Features runs the pinned repair script. Inno writes its uninstall entry as NoRepair, so clear it and set the command
 // after that entry exists.
 // SimpleModelServer (decision D1, changed 2026-12-07): the installer does not pack it. It is a component: installed and current
