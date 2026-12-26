@@ -5,89 +5,92 @@ namespace AiDevHelpers.Tray.Tests;
 
 public sealed class BrokerWatchdogTests
 {
-    [Fact]
-    public async Task Each_tick_checks_the_broker_while_it_answers()
+    private sealed class Ensure(BrokerSessionResult result)
     {
-        var calls = 0;
-        var watchdog = new BrokerWatchdog(_ =>
+        public int Calls { get; private set; }
+
+        public Task<BrokerSessionResult> Call(CancellationToken ct)
         {
-            calls++;
-            return Task.FromResult(new BrokerSessionResult(true, "answering"));
-        });
-
-        await watchdog.TickAsync(CancellationToken.None);
-        await watchdog.TickAsync(CancellationToken.None);
-
-        Assert.Equal(2, calls);
-        Assert.False(watchdog.GaveUp);
+            Calls++;
+            return Task.FromResult(result);
+        }
     }
 
     [Fact]
-    public async Task A_declined_prompt_stops_the_watchdog_until_the_next_tray_start()
+    public async Task WithBrokerAtLogonOffTheTrayAsksNothing()
     {
-        var calls = 0;
-        var watchdog = new BrokerWatchdog(_ =>
-        {
-            calls++;
-            return Task.FromResult(new BrokerSessionResult(false, "declined", Declined: true));
-        });
+        var ensure = new Ensure(new BrokerSessionResult(true, "answering"));
+        var watchdog = new BrokerWatchdog(ensure.Call, isEnabled: () => false, isAdministrator: () => true);
 
-        await watchdog.TickAsync(CancellationToken.None);
-        await watchdog.TickAsync(CancellationToken.None);
-
-        Assert.Equal(1, calls);
-        Assert.True(watchdog.GaveUp);
-    }
-
-    [Fact]
-    public async Task A_silent_broker_is_retried_on_the_next_tick()
-    {
-        var calls = 0;
-        var watchdog = new BrokerWatchdog(_ =>
-        {
-            calls++;
-            return Task.FromResult(new BrokerSessionResult(false, "did not answer"));
-        });
-
-        await watchdog.TickAsync(CancellationToken.None);
-        await watchdog.TickAsync(CancellationToken.None);
-
-        Assert.Equal(2, calls);
-        Assert.False(watchdog.GaveUp);
-    }
-
-    [Fact]
-    public async Task With_run_at_login_off_the_watchdog_asks_nothing()
-    {
-        var calls = 0;
-        var watchdog = new BrokerWatchdog(_ =>
-        {
-            calls++;
-            return Task.FromResult(new BrokerSessionResult(true, "answering"));
-        }, isEnabled: () => false);
-
-        var result = await watchdog.TickAsync(CancellationToken.None);
+        var result = await watchdog.RunOnceAsync(CancellationToken.None);
 
         Assert.Null(result);
-        Assert.Equal(0, calls);
-        Assert.False(watchdog.GaveUp);
+        Assert.Equal(0, ensure.Calls);
     }
 
     [Fact]
-    public async Task Turning_run_at_login_on_lets_the_next_tick_start_the_broker()
+    public async Task AnAdministratorWithBrokerAtLogonOnIsAskedOnce()
     {
-        var calls = 0;
+        var ensure = new Ensure(new BrokerSessionResult(true, "answering"));
+        var watchdog = new BrokerWatchdog(ensure.Call, () => true, () => true);
+
+        var first = await watchdog.RunOnceAsync(CancellationToken.None);
+        var second = await watchdog.RunOnceAsync(CancellationToken.None);
+
+        Assert.True(first!.Ok);
+        Assert.Null(second);
+        Assert.Equal(1, ensure.Calls);
+    }
+
+    [Fact]
+    public async Task ADeclinedPromptIsNotAskedAgainInThisTrayProcess()
+    {
+        var ensure = new Ensure(new BrokerSessionResult(false, "declined", Declined: true));
+        var watchdog = new BrokerWatchdog(ensure.Call, () => true, () => true);
+
+        await watchdog.RunOnceAsync(CancellationToken.None);
+        var again = await watchdog.RunOnceAsync(CancellationToken.None);
+
+        Assert.Null(again);
+        Assert.Equal(1, ensure.Calls);
+    }
+
+    [Fact]
+    public async Task ASilentBrokerIsNotRetriedInThisTrayProcess()
+    {
+        var ensure = new Ensure(new BrokerSessionResult(false, "did not answer"));
+        var watchdog = new BrokerWatchdog(ensure.Call, () => true, () => true);
+
+        await watchdog.RunOnceAsync(CancellationToken.None);
+        await watchdog.RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(1, ensure.Calls);
+    }
+
+    [Fact]
+    public async Task AStandardAccountIsNeverAskedEvenWithBrokerAtLogonOn()
+    {
+        var ensure = new Ensure(new BrokerSessionResult(true, "answering"));
+        var watchdog = new BrokerWatchdog(ensure.Call, () => true, isAdministrator: () => false);
+
+        var result = await watchdog.RunOnceAsync(CancellationToken.None);
+
+        Assert.Null(result);
+        Assert.Equal(0, ensure.Calls);
+    }
+
+    [Fact]
+    public async Task TurningItOnLaterAppliesAtTheNextTrayStartNotThisOne()
+    {
+        var ensure = new Ensure(new BrokerSessionResult(true, "answering"));
         var enabled = false;
-        var watchdog = new BrokerWatchdog(_ =>
-        {
-            calls++;
-            return Task.FromResult(new BrokerSessionResult(true, "answering"));
-        }, isEnabled: () => enabled);
+        var watchdog = new BrokerWatchdog(ensure.Call, () => enabled, () => true);
 
-        await watchdog.TickAsync(CancellationToken.None);
+        await watchdog.RunOnceAsync(CancellationToken.None);
         enabled = true;
-        await watchdog.TickAsync(CancellationToken.None);
+        var later = await watchdog.RunOnceAsync(CancellationToken.None);
 
-        Assert.Equal(1, calls);
+        Assert.Null(later);
+        Assert.Equal(0, ensure.Calls);
     }
 }

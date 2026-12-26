@@ -6,7 +6,8 @@ using AiDevHelpers.ScriptHelper.Core;
 // or after the idle timeout. Every decision and the stop reason go to the admin-only audit log.
 
 const string LockName = @"Local\AiDevHelpers.ScriptHelper.Broker";
-var idleTimeout = TimeSpan.FromMinutes(30);
+// BrokerAtLogon (HKLM) is read once at start: on = no idle exit for this broker.
+var idleTimeout = BrokerIdlePolicy.IdleTimeout(AiDevHelpers.Common.Logon.LogonSettings.BrokerAtLogon(new AiDevHelpers.Common.Logon.RegistryLogonRegistry()));
 
 var elevation = new WindowsElevationCheck();
 if (!elevation.IsElevated())
@@ -74,6 +75,7 @@ var handler = new RequestHandler(
 var loop = new BrokerLoop(queue, handler.Handle, ex => Audit($"request failed inside the broker: {ex}"));
 
 Audit($"broker started (pid {Environment.ProcessId}, mode {mode.Value})");
+Audit(idleTimeout == TimeSpan.MaxValue ? "idle exit off: BrokerAtLogon is on" : "idle exit after 30 minutes");
 var host = new BrokerHost(
     loop,
     config.HeartbeatPath,

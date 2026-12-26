@@ -86,15 +86,14 @@ public static class TrayEntry
         timer.Start();
     }
 
-    // The tray's own broker watchdog: the first check may show the elevation prompt once, at logon; a decline is not asked again.
+    // The tray's own broker prompt: once per tray start, for an administrator, with BrokerAtLogon on. A decline, a Stop or a broker exit is not asked again here.
     private static void StartBrokerWatchdog(CancellationToken ct)
     {
-        var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
-        // The elevation prompt follows the BrokerAtLogon setting (HKLM, absent = off): with it off, the watchdog asks nothing.
         var watchdog = new BrokerWatchdog(
-            token => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(token),
-            () => AiDevHelpers.Common.Logon.LogonSettings.BrokerAtLogon(new AiDevHelpers.Common.Logon.RegistryLogonRegistry()) == AiDevHelpers.Common.Logon.LogonFlag.On);
-        _ = Task.Run(() => watchdog.RunAsync(ct), ct);
+            token => TrayBroker.Session.EnsureRunningAsync(token),
+            () => AiDevHelpers.Common.Logon.LogonSettings.BrokerAtLogon(new AiDevHelpers.Common.Logon.RegistryLogonRegistry()) == AiDevHelpers.Common.Logon.LogonFlag.On,
+            AdministratorAccount.IsAdministrator);
+        _ = Task.Run(() => watchdog.RunOnceAsync(ct), ct);
     }
 
     private static string CrashFile()

@@ -57,10 +57,5 @@ public sealed class ElevatedSecretsHelper(string packageFolder) : ISecretsHelper
     }
 
     // An administrator's unelevated token still lists the group, as deny-only.
-    private static bool IsAdministratorAccount()
-    {
-        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value;
-        using var identity = WindowsIdentity.GetCurrent();
-        return identity.Claims.Any(c => c.Value == administrators && c.Type is ClaimTypes.GroupSid or ClaimTypes.DenyOnlySid);
-    }
+    private static bool IsAdministratorAccount() => AdministratorAccount.IsAdministrator();
 }

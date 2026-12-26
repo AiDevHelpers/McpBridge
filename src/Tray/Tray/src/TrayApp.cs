@@ -120,7 +120,8 @@ public sealed class TrayApp : IDisposable
             startType: () => ServiceStatus.StartType(ServiceName),
             elevated: new ElevClientRunner(Path.Combine(packageFolder, "scripthelper.exe"), packageFolder),
             broker: BrokerStatusSource(scriptHelper),
-            brokerStart: ct => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(ct),
+            // The Services page's Start and Restart are later requests: they bypass the decline cooldown, and share the logon check's session.
+            brokerStart: ct => TrayBroker.Session.EnsureRunningAsync(ct, bypassCooldown: true),
             brokerStopper: new UacScriptRunner(packageFolder));
         StartBrokerPolling();
 

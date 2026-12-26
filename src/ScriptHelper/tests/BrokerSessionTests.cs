@@ -142,4 +142,61 @@ public sealed class BrokerSessionTests
         Assert.All(results, r => Assert.True(r.Ok));
         Assert.Equal(1, starter.Starts);
     }
+
+    // Holds its prompt open until released, then declines, like a user at the UAC dialog.
+    private sealed class GatedStarter : IBrokerProcessStarter
+    {
+        private readonly TaskCompletionSource _prompted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Starts { get; private set; }
+
+        public Task WaitForPromptAsync() => _prompted.Task;
+
+        public void Release() => _release.TrySetResult();
+
+        public StartOutcome StartElevated(string exePath)
+        {
+            Starts++;
+            _prompted.TrySetResult();
+            _release.Task.GetAwaiter().GetResult();
+            return StartOutcome.Declined;
+        }
+    }
+
+    [Fact]
+    public async Task A_start_already_waiting_when_the_prompt_is_declined_takes_that_decline()
+    {
+        var clock = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+        var starter = new GatedStarter();
+        var session = Session(new FakePing(BrokerState.Silent), starter, () => clock);
+
+        var watchdog = Task.Run(() => session.EnsureRunningAsync(CancellationToken.None));
+        await starter.WaitForPromptAsync();
+        var waiting = session.EnsureRunningAsync(CancellationToken.None, bypassCooldown: true);
+
+        clock = clock.AddSeconds(5);
+        starter.Release();
+
+        var first = await watchdog;
+        var second = await waiting;
+        Assert.True(first.Declined);
+        Assert.True(second.Declined);
+        Assert.Equal(1, starter.Starts);
+    }
+
+    [Fact]
+    public async Task A_later_start_bypasses_the_cooldown_after_a_decline()
+    {
+        var clock = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+        var starter = new FakeStarter(declined: true);
+        var session = Session(new FakePing(BrokerState.Silent), starter, () => clock);
+        await session.EnsureRunningAsync(CancellationToken.None);
+
+        clock = clock.AddSeconds(10);
+        var later = await session.EnsureRunningAsync(CancellationToken.None, bypassCooldown: true);
+
+        Assert.True(later.Declined);
+        Assert.Equal(2, starter.Starts);
+    }
 }
