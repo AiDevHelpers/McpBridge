@@ -36,14 +36,16 @@ public sealed class CleanupPlannerTests
     }
 
     [Fact]
-    public void UnmergedBranchIsRefused()
+    public void UnmergedCleanBranchIsMergedBeforeRemoval()
     {
         var unmerged = Clean("C:/wt/a", "feat/a") with { MergedIntoWip = false };
 
         var result = CleanupPlanner.Plan(Scan(unmerged), ["C:/wt/a"], "wip", Main);
 
-        Assert.Empty(result.Actions);
-        Assert.Contains(result.Refusals, r => r.Reason.Contains("not merged"));
+        Assert.Empty(result.Refusals);
+        Assert.Equal(
+            [(CleanupKind.MergeBranch, "feat/a"), (CleanupKind.RemoveWorktree, "C:/wt/a"), (CleanupKind.DeleteBranch, "feat/a")],
+            result.Actions.Select(a => (a.Kind, a.Target)).ToList());
     }
 
     [Fact]
