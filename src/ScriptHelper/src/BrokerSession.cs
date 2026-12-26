@@ -40,7 +40,8 @@ public sealed class RunAsBrokerStarter : IBrokerProcessStarter
     }
 }
 
-public sealed record BrokerSessionResult(bool Ok, string Reason);
+/// <summary>The outcome of asking for the broker. <see cref="Declined"/> is true when the elevation prompt was refused, so callers can stop asking.</summary>
+public sealed record BrokerSessionResult(bool Ok, string Reason, bool Declined = false);
 
 /// <summary>
 /// Keeps one elevated broker running for the session. The first elevated request starts it with one UAC prompt; later requests
@@ -115,13 +116,13 @@ public sealed class BrokerSession
 
             if (_declinedAt is { } declined && _utcNow() - declined < _declineCooldown)
             {
-                return new BrokerSessionResult(false, "the elevation prompt was declined; try again after the cooldown");
+                return new BrokerSessionResult(false, "the elevation prompt was declined; try again after the cooldown", Declined: true);
             }
 
             if (_starter.StartElevated(_brokerExe) == StartOutcome.Declined)
             {
                 _declinedAt = _utcNow();
-                return new BrokerSessionResult(false, "the elevation prompt was declined");
+                return new BrokerSessionResult(false, "the elevation prompt was declined", Declined: true);
             }
 
             _declinedAt = null;

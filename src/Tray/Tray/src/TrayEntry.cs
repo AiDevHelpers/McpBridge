@@ -38,6 +38,7 @@ public static class TrayEntry
             e.Handled = false;
         };
 
+        var brokerCts = new CancellationTokenSource();
         // The tray is built in Startup: WPF installs the UI thread's SynchronizationContext when Run starts, and the view model needs it.
         TrayApp? tray = null;
         app.Startup += (_, _) =>
@@ -46,10 +47,15 @@ public static class TrayEntry
             _ = tray.RunApprovalsAsync();
             _ = tray.RunSecretPromptsAsync();
             StartHeartbeat();
+            StartBrokerWatchdog(brokerCts.Token);
             // A tray the user starts after Quit re-arms the watchdog for this session.
             QuitClient.Send(AiDevHelpers.Tray.Contracts.TrayVerb.Started);
         };
-        app.Exit += (_, _) => tray?.Dispose();
+        app.Exit += (_, _) =>
+        {
+            brokerCts.Cancel();
+            tray?.Dispose();
+        };
         return app.Run();
     }
 
@@ -78,6 +84,14 @@ public static class TrayEntry
         };
         writer.Beat();
         timer.Start();
+    }
+
+    // The tray's own broker watchdog: the first check may show the elevation prompt once, at logon; a decline is not asked again.
+    private static void StartBrokerWatchdog(CancellationToken ct)
+    {
+        var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
+        var watchdog = new BrokerWatchdog(token => AiDevHelpers.ScriptHelper.Core.BrokerSession.ForInstall(scriptHelper).EnsureRunningAsync(token));
+        _ = Task.Run(() => watchdog.RunAsync(ct), ct);
     }
 
     private static string CrashFile()
