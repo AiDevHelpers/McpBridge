@@ -1,5 +1,5 @@
 # Staging root for the elevated install scripts
-State: draft
+State: approved
 Concurrency: e005f9e0e6bf
 
 ## Units
