@@ -11,7 +11,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $repo 'version.txt') -Raw).Trim() }
+if (-not $Version) {
+    # version.txt with its patch number replaced by the commit count: 0.1.0-dev builds as 0.1.<commits>-dev.
+    $template = (Get-Content -LiteralPath (Join-Path $repo 'version.txt') -Raw).Trim()
+    $commits = (& git -C $repo rev-list --count HEAD).Trim()
+    $Version = [regex]::Replace($template, '^(\d+\.\d+)\.\d+', "`${1}.$commits")
+}
 $out = Join-Path $repo 'artifacts\package'
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null

@@ -3,8 +3,20 @@
     <!-- dotnet test and Visual Studio read the Category!=Tpm filter from here. A filter given on the command line is combined with it, so pass an empty RunSettingsFilePath to run the Tpm tests. -->
     <RunSettingsFilePath>$(MSBuildThisFileDirectory).runsettings</RunSettingsFilePath>
   </PropertyGroup>
-  <!-- The one product version: version.txt at the repo root. Set for the McpBridge projects under src only; the submodules under external keep their own versioning. -->
+  <!-- The one product version for the McpBridge projects under src: version.txt at the repo root, with its patch number
+       replaced by the git commit count, so 0.1.0-dev builds as 0.1.<commits>-dev. The submodules under external keep their own versioning. -->
   <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)version.txt') And $(MSBuildProjectFullPath.StartsWith('$(MSBuildThisFileDirectory)src'))">
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.txt').Trim())</Version>
   </PropertyGroup>
+  <Target Name="McpBridgeCommitVersion" BeforeTargets="PrepareForBuild" Condition="Exists('$(MSBuildThisFileDirectory)version.txt') And $(MSBuildProjectFullPath.StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <PropertyGroup>
+      <McpBridgeVersionTemplate>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.txt').Trim())</McpBridgeVersionTemplate>
+    </PropertyGroup>
+    <Exec Command="git -C &quot;$(MSBuildThisFileDirectory.TrimEnd('\'))&quot; rev-list --count HEAD" ConsoleToMSBuild="true" ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="McpBridgeCommitCount" />
+    </Exec>
+    <PropertyGroup Condition="'$(McpBridgeCommitCount)' != ''">
+      <Version>$([System.Text.RegularExpressions.Regex]::Replace($(McpBridgeVersionTemplate), '^(\d+\.\d+)\.\d+', '$1.$(McpBridgeCommitCount)'))</Version>
+    </PropertyGroup>
+  </Target>
 </Project>

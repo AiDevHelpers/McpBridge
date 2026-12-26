@@ -54,7 +54,9 @@ if (-not $vsSdkTargets) {
 # (Major.Minor.Build[.Revision]), so a pre-release suffix (-dev) stays out of the manifest; the full version goes to
 # the informational version.
 $sourceManifest = Join-Path (Split-Path -Parent $Project) "source.extension.vsixmanifest"
-$version = (Get-Content -LiteralPath (Join-Path $RepoRoot "version.txt") -Raw).Trim()
+$template = (Get-Content -LiteralPath (Join-Path $RepoRoot "version.txt") -Raw).Trim()
+$commits = (& git -C $RepoRoot rev-list --count HEAD).Trim()
+$version = [regex]::Replace($template, '^(\d+\.\d+)\.\d+', "`${1}.$commits")
 $identityVersion = ($version -split '-', 2)[0]
 $original = [IO.File]::ReadAllText($sourceManifest)
 $patched = [regex]::Replace($original, '(<Identity [^>]*?Version=")[^"]*(")', "`${1}$identityVersion`${2}", 1)
