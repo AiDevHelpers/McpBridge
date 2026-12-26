@@ -98,6 +98,18 @@ public sealed class BrokerSessionTests
     }
 
     [Fact]
+    public async Task DeclinedUac_ReportsDeclinedSoCallersCanStop()
+    {
+        var starter = new FakeStarter(declined: true);
+        var session = Session(new FakePing(BrokerState.Silent), starter);
+
+        var result = await session.EnsureRunningAsync(CancellationToken.None);
+
+        Assert.False(result.Ok);
+        Assert.True(result.Declined);
+    }
+
+    [Fact]
     public async Task BrokerThatNeverAnswers_TimesOut()
     {
         var starter = new FakeStarter();
