@@ -421,3 +421,5 @@ MCP.Core|test run cleanup
 
 # git worktree --porcelain field prefix; parsed, not shown to the user.
 SourceControlHelper|branch refs/heads/
+# The git command submodule foreach runs; not UI text.
+SourceControlHelper|git status --porcelain

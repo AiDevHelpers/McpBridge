@@ -168,6 +168,63 @@ public sealed class ResxCheckerTests : IDisposable
         Assert.Equal("Spare", finding.Key);
     }
 
+    [Theory]
+    [InlineData("Strings.Get(ok ? \"One\" : \"Two\");")]
+    [InlineData("Strings.Get(x switch { 1 => \"One\", _ => \"Two\" });")]
+    [InlineData("string[] keys = [\"One\", \"Two\"];")]
+    public void AKeyNamedOutsideADirectCallIsUsed(string code)
+    {
+        Write("H/src/Resources/Strings.resx", Resx("One", "Two"));
+        Write("H/src/X.cs", code + "\n");
+
+        Assert.Empty(ResxChecker.Check(_root));
+    }
+
+    [Theory]
+    [InlineData("Strings.Get(\"State\" + name + \"Row\");")]
+    [InlineData("Strings.Get($\"State{name}\");")]
+    [InlineData("Strings.Format(\"State\" + name, 1);")]
+    public void AKeyBuiltFromAPrefixIsUsedAndThePrefixIsNotMissing(string code)
+    {
+        Write("H/src/Resources/Strings.resx", Resx("StateDoneRow", "StateQueuedRow", "Other"));
+        Write("H/src/X.cs", code + "\n");
+
+        var finding = Assert.Single(ResxChecker.Check(_root));
+
+        Assert.Equal("unused", finding.Kind);
+        Assert.Equal("Other", finding.Key);
+    }
+
+    [Fact]
+    public void AKeyUsedFromAnotherProjectUnderTheRootIsUsed()
+    {
+        Write("H/src/Resources/Strings.resx", Resx("One"));
+        Write("Other/src/Y.cs", "var a = H.Strings.Get(\"One\");\n");
+
+        Assert.Empty(ResxChecker.Check(_root));
+    }
+
+    [Fact]
+    public void AKeyNamedInAPluginManifestIsUsed()
+    {
+        Write("H/src/Resources/Strings.resx", Resx("Plugin_Name"));
+        Write("H/src/plugin.xml", "<Plugin Id=\"a.b\" DisplayNameKey=\"Plugin_Name\" />\n");
+
+        Assert.Empty(ResxChecker.Check(_root));
+    }
+
+    [Fact]
+    public void AKeyNamedOnlyInATestIsUnused()
+    {
+        Write("H/src/Resources/Strings.resx", Resx("One"));
+        Write("H/tests/XTests.cs", "var a = Strings.Get(\"One\");\n");
+
+        var finding = Assert.Single(ResxChecker.Check(_root));
+
+        Assert.Equal("unused", finding.Kind);
+        Assert.Equal("One", finding.Key);
+    }
+
     [Fact]
     public void MissingFolderThrows()
     {

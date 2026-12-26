@@ -80,7 +80,7 @@ public interface IVsCodeWriteRouter
 /// Plan returns the exact git command and a token, and Confirm runs it once (D7, as in the extension Add flow).
 /// Visual Studio has no public git write API, so this runs git.exe for both IDEs (see the plan's Phase 2 spike).
 /// </summary>
-public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null, WorktreeOwners? owners = null)
+public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSource? rules = null, IVsCodeWriteRouter? vsCode = null, Func<string?>? machineWorktreeRoot = null, WorktreeOwners? owners = null, IIdeCloser? ide = null)
 {
     private readonly WorktreeOwners? _owners = owners;
     private readonly ConcurrentDictionary<string, PendingWrite> _pending = new();
@@ -276,8 +276,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         // A push or a merge on a branch that is behind origin first merges origin's branch.
-        if ((action == "merge" || (action == "push" && pushRef is null))
-            && await BehindStepAsync(repoPath, action == "push" ? branch : null, ct) is { } sync)
+        var divergence = action == "merge" || (action == "push" && pushRef is null)
+            ? await DivergenceAsync(repoPath, action == "push" ? branch : null, ct)
+            : null;
+        if (divergence is not null && (action == "merge" || divergence.Ahead > 0)
+            && await BehindStepAsync(repoPath, divergence, commitsFirst: false, ct) is { } sync)
         {
             built = built with { Preceding = [sync], Description = sync.Description + " && " + built.Description };
         }
@@ -482,10 +485,16 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         }
 
         var first = steps.FindIndex(s => s.Action is "push" or "merge");
-        if (first >= 0 && pushRef is null
-            && await BehindStepAsync(repoPath, steps[first].Action == "push" ? branch : null, ct) is { } sync)
+        if (first >= 0 && pushRef is null)
         {
-            steps.Insert(first, sync);
+            var push = steps[first].Action == "push";
+            var commitsFirst = steps.Take(first).Any(s => s.Action == "commit");
+            var divergence = await DivergenceAsync(repoPath, push ? branch : null, ct);
+            if ((!push || commitsFirst || divergence?.Ahead > 0)
+                && await BehindStepAsync(repoPath, divergence, commitsFirst, ct) is { } sync)
+            {
+                steps.Insert(first, sync);
+            }
         }
 
         // One state read covers the whole sequence: it is checked before the first step only (see RunSequenceAsync).
@@ -1030,6 +1039,11 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             return await RunSequenceAsync(sequence, ct, chatId);
         }
 
+        if (_switches.TryRemove(token, out var safeSwitch))
+        {
+            return await RunSafeSwitchAsync(safeSwitch, ct);
+        }
+
         if (!_pending.TryRemove(token, out var pending))
         {
             return new GitResult(false, -1, Strings.Get("UnknownToken"));
@@ -1068,17 +1082,23 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
 
     // Actions whose result depends on which commit or branch is checked out. Only these take a plan-time state.
     /// <summary>True when this service holds the token, planned or as a sequence. The shared confirm uses it to route a token to git or gh.</summary>
-    public bool Knows(string token) => _pending.ContainsKey(token) || _sequences.ContainsKey(token);
+    public bool Knows(string token) => _pending.ContainsKey(token) || _sequences.ContainsKey(token) || _switches.ContainsKey(token);
 
     /// <summary>The exact command a planned token will run (a sequence reads as its steps joined), or null for an unknown token. The approval prompt shows it.</summary>
     public string? Describe(string token) =>
-        _sequences.TryGetValue(token, out var sequence) ? sequence.Description
+        _switches.TryGetValue(token, out var safeSwitch) ? safeSwitch.Description
+        : _sequences.TryGetValue(token, out var sequence) ? sequence.Description
         : _pending.TryGetValue(token, out var pending) ? pending.Description
         : null;
 
     /// <summary>True when a planned write, or any step of a planned sequence, is a delete or a forced push. Confirm asks the person at High for these.</summary>
     public bool IsDestructive(string token)
     {
+        if (_switches.TryGetValue(token, out var safeSwitch))
+        {
+            return safeSwitch.RequiresHigh;
+        }
+
         if (_sequences.TryGetValue(token, out var sequence))
         {
             return sequence.Steps.Any(IsDestructiveStep);
