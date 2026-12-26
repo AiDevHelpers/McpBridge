@@ -19,6 +19,7 @@ The MCP server exposes the tools below, reached through the shim over stdio. Rea
 | `ide_add_watch` | Add a watch expression to an IDE instance's watch list. Watches are kept by the extension, not the Watch window. |
 | `ide_attach_process` | Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_bridge_health` | Check the bridge health of an IDE instance: whether its listener is running, when it started, when it last handled a request, how many requests it has handled, and its solution. Answered even while the IDE is busy. |
+| `vs_ui_delays` | Visual Studio responsiveness: running `devenv` processes and whether each responds, plus the newest UI-delay entries and the extension blamed, from the activity log. |
 | `build` | Optional `progressIntervalSeconds`, `stallSeconds` and `progressEvents` (projectBuildBegin, projectBuildDone) set the progress notices and the progress log; see the changelog. Build the solution in an IDE instance and report whether it succeeded. Pass solutionPath when several instances are open. Use IdeGetBuildDiagnostics for the errors. |
 | `ide_clean` | Clean the solution in an IDE instance using the active configuration. |
 | `ide_clear_output` | Clear an output pane in an IDE instance. |

@@ -282,6 +282,7 @@ Rules:
   <data name="ElevatedOpenFailed" xml:space="preserve"><value>The elevated open failed (exit {0}): {1}</value></data>
   <data name="SolutionHeldByOtherChat" xml:space="preserve"><value>This solution is open for another chat. Ask the user whether to share that instance or wait for the other chat to release it.</value></data>
   <data name="OpenBridgeNotReady" xml:space="preserve"><value>devenv started, but the bridge did not answer in time. Check ide_list_instances and ide_bridge_health before retrying; do not open the solution again.</value></data>
+  <data name="VsUiDelayMaxEntriesRange" xml:space="preserve"><value>maxEntries must be between 1 and 200.</value></data>
   <data name="TestHostTokenUnknown" xml:space="preserve"><value>Unknown or already used token. List the test hosts again.</value></data>
   <data name="TestHostGone" xml:space="preserve"><value>Already exited, or its process id was reused by another process.</value></data>
   <data name="SequenceChoice" xml:space="preserve"><value>Give either action or sequence, not both and not neither.</value></data>

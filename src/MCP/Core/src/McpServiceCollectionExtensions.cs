@@ -285,6 +285,7 @@ public static class McpServiceCollectionExtensions
             }))
             .WithResources<McpDocumentationResources>()
             .WithTools<IdeTools>()
+            .WithTools<VsUiDelayTools>()
             .WithTools<ConfigTools>()
             .WithTools<ErrorTools>()
             .WithTools<AiDevHelpers.MCP.Core.Tools.DebuggerAnalysisTools>()
