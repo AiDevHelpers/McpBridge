@@ -1636,8 +1636,8 @@
     "Category": "planning",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "7688593FC8F4E64A",
-    "SchemaHash": "B0E2B2053EC7EFB0"
+    "DescriptionHash": "7350AD0EF4CB34AD",
+    "SchemaHash": "11E0B8B9A0F7D0EC"
   },
   {
     "Name": "pr_checks",

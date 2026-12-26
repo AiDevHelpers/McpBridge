@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -22,11 +23,38 @@ public sealed class PlanToolsTests : IDisposable
         PlanTools.GeneratorFactory = null;
         if (Directory.Exists(_root))
         {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
             Directory.Delete(_root, recursive: true);
         }
     }
 
-    private const string Units = "[{\"title\":\"Settings\",\"body\":\"Add the key.\"},{\"title\":\"Registry\",\"body\":\"Add the store.\"}]";
+    private const string Units = "[{\"title\":\"Settings\",\"body\":\"- [ ] Add the key.\"},{\"title\":\"Registry\",\"body\":\"- [ ] Add the store.\"}]";
+
+    private string Git(params string[] args)
+    {
+        var psi = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in args)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(psi)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        return output;
+    }
+
+    private void InitRepo()
+    {
+        Git("init", "-q");
+        Git("config", "user.email", "plan@example.com");
+        Git("config", "user.name", "Plan Test");
+    }
 
     private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null)
     {
@@ -327,7 +355,7 @@ public sealed class PlanToolsTests : IDisposable
         var first = Call("next");
         Assert.Equal(1, first.GetProperty("number").GetInt32());
         Assert.Equal("Settings", first.GetProperty("title").GetString());
-        Assert.Equal("Add the key.", first.GetProperty("body").GetString());
+        Assert.Equal("- [ ] Add the key.", first.GetProperty("body").GetString());
 
         Call("set_status", unit: 1, status: "done");
         Assert.Equal(2, Call("next").GetProperty("number").GetInt32());
@@ -366,7 +394,7 @@ public sealed class PlanToolsTests : IDisposable
         Call("create", title: "Repo management", units: Units);
         Call("set_status", unit: 1, status: "done");
 
-        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"- [ ] New work.\"}]", reason: "Scope changed.");
 
         Assert.True(result.GetProperty("ok").GetBoolean());
         var text = File.ReadAllText(PlanPath());
@@ -386,6 +414,59 @@ public sealed class PlanToolsTests : IDisposable
         Call("create", title: "Repo management", units: Units);
 
         Assert.False(Call("revise", units: "[{\"title\":\"Replacement\"}]").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Create_refuses_a_unit_with_no_steps()
+    {
+        var result = Call("create", title: "Repo management", units: "[{\"title\":\"Settings\",\"body\":\"Add the key.\"}]");
+
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Contains("steps", result.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Implement_puts_each_units_own_steps_under_its_major_section_before_the_checklist()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var steps = File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
+        var heading = steps.IndexOf("## Unit 1: Settings", StringComparison.Ordinal);
+        var ownStep = steps.IndexOf("- [ ] Add the key.", StringComparison.Ordinal);
+        var checklist = steps.IndexOf("- [ ] Write the failing test", StringComparison.Ordinal);
+        Assert.True(heading >= 0 && heading < ownStep && ownStep < checklist, steps);
+    }
+
+    [Fact]
+    public void Plan_actions_commit_the_plan_file_to_the_repo_as_they_change_it()
+    {
+        InitRepo();
+
+        Call("create", title: "Repo management", units: Units);
+        Assert.Equal("Plan repo-management: create", Git("log", "-1", "--format=%s").Trim());
+
+        Call("approve");
+        Assert.Equal("Plan repo-management: approve", Git("log", "-1", "--format=%s").Trim());
+        Assert.Equal(string.Empty, Git("status", "--porcelain", "--", "docs/plans").Trim());
+    }
+
+    [Fact]
+    public void Set_status_commits_each_unit_change_on_its_own()
+    {
+        InitRepo();
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+        var before = Git("rev-list", "--count", "HEAD").Trim();
+
+        Call("set_status", unit: 1, status: "held", questions: true);
+        Call("set_status", unit: 1, status: "pending");
+
+        Assert.Equal((int.Parse(before) + 2).ToString(), Git("rev-list", "--count", "HEAD").Trim());
+        Assert.Equal("Plan repo-management: unit 1 pending", Git("log", "-1", "--format=%s").Trim());
     }
 
     [Fact]
@@ -446,7 +527,7 @@ public sealed class PlanToolsTests : IDisposable
         var text = File.ReadAllText(PlanPath());
         Assert.Equal(2, text.Split("Status: pending").Length - 1);
         Assert.Contains("Add the store.", text);
-        Assert.DoesNotContain("- [ ]", text);
+        Assert.Contains("- [ ] Add the store.", text);
     }
 
     [Fact]
@@ -536,7 +617,7 @@ public sealed class PlanToolsTests : IDisposable
 
         Assert.True(next.GetProperty("ok").GetBoolean());
         Assert.Equal("Settings", next.GetProperty("title").GetString());
-        Assert.Equal("Add the key.", next.GetProperty("body").GetString());
+        Assert.Equal("- [ ] Add the key.", next.GetProperty("body").GetString());
         Assert.False(string.IsNullOrWhiteSpace(next.GetProperty("orchestratorError").GetString()));
     }
 
@@ -637,7 +718,7 @@ public sealed class PlanToolsTests : IDisposable
         Assert.Equal(2, text.Split("- [ ] Commit the unit on the worktree branch.\n- [ ] Merge the unit into the plan's branch").Length - 1);
     }
 
-    private const string Units4 = @"[{""title"":""Alpha"",""body"":""Do alpha.""},{""title"":""Beta"",""body"":""Do beta.""},{""title"":""Gamma"",""body"":""Do gamma.""},{""title"":""Delta"",""body"":""Do delta.""}]";
+    private const string Units4 = @"[{""title"":""Alpha"",""body"":""- [ ] Do alpha.""},{""title"":""Beta"",""body"":""- [ ] Do beta.""},{""title"":""Gamma"",""body"":""- [ ] Do gamma.""},{""title"":""Delta"",""body"":""- [ ] Do delta.""}]";
     private const string Diamond = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[1]},{""unit"":3,""dependsOn"":[1]},{""unit"":4,""dependsOn"":[2,3]}]";
     private const string NoDeps4 = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]},{""unit"":3,""dependsOn"":[]},{""unit"":4,""dependsOn"":[]}]";
     private const string NoDeps2 = @"[{""unit"":1,""dependsOn"":[]},{""unit"":2,""dependsOn"":[]}]";
@@ -664,7 +745,8 @@ public sealed class PlanToolsTests : IDisposable
     {
         for (var n = 1; n <= count; n++)
         {
-            Assert.True(Call("review", unit: n, findings: "Checked: fine.").GetProperty("ok").GetBoolean());
+            var reviewed = Call("review", unit: n, findings: "Checked: fine.");
+            Assert.True(reviewed.GetProperty("ok").GetBoolean(), reviewed.ToString());
         }
     }
 
@@ -940,7 +1022,7 @@ public sealed class PlanToolsTests : IDisposable
         Call("set_status", unit: 1, status: "in progress");
         var before = Text();
 
-        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"- [ ] New work.\"}]", reason: "Scope changed.");
 
         Assert.False(result.GetProperty("ok").GetBoolean());
         Assert.Equal(before, Text());
@@ -954,7 +1036,7 @@ public sealed class PlanToolsTests : IDisposable
         ReviewUnits(1);
         Call("set_status", unit: 1, status: "done", commit: "c1");
 
-        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        var result = Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"- [ ] New work.\"}]", reason: "Scope changed.");
 
         Assert.True(result.GetProperty("ok").GetBoolean());
         var text = Text();
@@ -1063,8 +1145,8 @@ public sealed class PlanToolsTests : IDisposable
     {
         var units = JsonSerializer.Serialize(new[]
         {
-            new { title = "Settings", body = "Add the key.\nBranch: body-branch\nWorktree: body-worktree\nState: body-state\nConcurrency: body-hash" },
-            new { title = "Registry", body = "Add the store." },
+            new { title = "Settings", body = "- [ ] Add the key.\nBranch: body-branch\nWorktree: body-worktree\nState: body-state\nConcurrency: body-hash" },
+            new { title = "Registry", body = "- [ ] Add the store." },
         });
         Call("create", title: "Repo management", units: units);
         Call("approve");
@@ -1086,13 +1168,13 @@ public sealed class PlanToolsTests : IDisposable
     {
         var units = JsonSerializer.Serialize(new[]
         {
-            new { title = "Settings", body = "Depends: the cache is warm." },
-            new { title = "Registry", body = "Add the store." },
+            new { title = "Settings", body = "- [ ] Check the cache.\nDepends: the cache is warm." },
+            new { title = "Registry", body = "- [ ] Add the store." },
         });
         Call("create", title: "Repo management", units: units);
         Call("set_status", unit: 1, status: "done");
 
-        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"- [ ] New work.\"}]", reason: "Scope changed.");
 
         Assert.Contains("Depends: the cache is warm.", Text());
     }
@@ -1100,7 +1182,7 @@ public sealed class PlanToolsTests : IDisposable
     [Fact]
     public void Implement_keeps_body_lines_that_start_like_status_lines()
     {
-        var body = "Status: keep this\nReview: keep this\nAfter review.\nCommit: keep this\nQuestions: keep this\nDepends: keep this";
+        var body = "- [ ] Keep the body.\nStatus: keep this\nReview: keep this\nAfter review.\nCommit: keep this\nQuestions: keep this\nDepends: keep this";
         Call("create", title: "Repo management", units: JsonSerializer.Serialize(new[] { new { title = "Settings", body } }));
         Call("approve");
 
@@ -1129,7 +1211,7 @@ public sealed class PlanToolsTests : IDisposable
         AssertLfOnly();
         Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
         AssertLfOnly();
-        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"New work.\"}]", reason: "Scope changed.");
+        Call("revise", units: "[{\"title\":\"Replacement\",\"body\":\"- [ ] New work.\"}]", reason: "Scope changed.");
         AssertLfOnly();
     }
 

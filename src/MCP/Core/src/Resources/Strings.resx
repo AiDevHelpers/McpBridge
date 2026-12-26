@@ -502,6 +502,8 @@ Question: {3}</value></data>
   <data name="PlanUnitMissing" xml:space="preserve"><value>Unit {0} is not in the plan.</value></data>
   <data name="PlanNameInvalid" xml:space="preserve"><value>A plan name is lowercase letters, digits and hyphens, starting with a letter or digit.</value></data>
   <data name="PlanUnitNeedsTitle" xml:space="preserve"><value>Every unit needs a title.</value></data>
+  <data name="PlanUnitNeedsSteps" xml:space="preserve"><value>Unit {0} ({1}) has no steps. Give its body steps as checkbox lines, such as - [ ] Write the failing test.</value></data>
+  <data name="PlanCommitFailed" xml:space="preserve"><value>The plan change was not committed: {0}</value></data>
   <data name="PlanNeedsUnit" xml:space="preserve"><value>A plan needs at least one unit.</value></data>
   <data name="PlanUnitsFormat" xml:space="preserve"><value>Units must be a JSON array of {title, body}.</value></data>
   <data name="PlanReviewMissing" xml:space="preserve"><value>Unit {0} needs a review before it can start: run review for it first.</value></data>
