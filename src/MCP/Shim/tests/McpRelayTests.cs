@@ -56,6 +56,28 @@ public sealed class McpRelayTests
         new(new HttpClient(server), Endpoint, tokens ?? new FakeTokens(null));
 
     [Fact]
+    public async Task ClosingEndsTheSessionSoTheChatStopsCounting()
+    {
+        var server = new FakeServer(_ =>
+        {
+            var reply = Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
+            reply.Headers.Add("Mcp-Session-Id", "session-9");
+            return reply;
+        });
+        var relay = Relay(server);
+
+        await relay.EndSessionAsync(CancellationToken.None);
+        Assert.Empty(server.Seen);
+
+        await relay.ForwardAsync(Initialize, CancellationToken.None);
+        await relay.EndSessionAsync(CancellationToken.None);
+
+        var last = server.Seen[^1];
+        Assert.Equal(HttpMethod.Delete, last.Method);
+        Assert.Equal("session-9", last.Headers.GetValues("Mcp-Session-Id").Single());
+    }
+
+    [Fact]
     public async Task TheBearerTokenIsSent()
     {
         var server = new FakeServer(_ => Json("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));

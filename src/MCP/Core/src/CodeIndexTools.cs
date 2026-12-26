@@ -142,7 +142,7 @@ internal sealed class CodeIndexTools(IIdeBridge bridge, IOptions<CodeIndexOption
     /// <summary>Opens the solution's database, registering and parsing a first batch of files when it is not complete yet.</summary>
     private CodeIndex OpenIndexed(string solution)
     {
-        var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory, options.Value.Roots.Select(Path.GetFullPath).ToList()), options.Value.Triage());
+        var index = CodeIndex.Open(IndexLocator.DatabasePath(Path.GetFullPath(solution), options.Value.IndexDirectory), options.Value.Triage());
         if (index.Query(solution, string.Empty, 0).Completeness.Layer != IndexLayer.L2)
             index.IndexSolution(solution, Math.Max(1, options.Value.FirstQueryMaxFiles), keySource: options.Value.UseBridgeKeys ? new VsBridgeKeySource(bridge) : null);
 

@@ -72,6 +72,32 @@ public static class ManifestWriter
         }
     }
 
+    /// <summary>
+    /// Deletes every <c>&lt;pid&gt;.json</c> whose process is no longer running. A helper that was killed does not run its
+    /// exit handlers, so its manifest is left behind; a new helper calls this at start. Returns how many were removed.
+    /// </summary>
+    public static int RemoveStale(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return 0;
+        }
+
+        var removed = 0;
+        foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
+        {
+            if (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var pid) || IsRunning(pid))
+            {
+                continue;
+            }
+
+            File.Delete(file);
+            removed++;
+        }
+
+        return removed;
+    }
+
     private static string PathFor(string folder, int pid) => Path.Combine(folder, $"{pid}.json");
 
     private static bool IsRunning(int pid)

@@ -27,6 +27,7 @@ public static class Program
 
         try
         {
+            ManifestWriter.RemoveStale(manifestFolder);
             ManifestWriter.Write(manifestFolder, pid, pipeName, solutionPath);
             server.Start();
             exit.Wait();

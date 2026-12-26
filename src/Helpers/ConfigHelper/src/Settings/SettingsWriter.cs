@@ -54,22 +54,7 @@ public static class SettingsWriter
 
     // Keeps every property already in the file, so writing one key never drops another.
     // A file that is missing or not a JSON object starts empty.
-    private static JsonObject Existing(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return new JsonObject();
-        }
-
-        try
-        {
-            return JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject();
-        }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return new JsonObject();
-        }
-    }
+    private static JsonObject Existing(string path) => AiDevHelpers.Common.JsonObjectFile.TryReadObject(path) ?? new JsonObject();
 
     // Windows refuses the rename while another process holds the file (a scanner, a viewer). Retry briefly, then fail.
     private static void MoveWithRetry(string source, string destination)

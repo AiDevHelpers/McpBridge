@@ -23,10 +23,23 @@ public static class ChatRequest
         set => Value.Value = value;
     }
 
-    /// <summary>Null unless the session is a GUID and the folder (base64 UTF-8) is a full path.</summary>
-    public static ChatRequestInfo? FromHeaders(string? session, string? folder)
+    private static readonly AsyncLocal<string?> Folder = new();
+
+    /// <summary>The folder the current request names, with or without a chat id.</summary>
+    public static string? CurrentFolder
     {
-        if (!Guid.TryParseExact(session, "D", out _) || string.IsNullOrEmpty(folder) || folder.Length > 2000)
+        get => Folder.Value;
+        set => Folder.Value = value;
+    }
+
+    /// <summary>Null unless the session is a GUID and the folder (base64 UTF-8) is a full path.</summary>
+    public static ChatRequestInfo? FromHeaders(string? session, string? folder) =>
+        Guid.TryParseExact(session, "D", out _) && FolderFromHeader(folder) is { } path ? new ChatRequestInfo(session!, path) : null;
+
+    /// <summary>Null unless the header is a base64 UTF-8 full local path.</summary>
+    public static string? FolderFromHeader(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder) || folder.Length > 2000)
         {
             return null;
         }
@@ -34,7 +47,7 @@ public static class ChatRequest
         try
         {
             var path = Encoding.UTF8.GetString(Convert.FromBase64String(folder));
-            return Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) ? new ChatRequestInfo(session!, path) : null;
+            return Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) ? path : null;
         }
         catch (FormatException)
         {

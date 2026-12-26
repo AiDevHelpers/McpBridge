@@ -169,6 +169,31 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         }
     }
 
+    /// <summary>Tells the server this client is gone. Best effort: an unreachable server drops the session when it idles.</summary>
+    public async Task EndSessionAsync(CancellationToken ct)
+    {
+        if (SessionId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, endpoint);
+            request.Headers.Add("Mcp-Session-Id", SessionId);
+            if (await tokens.AccessTokenAsync(ct) is { } token)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            using var response = await http.SendAsync(request, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // The client is closing; there is no one left to tell.
+        }
+    }
+
     private async Task<HttpResponseMessage> SendAsync(string line, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
@@ -194,9 +219,14 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         }
 
         // Which chat this shim serves, so the shared server can say who is calling. The folder is base64: a header holds ASCII only.
-        if (chatSession is not null && chatFolder is not null)
+        if (chatSession is not null)
         {
             request.Headers.Add("X-AiDev-Chat", chatSession);
+        }
+
+        // Sent without a chat id too: the server indexes what the folders of working chats hold.
+        if (chatFolder is not null)
+        {
             request.Headers.Add("X-AiDev-Folder", Convert.ToBase64String(Encoding.UTF8.GetBytes(chatFolder)));
         }
 

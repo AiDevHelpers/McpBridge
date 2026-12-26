@@ -1,14 +1,23 @@
 # Builds the package, adds the pinned service scripts to it, and compiles the Inno Setup installer into artifacts/installer.
-# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev [-Configuration Debug]
+# Usage: scripts/build-installer.ps1 -Version 0.1.0-dev [-Configuration Debug] [-SkipPackageBuild]
+# -SkipPackageBuild uses the package already in artifacts/package (the release workflow builds it first).
 param(
     [string]$Version = '0.1.0-dev',
-    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release'
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
+    [switch]$SkipPackageBuild
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-& (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version -Configuration $Configuration
-if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
+if (-not $SkipPackageBuild) {
+    # build-package.ps1 copies both VSIX files into the package, so they are built first.
+    & (Join-Path $PSScriptRoot 'build-vs-extension-vsix.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'VSIX build failed' }
+    & (Join-Path $PSScriptRoot 'update-vscode-extension.ps1') -NoPackageInstall
+    if ($LASTEXITCODE -ne 0) { throw 'VS Code extension build failed' }
+    & (Join-Path $PSScriptRoot 'build-package.ps1') -Version $Version -Configuration $Configuration
+    if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
+}
 
 # The service scripts travel with the package. Each keeps its own committed pin, so the copies must match the pinned files.
 $pkg = Join-Path $repo 'artifacts\package'
@@ -21,16 +30,10 @@ $openSolution = Join-Path $pkg 'broker\AiDevHelpers.OpenSolution.exe'
 Set-Content -LiteralPath (Join-Path $pkg 'open-solution.sha256') -Value (Get-FileHash -Algorithm SHA256 -LiteralPath $openSolution).Hash -Encoding ascii
 
 # The extension install scripts run as the signed-in user from the tray's Services page, with prebuilt VSIX files beside them. They are not
-# elevated, so they have no pin. The VS Code package step builds, lints and tests the extension; -NoPackageInstall stops before installing it.
+# elevated, so they have no pin. build-package.ps1 has already put the VSIX files under extensions\.
 foreach ($name in 'install-vs-extension.ps1', 'install-vscode-extension.ps1') {
     Copy-Item -LiteralPath (Join-Path $repo "scripts\$name") -Destination $pkg -Force
 }
-& (Join-Path $PSScriptRoot 'build-vs-extension-vsix.ps1')
-& (Join-Path $PSScriptRoot 'update-vscode-extension.ps1') -NoPackageInstall
-$extensions = Join-Path $pkg 'extensions'
-New-Item -ItemType Directory -Path $extensions -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\Vs2026\Installer\src\AiDevHelpers.Installers.Vs2026.Installer.vsix') -Destination $extensions -Force
-Copy-Item -LiteralPath (Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\aidevhelpers-vscode.vsix') -Destination $extensions -Force
 
 # scripthelper reads the package's own manifest: its script paths are relative to the package folder, which is where the installer puts them.
 New-Item -ItemType Directory -Path (Join-Path $pkg '.aidevhelpers') -Force | Out-Null
