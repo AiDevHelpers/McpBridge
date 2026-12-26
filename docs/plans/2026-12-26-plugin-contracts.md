@@ -7,7 +7,7 @@ Worktree: F:\source\McpBridge-wt\plugin-unit9
 ## Units
 
 ### Unit 1: Contract declarations in plugin.xml, resolution and ordering (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=59a82ce492a0
 Sonnet review, folded into the revised unit: [high] contract dll had no place in XSD, verifier or packers; [high] first-by-id let a newcomer take over (user: remember binding); [medium] pure resolver for plugins list; SchemaVersion 2; missing transitive, self-require and cycle tests; [low] range grammar.
 
