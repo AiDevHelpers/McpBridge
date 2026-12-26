@@ -5,8 +5,6 @@ namespace AiDevHelpers.Tray.Tests;
 
 public sealed class ServicesViewModelTests
 {
-    private const string TrayPath = @"C:\Program Files\AiDevHelpers\AiDevHelpers.Tray.exe";
-
     private sealed class FakeControl : IServiceControl
     {
         public void Start() { }
@@ -23,17 +21,6 @@ public sealed class ServicesViewModelTests
         public Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct) => gate.Task;
     }
 
-    private sealed class FakeRunKey : IRunKey
-    {
-        public string? Value { get; private set; }
-
-        public string? Get() => Value;
-
-        public void Set(string value) => Value = value;
-
-        public void Delete() => Value = null;
-    }
-
     [Fact]
     public void StartTypeFollowsTheServiceSetting()
     {
@@ -41,7 +28,6 @@ public sealed class ServicesViewModelTests
         var vm = new ServicesViewModel(
             () => ServiceState.Running,
             new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
-            new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             startType: () => type);
 
@@ -53,18 +39,17 @@ public sealed class ServicesViewModelTests
         Assert.Equal(ServiceStartType.Disabled, vm.StartType);
     }
 
-    private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner, FakeRunKey key) =>
+    private static ServicesViewModel Build(ServiceState state, IElevatedRunner runner) =>
         new(
             () => state,
             new ServiceActions(new FakeControl(), runner, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
-            new RunAtLogin(key, TrayPath),
             @"C:\pkg");
 
     [Fact]
     public async Task CommandsDisabledWhileBusy()
     {
         var gate = new TaskCompletionSource<ElevatedResult>();
-        var vm = Build(ServiceState.NotInstalled, new BlockingRunner(gate), new FakeRunKey());
+        var vm = Build(ServiceState.NotInstalled, new BlockingRunner(gate));
         Assert.True(vm.CanRun(ServiceAction.Install));
 
         var pending = vm.RunAsync(ServiceAction.Install);
@@ -81,26 +66,11 @@ public sealed class ServicesViewModelTests
     {
         var gate = new TaskCompletionSource<ElevatedResult>();
         gate.SetResult(new ElevatedResult(5, "denied"));
-        var vm = Build(ServiceState.NotInstalled, new BlockingRunner(gate), new FakeRunKey());
+        var vm = Build(ServiceState.NotInstalled, new BlockingRunner(gate));
 
         await vm.RunAsync(ServiceAction.Install);
 
         Assert.Contains("exit 5", vm.StatusLine, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task UninstallRemovesTheRunValueFirst()
-    {
-        var key = new FakeRunKey();
-        key.Set("\"" + TrayPath + "\"");
-        var gate = new TaskCompletionSource<ElevatedResult>();
-        var vm = Build(ServiceState.Running, new BlockingRunner(gate), key);
-
-        var pending = vm.RunAsync(ServiceAction.Uninstall);
-
-        Assert.Null(key.Value);
-        gate.SetResult(new ElevatedResult(0, "uninstalled"));
-        await pending;
     }
 
     private sealed class RecordingRunner : IElevatedRunner
@@ -119,7 +89,7 @@ public sealed class ServicesViewModelTests
     {
         var recorder = new RecordingRunner();
         var actions = new ServiceActions(new FakeControl(), recorder, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall, PackageScripts.ServiceReinstall);
-        var vm = new ServicesViewModel(() => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg", elevated: recorder);
+        var vm = new ServicesViewModel(() => ServiceState.Running, actions, @"C:\pkg", elevated: recorder);
 
         await vm.RunSmsUninstallAsync();
 
@@ -137,7 +107,7 @@ public sealed class ServicesViewModelTests
         var direct = new RecordingRunner();
         var actions = new ServiceActions(new FakeControl(), throughBroker, PackageScripts.ServiceInstall, PackageScripts.ServiceUninstall, PackageScripts.ServiceReinstall);
         var vm = new ServicesViewModel(
-            () => ServiceState.Running, actions, new RunAtLogin(new FakeRunKey(), TrayPath), @"C:\pkg",
+            () => ServiceState.Running, actions, @"C:\pkg",
             elevated: throughBroker,
             broker: () => new BrokerStatusReport(BrokerState.Answering, 1, DateTime.UtcNow),
             brokerStart: _ => Task.FromResult(new BrokerSessionResult(true, string.Empty)),
@@ -173,7 +143,6 @@ public sealed class ServicesViewModelTests
         new(
             () => ServiceState.Running,
             new ServiceActions(new FakeControl(), new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), "install.ps1", "uninstall.ps1", "reinstall.ps1"),
-            new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             processes,
             scripts,
@@ -232,26 +201,11 @@ public sealed class ServicesViewModelTests
     [Fact]
     public void AnEarlierResultIsShownInTheStatusLine()
     {
-        var vm = Build(ServiceState.Running, new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), new FakeRunKey());
+        var vm = Build(ServiceState.Running, new BlockingRunner(new TaskCompletionSource<ElevatedResult>()));
 
         vm.ShowEarlierResult("Install service finished: ok");
 
         Assert.Equal("Install service finished: ok", vm.StatusLine);
-    }
-
-    [Fact]
-    public void RunAtLoginToggleUpdatesRegistry()
-    {
-        var key = new FakeRunKey();
-        var vm = Build(ServiceState.Running, new BlockingRunner(new TaskCompletionSource<ElevatedResult>()), key);
-
-        vm.SetRunAtLogin(true);
-        Assert.True(vm.RunAtLoginEnabled);
-        Assert.Equal("\"" + TrayPath + "\"", key.Value);
-
-        vm.SetRunAtLogin(false);
-        Assert.False(vm.RunAtLoginEnabled);
-        Assert.Null(key.Value);
     }
 
     [Fact]
@@ -261,7 +215,6 @@ public sealed class ServicesViewModelTests
         var vm = new ServicesViewModel(
             () => ServiceState.Running,
             new ServiceActions(new FakeControl(), null!, "install.ps1", "uninstall.ps1", "reinstall.ps1"),
-            new RunAtLogin(new FakeRunKey(), TrayPath),
             @"C:\pkg",
             broker: () => report);
 

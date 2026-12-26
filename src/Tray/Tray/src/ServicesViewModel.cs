@@ -7,13 +7,12 @@ namespace AiDevHelpers.Tray;
 
 /// <summary>
 /// The Services page's state (unit 8.5). Commands are offered only when ServiceActionRules allow them and nothing else is running.
-/// Failures go to the status line; the run-at-login toggle writes the Run key.
+/// Failures go to the status line.
 /// </summary>
 public sealed class ServicesViewModel : ObservableObject
 {
     private readonly Func<ServiceState> _state;
     private readonly ServiceActions _actions;
-    private readonly RunAtLogin _runAtLogin;
     private readonly string _sourceFolder;
     private bool _busy;
     private string _statusLine = string.Empty;
@@ -31,7 +30,6 @@ public sealed class ServicesViewModel : ObservableObject
     public ServicesViewModel(
         Func<ServiceState> state,
         ServiceActions actions,
-        RunAtLogin runAtLogin,
         string sourceFolder,
         IProcessList? processes = null,
         IScriptRunner? scripts = null,
@@ -49,7 +47,6 @@ public sealed class ServicesViewModel : ObservableObject
         _startType = startType;
         _state = state;
         _actions = actions;
-        _runAtLogin = runAtLogin;
         _sourceFolder = sourceFolder;
         _processes = processes;
         _scripts = scripts;
@@ -145,8 +142,6 @@ public sealed class ServicesViewModel : ObservableObject
         private set => SetProperty(ref _statusLine, value);
     }
 
-    public bool RunAtLoginEnabled => _runAtLogin.IsEnabled;
-
     /// <summary>Shows a result an earlier run left behind, such as an install that stopped the tray before it could report.</summary>
     public void ShowEarlierResult(string line) => StatusLine = line;
 
@@ -169,13 +164,6 @@ public sealed class ServicesViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            // The uninstall stops this tray before it returns, so the sign-in entry is removed first, as the signed-in user.
-            if (action == ServiceAction.Uninstall)
-            {
-                _runAtLogin.Disable();
-                OnPropertyChanged(nameof(RunAtLoginEnabled));
-            }
-
             var result = await _actions.RunAsync(action, State, _sourceFolder, CancellationToken.None).ConfigureAwait(true);
             StatusLine = result.Message;
         }
@@ -340,20 +328,5 @@ public sealed class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StateBrush));
         OnPropertyChanged(nameof(StartType));
-        OnPropertyChanged(nameof(RunAtLoginEnabled));
-    }
-
-    public void SetRunAtLogin(bool enabled)
-    {
-        if (enabled)
-        {
-            _runAtLogin.Enable();
-        }
-        else
-        {
-            _runAtLogin.Disable();
-        }
-
-        OnPropertyChanged(nameof(RunAtLoginEnabled));
     }
 }

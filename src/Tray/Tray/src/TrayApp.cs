@@ -102,8 +102,6 @@ public sealed class TrayApp : IDisposable
         _icon.TrayLeftMouseUp += (_, _) => ShowStatus();
 
         // The main window: created once; closing it hides it, minimizing follows the start setting.
-        var programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
-        var trayExe = Path.Combine(programFiles, "AiDevHelpers", "AiDevHelpers.Tray.exe");
         var serviceState = ServiceState.NotInstalled;
         var packageFolder = AppContext.BaseDirectory;
         var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
@@ -115,7 +113,6 @@ public sealed class TrayApp : IDisposable
                 PackageScripts.ServiceInstall,
                 PackageScripts.ServiceUninstall,
                 PackageScripts.ServiceReinstall),
-            new RunAtLogin(new RegistryRunKey(), trayExe),
             packageFolder,
             new SystemProcessList(),
             new PwshScriptRunner(),
