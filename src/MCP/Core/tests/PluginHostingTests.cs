@@ -382,6 +382,66 @@ public sealed class PluginHostingTests : IDisposable
     });
 
     [Fact]
+    public Task APluginThatKeepsHangingIsBlocked() => WithLimitedPlugin(4, async client =>
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True((await CallGreet(client, "hang")).IsError);
+        }
+
+        var next = await CallGreet(client, "you");
+
+        Assert.True(next.IsError);
+        Assert.Contains("blocked", Text(next), StringComparison.Ordinal);
+    });
+
+    // Loading happens once per server start, so the soak switches the policy under a loaded plugin.
+    [Fact]
+    public Task AThousandDenyAndAllowSwitchesLeakNoHandlesOrMemory() => WithLimitedPlugin(4, async client =>
+    {
+        var stamp = DateTime.UtcNow;
+
+        async Task Switch(int round)
+        {
+            var allow = round % 2 == 0;
+            Policy(allow ? "allow" : "deny");
+
+            // The store reloads on a changed time stamp, which a fast loop would not otherwise move.
+            File.SetLastWriteTimeUtc(PolicyFile, stamp.AddSeconds(round));
+            var result = await client.CallToolAsync("fixture_echo", new Dictionary<string, object?> { ["text"] = "x" });
+            Assert.Equal(!allow, result.IsError == true);
+        }
+
+        (long Memory, int Handles) Measure()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            return (GC.GetTotalMemory(forceFullCollection: true), process.HandleCount);
+        }
+
+        for (var round = 0; round < 100; round++)
+        {
+            await Switch(round);
+        }
+
+        var before = Measure();
+        for (var round = 100; round < 1100; round++)
+        {
+            await Switch(round);
+        }
+
+        var after = Measure();
+
+        Assert.True(after.Memory - before.Memory < 20_000_000, $"memory grew by {after.Memory - before.Memory} bytes");
+        Assert.True(after.Handles - before.Handles < 200, $"handles grew by {after.Handles - before.Handles}");
+    });
+
+    [Fact]
     public async Task ThreeUnexpectedErrorsBlockThePluginUntilRestart()
     {
         AddFixture();
