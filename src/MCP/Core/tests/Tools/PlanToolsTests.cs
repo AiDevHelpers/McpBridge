@@ -1191,6 +1191,20 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void Each_unit_merges_its_changed_submodules_before_its_own_commit()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        var steps = StepsText();
+        const string Submodules = "- [ ] For each submodule the unit changed: merge the submodule's branch in the main checkout into the unit's submodule branch, retest, push that branch, and merge it into the submodule's branch in the main checkout, without asking. Commit the new submodule commit in the unit. Never merge into main, dev or a protected branch.";
+        Assert.Equal(steps.Split("## Unit ").Length - 1, steps.Split(Submodules).Length - 1);
+        Assert.True(steps.IndexOf(Submodules, StringComparison.Ordinal) < steps.IndexOf("- [ ] Commit the unit", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Review_without_a_unit_is_refused_and_changes_nothing()
     {
         Call("create", title: "Repo management", units: Units);

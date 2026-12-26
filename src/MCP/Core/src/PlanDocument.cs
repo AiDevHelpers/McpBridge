@@ -247,6 +247,7 @@ internal static class PlanDocument
                 .Append(Strings.Get("PlanStepImplement")).Append('\n')
                 .Append(Strings.Get("PlanStepQuality")).Append('\n')
                 .Append(Strings.Get("PlanStepVerify")).Append('\n')
+                .Append(Strings.Get("PlanStepSubmodules")).Append('\n')
                 .Append(Strings.Get("PlanStepCommit")).Append('\n')
                 .Append(Strings.Get("PlanStepMerge")).Append('\n');
             if (unit.Body.Length > 0)

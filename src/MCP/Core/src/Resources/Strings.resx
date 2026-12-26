@@ -534,6 +534,7 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="PlanStepQuality" xml:space="preserve"><value>- [ ] Check the changed code for smells, SOLID and single-responsibility problems, and performance issues. Fix what you find.</value></data>
   <data name="PlanStepVerify" xml:space="preserve"><value>- [ ] Run the lite gate, every step, with only the affected test projects. Not the full gate: that runs only before a PR.</value></data>
   <data name="PlanStepCommit" xml:space="preserve"><value>- [ ] Commit the unit on the worktree branch.</value></data>
+  <data name="PlanStepSubmodules" xml:space="preserve"><value>- [ ] For each submodule the unit changed: merge the submodule's branch in the main checkout into the unit's submodule branch, retest, push that branch, and merge it into the submodule's branch in the main checkout, without asking. Commit the new submodule commit in the unit. Never merge into main, dev or a protected branch.</value></data>
   <data name="PlanStepMerge" xml:space="preserve"><value>- [ ] Merge the unit into the plan's branch and that branch into the main checkout's branch, and push both work branches, without asking. Never merge into main, dev or a protected branch.</value></data>
   <data name="IdeRouteNoSolution" xml:space="preserve"><value>No solution file in the workspace root.</value></data>
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
