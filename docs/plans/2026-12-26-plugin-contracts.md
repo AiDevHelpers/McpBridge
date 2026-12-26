@@ -1,5 +1,5 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
-State: draft
+State: approved
 Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
 
 ## Units
