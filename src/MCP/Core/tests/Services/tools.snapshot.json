@@ -824,6 +824,14 @@
     "SchemaHash": "7594A726521983E4"
   },
   {
+    "Name": "ide_focus_instance",
+    "Category": "process-exec",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "7E475E2B3B52C71C",
+    "SchemaHash": "4A3F5F77BFBFE92A"
+  },
+  {
     "Name": "ide_format_document",
     "Category": "ide-edit",
     "Level": "None",

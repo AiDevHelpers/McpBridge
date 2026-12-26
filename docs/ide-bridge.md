@@ -217,6 +217,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `build_env` | ExtensionsHelper | Lists the Visual Studio installs (stable and prerelease) with their MSBuild path and whether the VSSDK targets a VSIX build needs are present. |
 | `test_hosts_list`, `test_hosts_stop` | MCP Core (TestHostTools) | Lists running `testhost` processes and returns a token. `test_hosts_stop` kills only the listed pids, once, if each still has the start time the list recorded. Call the stop only after the user agrees. |
 | `ide_reset_instance` | `IdeResetTools` | Resets a Visual Studio instance whose UI thread stopped answering (health `ui_responsive` false, or no answer). Without `confirm` it changes nothing; with `confirm` true it kills the devenv process, which closes it without saving. |
+| `ide_focus_instance` | `IdeResetTools` | Brings a Visual Studio instance's window to the front. A responsive instance is focused directly. An unresponsive one is focused only with `confirm` true, after the user agreed. It changes only the shown window, nothing is stopped or saved. |
 
 ## Limits
 

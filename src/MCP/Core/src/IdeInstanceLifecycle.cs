@@ -137,6 +137,50 @@ internal static class IdeInstanceLifecycle
         return Error(Strings.Format("BridgeNotRegistered", solutionPath, LaunchTimeout.TotalSeconds));
     }
     /// <summary>
+    /// Brings the main window of a process to the front. A minimized window is restored first. Returns false when the
+    /// process has no window or the system refuses the focus change.
+    /// </summary>
+    internal static bool FocusWindow(int pid)
+    {
+        IntPtr handle;
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            handle = process.MainWindowHandle;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        if (handle == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        // Windows only lets the foreground process move focus. A synthetic Alt tap makes this process count as the one that
+        // last took input, which is the usual way to get SetForegroundWindow to succeed from a background process.
+        NativeWindow.KeyboardEvent(0x12, 0, 0, UIntPtr.Zero);
+        NativeWindow.KeyboardEvent(0x12, 0, 0x2, UIntPtr.Zero);
+        _ = NativeWindow.ShowWindowAsync(handle, 9);
+        return NativeWindow.SetForegroundWindow(handle);
+    }
+
+    private static class NativeWindow
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        internal static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        internal static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "keybd_event")]
+        internal static extern void KeyboardEvent(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+    }
+
+    /// <summary>
     /// Saves all documents in the target instance, then kills it. Refuses, and kills nothing, if any document is
     /// still unsaved. The process must be devenv, so the kill can't reach an unrelated process.
     /// </summary>

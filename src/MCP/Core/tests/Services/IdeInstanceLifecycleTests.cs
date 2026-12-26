@@ -1,4 +1,5 @@
 using AiDevHelpers.MCP.Core.Services;
+using AiDevHelpers.MCP.Core.Tools;
 
 using Xunit;
 
@@ -57,5 +58,23 @@ public sealed class IdeInstanceLifecycleTests
     public void IsStalled_FalseBeforeTheWindowIsFull()
     {
         Assert.False(IdeInstanceLifecycle.IsStalled([false, false], 3));
+    }
+
+    [Fact]
+    public void FocusDecision_FocusesAResponsiveInstanceWithoutAsking()
+    {
+        Assert.Equal(IdeFocusDecision.Focus, IdeResetTools.FocusDecision(responsive: true, confirm: false));
+    }
+
+    [Fact]
+    public void FocusDecision_AsksBeforeFocusingAnUnresponsiveInstance()
+    {
+        Assert.Equal(IdeFocusDecision.AskUser, IdeResetTools.FocusDecision(responsive: false, confirm: false));
+    }
+
+    [Fact]
+    public void FocusDecision_FocusesAnUnresponsiveInstanceOnlyAfterConfirm()
+    {
+        Assert.Equal(IdeFocusDecision.Focus, IdeResetTools.FocusDecision(responsive: false, confirm: true));
     }
 }
