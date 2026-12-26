@@ -1,69 +1,73 @@
 # Plugin contracts and approval tickets: one plugin calls another, and dangerous calls still ask
 State: draft
+Change: Fold in the Sonnet review and the user's answers: the provider binding is remembered; request and deny apply to every contract call
 
 ## Units
 
-### Unit 1: Contract declarations in plugin.xml and discovery ordering (repo: AiDevHelpers.Plugins)
+### Unit 1: Contract declarations in plugin.xml, resolution and ordering (repo: AiDevHelpers.Plugins)
 Status: pending
 
-Depends on plan 2026-12-16-plugin-system (item 4 and item 24). Decisions (user, 2026-12-26): any trusted plugin may provide a contract; a contract binds to its first provider and the approval prompt names it. Extension points (item 4b) are out of scope (plan H). Defaults: SchemaVersion stays 1, the new elements are optional so older manifests stay valid.
+Depends on plan 2026-12-16-plugin-system (items 4 and 24). User decisions (2026-12-26): any trusted plugin may provide; a contract binds to its first provider, remembered across restarts in the admin-only plugin store (switching needs an elevated rebind); approval prompts name the provider. Extension points are out of scope (plan H).
 
-- [ ] Failing tests first: manifest reader reads <Provides><Contract Id Version Assembly Sha256/></Provides> and <Requires><Contract Id Range Optional MaxLevel/></Requires>; bad id, version, range, level or duplicate gives a PLG code and never throws; extend ManifestFuzzTests with the new elements
-- [ ] XSD, PluginManifest model, PublicAPI files; the contract assembly is listed with its hash and covered by the verifier (an unlisted or changed dll is refused)
-- [ ] Failing tests: providers order before consumers; a cycle, a missing, denied, untrusted or failed required contract skips the consumer with a named SkipReason; a missing optional one does not; two providers of one contract id: the first by source then id order wins and the other is skipped
-- [ ] Ordering in PluginHost.LoadAll; skip reasons in PublicAPI
-- [ ] Done: the Plugins solution tests pass and a manifest without the new elements loads unchanged
+- [ ] Failing tests first: <Provides><Contract Id Version/></Provides> and <Requires><Contract Id Range Optional MaxLevel/></Requires>; Provides names a <Assemblies><Contract File Sha256/> entry; version and range grammar written in the XSD (MaxLevel excludes None); bad or duplicate values and self-require give a PLG code, never throw; fuzz test extended
+- [ ] Manifests with these elements declare SchemaVersion 2 and the version is checked before the XSD, so an old host's refusal is understood; manifests without them load unchanged
+- [ ] XSD, model, PublicAPI, PluginVerifier (contract dll listed and hashed, unlisted or changed refused), PluginTestHost and both pack-plugin.ps1 copies
+- [ ] A pure resolve function (discovery + trust + policy + stored bindings) used by both LoadAll and plugins list: order, cycles (also optional ones), transitive skips, named SkipReason; a skipped provider skips the whole plugin; a newcomer never takes over a bound contract
+- [ ] Done: Plugins solution tests pass
 
-### Unit 2: Shared contract load context and service exchange (repo: AiDevHelpers.Plugins)
+### Unit 2: Shared contract load context and guarded proxy (repo: AiDevHelpers.Plugins)
 Status: pending
 
-A contract is an interface assembly. Both plugins must see the same type, while each keeps its own load context and child service provider.
+Only the bound provider's verified contract assembly is loaded; a consumer's own copy is ignored, so version ranges work.
 
-- [ ] Failing test with two fixture plugins and a fixture contract assembly: the consumer calls the provider's implementation and the types are identical
-- [ ] Failing tests: the consumer cannot resolve any provider service other than the declared contract; a contract not declared in Requires cannot be got; a contract version outside the range is absent; two contract assemblies with the same id and different hashes: the second is refused
-- [ ] A collectible shared context per contract, loaded from the verified bytes; IPluginContext gains ProvideContract<T,TImpl>() and the consumer gets the contract by constructor injection through a forwarder in its own provider
-- [ ] Provider disposed or blocked: the consumer's call fails with a typed error, never a crash; unload order is consumers first, asserted by the unload test
-- [ ] Done: unload and load order tests pass, the registrar still exposes no host service collection (architecture test)
+- [ ] Spike first (failing test): a DispatchProxy per consumer works across collectible load contexts and does not pin them (WeakReference collected)
+- [ ] Failing tests with fixture provider, consumer and contract assembly: identical types; consumer 1.0 against provider 1.1 works, 1.1 against 1.0 is absent; the consumer gets only the declared contract, cannot downcast to the implementation and never disposes it; ProvideContract versus <Provides> mismatches are refused; optional-absent injects null
+- [ ] Contract simple names redirect to the shared context; refuse a name colliding with a host assembly or another contract, and contract dependencies beyond Abstractions and the framework
+- [ ] The proxy asks a host callback IsAvailable(provider, consumer) on every call (policy deny after load, breaker block, provider rejected at tool registration); unavailable is a typed McpException-derived error
+- [ ] A contract with a [DangerousOperation] method lacking an ApprovalTicket parameter, or with non-serializable parameters on one, is refused at load
+- [ ] Dispose consumers before providers (reverse PluginLoadReport order)
+- [ ] Done: load, unload and isolation tests pass; the architecture test still finds no host service collection exposed
 
-### Unit 3: Approval tickets across plugins (repo: AiDevHelpers.Plugins)
+### Unit 3: Approval tickets enforced by the host proxy (repo: AiDevHelpers.Plugins)
 Status: pending
 
-ApprovalGate, ApprovalTicket and ITicketRedeemer exist and are unused. Change: the gate is given to a plugin already bound to that plugin's id, so a caller cannot name another caller; the ticket also binds a hash of the operation's arguments (review finding: a ticket approved for one file must not delete another); ApprovalTicket's public constructor is removed if the redeemer lookup makes forged ids useless, otherwise documented as such (plan item 24c).
+The proxy, not the provider, redeems the ticket before it forwards, so a forgetful provider cannot run ungated. Operation, level, provider and the shown arguments come from the contract method and the actual values; only the reason comes from the consumer. The ticket binds caller, provider, contract, method, level and a hash of canonical JSON of the arguments (ticket and CancellationToken excluded); the provider receives a deserialized copy of what was hashed. ApprovalTicket stays public: it is an opaque id and unknown ids are refused.
 
-- [ ] Failing tests: request above the Requires MaxLevel is refused without asking; redeem with another operation, level, caller or argument is refused; a ticket works once and expires
-- [ ] OperationApprovalRequest gains an argument summary shown to the person and hashed into the ticket; PublicAPI updated
-- [ ] IPluginContext/host services give the consumer IApprovalGate and the provider ITicketRedeemer, each scoped to the plugin
-- [ ] [DangerousOperation] check: a contract method carrying it must take an ApprovalTicket; a contract without that is refused at load with a PLG code
-- [ ] The Testing package gets a fake gate (approve, deny, record) and a fake contract provider
+- [ ] Failing tests: above MaxLevel refused without asking, keyed by (consumer, contract); another method, level, caller, provider or argument refused; argument mutated after approval has no effect; one use, concurrent double redeem, expiry (30 s)
+- [ ] Consumer gets a gate scoped to its plugin id; ApprovalDeniedException derives so the host does not count it as a plugin crash
+- [ ] PluginActivator.Start takes injected contracts and gate; Testing package gets a fake gate (approve, deny, record) and fake contract provider
 - [ ] Done: Approvals, Loader and Testing tests pass
 
-### Unit 4: Host wiring: policy and tray prompt (repo: McpBridge)
+### Unit 4: Host wiring: policy, tray prompt and scripts (repo: McpBridge)
 Status: pending
 
-Decision (user, 2026-12-26): a cross-plugin operation follows the same rules as a direct tool call of that danger level: High and Critical always ask, lower levels run when policy allows. The decision function reuses the existing tool call approval path; no second prompt implementation.
+User decisions (2026-12-26): every contract call follows the same rules as a direct tool call. Either plugin deny = refuse; either plugin request (or a dev folder, or strict policy) = ask, dangerous or not; High and Critical always ask. A consumer tool that is itself High prompts twice, on purpose.
 
-- [ ] Failing tests: High asks on the tray even when both plugins are allow; Low runs when allow and asks when request; consumer or provider deny refuses; no tray reachable refuses (fail closed); the prompt names caller, provider, operation and arguments
-- [ ] Failing test: the call timeout does not count the time waiting for the person's answer
-- [ ] Pass the gate to the loader in PluginHosting; one audit log line per decision; prompt strings in Strings.resx
-- [ ] /healthz and plugins list show provides, requires and why a consumer was skipped
-- [ ] Done: MCP.Core and Host tests pass, coverage gate stays at 90 percent or more with the new paths included
+- [ ] Failing tests: the rules above, three denials do not trip the breaker, no approval channel or closed tray or expired prompt refuses (late-bound decide, since the channel is resolved after PluginHosting.Add)
+- [ ] Extend the existing approval path for an explicit level, reason, and a subject carrying caller, provider and arguments; resolve the two ApprovalGate names; the request is an ApprovalSubject so Always allow never appears or covers it (tray test)
+- [ ] The call timeout pauses while the person is asked; the waiting call keeps its slot; cancelling during the prompt refuses
+- [ ] Stored contract bindings in PluginStore with an elevated CLI rebind; plugins trust shows provides, requires and MaxLevel; /healthz and plugins list show them and skip reasons
+- [ ] Reference Plugins.Approvals, bump the submodule pin, add new files to the guarded list in scripts/gate-coverage.ps1
+- [ ] Update docs/plugins-design.md where it says in-process providers are release-key only and tickets have a host-only constructor
+- [ ] Done: MCP.Core and Host tests and the coverage gate pass
 
-### Unit 5: Sample provider and consumer, release and compatibility (repos: AiDevHelpers.Plugins.Sample, AiDevHelpers.Plugins, McpBridge)
+### Unit 5: Sample provider and consumer, release and compatibility (repos: Plugins.Sample, Plugins, McpBridge)
 Status: pending
 
-Decision (user, 2026-12-26): two sample plugins. Notes provides a notes contract (list, delete a note marked DangerousOperation High); a second small plugin consumes it. Releasing packages publishes to a public feed: ask before the release.
+User decision (2026-12-26): two sample plugins. Notes provides a notes contract (list; delete marked High, also exposed as notes_delete); a second plugin NotesReport (aidevhelpers.notesreport, tools notes_report and notes_report_clear) consumes it.
 
-- [ ] Failing sample tests with the Testing fakes: the consumer lists notes, deletion asks, deny leaves the note
-- [ ] Contract assembly project in the Sample repo, packaged in both plugin zips with its hash
-- [ ] Release the Plugins packages as the next 1.0 prerelease and move Sample to them (ask first)
-- [ ] McpBridge: keep the frozen Notes 1.0.0 compatibility test green, add the consumer integration test through McpClient, update the perf baseline if load changes it
-- [ ] Docs: authoring contracts in the Plugins repo README and docs/design.md; say plainly that tickets stop buggy code, not a hostile in-process plugin
-- [ ] Done: full gate passes on both repos' wip
+- [ ] Pack a local prerelease of the Plugins packages into the Sample feed (no publish) and write the failing sample tests against it
+- [ ] Contract project packaged into the provider zip with its hash; manifests, README, resources, version bump
+- [ ] McpBridge integration tests through McpClient: deny, denied at runtime, provider absent, optional contract absent; frozen Notes 1.0.0 stays green; record that the released host skips a schema 2 plugin cleanly; update the perf baseline if load changes it
+- [ ] Authoring docs; say plainly that tickets stop buggy code, not a hostile in-process plugin
+- [ ] Ask before publishing the public prerelease, then move Sample to it
+- [ ] Done: full gate passes for all three repos
 
 ### Unit 6: Verification on the installed server
 Status: pending
 
-- [ ] Build and install from local wip
-- [ ] With the two sample plugins: list works; delete asks on the tray naming both plugins; deny keeps the note; allow deletes once; provider set to deny makes the consumer skipped with its reason in plugins list
+- [ ] Build and install from local wip; add policy entries and trust both samples (elevated: ask in chat first)
+- [ ] List works; delete asks, naming both plugins, with no Always button; deny keeps the note; allow deletes once; no answer and tray closed refuse; a changed contract dll is refused; /healthz shows provides and requires
+- [ ] Provider set to deny while running refuses the call; after restart the consumer is skipped with its reason
 - [ ] Check the prompt once from Visual Studio and once from VS Code
-- [ ] Record results in this plan; leave the server as it was found
+- [ ] Record results and restore policy, trust and plugins as they were
