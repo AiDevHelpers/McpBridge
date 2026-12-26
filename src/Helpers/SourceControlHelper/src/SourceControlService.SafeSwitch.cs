@@ -10,7 +10,7 @@ public interface IIdeCloser
 }
 
 /// <summary>The result of a close. Error is set when an IDE would not close. Reopen returns null, or why it could not reopen.</summary>
-public sealed record IdeClosed(string? Error, Func<CancellationToken, Task<string?>> Reopen);
+public sealed record IdeClosed(string? Error, Func<CancellationToken, Task<string?>> Reopen, IReadOnlyList<string>? Unlisted = null);
 
 /// <summary>A safe branch switch waiting for approval.</summary>
 public sealed record PendingSwitch(string Token, string RepoPath, string MainPath, string Branch, string Target, string MainBranch, string Description, bool RequiresHigh, RepoState PlannedState);
@@ -87,7 +87,11 @@ public sealed partial class SourceControlService
         var ok = false;
         try
         {
-            if (closed?.Error is { } error)
+            if (closed?.Unlisted is { Count: > 0 } unlisted)
+            {
+                log.Append(Strings.Format("SafeSwitchIdeUnlisted", string.Join(", ", unlisted))).Append('\n');
+            }
+            else if (closed?.Error is { } error)
             {
                 log.Append(Strings.Format("SafeSwitchIdeNotClosed", error)).Append('\n');
             }

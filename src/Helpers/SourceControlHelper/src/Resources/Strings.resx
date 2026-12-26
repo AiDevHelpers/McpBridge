@@ -167,5 +167,8 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
     <value>The IDE solution was not reopened: {0}</value>
   </data>
   <data name="WorktreeIdeNotClosed" xml:space="preserve"><value>The worktree was not removed: a Visual Studio instance with its solution open would not close ({0}). Save or close its documents yourself, then retry the removal.</value></data>
+  <data name="SafeSwitchIdeUnlisted" xml:space="preserve">
+    <value>Visual Studio has these solutions open, and the IDE bridge cannot close them: {0}. Close them and try again. Nothing was switched.</value>
+  </data>
 </root>
 
