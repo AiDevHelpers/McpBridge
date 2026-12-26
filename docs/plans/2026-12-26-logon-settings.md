@@ -26,6 +26,8 @@ Shared contract in Common, referenced by the tray, the service and the broker. T
 
 ### Unit 2: Elevated write for BrokerAtLogon
 Status: pending
+Review: model=sonnet prompt=569e145a084f
+[high] The approval step contradicts the direct-UAC design: the script needs no scripthelper approval, so drop the approval step and the script-helper-install re-approval, keeping the pin. [medium] The direct-UAC path must verify the pin before running; the script checks its own pin, and a test must show a mismatch is refused. [medium] The Allowlist refusal of -Value is asserted in the text but missing from the test list; add it. [low] Ask the user only if a step still needs approval after this change.
 
 scripts/set-broker-at-logon.ps1, pinned by SHA-256, with a single argument -Value 0 or 1. The tray runs it with a direct runas launch through UacScriptRunner, the way stop-broker runs. It is never run through scripthelper run and never gets approval args: its .aidevhelpers/elevated.json entry lists the pin and no args, so an Allowlist ArgsMatch refuses -Value, and a test asserts that.
 - [ ] Write failing tests: a value other than 0 or 1 is refused before the admin check, so it runs unelevated; a pin mismatch is refused; the runner returns its own status strings (not the Reinstall strings); success, failure and a declined UAC are each covered by a seam in UacScriptRunner; the script writes 0 or 1 against a fake root.
