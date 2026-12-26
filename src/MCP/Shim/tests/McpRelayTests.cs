@@ -252,6 +252,50 @@ public sealed class McpRelayTests
         Assert.Equal(new[] { progress, result }, emitted);
     }
 
+    /// <summary>An event stream that hands out its text and then fails, as a connection does when the service restarts.</summary>
+    private sealed class DroppedStream(string before) : MemoryStream(Encoding.UTF8.GetBytes(before))
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            var read = await base.ReadAsync(buffer, ct);
+            return read > 0 ? read : throw new IOException("An existing connection was forcibly closed by the remote host.");
+        }
+    }
+
+    private static HttpResponseMessage Dropped(string before)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new DroppedStream(before)) };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/event-stream");
+        return response;
+    }
+
+    [Fact]
+    public async Task ADroppedConnectionAnswersTheRequestWithAnErrorAndTheNextRequestWorks()
+    {
+        var calls = 0;
+        var server = new FakeServer(_ => ++calls == 1 ? Dropped("") : Json("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}"));
+        var relay = Relay(server);
+
+        var failed = await relay.ForwardAsync(ListTools, CancellationToken.None);
+        var next = await relay.ForwardAsync(ListTools, CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(Assert.Single(failed));
+        Assert.Equal(7, doc.RootElement.GetProperty("id").GetInt32());
+        Assert.True(doc.RootElement.TryGetProperty("error", out _));
+        Assert.Equal(new[] { "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}" }, next);
+    }
+
+    [Fact]
+    public async Task ADropAfterTheReplyDoesNotAnswerTheRequestTwice()
+    {
+        var result = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}";
+        var server = new FakeServer(_ => Dropped($"data: {result}\n\n"));
+
+        var outputs = await Relay(server).ForwardAsync(ListTools, CancellationToken.None);
+
+        Assert.Equal(new[] { result }, outputs);
+    }
+
     private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
     {
         var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
