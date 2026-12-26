@@ -163,6 +163,117 @@ public sealed class PluginContractHostingTests : IDisposable
         await WithBoth(new Tray(false), TimeSpan.FromSeconds(10), async (client, _) => Assert.True((await Read(client)).IsError));
     }
 
+    private void Unzip(string name, string version)
+    {
+        System.IO.Compression.ZipFile.ExtractToDirectory(
+            Path.Combine(AppContext.BaseDirectory, "samplefixture", $"{name}-{version}.zip"), Path.Combine(Plugins, name));
+    }
+
+    private void SamplePolicy(string notes, string report)
+    {
+        Directory.CreateDirectory(temp);
+        File.WriteAllText(PolicyFile, "{\"categories\":{\"aidevhelpers.notes\":\"" + notes + "\",\"aidevhelpers.notesreport\":\"" + report + "\"}}");
+    }
+
+    private async Task<PluginStatus[]> WithSamples(IApprovalChannel tray, Func<McpClient, Task> body)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var builder = services.AddAiDevHelpersMcp(new ConfigurationBuilder().Build());
+        services.AddSingleton(tray);
+        var store = new ToolPolicyStore(PolicyFile);
+        services.AddSingleton(store);
+        using var set = PluginHosting.Add(services, new PluginHostingOptions(
+            Plugins, Path.Combine(temp, "data"), store, new AlwaysTrusted(), ToolRegistry.Default,
+            NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build()));
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+        builder.WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());
+        await using var provider = services.BuildServiceProvider();
+        var server = provider.GetRequiredService<McpServer>();
+        using var stop = new CancellationTokenSource();
+        var running = server.RunAsync(stop.Token);
+        await using var client = await McpClient.CreateAsync(new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()));
+
+        await body(client);
+
+        var statuses = set.Plugins.ToArray();
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+        return statuses;
+    }
+
+    private static async Task<CallToolResult> Call(McpClient client, string tool, string? text = null)
+    {
+        var arguments = new Dictionary<string, object?> { ["reason"] = "test" };
+        if (text is not null)
+        {
+            arguments["text"] = text;
+        }
+
+        return await client.CallToolAsync(tool, arguments);
+    }
+
+    [Fact]
+    public async Task TheSampleReportReadsAndClearsTheNotesWithBothPrompts()
+    {
+        Unzip("Notes", "1.1.0");
+        Unzip("NotesReport", "1.0.0");
+        SamplePolicy("allow", "allow");
+        var tray = new Tray(true);
+
+        await WithSamples(tray, async client =>
+        {
+            await Call(client, "notes_add", "first");
+            Assert.Contains("first", Text(await Call(client, "notes_report")), StringComparison.Ordinal);
+
+            var cleared = await Call(client, "notes_report_clear");
+
+            Assert.False(cleared.IsError == true, Text(cleared));
+            Assert.DoesNotContain("first", Text(await Call(client, "notes_report")), StringComparison.Ordinal);
+        });
+
+        Assert.Equal(2, tray.Seen.Count);
+        Assert.Contains("first", tray.Seen[1].Subject!.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADeniedProviderAtRuntimeStopsTheSampleReport()
+    {
+        Unzip("Notes", "1.1.0");
+        Unzip("NotesReport", "1.0.0");
+        SamplePolicy("allow", "allow");
+
+        await WithSamples(new Tray(true), async client =>
+        {
+            SamplePolicy("deny", "allow");
+            File.SetLastWriteTimeUtc(PolicyFile, DateTime.UtcNow.AddSeconds(5));
+
+            var refused = await Call(client, "notes_report");
+
+            Assert.True(refused.IsError);
+            Assert.Contains("did not run", Text(refused), StringComparison.Ordinal);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSampleReportIsSkippedWithoutItsProvider(bool installedButDenied)
+    {
+        if (installedButDenied)
+        {
+            Unzip("Notes", "1.1.0");
+        }
+
+        Unzip("NotesReport", "1.0.0");
+        SamplePolicy("deny", "allow");
+
+        var statuses = await WithSamples(new Tray(true), _ => Task.CompletedTask);
+
+        Assert.Equal(nameof(SkipReason.MissingContract), statuses.Single(s => s.Name == "NotesReport").Reason);
+    }
+
     [Theory]
     [InlineData(ToolMode.Deny, ToolMode.Allow, false, false, 0)]
     [InlineData(ToolMode.Allow, ToolMode.Allow, false, true, 0)]
