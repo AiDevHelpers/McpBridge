@@ -192,7 +192,7 @@ public sealed class PluginHostingTests : IDisposable
     [Fact]
     public void TheReleasedSamplePluginLoadsFromItsPackage()
     {
-        var zip = Path.Combine(AppContext.BaseDirectory, "samplefixture", "Notes-1.0.0.zip");
+        var zip = Path.Combine(AppContext.BaseDirectory, "samplefixture", "Notes-1.1.0.zip");
         System.IO.Compression.ZipFile.ExtractToDirectory(zip, Path.Combine(Plugins, "Notes"));
         Directory.CreateDirectory(temp);
         File.WriteAllText(PolicyFile, "{\"categories\":{\"aidevhelpers.notes\":\"request\"}}");
