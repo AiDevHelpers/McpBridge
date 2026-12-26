@@ -327,7 +327,7 @@ public static class McpServiceCollectionExtensions
                     // High and Critical always ask; Low asks only for paths outside the person's folders (the scope rule).
                     // A confirm that runs a delete or a forced push asks at High even though the tool itself is Low.
                     var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
-                    if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.NeedsPrompt(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
+                    if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.GateAsks(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
                         var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
                         if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))

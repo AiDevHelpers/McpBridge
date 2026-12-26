@@ -13,6 +13,44 @@ public sealed class UacScriptRunner(string packageFolder) : IElevatedRunner
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(10);
 
+    /// <summary>Builds the pwsh command line. Each argument is quoted with the Windows argv rules.</summary>
+    public static string BuildArguments(string script, string[] args)
+    {
+        return "-NoProfile -ExecutionPolicy Bypass -File " + QuoteArgument(script) + string.Concat(args.Select(a => " " + QuoteArgument(a)));
+    }
+
+    /// <summary>
+    /// Quotes one argument for the Windows command line (the argv rules pwsh uses). Backslashes before a quote are doubled,
+    /// and so are the backslashes at the end of the value, so a trailing backslash cannot escape the closing quote.
+    /// </summary>
+    private static string QuoteArgument(string value)
+    {
+        var builder = new System.Text.StringBuilder("\"");
+        var backslashes = 0;
+        foreach (var c in value)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (c == '"')
+            {
+                builder.Append('\\', backslashes * 2 + 1).Append('"');
+            }
+            else
+            {
+                builder.Append('\\', backslashes).Append(c);
+            }
+
+            backslashes = 0;
+        }
+
+        builder.Append('\\', backslashes * 2).Append('"');
+        return builder.ToString();
+    }
+
     public async Task<ElevatedResult> RunAsync(string scriptPath, string[] args, CancellationToken ct)
     {
         var script = Path.Combine(packageFolder, scriptPath);
@@ -21,7 +59,7 @@ public sealed class UacScriptRunner(string packageFolder) : IElevatedRunner
             return new ElevatedResult(1, Strings.Format("ElevNotFound", script));
         }
 
-        var arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"" + string.Concat(args.Select(a => " \"" + a.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""));
+        var arguments = BuildArguments(script, args);
         var startInfo = new ProcessStartInfo("pwsh.exe", arguments)
         {
             UseShellExecute = true,
