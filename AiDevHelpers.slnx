@@ -2,6 +2,7 @@
   <Folder Name="/Common/">
     <Project Path="src/Common/src/AiDevHelpers.Common.csproj" />
     <Project Path="src/Common/tests/AiDevHelpers.Common.Tests.csproj" />
+    <Project Path="src/MCP/Core/perf/AiDevHelpers.MCP.Core.Perf.csproj" />
   </Folder>
   <Folder Name="/Bridge/">
     <Project Path="src/Bridge/src/AiDevHelpers.Bridge.csproj" />
