@@ -289,6 +289,8 @@ Rules:
   <data name="PlanToolUnknown" xml:space="preserve"><value>tool must be git or gh.</value></data>
   <data name="ResetNotFound" xml:space="preserve"><value>No running Visual Studio instance has process id {0}.</value></data>
   <data name="ResetResponsive" xml:space="preserve"><value>Instance {0} is responsive. Nothing was reset.</value></data>
+  <data name="FocusNeedsConfirmation" xml:space="preserve"><value>Instance {0} is not answering, so it may be hung. Ask the user whether to bring its window to the front to investigate. If they agree, call ide_focus_instance again with confirm true. Nothing was changed.</value></data>
+  <data name="FocusFailed" xml:space="preserve"><value>Could not bring the window of instance {0} to the front. It may have no window, or Windows refused the focus change.</value></data>
   <data name="ResetNeedsConfirmation" xml:space="preserve"><value>Instance {0} is not answering its UI thread. Resetting it closes Visual Studio without saving, so unsaved edits can be lost. Ask the user; only if they agree, call again with confirm true.</value></data>
   <data name="ResetNotDevenv" xml:space="preserve"><value>Process {0} is {1}, not devenv. Nothing was reset.</value></data>
   <data name="DiagPurposeDump" xml:space="preserve"><value>collect and analyze memory dumps of a .NET process</value></data>
