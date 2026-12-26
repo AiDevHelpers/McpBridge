@@ -6,18 +6,20 @@ namespace AiDevHelpers.Tray;
 /// The tray's own broker watchdog. It runs for the life of the tray: each tick checks the elevated broker and, when it is silent,
 /// starts it through the elevation prompt. A declined prompt stops it until the next tray start, so it never asks again on its own.
 /// </summary>
-public sealed class BrokerWatchdog(Func<CancellationToken, Task<BrokerSessionResult>> ensure)
+public sealed class BrokerWatchdog(Func<CancellationToken, Task<BrokerSessionResult>> ensure, Func<bool>? isEnabled = null)
 {
+    private readonly Func<bool> _isEnabled = isEnabled ?? (() => true);
+
     /// <summary>How often the broker is checked after the first attempt.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
 
     /// <summary>True once the user declined the prompt; the watchdog then stays quiet until the tray restarts.</summary>
     public bool GaveUp { get; private set; }
 
-    /// <summary>One check. Returns null when the watchdog has already given up and asks nothing.</summary>
+    /// <summary>One check. Returns null when the watchdog has given up or the run-at-login setting is off, and asks nothing.</summary>
     public async Task<BrokerSessionResult?> TickAsync(CancellationToken ct)
     {
-        if (GaveUp)
+        if (GaveUp || !_isEnabled())
         {
             return null;
         }
