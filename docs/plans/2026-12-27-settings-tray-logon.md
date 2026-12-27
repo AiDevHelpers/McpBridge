@@ -21,6 +21,8 @@ Commit: eec4ba9b
 
 ### Unit 2: Pure rules for the dropdown: first value, hidden mode, show at start
 Status: pending
+Review: model=sonnet prompt=ae198efeccac
+[high] "add LogonFlag Unset" breaks TrayWatchdog (setting != On) and ServicesViewModel (== On) -- fix: leave LogonFlag and TrayAtLogon unchanged; add LogonSettings.TrayAtLogonRead(registry, sid) returning LogonRead (null SID gives Unreadable), expose it on LogonToggles. [high] No test covers the real read -- fix: tests TrayAtLogonReadReportsAbsent, ...ReportsWrongType, ...ReportsDword0And1, ...ReportsUnreadable, ...NullSidIsUnreadableWithoutReadingRegistry, ...ReadsHkuSidSoftwareAiDevHelpersTrayAtLogon (the fake must return WrongType and Unreadable). [medium] Files list wrong: LogonSettings.cs is src/Common/src/Logon/LogonSettings.cs; list both files and the read test file. [medium] Null SID belongs on the read, not InitialChoice; InitialChoice takes Unreadable only. [medium] Tests must cover all four saved modes: InitialChoiceUnsetIsSignIn (Absent and WrongType), InitialChoiceDwordKeepsSaved (0 and 1), InitialChoiceUnreadableKeepsSaved. [low] DWORD other than 0 or 1 keeps the saved mode: InitialChoiceOtherDwordKeepsSaved (value 2). [low] Explicit case for each of the four modes plus EveryStartupModeHasShowAndHideExpectation using Enum.GetValues<StartupMode>().
 
 - [ ] Red: InitialChoice with the tray value unset (absent, or a wrong-typed value) gives SignIn for every saved mode.
 - [ ] Red: InitialChoice with the tray value 0 or 1 gives the saved mode (Open, Minimized, Tray or SignIn), so absent and 1 differ for saved Open.
