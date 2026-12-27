@@ -1,6 +1,8 @@
 # Implementation-mode conversion and re-review loop
-State: approved
+State: implementing
 Change: Add a planner step after the implementation plan is approved: count its units and state the run as "do units first to last".
+Branch: feature/implementation-mode-review
+Worktree: F:\source\McpBridge-wt\implementation-mode
 Concurrency: 3bf5192d7f01
 
 ## Units
