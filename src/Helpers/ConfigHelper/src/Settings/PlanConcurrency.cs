@@ -24,3 +24,26 @@ public static class PlanConcurrency
         return Default;
     }
 }
+
+/// <summary>
+/// The range and default of plan.reviewRecheckLimit: how many re-review passes each review stage may run. The tray and the server both read it here.
+/// </summary>
+public static class PlanRechecks
+{
+    public const int Min = 1;
+    public const int Max = 10;
+    public const int Default = 4;
+
+    /// <summary>
+    /// Reads one stored value: trimmed, whole digits only (invariant culture, no signs or decimals), within Min to Max. Null when it does not parse.
+    /// </summary>
+    public static int? TryParse(string? value)
+    {
+        if (int.TryParse(value?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= Min && number <= Max)
+        {
+            return number;
+        }
+
+        return null;
+    }
+}

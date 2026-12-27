@@ -33,6 +33,35 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"- [ ] Add the key.\"},{\"title\":\"Registry\",\"body\":\"- [ ] Add the store.\"}]";
+    [Fact]
+    public void Default_implementation_prompt_format_is_read_back_by_PlanDocument()
+    {
+        // The example block in the default prompt, with its placeholders filled in, must be a plan the parser reads.
+        var prompt = AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver.DefaultImplementationPrompt;
+        var start = prompt.IndexOf("## Units", StringComparison.Ordinal);
+        var end = prompt.IndexOf("\n\nNumber units", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "The default prompt must quote a ## Units example block.");
+
+        var example = prompt[start..end]
+            .Replace("<title>", "Settings", StringComparison.Ordinal)
+            .Replace("<step>", "Add the key.", StringComparison.Ordinal);
+
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "plans"));
+        File.WriteAllText(Path.Combine(_root, "docs", "plans", "impl-format.md"), "# Converted\nState: draft\n\n" + example + "\n");
+
+        var read = Call("read", name: "impl-format");
+
+        Assert.True(read.GetProperty("ok").GetBoolean());
+        var units = read.GetProperty("units").EnumerateArray().ToList();
+        Assert.Equal(2, units.Count);
+        Assert.Equal(1, units[0].GetProperty("number").GetInt32());
+        Assert.Equal("Settings", units[0].GetProperty("title").GetString());
+        Assert.Equal("pending", units[0].GetProperty("status").GetString());
+        Assert.Equal(2, units[1].GetProperty("number").GetInt32());
+        Assert.Equal("pending", units[1].GetProperty("status").GetString());
+        Assert.Contains("- [ ] Add the key.", File.ReadAllText(Path.Combine(_root, "docs", "plans", "impl-format.md")), StringComparison.Ordinal);
+    }
+
 
     private string Git(params string[] args)
     {

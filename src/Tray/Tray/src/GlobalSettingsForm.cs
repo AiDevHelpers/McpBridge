@@ -37,7 +37,7 @@ public sealed class GlobalSettingsForm
     ];
 
     /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit, and text values edited elsewhere (worktree root).</summary>
-    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes, SettingKeys.WorktreeRoot];
+    public static IReadOnlyList<string> NotOnForm { get; } = [SettingKeys.OllamaEndpoints, SettingKeys.ModelServerModelTypes, SettingKeys.WorktreeRoot, SettingKeys.ImplementationPrompt, SettingKeys.ImplementationReviewPrompt, SettingKeys.ReviewRecheckLimit];
 
     private readonly string _path;
 

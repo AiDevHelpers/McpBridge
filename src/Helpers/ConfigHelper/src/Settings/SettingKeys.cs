@@ -54,7 +54,16 @@ public static class SettingKeys
     /// <summary>Text value, global only: the template the plan review request is built from. Placeholders {0} prompt, {1} unit, {2} unit title, {3} unit body; all four are required.</summary>
     public const string ReviewRequestTemplate = "review.requestTemplate";
 
-    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, PlanOrchestratorModelType, PlanMaxConcurrentUnits, ModelServerModelTypes, WorktreeRoot, ReviewPrompt, ReviewRequestTemplate };
+    /// <summary>Text value, global or per repo: the prompt that converts an approved plan into an implementation plan. A repo value overrides the global one; a blank repo value is ignored.</summary>
+    public const string ImplementationPrompt = "plan.implementationPrompt";
+
+    /// <summary>Text value, global or per repo: the prompt that reviews the implementation plan (stage 2). A repo value overrides the global one; a blank repo value is ignored.</summary>
+    public const string ImplementationReviewPrompt = "plan.implementationReviewPrompt";
+
+    /// <summary>Text value, global or per repo: how many re-review passes each review stage may run, 1 to 10, default 4 (see PlanRechecks). A repo value that does not parse falls back to the global one.</summary>
+    public const string ReviewRecheckLimit = "plan.reviewRecheckLimit";
+
+    public static IReadOnlySet<string> ValueKeys { get; } = new HashSet<string>(StringComparer.Ordinal) { OllamaEndpoints, OllamaStrategy, ModelsBackend, CodeWorkDraftModelType, CodeWorkDifficultModelType, PlanOrchestratorModelType, PlanMaxConcurrentUnits, ModelServerModelTypes, WorktreeRoot, ReviewPrompt, ReviewRequestTemplate, ImplementationPrompt, ImplementationReviewPrompt, ReviewRecheckLimit };
 
     /// <summary>Toggles that only the global file may set. Per-repo settings tabs do not list them.</summary>
     public static IReadOnlySet<string> GlobalOnlyToggles { get; } = new HashSet<string>(StringComparer.Ordinal) { CodeWorkEnabled };
