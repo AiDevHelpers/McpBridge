@@ -36,9 +36,10 @@ Commit: 80295b22
 - [ ] Done: all rule tests pass; the new rules are not yet used by the app.
 
 ### Unit 3: Effective start mode drives the window and the minimize behaviour
-Status: in progress
+Status: done
 Review: model=sonnet prompt=0d6ecdad3a33
 [high] Red bullets 2 and 3 already pass (DropdownRules covers them); replace with tests on a pure seam StartupPlan.For(saved, LogonRead) returning Mode and Show (Normal, Minimized, Hidden); TrayApp calls it once, passes plan.Mode to SetMode and switches on plan.Show. [high] Add StartupPlanTests: UnsetAndSavedOpenPlansSignInHidden; UnsetAndSavedMinimizedPlansSignInHidden (Absent and WrongType); SavedSignInWithTrayZeroStaysSignInHidden; SavedOpenWithTrayOnePlansOpenShown; SavedMinimizedPlansShownMinimized; SavedTrayPlansHidden; UnreadableKeepsSaved. [high] The dropdown has no SignIn item until unit 4: move the StartSignIn item and its Strings.resx text into unit 3 (unit 4 keeps apply and write); add StatusWindow.xaml.cs and Strings.resx to the files. [medium] Add LogonToggles.TrayRead() returning LogonRead; hold the LogonToggles instance in a local in TrayApp; test TrayRead reports Absent (not On), and Unreadable for a null SID; add LogonToggles.cs to files. [medium] Minimize-handler wiring (StatusWindow ~288) is manual-only; say so. [medium] Manual checks: value absent + saved open: no window at start, dropdown reads At sign-in, left-click opens it, minimize hides; value 1 + saved open: window shows. Build and install from wip before the check. [low] SetMode raises SelectionChanged; the order (SetMode before StartupChanged is subscribed) must stay so the effective mode is never saved on load. [low] Between units 3 and 4, with the value unset, picking Open saves "open" but the next start is still At sign-in until unit 4 writes TrayAtLogon; expected.
+Commit: ce37d10c
 
 - [ ] Red: the effective start mode is computed once from the saved mode and the tray value via DropdownRules, and the same value is used for SetMode and the show/hide switch in TrayApp.cs.
 - [ ] Red: with the tray value unset and saved Open, the window starts hidden (effective SignIn).
