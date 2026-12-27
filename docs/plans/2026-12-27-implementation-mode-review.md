@@ -11,7 +11,8 @@ Worktree: F:\source\McpBridge-wt\implementation-mode
 ## Units
 
 ### Unit 1: Settings keys and defaults
-Status: pending
+Status: done
+Commit: c5fcfeb9
 
 - [ ] Write tests first, using literal key names in the test JSON (plan.implementationPrompt, plan.implementationReviewPrompt, plan.reviewRecheckLimit), and record the red run. Cover: default when unset; global used when repo unset; whitespace repo prompt falls back to global; blank global gives the default; repo and global both set, repo wins (each prompt); each prompt reads its own key (distinct values); keys load without unknown-key problems; SetText round-trips; the two default texts are non-blank and differ from each other and from DefaultReviewPrompt; a null repo path returns the global value.
 - [ ] Limit tests, pinned: global "7" with repo unset gives 7; repo "4" with global "7" gives 4; repo "0", "11", "abc", "+5", "-1", "5.0" and blank with global "7" give 7; " 5 " is trimmed to 5; 1 and 10 are accepted; a global "0" or "abc" gives 4; a JSON number (global 6) is ignored and gives 4; a repo JSON number 6 with global "7" gives 7.
