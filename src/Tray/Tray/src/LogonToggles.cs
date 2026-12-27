@@ -12,6 +12,9 @@ public sealed class LogonToggles(ILogonRegistry registry, string? sid, BrokerAtL
 
     public LogonFlag Tray() => LogonSettings.TrayAtLogon(registry, sid);
 
+    /// <summary>The raw tray value, so the caller can tell absent from 1.</summary>
+    public LogonRead TrayRead() => LogonSettings.TrayAtLogonRead(registry, sid);
+
     /// <summary>Writes the user's TrayAtLogon value. Returns false when the signed-in user has no SID to write under.</summary>
     public bool SetTray(bool on)
     {

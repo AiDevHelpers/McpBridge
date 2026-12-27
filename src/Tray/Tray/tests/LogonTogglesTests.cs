@@ -18,6 +18,22 @@ public sealed class LogonTogglesTests
         public void Write(string root, string subKey, string valueName, int value) => Values[(root, subKey, valueName)] = value;
     }
 
+    [Fact]
+    public void TrayReadReportsAbsentNotOn()
+    {
+        var toggles = new LogonToggles(new MemoryRegistry(), Sid, new BrokerAtLogonWriter(new RecordingElevated()), () => false);
+
+        Assert.Equal(LogonReadKind.Absent, toggles.TrayRead().Kind);
+    }
+
+    [Fact]
+    public void TrayReadWithNullSidIsUnreadable()
+    {
+        var toggles = new LogonToggles(new MemoryRegistry(), null, new BrokerAtLogonWriter(new RecordingElevated()), () => false);
+
+        Assert.Equal(LogonReadKind.Unreadable, toggles.TrayRead().Kind);
+    }
+
     private sealed class RecordingElevated : IElevatedRunner
     {
         public List<(string Script, string[] Args)> Calls { get; } = [];

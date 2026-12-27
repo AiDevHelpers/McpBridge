@@ -242,6 +242,7 @@ public partial class StatusWindow : Window
         StartupBox.Items.Add(new ComboBoxItem { Content = Strings.Get("StartOpen"), Tag = StartupMode.Open });
         StartupBox.Items.Add(new ComboBoxItem { Content = Strings.Get("StartMinimized"), Tag = StartupMode.Minimized });
         StartupBox.Items.Add(new ComboBoxItem { Content = Strings.Get("StartTray"), Tag = StartupMode.Tray });
+        StartupBox.Items.Add(new ComboBoxItem { Content = Strings.Get("StartSignIn"), Tag = StartupMode.SignIn });
         StartupBox.SelectionChanged += (_, _) =>
         {
             if (StartupBox.SelectedItem is ComboBoxItem { Tag: StartupMode mode })
@@ -285,7 +286,7 @@ public partial class StatusWindow : Window
         // In tray mode, minimizing hides the window to the tray instead of the taskbar.
         StateChanged += (_, _) =>
         {
-            if (WindowState == WindowState.Minimized && Mode == StartupMode.Tray)
+            if (WindowState == WindowState.Minimized && DropdownRules.IsHiddenOnMinimize(Mode))
             {
                 WindowState = WindowState.Normal;
                 Hide();

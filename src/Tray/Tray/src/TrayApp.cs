@@ -1,5 +1,7 @@
 using AiDevHelpers.Common;
+using AiDevHelpers.Common.Logon;
 using System.Drawing;
+using System.Security.Principal;
 using System.IO;
 using System.Net.Http;
 using System.Reactive.Disposables;
@@ -178,19 +180,23 @@ public sealed class TrayApp : IDisposable
         StartIndexerPolling();
         _window.CloseRequested += row => _ = CloseInstanceAsync(row);
         var settings = TraySettings.Read(TraySettings.DefaultPath);
-        _window.SetMode(settings.Startup);
+        // Computed once: the same plan drives the dropdown and the show/hide switch below. SetMode runs before StartupChanged is
+        // subscribed, so loading never writes the settings file or the tray value.
+        var logon = new LogonToggles(new RegistryLogonRegistry(), WindowsIdentity.GetCurrent().User?.Value, new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)), AdministratorAccount.IsAdministrator);
+        var plan = StartupPlan.For(settings.Startup, logon.TrayRead());
+        _window.SetMode(plan.Mode);
         _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
         _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
         _window.EditionChanged += edition => _ = SaveEditionAsync(edition);
         StartClientsPolling();
         _window.RevokeClientRequested += row => _ = RevokeClientAsync(row);
         _window.RevokeAllClientsRequested += () => _ = RevokeAllClientsAsync();
-        switch (settings.Startup)
+        switch (plan.Show)
         {
-            case StartupMode.Open:
+            case StartupShow.Normal:
                 ShowStatus();
                 break;
-            case StartupMode.Minimized:
+            case StartupShow.Minimized:
                 _window.Show();
                 _window.WindowState = WindowState.Minimized;
                 break;
