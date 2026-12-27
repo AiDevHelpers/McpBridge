@@ -81,6 +81,22 @@ public sealed class TraySettingsTests : IDisposable
     }
 
     [Fact]
+    public void SignInIsSavedAsTheLiteralSignin()
+    {
+        TraySettings.Write(Path_(), StartupMode.SignIn);
+
+        Assert.Contains("\"startup\":\"signin\"", File.ReadAllText(Path_()));
+    }
+
+    [Fact]
+    public void AHandWrittenSigninReadsAsSignIn()
+    {
+        File.WriteAllText(Path_(), """{"startup":"signin"}""");
+
+        Assert.Equal(StartupMode.SignIn, TraySettings.Read(Path_()).Startup);
+    }
+
+    [Fact]
     public void AnUnknownModeFallsBackToOpen()
     {
         File.WriteAllText(Path_(), """{"startup":"sideways"}""");

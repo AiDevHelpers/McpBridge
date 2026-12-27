@@ -38,6 +38,9 @@ public enum StartupMode
 
     /// <summary>The window starts hidden in the tray, and minimizing it hides it there too.</summary>
     Tray,
+
+    /// <summary>The tray starts at sign-in, hidden in the tray, and minimizing it hides it there too.</summary>
+    SignIn,
 }
 
 /// <summary>The tray's own settings, in <c>%LOCALAPPDATA%\AiDevHelpers\tray\settings.json</c>: <c>{"startup":"open"}</c>.</summary>
@@ -122,7 +125,9 @@ public sealed record TraySettings(StartupMode Startup)
     {
         StartupMode.Minimized => "minimized",
         StartupMode.Tray => "tray",
-        _ => "open",
+        StartupMode.SignIn => "signin",
+        StartupMode.Open => "open",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, null),
     };
 
     private static StartupMode? Parse(string? name) => name switch
@@ -130,6 +135,7 @@ public sealed record TraySettings(StartupMode Startup)
         "open" => StartupMode.Open,
         "minimized" => StartupMode.Minimized,
         "tray" => StartupMode.Tray,
+        "signin" => StartupMode.SignIn,
         _ => null,
     };
 }
