@@ -8,6 +8,8 @@ Worktree: F:\source\McpBridge-wt\settings-tray-logon
 
 ### Unit 1: Startup mode gets an at-sign-in value
 Status: pending
+Review: model=sonnet prompt=57d5338e5109
+[low] Earlier review: "unknown name still reads as Open" already passes and is not a red test; fixed by keeping only the literal-string and hand-written-file red tests. [low] Name has a "_ => open" fallback that could hide a missing SignIn arm; fixed by the explicit-arm requirement and the literal-string test.
 
 - [ ] Red: Write(SignIn) stores the literal "signin" in the startup key of the settings file.
 - [ ] Red: a hand-written {"startup":"signin"} file reads back as StartupMode.SignIn.
