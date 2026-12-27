@@ -1,5 +1,5 @@
 # Tray at sign-in as a Settings dropdown option
-State: draft
+State: approved
 
 ## Units
 
