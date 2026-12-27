@@ -1,6 +1,7 @@
 # Tray at sign-in as a Settings dropdown option
 State: implementing
 Change: Sonnet review found: dropdown initial value must follow TrayAtLogon (unset = At sign-in and hidden; 0 or 1 = saved mode); SignIn must minimize to tray; the warning must refresh after a dropdown write; the apply logic must be testable and null-SID safe; loading must not write TrayAtLogon; BrokerAtLogonNeedsTray wording and the LogonToggles doc comment must change. User decisions: manual start stays hidden with At sign-in selected.
+Change: Unit 2 review (high): InitialChoice cannot tell absent from 1 because LogonSettings.TrayAtLogon maps both to On; the effective mode must drive both SetMode and the show/hide switch in TrayApp; the dropdown needs its SignIn item before it is wired. User decisions: the saved-mode vs TrayAtLogon mismatch is not handled specially (dev build, clean installs write both values together, so no migration code); with TrayAtLogon unset, the dropdown starts on At sign-in and the tray starts hidden; manual start stays hidden with At sign-in selected.
 Branch: feat/settings-tray-logon
 Worktree: F:\source\McpBridge-wt\settings-tray-logon
 
@@ -18,29 +19,43 @@ Commit: eec4ba9b
 - [ ] Files: src/Tray/Tray/src/TraySettings.cs, src/Tray/Tray/tests/TraySettingsTests.cs.
 - [ ] Done: the two red tests pass, and the existing TraySettings tests are untouched.
 
-### Unit 2: Pure rules for the dropdown: first value, hidden mode, minimize
+### Unit 2: Pure rules for the dropdown: first value, hidden mode, show at start
 Status: pending
 
-- [ ] Red: with TrayAtLogon unset, the dropdown starts on SignIn whatever the saved mode is; with TrayAtLogon 0 or 1, it shows the saved mode (Open, Minimized or Tray). Test each saved mode with absent, 0 and 1.
+- [ ] Red: InitialChoice with the tray value unset (absent, or a wrong-typed value) gives SignIn for every saved mode.
+- [ ] Red: InitialChoice with the tray value 0 or 1 gives the saved mode (Open, Minimized, Tray or SignIn), so absent and 1 differ for saved Open.
+- [ ] Red: an unreadable tray value or a null SID gives the saved mode.
 - [ ] Red: IsHiddenOnMinimize is true for Tray and SignIn, false for Open and Minimized.
-- [ ] Green: add a pure class DropdownRules in src/Tray/Tray/src/DropdownRules.cs with InitialChoice(StartupMode saved, LogonFlag tray) and IsHiddenOnMinimize(StartupMode).
-- [ ] Green: StatusWindow.xaml.cs minimize check (line 288) uses IsHiddenOnMinimize instead of Mode == Tray.
-- [ ] Files: src/Tray/Tray/src/DropdownRules.cs (new), src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/tests/DropdownRulesTests.cs (new).
-- [ ] Done: the rule tests pass and minimize hides for SignIn.
+- [ ] Red: IsShownAtStart is true for Open and Minimized, false for Tray and SignIn.
+- [ ] Green: add LogonFlag Unset (or pass LogonRead) from LogonSettings.TrayAtLogon so absent is distinct from 1; add the file to Files.
+- [ ] Green: add DropdownRules in src/Tray/Tray/src/DropdownRules.cs with InitialChoice, IsHiddenOnMinimize and IsShownAtStart.
+- [ ] Files: src/Tray/Tray/src/DropdownRules.cs (new), src/Tray/Tray/src/LogonSettings.cs or LogonToggles.cs, src/Tray/Tray/tests/DropdownRulesTests.cs (new).
+- [ ] Done: all rule tests pass; the new rules are not yet used by the app.
 
-### Unit 3: Dropdown choice applies the logon value, null-SID safe, no write on load
+### Unit 3: Effective start mode drives the window and the minimize behaviour
 Status: pending
 
+- [ ] Red: the effective start mode is computed once from the saved mode and the tray value via DropdownRules, and the same value is used for SetMode and the show/hide switch in TrayApp.cs.
+- [ ] Red: with the tray value unset and saved Open, the window starts hidden (effective SignIn).
+- [ ] Red: a saved SignIn with the tray value 0 still starts as SignIn (no mismatch handling, per the user decision).
+- [ ] Green: TrayApp.cs uses the effective mode for SetMode and the switch; StatusWindow.xaml.cs minimize uses DropdownRules.IsHiddenOnMinimize.
+- [ ] Manual check: saved "signin", minimize, the window hides.
+- [ ] Files: src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/tests/DropdownRulesTests.cs.
+- [ ] Done: tests pass and the manual check is recorded.
+
+### Unit 4: Dropdown offers the sign-in choice and applies it
+Status: pending
+
+- [ ] Red: the dropdown has four items; StartSignIn (Tag SignIn) is among them.
 - [ ] Red: ApplyChoice(SignIn) writes startup "signin" and TrayAtLogon 1 for the signed-in SID; ApplyChoice(Open, Minimized or Tray) writes TrayAtLogon 0. Seed 0 first and assert the stored value changes to 1 for SignIn.
 - [ ] Red: ApplyChoice with a null or empty SID writes the settings file and returns a no-SID result without throwing.
-- [ ] Red: a registry write failure is caught and returned as a failure result, not thrown.
+- [ ] Red: a registry write failure is caught and returned as a failure result.
 - [ ] Red: loading the saved mode (SetMode) does not touch TrayAtLogon.
-- [ ] Green: add StartupChoice.Apply(mode, settingsPath, LogonToggles toggles) returning a result record; it uses LogonToggles.SetTray, which already handles a null SID.
-- [ ] Green: StartupChanged in src/Tray/Tray/src/TrayApp.cs calls StartupChoice.Apply; StatusWindow.xaml.cs keeps SetMode before the handler is subscribed (state this in a comment).
-- [ ] Files: src/Tray/Tray/src/StartupChoice.cs (new), src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/src/Resources/Strings.resx (StartSignIn text "At sign-in (hidden in the tray)"; error text), src/Tray/Tray/tests/StartupChoiceTests.cs (new).
+- [ ] Green: add StartupChoice.Apply(mode, settingsPath, LogonToggles toggles) using LogonToggles.SetTray; add the StartSignIn item and text "At sign-in (hidden in the tray)" in Strings.resx.
+- [ ] Files: src/Tray/Tray/src/StartupChoice.cs (new), src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/src/Resources/Strings.resx, src/Tray/Tray/tests/StartupChoiceTests.cs (new).
 - [ ] Done: all new tests pass and loading does not write the registry.
 
-### Unit 4: Warning refreshes after a dropdown write
+### Unit 5: Warning refreshes after a dropdown write
 Status: pending
 
 - [ ] Red: after StartupChoice.Apply changes the tray value, ServicesViewModel raises PropertyChanged for BrokerAtLogonWarningText and its text flips when the tray value flips.
@@ -48,12 +63,12 @@ Status: pending
 - [ ] Files: src/Tray/Tray/src/ServicesViewModel.cs, src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/tests/LogonTogglesTests.cs.
 - [ ] Done: the warning text updates with the dropdown and the test passes.
 
-### Unit 5: Remove the Services page tray box and reword its text
+### Unit 6: Remove the Services page tray box and reword its text
 Status: pending
 
 - [ ] Red: BrokerAtLogonNeedsTray text points to the Settings dropdown option (test: it names the tray option by its resource value, not the removed label).
 - [ ] Green: remove TrayAtLogonBox and its Click handler from src/Tray/Tray/src/StatusWindow.xaml and StatusWindow.xaml.cs; remove TrayAtLogonChecked, TrayAtLogonLabel and SetTrayAtLogon from ServicesViewModel.cs; remove the TrayAtLogonLabel string; reword BrokerAtLogonNeedsTray in Strings.resx.
-- [ ] Delete TrayAtLogonIsCheckedWhenTheValueIsAbsent and UncheckingTrayAtLogonWritesZeroUnderTheUsersSid in src/Tray/Tray/tests/LogonTogglesTests.cs only after unit 2 and 4 cover the same behaviour.
+- [ ] Delete TrayAtLogonIsCheckedWhenTheValueIsAbsent and UncheckingTrayAtLogonWritesZeroUnderTheUsersSid in src/Tray/Tray/tests/LogonTogglesTests.cs only after units 2 to 4 cover the same behaviour.
 - [ ] Update the doc comment at src/Tray/Tray/src/LogonToggles.cs line 6 (no longer the Services page's two settings).
 - [ ] Keep LogonToggles.Tray() and the sign-in warning.
 - [ ] Done: no Services-page tray box remains, the tests pass, and resx_check reports no unused keys.
