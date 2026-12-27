@@ -54,6 +54,17 @@ public static class LogonSettings
         };
     }
 
+    /// <summary>The raw tray value, so a caller can tell absent from 1. A null SID is Unreadable and the registry is not read.</summary>
+    public static LogonRead TrayAtLogonRead(ILogonRegistry registry, string? sid)
+    {
+        if (sid is null)
+        {
+            return new LogonRead(LogonReadKind.Unreadable);
+        }
+
+        return registry.Read("HKU", $"{sid}\\{TrayAppKey}", TrayValueName);
+    }
+
     /// <summary>HKLM\SOFTWARE\AiDevHelpers, absent = off. Only the value 1 turns it on.</summary>
     public static LogonFlag BrokerAtLogon(ILogonRegistry registry)
     {

@@ -27,6 +27,63 @@ public sealed class LogonSettingsTests
             Values[(root, subKey, valueName)] = new LogonRead(LogonReadKind.Dword, value);
     }
 
+    private sealed class ThrowingRegistry : ILogonRegistry
+    {
+        public LogonRead Read(string root, string subKey, string valueName) => throw new InvalidOperationException("must not read");
+
+        public void Write(string root, string subKey, string valueName, int value) => throw new InvalidOperationException("must not write");
+    }
+
+    [Fact]
+    public void TrayAtLogonReadReportsAbsent()
+    {
+        Assert.Equal(LogonReadKind.Absent, LogonSettings.TrayAtLogonRead(new FakeRegistry(), Sid).Kind);
+    }
+
+    [Fact]
+    public void TrayAtLogonReadReportsWrongType()
+    {
+        var registry = new FakeRegistry();
+        registry.Values[("HKU", TrayKey(Sid), "TrayAtLogon")] = new LogonRead(LogonReadKind.WrongType);
+
+        Assert.Equal(LogonReadKind.WrongType, LogonSettings.TrayAtLogonRead(registry, Sid).Kind);
+    }
+
+    [Fact]
+    public void TrayAtLogonReadReportsDwordZeroAndOne()
+    {
+        var registry = new FakeRegistry();
+        registry.Write("HKU", TrayKey(Sid), "TrayAtLogon", 0);
+        Assert.Equal(new LogonRead(LogonReadKind.Dword, 0), LogonSettings.TrayAtLogonRead(registry, Sid));
+
+        registry.Write("HKU", TrayKey(Sid), "TrayAtLogon", 1);
+        Assert.Equal(new LogonRead(LogonReadKind.Dword, 1), LogonSettings.TrayAtLogonRead(registry, Sid));
+    }
+
+    [Fact]
+    public void TrayAtLogonReadReportsUnreadable()
+    {
+        var registry = new FakeRegistry();
+        registry.UnloadedRoots.Add("HKU");
+
+        Assert.Equal(LogonReadKind.Unreadable, LogonSettings.TrayAtLogonRead(registry, Sid).Kind);
+    }
+
+    [Fact]
+    public void TrayAtLogonReadWithNullSidIsUnreadableWithoutReadingTheRegistry()
+    {
+        Assert.Equal(LogonReadKind.Unreadable, LogonSettings.TrayAtLogonRead(new ThrowingRegistry(), null).Kind);
+    }
+
+    [Fact]
+    public void TrayAtLogonReadReadsTheSignedInUsersSoftwareKey()
+    {
+        var registry = new FakeRegistry();
+        registry.Write("HKU", $"{Sid}\\Software\\AiDevHelpers", "TrayAtLogon", 0);
+
+        Assert.Equal(new LogonRead(LogonReadKind.Dword, 0), LogonSettings.TrayAtLogonRead(registry, Sid));
+    }
+
     private static string TrayKey(string sid) => $"{sid}\\Software\\AiDevHelpers";
 
     private const string BrokerKey = "SOFTWARE\\AiDevHelpers";
