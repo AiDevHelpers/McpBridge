@@ -1,5 +1,7 @@
 # Tray at sign-in as a Settings dropdown option
-State: approved
+State: implementing
+Branch: feat/settings-tray-logon
+Worktree: F:\source\McpBridge-wt\settings-tray-logon
 
 ## Units
 
