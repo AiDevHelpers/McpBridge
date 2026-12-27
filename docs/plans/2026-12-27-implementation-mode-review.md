@@ -4,6 +4,7 @@ Change: Add a planner step after the implementation plan is approved: count its 
 Change: Fold in unit 1 review: test-first order, named accessors and defaults, ValueKeys entries, limit parsing as text, and the limit scope answer (global with per-repo override).
 Change: Fold in the second unit 1 review: JSON numbers are ignored (not read), per-layer TryParse, pinned fallback values, repo-wins and null-path tests, literal key names in tests, whitespace trim, allowlist entries for the new default texts, and the default implementation prompt must ask for the unit heading format PlanDocument parses.
 Change: Fold in the unit 1 review: the default implementation prompt quotes the full PlanDocument format (## Units, ### Unit N: Title from 1, Status: pending line, - [ ] steps) and is proven by an MCP Core round-trip through PlanDocument.Read; limit inputs +5, -1, 5.0 with global 7 give 7; the limit parser is named PlanRechecks with Min/Max/Default asserted.
+Change: Review questions become a form: each question is asked as a multiple-choice or short-answer form item, the answers are merged into the plan, changed sections are re-reviewed if needed, and the run then moves to the next step automatically. Hard stops and the re-review limit still apply.
 Branch: feature/implementation-mode-review
 Worktree: F:\source\McpBridge-wt\implementation-mode
 
@@ -46,19 +47,21 @@ Status: pending
 - [ ] Report the run as "do units 1 to N", where N is that count, and start only when the person says so.
 - [ ] Lite gate green, commit.
 
-### Unit 5: Review loop with re-review limit
+### Unit 5: Review loop with forms and re-review limit
 Status: pending
 
-- [ ] Write tests first and record the red run: re-review touches only changed units; stops at the limit; asks after the limit; hard questions stop the loop.
-- [ ] Run the review of the plan (stage 1) and of the implementation plan (stage 2) with plan.implementationReviewPrompt for stage 2.
-- [ ] For each finding, fold it into the plan. For each question, answer it yourself when it is easy; stop and ask the person in chat when it is hard, then fold in the answer.
-- [ ] After changes, automatically re-review only the changed sections, up to ReviewRecheckLimit() passes per stage.
-- [ ] When the limit is reached, ask the person in chat whether to continue looping; do not continue without a yes.
+- [ ] Write tests first and record the red run: re-review touches only changed units; stops at ReviewRecheckLimit() passes per stage; asks the person after the limit; a hard question stops the loop; an easy question is answered and folded in without a stop.
+- [ ] Run the review of the plan (stage 1) and of the implementation plan (stage 2). Stage 2 uses plan.implementationReviewPrompt; the review request is built from the template, so findings come back in the format the parser reads.
+- [ ] For each finding, fold it into the plan.
+- [ ] For each question, put it to the person as a form item: a choice list when the review gives options, otherwise a short text answer. Ask all questions of a pass in one form. Easy questions the plan or code already answers are answered by the review and need no form.
+- [ ] Merge the form answers into the plan's units, then re-review only the changed sections, up to ReviewRecheckLimit() passes per stage.
+- [ ] When the re-review passes are used up, ask the person in chat whether to continue looping; do not continue without a yes.
+- [ ] When a stage has no open findings or questions, move to the next step of the plan automatically; do not wait for a go-ahead.
 - [ ] Lite gate green, commit.
 
 ### Unit 6: Docs and full gate
 Status: pending
 
-- [ ] Update docs/features.md with the two prompts, the re-review limit (global with per-repo override), the planner step and the loop behaviour.
+- [ ] Update docs/features.md with the two prompts, the re-review limit (global with per-repo override), the planner step, the form-based questions and the loop behaviour.
 - [ ] Run the full gate before any PR to dev or main.
 - [ ] Merge the finished branch into local wip without a PR; do not push wip.
