@@ -1,11 +1,13 @@
 # Implementation-mode conversion and re-review loop
 State: approved
 Change: Add a planner step after the implementation plan is approved: count its units and state the run as "do units first to last".
+Concurrency: 3bf5192d7f01
 
 ## Units
 
 ### Unit 1: Settings keys and defaults
 Status: pending
+Depends: none
 
 - [ ] Add SettingKeys for plan.implementationPrompt (text, global with repo override), plan.implementationReviewPrompt (text, global with repo override) and plan.reviewRecheckLimit (int, 1 to 10, default 4).
 - [ ] Add default texts for both prompts in SettingsResolver, following the review.prompt pattern.
@@ -14,6 +16,7 @@ Status: pending
 
 ### Unit 2: Tray Config page controls
 Status: pending
+Depends: 1
 
 - [ ] Add two multi-line text boxes for the implementation and implementation-review prompts, showing the default when unset and saving nothing when unchanged.
 - [ ] Add a dropdown of 1 to 10 for the re-review limit, default 4, saved only when changed.
@@ -22,6 +25,7 @@ Status: pending
 
 ### Unit 3: Convert approved plan to implementation plan
 Status: pending
+Depends: 1
 
 - [ ] After plan approve, send the approved plan with plan.implementationPrompt to the difficult model and save the reply as the implementation plan steps.
 - [ ] Keep the existing implement action as the writer of docs/plans/implement-<name>.md; the conversion output feeds it.
@@ -30,6 +34,7 @@ Status: pending
 
 ### Unit 4: Planner step: unit count and run range
 Status: pending
+Depends: 3
 
 - [ ] When the implementation plan is approved, count its units from the saved steps file.
 - [ ] Report the run as "do units 1 to N", where N is that count, and start only when the person says so.
@@ -38,6 +43,7 @@ Status: pending
 
 ### Unit 5: Review loop with re-review limit
 Status: pending
+Depends: 1, 3
 
 - [ ] Run the review of the plan (stage 1) and of the implementation plan (stage 2) with plan.implementationReviewPrompt for stage 2.
 - [ ] For each finding, fold it into the plan. For each question, answer it yourself when it is easy; stop and ask the person in chat when it is hard, then fold in the answer.
@@ -48,6 +54,7 @@ Status: pending
 
 ### Unit 6: Docs and full gate
 Status: pending
+Depends: 1, 2, 3, 4, 5
 
 - [ ] Update docs/features.md with the two prompts, the re-review limit, the planner step and the loop behaviour.
 - [ ] Run the full gate before any PR to dev or main.
