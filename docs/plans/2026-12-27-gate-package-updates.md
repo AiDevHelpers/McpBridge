@@ -157,6 +157,34 @@ Review: model=sonnet prompt=875e5f876377
   - Relabel: the superseded-items sentence in the round 13 block, which names "items 27 and 34", is void; only the phrase "(working tree vs HEAD, including untracked)" on the changed-files item is replaced.
   - Submodule lines written out (this repo, literal, in order, after the Plugins covers line): for IdeHelpers, AgentHelpers, ProcessHelpers and PluginSample, each with a .slnx: "dotnet build <name>.slnx -c Release" and "dotnet test <name>.slnx -c Release --filter Category!=Tpm", with <name> as the folder's .slnx file name. All eight lines are in the planned list because no submodule reference file has a gate block. The test asserts the exact eight lines.
   - Decision on the question from review: with no wip branch and uncommitted edits, lite checks only the pending changes (HEAD to the working tree). Clean tree on that branch: HEAD~1 to the working tree.
+  - Round 17 overrides (these override round 16 and every earlier bullet where they conflict; these are the final decision text for unit 1):
+  - Detached submodules: a submodule on detached HEAD is never updated by the gate. Its update is skipped with a warning; the run is not refused. Tests: a detached submodule with an available update is skipped with a warning and no change in its HEAD or files; a branch-checked-out submodule is updated.
+  - Refusals: the detached-HEAD refusal is removed. The merge, rebase, cherry-pick, revert and unmerged-entry checks apply to the superproject and every submodule before the first commit. A clean detached submodule is not committed, because it has nothing to commit. Test: the run is not refused, the superproject commits, and the detached submodule HEAD is unchanged. A dirty detached submodule is skipped for the update and not committed; the superproject commits without it.
+  - Selector: two solutions in a submodule are skipped with a warning; Plan does not fail. Two root solutions with no explicit reference are a Plan error unless the repo is opted out. Explicit means a full-gate.md with a gate block. Tests: two root solutions with no gate block and not opted out is a Plan error; opted-out with two solutions and no gate block runs with no selection; explicit reference with two root solutions runs the reference and warns; two solutions in a submodule warn and do not fail Plan.
+  - MSBuild: lite only. Resolved at Plan when either a PackageUpdate step is planned or a lite override line applies to an Installer project. A missing MSBuild.exe is a Plan error before any commit. Tests: missing MSBuild with a PackageUpdate plan is a Plan error; missing MSBuild with an Installer source change and no PackageUpdate (opted out) is a Plan error; full mode with the Installer folder does not look up MSBuild.
+  - Restore: both update steps in the restore test modify the same file (Directory.Packages.props); the second step throws, is cancelled, or fails. Each case restores the original bytes (byte-exact, BOM and CRLF preserved). One restore failure is reported and stops the run. Test with real files.
+  - Base (c) and "dirty": dirty means any git status entry, including untracked files and submodule changes. A submodule-only change counts as dirty. Test: a submodule-only change is dirty and lists the submodule's changes.
+  - Solution-level steps (dotnet build or test of a solution) name App.slnx; per-project lines name the project file.
+  - Submodule full lines (literal, each with WorkingDirectory set to the submodule folder): dotnet build AiDevHelpers.IdeHelpers.slnx -c Release; dotnet test AiDevHelpers.IdeHelpers.slnx -c Release --filter Category!=Tpm; dotnet build AiDevHelpers.AgentHelpers.slnx -c Release; dotnet test AiDevHelpers.AgentHelpers.slnx -c Release --filter Category!=Tpm; dotnet build AiDevHelpers.ProcessHelpers.slnx -c Release; dotnet test AiDevHelpers.ProcessHelpers.slnx -c Release --filter Category!=Tpm; dotnet build AiDevHelpers.Plugins.Sample.slnx -c Release; dotnet test AiDevHelpers.Plugins.Sample.slnx -c Release --filter Category!=Tpm. The test asserts all eight, with WorkingDirectory.
+  - Literal lite block (one copy, build, lint, test for each package, Core build line included; tool names are bare):
+    if changed *.resx,*.cs: tool: resx_check root={root}
+    tool: lint_check root={root}
+    if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}
+    foreach project has=Strings.*.resx tool: localization_sync_check root={projectdir}
+    tool: project_audit root={root}
+    foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+    foreach test-project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build --filter Category!=Tpm {project}
+    foreach project dotnet build -c Debug -m:1 -p:SkipNpm=true {project}
+    foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
+    if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
+  - Node rule for repos without a lite block: build, lint, test per package, the same order as the literal block, with missing scripts skipped with a note.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -203,3 +231,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
