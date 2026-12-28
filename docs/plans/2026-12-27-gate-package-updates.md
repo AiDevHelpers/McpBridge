@@ -1,5 +1,7 @@
 # Gate applies package updates, one commit per package
-State: approved
+State: implementing
+Branch: feature/package-update-plan
+Worktree: F:\source\McpBridge-wt\format-fix
 
 ## Units
 
