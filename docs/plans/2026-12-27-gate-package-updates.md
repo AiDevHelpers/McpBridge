@@ -53,29 +53,26 @@ Review: model=sonnet prompt=eaa4f91abdaa
 - [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names (DetectsDotnetAndNpmStacks, ReferenceFileWinsOverDetection), GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
-- [ ] Decisions and fixes (review round 2). These override the items above where they conflict.
-  - Commit ownership: gate_run never commits. The caller (implement-plan) commits the unit, then runs the lite gate. Lite "commits first" means the commit happens before gate_run is called.
-  - Diff base: changed files = working tree plus commits since merge-base(HEAD, wip), so the list is non-empty after the unit's commit. test_affected and every if-changed condition use the same base. Test: a clean tree right after a commit still lists the committed files.
-  - Dirty tree: lite never skips for a dirty tree. Full mode keeps the earlier rule: a dirty tree skips the package update step and reports it. Unit 2's dirty-tree item applies to full mode only. Tests: lite on a dirty tree plans update and verify steps; full on a dirty tree skips the update.
-  - lite-gate.md wording: "Run before each commit" becomes "Run after each commit, on that commit's changes". Test asserts the new wording.
-  - Configuration: lite uses Debug; full uses Release. MSBuild gets -p:Configuration=Debug or Release, dotnet test gets -c Debug or Release. Tests assert exact command text per mode.
-  - Updater: IPackageUpdater.Update(root, projects) returns UpdateResult { ok, error, applied: [{package, project}], affectedProjects }. GateStepKind gains VerifyAfterUpdate. GateRunner resolves it at run time: affectedProjects are the projects that reference an applied package, plus the test projects that reference those projects (from the project map). Lite runs build and test on those only; no whole-solution build. Tests: applied gives the exact list; no applied gives none; a failed updater (ok false) stops the step and marks the result failed with no verify steps.
-  - Full mode and submodules: each submodule's selected solution gets build and test per folder on every run, including unchanged submodules. A folder already covered by a full-gate.md line is not duplicated. VerifyAfterUpdate is lite only, so full mode does not run it. Opt-out: with packageUpdates false, the package update and its verify steps are absent; reference build and test lines stay. Test each case.
-  - Changed-files encoding: {changedFiles} is a JSON array of root-relative paths in one argument. The exact lite-gate.md lines are:
-    tool: lint_check root={root}
-    tool: resx_check root={root}
-    tool: localization_sync_check root={root}
-    tool: project_audit root={root}
-    tool: test_affected root={root} changedFiles={changedFiles}
-    tool: run_tests root={root} solutionPath={solutionPath}
-    tool: string_scan root={root}
-    if changed *.resx,*.cs: tool: resx_check root={root}
-    The tests assert these lines and the JSON array encoding of changedFiles.
-  - covers: the comment "# covers: build AiDevHelpers.slnx" sits on the line directly before the gate-build.ps1 line in full-gate.md. It is excluded from the command text. Test: the planned full list has no "dotnet build AiDevHelpers.slnx".
-  - lite-gate.md with prose but no gate fence (today's state): uses the per-stack fallback. Test it.
-  - Two project files in one folder: both are selected. Test asserts both.
-  - Two solutions in a submodule: that submodule is skipped with a warning; Plan does not fail. Test asserts it.
-  - Existing uncommitted edits in src/Helpers/GateHelper/tests/GatePlannerTests.cs are kept. Reconcile them with these items before implementing; do not discard them.
+- [ ] Decisions and fixes (review rounds 2 and 3). These override the items above where they conflict.
+  - Commits: gate_run never commits the caller's work. Its only commits are unit 3's one commit per updated package, made in the repo that owns the solution. Unit 4 may revert those commits.
+  - Dirty-tree rule (lite and full): lite and full both skip a package whose target project file already has uncommitted edits, and report it. Full mode also skips the whole update step on a dirty tree (earlier decision). Lite never skips for an unrelated dirty file. Tests: a dirty target project is skipped and reported; a clean target updates; full with a dirty tree skips the update. The dirty check is an injected seam (git status per file); unit 1 defines it and unit 2 wires it.
+  - Failed updater: on ok false the updater restores every file it touched from the pre-update snapshot and the step reports failed; no verify steps run. Test: a fake updater that fails after editing one project restores that file byte for byte.
+  - Changed-files base, in order: (1) if the branch is not wip and wip exists, merge-base(HEAD, wip) to the working tree; (2) on wip, or with no wip branch, the last commit plus the working tree (HEAD~1 to working tree); (3) a submodule with a detached HEAD or no local wip uses its own HEAD~1. Changed files are the union of these and the working tree. Tests: branch with wip; on wip; no wip; submodule detached.
+  - Changed-files provider failure stays an error. test_affected uses the same base.
+  - Updater result: the updater returns UpdateResult { ok, error, applied: [{package, project}], affectedProjects }. affectedProjects is owned by the updater only. Referencing is transitive: a project that references an updated project is affected, and so are its test projects. CPM: a change to src/Directory.Packages.props makes every project under it affected. Tests: direct reference; transitive reference (B references A, B's tests run); CPM update.
+  - Seam: IGateRunner returns (ExitCode, Output), so GateRunner takes the IPackageUpdater and the project map as constructor arguments. The VerifyAfterUpdate step runs after the update step, reads its UpdateResult, and expands to build and test lines. Kind list: Command, PackageUpdate, Tool, VerifyAfterUpdate. gate_plan shows VerifyAfterUpdate as "deferred: after update".
+  - {project} is the project file path, not its folder. Two project files in one folder: both are selected by path. Test asserts both paths.
+  - Lite block lines: the complete block is written into lite-gate.md, not only the tool lines. It includes the foreach build and test lines, the Installer path= override, the npm lines from prose step 6, and the gate-plugins line from step 7. Tests assert every line in the block exactly.
+  - Placeholders: {root}, {file}, {project}, {solutionPath}, {changedFiles} are all in the grammar. {changedFiles} is a JSON array of root-relative paths in one argument. string_scan takes path={root}. run_tests is dropped from the lite block; foreach test-project covers testing, so no whole-solution test runs.
+  - Conditional resx_check only: the block keeps the single line "if changed *.resx,*.cs: tool: resx_check root={root}". There is no unconditional resx_check line. Nothing-to-run is defined against the unconditional lines: a block with no unconditional lines and no matching condition reports nothing to run.
+  - Mode case: lite and full each name one configuration: lite Debug, full Release. MSBuild gets -p:Configuration=; dotnet test gets -c. Tests assert exact command text.
+  - MSBuild.exe: located with vswhere, as scripts/gate-build.ps1 does. Missing MSBuild is a stated error. Test the error.
+  - Lite wording: "Run after each commit, on the branch's changes" in lite-gate.md. Test asserts the wording.
+  - covers: the comment sits directly before the gate-build.ps1 line in full-gate.md, excluded from the command text. Test: the planned full list has no "dotnet build AiDevHelpers.slnx".
+  - Empty or unclosed lite block: an error naming lite-gate.md. Test it. A lite-gate.md with prose but no fence uses the per-stack fallback. Test it.
+  - No-aidevtools test: asserts over the whole of lite-gate.md, and that every tool: name is in the known list.
+  - Two solutions in a submodule: the submodule is skipped with a warning; Plan does not fail. Test asserts it.
+  - Existing uncommitted edits in src/Helpers/GateHelper/tests/GatePlannerTests.cs are kept and reconciled with these items before implementing.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -118,3 +115,4 @@ Status: pending
 - [ ] Confirm one commit per package and no net10.0 project moved to an 11.x package.
 - [ ] Record the result in the plan.
 Rechecks reset: plan (loop count restarted)
+
