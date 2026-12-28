@@ -43,7 +43,8 @@ Commit: 3f7d9234
 - [ ] Lite gate green, commit.
 
 ### Unit 4: Planner step: unit count and run range
-Status: pending
+Status: done
+Commit: b97f1431
 
 - [ ] Write tests first and record the red run: a plan with N units reports 1 to N; a plan with no units is refused; the count is read from the file and not from the chat.
 - [ ] When the implementation plan is approved, count its units from the saved steps file.
