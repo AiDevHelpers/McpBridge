@@ -244,6 +244,18 @@ Review: model=sonnet prompt=5f676295e832
   - Warning text: "not built, tested or updated; root-wide checks still apply".
   - Index: an excluded path's gitlink staged by the user is left staged; the gate neither unstages nor refuses it. Test: a user-staged excluded gitlink stays in the index after a lite run.
   - Checklist: the repo-rules.json creation item is a "- [ ]" checkbox item.
+  - Round 25 overrides (final decision text for unit 1; these override round 24 and every earlier bullet where they conflict; the stale literal lite blocks and full lists named below are void and must not be implemented):
+  - Stale text void: the first, second and third "literal lite block" copies (and the full lists written before round 17) are void. Round 17's block is replaced by the round 22-24 literal block: the Core build line is first in the Node group, and the SkipNpm flag is on the foreach project build line. Implement from the round 17 block only.
+  - Clean base: only (c) (a work branch without wip) uses HEAD~1 when the tree is clean. (a) and (b) keep merge-base and HEAD on a clean tree. Tests: a clean tree on each base lists what that base's rule says; a clean (c) tree lists the last commit's non-excluded files.
+  - Bad file: an unparsable or non-object repo-rules.json, a non-array key, null, and a non-string entry are each a Plan error before any commit. Default-on applies only to a non-boolean packageUpdates (warn, keep on). Round 1's "malformed files default on with a warning" and the old "[] warns" test are void for the exclusion key. RepoRulesFile.Read sets a file-invalid marker on every failure path (parse error, non-object, IOException); Plan reads that marker and errors. Tests: each path with real files.
+  - Index and commit: the superproject commit uses a pathspec that excludes the excluded gitlink; the nothing-to-commit check ignores it. The excluded gitlink's index entry is left as it was. Tests: HEAD's gitlink unchanged and the index still differs; a case where the excluded gitlink is the only staged change makes no commit and reports nothing to commit.
+  - Normalisation: entries and tokens drop a leading "./" and "/" as well as trailing "/". Tests: "./external/PluginSample" and "/external/PluginSample" match.
+  - Exclude-option values: a value given to --exclude (or any option named exclude) does not count as a path token; a line whose only excluded token is such a value is not skipped. Relative tokens resolve against the step's WorkingDirectory. key=value tokens (path=, root=) split at = and match on the value. Tests: a dotnet format line with --exclude external/PluginSample runs as written; a path=external/PluginSample token skips it with a warning.
+  - scripts/normalize-eol.ps1 honours gateExcludeSubmodules: the script skips any submodule path in the key before it rewrites files. Checklist item: add the honour-and-test change to that script in this unit. Test: a fixture run with the key leaves the excluded submodule's files unchanged.
+  - Empty array: [] is valid, means no exclusions, is kept on write, and counts as empty for IsEmpty. Test: a rewrite of [] keeps []; an empty list excludes nothing.
+  - Absent key vs null: the key is read with ContainsKey. Absent: no error, no exclusions. Explicit null: Plan error. Tests for both.
+  - Skipped reference line warning: a full-mode reference line that names an excluded path is absent from the planned steps and its warning names the path. Test asserts both.
+  - Checkbox: the repo-rules.json item in the decision block is a "- [ ]" item.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -290,3 +302,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
