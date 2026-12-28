@@ -7,3 +7,6 @@ The gate applies package updates itself, respecting each project's .NET major (n
 ## goal 2026-12-28 08:20
 Decisions from the user: (1) Lite commits first, then runs: the package update and verify steps run after the commit, so a dirty tree is not a skip reason. (2) Full mode: build and test verify steps run for every submodule, per folder, on every run, not for one named .sln and not only for changed submodules.
 
+## problem 2026-12-28 08:30
+Pass 4 findings, to fold in before the next pass: router vs GateRunner updater ownership; verify step position per mode; failed-updater restore must be real code, not a fake; {msbuild} placeholder with vswhere locator; comma-list globs and {projectDir}; deferred VerifyAfterUpdate in test expectations; dirty check for every file the update writes (CPM props); GateRunner instance vs static; submodule base as the gitlink at the superproject base commit; empty-tree fallback without HEAD~1; lite-gate.md and CLAUDE.md "before each commit" edits; nothing-to-run on run results; exact full list assertion; full-gate.md casing mcp__AiDevHelpers__.
+
