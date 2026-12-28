@@ -203,6 +203,16 @@ Review: model=sonnet prompt=494d45c310cf
   - Cancellation: the restore token is a new, non-cancelled token. Test: the restore receives a token that IsCancellationRequested == false in the cancellation case.
   - Superseded tests named: the round 15 test "a detached dirty submodule plus a normal dirty submodule gives no commit in either repo or the superproject"; the round 12 test "the detached-HEAD message names the submodule"; the round 16 and 17 tests "assert all eight submodule lines" (replaced by six lines plus the PluginSample exclusion for this repo: the eight-line list is void; the six-line list is the one asserted); the round 13 and 14 tests named in round 18.
   - Superproject commit test: asserts that the dirty-submodule warning text says "not committed" and that the superproject commit contains its own changed file, and that the gitlink is not in it.
+  - Round 20 overrides (these override round 19 and every earlier bullet where they conflict; these are the final decision text for unit 1 except where marked PENDING):
+  - "Can restore" (for any feed rule): the submodule's pinned package versions (from its Directory.Packages.props) exist in its local feed. A feed holding only other versions is not fed. Test: a feed holding only 1.0.26 and 1.0.27 while the pin is 1.0.25-alpha is feedless.
+  - Feed definition: the local feed is a relative local package source in the submodule's nuget.config that git ignores (git check-ignore). A submodule whose nuget.config lists only nuget.org has no local feed and is not feedless. Tests: no local source (nuget.org only) is not feedless; a local source folder holding only .gitkeep is feedless; a local source with the pinned versions is fed.
+  - Root-wide tool lines are exempt from feedless exclusion: lint_check, project_audit and resx_check still run over the root. A feedless submodule's dirty changes are not committed; the run warns by name that they were left uncommitted and unchecked. Test: a feedless dirty submodule with root-wide lines runs them, warns by name, and leaves the submodule's HEAD, index and files unchanged.
+  - Countable steps: dotnet build and dotnet test (per project or solution), MSBuild invocations for override folders, npm build and npm test lines, and each covers-commented line. Project types are .csproj (non-test and test) and .esproj (never a dotnet build target). A reference with only wrapper scripts and no covers comment counts zero build or test steps.
+  - Zero-build failure: a full run whose selected repo has at least one project and zero countable build or test steps returns ok false before any step runs (Plan error, no commit). Repos with no project return ok with a note. Tests: wrapper-only explicit reference with a project fails before running; npm-only repo (package.json, no .csproj) with no countable dotnet steps returns ok with a note; opted-out two-solution repo with a project returns ok false before running.
+  - Feedless tests: a full-mode plan and a lite update plan with a feedless submodule assert no step has a WorkingDirectory or project inside that submodule, including PackageUpdate and VerifyAfterUpdate.
+  - Stale wording: the round 16 Node bullet heading "lint, test, build" is void; the order is build, lint, test.
+  - Submodule list per fixture: six lines with a feedless fixture, eight with a fed fixture. Tests assert the list against a temp fixture only, never against the live repo's feed.
+  - PENDING (user decision, asked in chat): PluginSample is either (A) always excluded from this repo's gate by a stated rule, so the list is fixed at six lines, or (B) gated when its local feed can restore the pinned versions, so the list varies by machine. Until the user answers, the plan keeps round 19's feedless rule and the six-line list as the default.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -249,3 +259,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
