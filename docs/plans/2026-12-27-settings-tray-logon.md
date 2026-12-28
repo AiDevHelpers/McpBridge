@@ -51,9 +51,10 @@ Commit: ce37d10c
 - [ ] Done: tests pass and the manual check is recorded.
 
 ### Unit 4: Startup choice applies the file and the logon value
-Status: in progress
+Status: done
 Review: model=sonnet prompt=aae4db56bb1f
 [high] Services checkbox stale after a dropdown change: TrayAtLogonChecked is OneWay, notified only by SetTrayAtLogon; add a ServicesViewModel method raising TrayAtLogonChecked and BrokerAtLogonWarningText, a red test for it, and add ServicesViewModel.cs to Files. [high] StatusWindow.xaml.cs only raises StartupChanged; call StartupChoice.Apply only from the TrayApp subscriber and drop StatusWindow.xaml.cs from the Green step. [medium] Unwritable-path test: seed TrayAtLogon and assert it is unchanged and no Write was called; use one try (file, then registry), not two. [medium] Throwing-registry test as a Theory over IOException, UnauthorizedAccessException and SecurityException. [medium] Red bullet for SetTray with "" returns false and writes nothing (today it throws ArgumentException). [medium] Create one LogonToggles in TrayApp before ServicesViewModel and share it with the startup path. [low] Any non-success result is traced and notified; the result carries the exception message for the trace. [low] Manual checks: each dropdown mode (registry value and Services checkbox), and after restart the dropdown shows the chosen mode.
+Commit: 859ecd26
 
 - [ ] Red: StartupChoice.Apply(SignIn) writes startup "signin" to the settings file and TrayAtLogon 1 under the SID; the test seeds 0 first and asserts the stored value changes.
 - [ ] Red: StartupChoice.Apply(Open), (Minimized) and (Tray) each seed 1, then assert TrayAtLogon 0 and the matching startup name in the file.
