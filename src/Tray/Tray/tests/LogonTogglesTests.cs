@@ -45,7 +45,7 @@ public sealed class LogonTogglesTests
     }
 
     [Fact]
-    public void NotifyTrayChangedRaisesTheCheckboxAndTheWarning()
+    public void NotifyTrayChangedRaisesTheWarning()
     {
         var vm = Page(new MemoryRegistry(), new RecordingElevated(), admin: true);
         var raised = new List<string>();
@@ -53,8 +53,22 @@ public sealed class LogonTogglesTests
 
         vm.NotifyTrayChanged();
 
-        Assert.Contains(nameof(ServicesViewModel.TrayAtLogonChecked), raised);
         Assert.Contains(nameof(ServicesViewModel.BrokerAtLogonWarningText), raised);
+    }
+
+    [Fact]
+    public void BrokerWarningNamesTheStartOptionNotTheRemovedCheckbox()
+    {
+        var registry = new MemoryRegistry();
+        registry.Values[("HKLM", @"SOFTWARE\AiDevHelpers", "BrokerAtLogon")] = 1;
+        registry.Values[("HKU", $@"{Sid}\Software\AiDevHelpers", "TrayAtLogon")] = 0;
+        var vm = Page(registry, new RecordingElevated(), admin: true);
+
+        var warning = vm.BrokerAtLogonWarningText;
+
+        Assert.Contains("At sign-in (hidden in the tray)", warning);
+        Assert.DoesNotContain("{0}", warning);
+        Assert.DoesNotContain("Start the tray when I sign in", warning);
     }
 
     private sealed class RecordingElevated : IElevatedRunner
@@ -84,26 +98,6 @@ public sealed class LogonTogglesTests
         public void Restart() { }
 
         public void SetStartMode(ServiceStartType type) { }
-    }
-
-    [Fact]
-    public void TrayAtLogonIsCheckedWhenTheValueIsAbsent()
-    {
-        var vm = Page(new MemoryRegistry(), new RecordingElevated(), admin: false);
-
-        Assert.True(vm.TrayAtLogonChecked);
-    }
-
-    [Fact]
-    public void UncheckingTrayAtLogonWritesZeroUnderTheUsersSid()
-    {
-        var registry = new MemoryRegistry();
-        var vm = Page(registry, new RecordingElevated(), admin: false);
-
-        vm.SetTrayAtLogon(false);
-
-        Assert.False(vm.TrayAtLogonChecked);
-        Assert.Equal(0, registry.Values[("HKU", $@"{Sid}\Software\AiDevHelpers", "TrayAtLogon")]);
     }
 
     [Fact]

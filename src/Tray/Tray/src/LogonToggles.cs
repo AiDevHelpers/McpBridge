@@ -3,7 +3,7 @@ using AiDevHelpers.Common.Logon;
 namespace AiDevHelpers.Tray;
 
 /// <summary>
-/// The Services page's two logon settings. TrayAtLogon is the signed-in user's own value (HKU, no prompt). BrokerAtLogon is machine-wide
+/// The two logon settings. TrayAtLogon is the signed-in user's own value (HKU): the start dropdown sets it, and the Services warning only reads it. BrokerAtLogon is machine-wide
 /// (HKLM) and only an administrator can set it, through the elevated writer (one UAC prompt).
 /// </summary>
 public sealed class LogonToggles(ILogonRegistry registry, string? sid, BrokerAtLogonWriter writer, Func<bool> isAdministrator)

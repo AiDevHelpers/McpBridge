@@ -146,16 +146,11 @@ public sealed class ServicesViewModel : ObservableObject
         }
     }
 
-    /// <summary>The "Start the tray when I sign in" checkbox: on unless the value is written as 0 (absent counts as on).</summary>
-    public bool TrayAtLogonChecked => _logon?.Tray() == LogonFlag.On;
-
     /// <summary>The "Ask for elevation when I sign in" checkbox: the machine-wide BrokerAtLogon value.</summary>
     public bool BrokerAtLogonChecked => _logon?.Broker() == LogonFlag.On;
 
     /// <summary>True when an administrator is signed in and nothing else is running. A standard account cannot change BrokerAtLogon.</summary>
     public bool CanSetBrokerAtLogon => !IsBusy && _logon is { IsAdministrator: true };
-
-    public string TrayAtLogonLabel => Strings.Get("TrayAtLogonLabel");
 
     public string BrokerAtLogonLabel => Strings.Get("BrokerAtLogonLabel");
 
@@ -165,30 +160,14 @@ public sealed class ServicesViewModel : ObservableObject
     /// <summary>Warns an administrator that elevation at logon is on but the tray will not start at logon, so it never asks then.</summary>
     public string BrokerAtLogonWarningText =>
         _logon is { IsAdministrator: true } && _logon.Broker() == LogonFlag.On && _logon.Tray() != LogonFlag.On
-            ? Strings.Get("BrokerAtLogonNeedsTray")
+            ? Strings.Format("BrokerAtLogonNeedsTray", Strings.Get("StartSignIn"))
             : string.Empty;
 
-    /// <summary>Writes the user's TrayAtLogon value. No prompt; refused while another action runs.</summary>
-    public void SetTrayAtLogon(bool on)
-    {
-        if (_logon is null || IsBusy)
-        {
-            return;
-        }
-
-        _logon.SetTray(on);
-        NotifyTrayChanged();
-    }
-
     /// <summary>
-    /// Re-reads the stored tray value and the warning that depends on it. Safe at any time: it only raises change notices, so the
-    /// checkbox and warning follow a dropdown change even when the write failed part way.
+    /// Re-reads the warning that depends on the stored tray value. The start dropdown calls it after every save attempt. It only
+    /// raises change notices, so it is safe at any time.
     /// </summary>
-    public void NotifyTrayChanged()
-    {
-        OnPropertyChanged(nameof(TrayAtLogonChecked));
-        OnPropertyChanged(nameof(BrokerAtLogonWarningText));
-    }
+    public void NotifyTrayChanged() => OnPropertyChanged(nameof(BrokerAtLogonWarningText));
 
     /// <summary>Writes BrokerAtLogon through the elevated writer (one UAC prompt). Only an administrator; the result goes to the status line.</summary>
     public async Task SetBrokerAtLogonAsync(bool on)
