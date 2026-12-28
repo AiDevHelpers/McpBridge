@@ -53,6 +53,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
         [Description("The stuck orchestrator's question, with what it tried (consult)")] string? question = null,
         [Description("Review stage for a re-review pass (recheck): plan or implementation")] string? stage = null,
+        [Description("Set true only after the person says yes to looping again past the limit (recheck): restarts that stage's pass count")] bool? resetLoop = null,
+        [Description("Context text to record (context): the goal of the plan, or the problem areas flagged before a new loop set")] string? context = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -73,7 +75,8 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "approve" => PlanDocument.Approve(root, name),
                 "convert" => await Convert(root, name, findings, cancellationToken),
                 "range" => PlanDocument.Range(root, name),
-                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit()),
+                "context" => PlanDocument.AddContext(root, name, stage, context),
+                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit(), resetLoop == true),
                 "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),
@@ -229,13 +232,18 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
             return PlanDocument.Fail(Strings.Format("PlanUnitMissing", unit));
         }
 
+        if (!PlanDocument.HasGoal(root, name))
+        {
+            return PlanDocument.Fail(Strings.Get("PlanContextNeedsGoal"));
+        }
+
         var typeName = codeWork.Value.DifficultModelType;
         var reviewPrompt = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewPrompt();
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var promptHash = PlanDocument.ReviewHash(reviewPrompt, lines, PlanDocument.UnitIndex(lines, unit));
         var unitBody = PlanDocument.UnitBody(lines, PlanDocument.UnitIndex(lines, unit));
         var requestTemplate = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRequestTemplate();
-        var request = string.Format(requestTemplate, reviewPrompt, unit, unitTitle, unitBody);
+        var request = string.Format(requestTemplate, reviewPrompt + PlanDocument.ContextBrief(root, name), unit, unitTitle, unitBody);
 
         return await AskDifficult(request, findings,
             route => Json(new { ok = true, handoff = true, unit, modelType = typeName, model = route.Model, promptHash, prompt = Strings.Format("HandoffPrompt", route.Model, request) }),

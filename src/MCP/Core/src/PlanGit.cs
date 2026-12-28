@@ -6,7 +6,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Commits the plan files a plan action changed, in the repo at root, so every change is in git as it happens.</summary>
 internal static class PlanGit
 {
-    private static readonly HashSet<string> ChangingActions = ["create", "approve", "implement", "set_status", "revise", "archive", "review"];
+    private static readonly HashSet<string> ChangingActions = ["create", "approve", "implement", "set_status", "revise", "archive", "review", "context"];
 
     /// <summary>Adds the reply's commit (or commitWarning) to a successful plan change. Other replies, and repos that are not git work trees, pass through unchanged.</summary>
     internal static string Record(string root, string name, string action, int unit, string? status, string reply)
@@ -29,6 +29,7 @@ internal static class PlanGit
             Path.Combine(plans, name + ".md"),
             Path.Combine(plans, "implement-" + name + ".md"),
             Path.Combine(plans, "archived", name + ".md"),
+            Path.Combine(plans, "context-" + name + ".md"),
         };
 
         var outcome = Commit(root, message, paths);
