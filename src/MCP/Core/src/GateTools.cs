@@ -165,15 +165,49 @@ internal static class GitChangedFiles
         var dirty = !string.IsNullOrWhiteSpace((await GitAsync(root, ct, "status", "--porcelain")).Text);
 
         var rule = ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead, hasParent);
+        // --no-renames lists a renamed file under both its old and new path, so the old path's deletion counts.
         var tracked = rule switch
         {
-            ChangedBase.MergeBaseWithWip => await LinesAsync(root, ct, "diff", "--name-only", (await GitAsync(root, ct, "merge-base", "HEAD", "wip")).Text ?? "HEAD"),
-            ChangedBase.Head => await LinesAsync(root, ct, "diff", "--name-only", "HEAD"),
-            ChangedBase.PreviousCommit => await LinesAsync(root, ct, "diff", "--name-only", "HEAD~1"),
+            ChangedBase.MergeBaseWithWip => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", (await GitAsync(root, ct, "merge-base", "HEAD", "wip")).Text ?? "HEAD"),
+            ChangedBase.Head => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", "HEAD"),
+            ChangedBase.PreviousCommit => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", "HEAD~1"),
             _ => await LinesAsync(root, ct, "ls-files"),
         };
         var untracked = await LinesAsync(root, ct, "ls-files", "--others", "--exclude-standard");
-        return tracked.Concat(untracked).Distinct(StringComparer.Ordinal).ToList();
+
+        // A submodule's own working changes are reported under the submodule's path, root-relative.
+        var nested = new List<string>();
+        foreach (var sub in GateSubmodules.Discover(root))
+        {
+            nested.AddRange(await StatusPathsAsync(Path.Combine(root, sub.Replace('/', Path.DirectorySeparatorChar)), sub, ct));
+        }
+
+        return tracked.Concat(untracked).Concat(nested).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The paths a folder's git status reports, prefixed with the folder. Reads the raw lines: a status code starts with a space.</summary>
+    private static async Task<IReadOnlyList<string>> StatusPathsAsync(string folder, string prefix, CancellationToken ct)
+    {
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = ["status", "--porcelain"], WorkingDirectory = folder }, ct);
+        if (!result.Launched || result.ExitCode != 0)
+        {
+            return [];
+        }
+
+        var paths = new List<string>();
+        foreach (var raw in result.StdOut.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.Length < 4)
+            {
+                continue;
+            }
+
+            var path = line[3..].Split("->")[^1].Trim().Trim('"').Replace('\\', '/');
+            paths.Add(prefix + "/" + path);
+        }
+
+        return paths;
     }
 
     private static async Task<(bool Ok, string? Text)> GitAsync(string root, CancellationToken ct, params string[] args)
