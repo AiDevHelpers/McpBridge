@@ -53,40 +53,19 @@ Review: model=sonnet prompt=b4846f5f84c7
 - [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names (DetectsDotnetAndNpmStacks, ReferenceFileWinsOverDetection), GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
-- [ ] Decisions and fixes (review rounds 2 to 6). These override the items above where they conflict.
-  - Selection: skipped only when the repo is opted out. With full-gate.md explicit, selection still runs for PackageUpdate and verify. ReferenceFileWinsOverDetection keeps its reference steps.
-  - Ownership: GateRunner calls IPackageUpdater for PackageUpdate and VerifyAfterUpdate. The router handles Tool and Command steps only. Unit 2 item "Router sends PackageUpdate to an injected updater" is reworded to "GateRunner calls the updater".
-  - Updater split: IPackageUpdater.Plan(root, packages) returns the files it will write and the package-to-project map; Apply(plan) performs the update and returns UpdateResult { ok, error, applied, affectedProjects }. GateRunner snapshots the planned files before Apply.
-  - Restore: only when Apply did not succeed (ok false, an exception, or cancellation). Files that did not exist before are deleted. On success the edits stay. Tests: failure restores; exception restores; cancellation restores; success keeps edits; a newly created file is deleted on failure.
-  - Affected tests: an injected affected-tests provider maps the applied packages' projects to their test projects (transitive). GateRunner receives it with the updater. VerifyAfterUpdate uses the UpdateResult plus that provider.
-  - test_affected: the lite block no longer calls test_affected. Changed files come from the injected provider (the Plan-time changed-files base), so the list is the same one expansion uses.
-  - Installer: foreach project means the changed project plus its affected test projects, as lite step 4 does. The test project then builds before its --no-build test run. Test: a source-only change builds the source project and its test project, in that order, then tests with --no-build.
-  - Glob matching: a glob with no "/" matches the basename; a glob with "/" matches the path prefix. Lite block globs are *.ts,package.json; *.cs; external/Plugins*; scripts/gate-plugins.ps1. Tests for nested paths of each.
-  - Launch: MSBuild.exe is launched directly, not through cmd. Test a spaced root with {msbuild}.
-  - string_scan: the lite line runs per changed .cs file outside tests. It scans the whole file and reports only; the no-"added lines" claim is removed.
-  - Literal lite block (the fence written to lite-gate.md, exact):
-    if changed *.resx,*.cs: tool: resx_check root={root}
-    tool: lint_check root={root}
-    foreach file exclude=**/tests/** if changed *.cs: tool: string_scan path={file}
-    if changed Strings.*.resx: foreach project tool: localization_sync_check root={project}
-    tool: project_audit root={root}
-    foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
-    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build {project}
-    foreach project dotnet build -c Debug -m:1 {project}
-    foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
-    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
-    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
-    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
-    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
-    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
-    if changed external/Plugins*,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
-    Grammar used: foreach <kind> [path=<folder>] [exclude=<globs>] <command>; kinds project, test-project, file; placeholders {root}, {file}, {project}, {msbuild}. The lite npm lines run only when the package.json script exists; a missing script is skipped and reported.
-  - Expected lite step list for a source-only change in the Installer folder: PackageUpdate, VerifyAfterUpdate (deferred), resx_check when a resx changed, string_scan per changed file, project_audit, then the Installer pair (build then --no-build test) for the changed Installer project and its tests, then the generic lines for projects outside the path. Tests assert the whole list.
-  - Full list (exact, root repo): PackageUpdate (index 0), the reference steps from full-gate.md in order, then only the uncovered verbs of the root solution (dotnet build AiDevHelpers.slnx -c Release, dotnet test AiDevHelpers.slnx -c Release --filter Category!=Tpm) when the reference does not cover them, then for each submodule with a selected solution only its uncovered verbs. The external/Plugins line stays as written in full-gate.md. gate-plugins.ps1 is not added again. Test asserts the whole list.
-  - ReferenceOutdatedLineInAnyVerbOrder and ReferenceVulnerableAndPlainList: the reference has the outdated line plus build and test lines; the expected list is [PackageUpdate, reference build, reference test]. A reference whose only line is the outdated one, with a solution, expects [PackageUpdate, root build, root test].
-  - Nothing-to-run: a PackageUpdate that applied nothing does not count as ran. Test: a solution repo with all conditions false reports nothing to run.
-  - Submodule base: when the gitlink is absent at the base, the submodule is new, its commit is missing, or it is uninitialised, its base is the empty tree and a warning is returned. Tests for each.
-  - Missing tests added: msbuild command text with -restore and -m:1; a missing npm script in the per-stack fallback; "# covers: test <path>" suppresses the added test step.
+- [ ] Decisions and fixes (review rounds 2 to 7). These override the items above where they conflict.
+  - Commit (user answer "commit then run"): lite commits the pending changes first, as one commit "Lite gate: pending changes" in the repo that owns them. That replaces the round 4 rule that gate_run never commits. The changed-files base then includes that commit: rule 1 (merge-base(HEAD, wip) to working tree) or rule 2 (HEAD~1 to working tree). Full mode never commits. Tests: a dirty tree is committed, then the list includes those files; full mode leaves the tree dirty.
+  - Selection: an opted-out repo skips selection only for PackageUpdate and verify. DetectStack steps (clean, build, test) still name the detected solution, and every dotnet step names it. Test: opted out with a detected stack gives clean, build and test over that solution, and no PackageUpdate.
+  - Kinds: Command, PackageUpdate, Tool, VerifyAfterUpdate. VerifyAfterUpdate is lite only. Plan-time fields: the updater reference and the affected-tests provider reference. gate_plan shows it as "VerifyAfterUpdate (runs after PackageUpdate)". GateRunner expands it into build and test lines from the UpdateResult. The plain command runner rejects it. Full mode never has one.
+  - Grammar token order: `if changed <globs>` first, then `foreach <kind> [path=<folder>] [exclude=<globs>] <command>`, or a plain command or tool line. Glob rules: * matches within one path segment; ** matches any number of segments; a glob with no "/" matches the basename. Tests: a .cs under tests/ is not scanned by string_scan (exclude=**/tests/**); a nested non-test .cs is scanned.
+  - Placeholders: {root}, {file}, {project}, {msbuild}. {project} is the project file path; a folder holding two project files gives two steps, one per file. {msbuild} comes from IMsBuildLocator (vswhere). If MSBuild.exe is not found, the step fails with a stated error. Tests: the error; two project files in one folder give two steps.
+  - Expected lite list for a source-only change in the Installer folder, in block order: PackageUpdate, VerifyAfterUpdate, resx_check (when a .resx or .cs changed), lint_check, string_scan per changed .cs file outside tests, project_audit, the Installer MSBuild line for the changed project, the Installer dotnet test --no-build line for its test projects, then the generic lines for projects outside the path. Tests assert the whole list.
+  - IPackageUpdater.Plan(root, packages): the caller supplies packages from unit 2's package_update_plan output. Plan returns the files it will write and the package-to-project map. Apply(plan) returns UpdateResult.
+  - Full order: PackageUpdate (index 0), then the added uncovered root build, then the reference steps in order, then the added uncovered root test, then each submodule's uncovered verbs. The added root build goes before the first reference test, so a reference with a test-only line never tests before the build.
+  - Full-gate.md edit: "# covers: build AiDevHelpers.slnx" is added directly above the gate-build.ps1 line. Test reads the real file.
+  - npm missing-script skip: tested for the literal block's npm lines and for the per-stack fallback.
+  - Unit 2 item "Router sends PackageUpdate to an injected updater" is reworded to "GateRunner calls the updater". This edit is made in this pass.
+  - Literal lite block and the grammar are as written in round 6, with the token order above. Glob matching is as defined in this block.
   - Configuration: lite Debug, full Release. Tests assert exact command text.
   - Empty or unclosed lite block: an error naming lite-gate.md. A lite-gate.md with prose but no fence uses the per-stack fallback. Tests for both.
   - Two solutions in a submodule: the submodule is skipped with a warning; Plan does not fail.
@@ -95,7 +74,7 @@ Review: model=sonnet prompt=b4846f5f84c7
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
 
-- [ ] Router sends PackageUpdate to an injected updater and Tool steps to an injected tool runner; neither reaches the command runner. Test it.
+- [ ] GateRunner calls the updater for PackageUpdate and VerifyAfterUpdate steps; the router sends Tool steps to an injected tool runner. Neither reaches the command runner. Test it.
 - [ ] Real tool runner: lint_check, resx_check, localization_sync_check, project_audit, test_affected, run_tests and string_scan run in MCP Core, behind the seam. Real affected-tests provider uses test_affected. Both are wired into gate_plan and gate_run. A GateTools test runs them.
 - [ ] Full mode only: a dirty working tree skips the update step and reports it; other steps still run. Lite never skips for a dirty tree. Test both.
 - [ ] On wip, dev and main the update step is skipped and reported. Test it.
@@ -134,3 +113,4 @@ Status: pending
 - [ ] Record the result in the plan.
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
