@@ -541,6 +541,36 @@ public sealed class PlanToolsTests : IDisposable
         Assert.False(Call("recheck", stage: "other").GetProperty("ok").GetBoolean());
     }
 
+    [Theory]
+    [InlineData("skills/make-plan.md", "make-plan")]
+    [InlineData("skills/implement-plan.md", "implement-plan")]
+    public void Embedded_skill_carries_its_frontmatter_name(string resource, string name)
+    {
+        using var stream = typeof(PlanTools).Assembly.GetManifestResourceStream(resource);
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream!);
+        Assert.Contains($"name: {name}\n", reader.ReadToEnd().ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("make-plan")]
+    [InlineData("implement-plan")]
+    public void The_repo_keeps_no_loaded_skill_folder_for_a_plan_skill(string name)
+    {
+        Assert.False(Directory.Exists(Path.Combine(RepoRoot(), ".claude", "skills", name)));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, ".claude", "skills")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("No repo root with .claude/skills above the test binaries.");
+    }
+
     private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";
 
     private string ConvertedPath() => Path.Combine(_root, "docs", "plans", "converted-repo-management.md");

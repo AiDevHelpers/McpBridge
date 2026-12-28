@@ -523,6 +523,8 @@ Question: {3}</value></data>
   <data name="PlanRecheckNeedsProblem" xml:space="preserve"><value>Add a problem context entry for the flagged areas before looping again past the limit.</value></data>
   <data name="PlanContextStage" xml:space="preserve"><value>The context stage must be goal or problem.</value></data>
   <data name="PlanContextEmpty" xml:space="preserve"><value>The context text is empty.</value></data>
+  <data name="SkillUnknown" xml:space="preserve"><value>Unknown skill: {0}. Known skills: {1}.</value></data>
+  <data name="SkillMissing" xml:space="preserve"><value>The text of skill {0} is not embedded in this build.</value></data>
   <data name="PlanContextNeedsGoal" xml:space="preserve"><value>Record the goal first: call context with stage goal before the first review.</value></data>
   <data name="PlanRangeCommand" xml:space="preserve"><value>do units 1 to {0}</value></data>
   <data name="PlanConvertNoUnits" xml:space="preserve"><value>The converted reply has no unit headings (### Unit N: Title), so nothing was written.</value></data>

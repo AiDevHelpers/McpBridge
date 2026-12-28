@@ -489,6 +489,7 @@ public static class McpServiceCollectionExtensions
         if (skills.IsEnabled(AiDevHelpers.Helpers.ConfigHelper.Settings.SettingKeys.SkillWslTools))
         {
             mcpBuilder.WithTools<WslTools>();
+            mcpBuilder.WithTools<SkillTools>();
         }
 
         if (instructionSkillEnabled)
