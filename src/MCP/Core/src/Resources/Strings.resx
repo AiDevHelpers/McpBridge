@@ -520,6 +520,7 @@ Question: {3}</value></data>
   <data name="PlanRangeNoUnits" xml:space="preserve"><value>The converted implementation plan has no unit headings, so there is no run range.</value></data>
   <data name="PlanRecheckStage" xml:space="preserve"><value>The recheck stage must be plan or implementation.</value></data>
   <data name="PlanRecheckAsk" xml:space="preserve"><value>The re-review passes for this stage are used up. Keep looping?</value></data>
+  <data name="PlanRecheckResetNeedsLimit" xml:space="preserve"><value>A loop reset is only allowed after the recheck limit is reached and the person has said yes.</value></data>
   <data name="PlanRecheckNeedsProblem" xml:space="preserve"><value>Add a problem context entry for the flagged areas before looping again past the limit.</value></data>
   <data name="PlanContextStage" xml:space="preserve"><value>The context stage must be goal or problem.</value></data>
   <data name="PlanContextEmpty" xml:space="preserve"><value>The context text is empty.</value></data>

@@ -534,6 +534,19 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void Recheck_reset_is_refused_before_the_limit_even_with_a_problem_entry()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("recheck", stage: "plan");
+        Call("context", stage: "problem", context: "Flagged: early");
+
+        var reply = Call("recheck", stage: "plan", resetLoop: true);
+
+        Assert.False(reply.GetProperty("ok").GetBoolean());
+        Assert.Equal(1, Call("recheck", stage: "plan").GetProperty("passesUsed").GetInt32() - 1);
+    }
+
+    [Fact]
     public void Recheck_refuses_an_unknown_stage()
     {
         Call("create", title: "Repo management", units: Units);
