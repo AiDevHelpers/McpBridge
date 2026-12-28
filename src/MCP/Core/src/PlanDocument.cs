@@ -101,6 +101,12 @@ internal static class PlanDocument
         var resetMark = ResetMark(text);
         if (resetLoop)
         {
+            // A reset only follows the ask at the limit: the stage must have used all its passes.
+            if (counts[stage] < limit)
+            {
+                return Fail(Strings.Get("PlanRecheckResetNeedsLimit"));
+            }
+
             // Looping past the limit needs a problem entry added since the last reset: the flagged areas come first.
             var problems = ProblemCount(root, name);
             if (problems <= resetMark)
