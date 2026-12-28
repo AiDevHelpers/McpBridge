@@ -542,16 +542,22 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("skills/make-plan.md", ".claude/skills/make-plan/SKILL.md")]
-    [InlineData("skills/implement-plan.md", ".claude/skills/implement-plan/SKILL.md")]
-    public void Embedded_skill_text_equals_the_repo_copy(string resource, string repoFile)
+    [InlineData("skills/make-plan.md", "make-plan")]
+    [InlineData("skills/implement-plan.md", "implement-plan")]
+    public void Embedded_skill_carries_its_frontmatter_name(string resource, string name)
     {
         using var stream = typeof(PlanTools).Assembly.GetManifestResourceStream(resource);
         Assert.NotNull(stream);
         using var reader = new StreamReader(stream!);
-        var embedded = reader.ReadToEnd().ReplaceLineEndings("\n");
-        var repo = File.ReadAllText(Path.Combine(RepoRoot(), repoFile)).ReplaceLineEndings("\n");
-        Assert.Equal(repo, embedded);
+        Assert.Contains($"name: {name}\n", reader.ReadToEnd().ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("make-plan")]
+    [InlineData("implement-plan")]
+    public void The_repo_keeps_no_loaded_skill_folder_for_a_plan_skill(string name)
+    {
+        Assert.False(Directory.Exists(Path.Combine(RepoRoot(), ".claude", "skills", name)));
     }
 
     private static string RepoRoot()
