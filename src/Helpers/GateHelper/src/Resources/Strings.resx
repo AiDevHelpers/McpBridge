@@ -30,5 +30,6 @@
   <data name="GateExcludeInvalid" xml:space="preserve"><value>gateExcludeSubmodules in {0} must be an array of folder paths.</value></data>
   <data name="SubmoduleExcluded" xml:space="preserve"><value>Submodule {0} is excluded in repo-rules: it is not built, tested or updated.</value></data>
   <data name="SubmoduleTwoSolutions" xml:space="preserve"><value>Submodule {0} has two solutions: its steps are not planned yet.</value></data>
+  <data name="UnownedChangedFile" xml:space="preserve"><value>Changed file {0} is not owned by any project and is ignored.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

@@ -925,6 +925,14 @@ public static class LiteExpansion
         return [.. owners];
     }
 
+    /// <summary>The changed files that no project owns and that no shared props or global file selects. These are reported and ignored.</summary>
+    public static IReadOnlyList<string> Unowned(IEnumerable<string> changed, IReadOnlyList<string> projects) =>
+        changed
+            .Select(raw => raw.Replace('\\', '/'))
+            .Where(file => !SelectAllFiles.Contains(Path.GetFileName(file), StringComparer.OrdinalIgnoreCase)
+                && !projects.Any(p => FolderOf(p) is var pf && (pf.Length == 0 || file.StartsWith(pf + "/", StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+
     /// <summary>A test project references a test framework or is named *.Test or *.Tests.</summary>
     public static bool IsTestProject(string projectPath, string projectText)
     {
@@ -996,7 +1004,7 @@ public static class LitePlanner
     /// Plans the lite steps for a repo: reads its lite-gate.md block and expands it over the changed paths. Affected tests come from
     /// the caller (empty until the affected-tests provider is wired).
     /// </summary>
-    public static IReadOnlyList<GateStep> Plan(string root, IReadOnlyList<string> changed, IReadOnlyList<string>? affectedTests = null)
+    public static IReadOnlyList<GateStep> Plan(string root, IReadOnlyList<string> changed, IReadOnlyList<string>? affectedTests = null, List<string>? warnings = null)
     {
         if (!Directory.Exists(root))
         {
@@ -1011,10 +1019,16 @@ public static class LitePlanner
 
         var all = FilesUnder(root);
         var projects = all.Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase)).ToList();
+        var normalized = changed.Select(c => c.Replace('\\', '/')).ToList();
+        foreach (var unowned in LiteExpansion.Unowned(normalized, projects))
+        {
+            warnings?.Add(Strings.Format("UnownedChangedFile", unowned));
+        }
+
         return Expand(
             LiteGate.Parse(File.ReadAllText(file)),
             root,
-            changed.Select(c => c.Replace('\\', '/')).ToList(),
+            normalized,
             projects,
             p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
             affectedTests ?? [],

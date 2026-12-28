@@ -49,7 +49,7 @@ internal sealed class GateTools
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
             var steps = gateMode == GateMode.Lite
-                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct))
+                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings)
                 : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
@@ -88,7 +88,7 @@ internal sealed class GateTools
             IReadOnlyList<GateStep> steps;
             if (gateMode == GateMode.Lite)
             {
-                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct));
+                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings);
                 if (steps.Any(s => s.Kind == GateStepKind.Tool))
                 {
                     return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
