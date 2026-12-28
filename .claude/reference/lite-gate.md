@@ -35,6 +35,32 @@ prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, s
    - `npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build`, `... run lint` and `... run test`
 7. **Plugin submodules, only when `external/Plugins*` or `scripts/gate-plugins.ps1` changed.** Run `pwsh -NoProfile -File scripts/gate-plugins.ps1`. It fails on a dirty plugin submodule or one built against a different `external/Plugins` commit than McpBridge pins, then builds each with `dotnet`.
 
+## Machine block
+
+`GatePlanner` reads this block (the `lite` fence) to plan the lite steps. Each line is one step: an optional
+`if changed <globs>:` condition, then a `tool:` call, a `foreach` over changed items, or a command. `# covers:` above a command
+names the verb and path it builds or tests. Keep it in step with the prose above.
+
+```lite
+if changed *.resx,*.cs: tool: resx_check root={root}
+tool: lint_check root={root}
+if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}
+foreach project has=Strings.*.resx tool: localization_sync_check root={projectdir}
+tool: project_audit root={root}
+foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+foreach test-project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build --filter Category!=Tpm {project}
+foreach project dotnet build -c Debug -m:1 -p:SkipNpm=true {project}
+foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
+if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
+if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
+```
+
 ## Not in the lite gate
 
 `dotnet format --verify-no-changes`, `dotnet list package --outdated`, the whole-solution build and test run, and the Release-configuration build. The full gate runs them.

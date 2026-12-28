@@ -542,6 +542,21 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Fact]
+    public void TheRealLiteBlockParsesWithSeventeenLines()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar))))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+
+        Assert.NotNull(dir);
+        var lines = LiteGate.Parse(File.ReadAllText(Path.Combine(dir!, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar))));
+
+        Assert.Equal(17, lines.Count);
+    }
+
+    [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {
         Write("App.sln", string.Empty);
