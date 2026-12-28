@@ -44,6 +44,8 @@ WslHelper|command -v node >/dev/null 2>&1 && echo READY || echo MISSING
 # Step labels for the gate. They name the command that runs, so they stay in code with it.
 # The lite block grammar keyword that starts a condition; parsed, not shown to the user.
 GateHelper|if changed
+# The covers annotation prefix in full-gate.md; parsed, not shown to the user.
+GateHelper|# covers:
 GateHelper|dotnet outdated
 GateHelper|dotnet clean
 # PwshLocator exception text and the default install folder: developer-facing, not UI text.

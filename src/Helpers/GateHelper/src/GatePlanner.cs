@@ -18,7 +18,8 @@ public sealed record GateStep(
     IReadOnlyList<string> Arguments,
     bool AllowFailure = false,
     GateStepKind Kind = GateStepKind.Command,
-    string? WorkingDirectory = null);
+    string? WorkingDirectory = null,
+    string? Covers = null);
 
 /// <summary>Runs one gate command. Injected so tests don't start tools.</summary>
 public interface IGateRunner
@@ -44,6 +45,9 @@ public enum GateMode
 public static class GatePlanner
 {
     public const string ReferencePath = ".claude/reference/full-gate.md";
+
+    /// <summary>The annotation line that declares what the next step covers, e.g. "# covers: build path/to/solution".</summary>
+    internal const string CoversPrefix = "# covers:";
 
     /// <summary>Reads the mode text: empty or omitted is full; lite and full are case-insensitive; anything else is an error.</summary>
     public static GateMode ParseMode(string? text) => string.IsNullOrWhiteSpace(text)
@@ -173,6 +177,7 @@ public static class GatePlanner
     {
         var steps = new List<GateStep>();
         var inBlock = false;
+        string? covers = null;
         foreach (var raw in markdown.Split('\n'))
         {
             var line = raw.TrimEnd('\r').Trim();
@@ -187,6 +192,12 @@ public static class GatePlanner
                 break;
             }
 
+            if (line.StartsWith(CoversPrefix, StringComparison.Ordinal))
+            {
+                covers = line[CoversPrefix.Length..].Trim();
+                continue;
+            }
+
             if (line.Length == 0 || line.StartsWith('#'))
             {
                 continue;
@@ -199,7 +210,8 @@ public static class GatePlanner
                 parts = parts[1..];
             }
 
-            steps.Add(new GateStep(string.Join(" ", parts), parts[0], parts[1..], allowFailure));
+            steps.Add(new GateStep(string.Join(" ", parts), parts[0], parts[1..], allowFailure, Covers: covers));
+            covers = null;
         }
 
         if (steps.Count == 0)
