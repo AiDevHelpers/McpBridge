@@ -265,6 +265,92 @@ public sealed class GatePlannerTests : IDisposable
         Assert.True(GateRepoOptions.Read(_root).IsProtected(null));
     }
 
+    private sealed class FakeUpdater(IReadOnlyList<string> packages, Dictionary<string, PackageApplyResult> results, List<string> log) : IPackageUpdater
+    {
+        public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default) => Task.FromResult(packages);
+
+        public Task<PackageApplyResult> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
+        {
+            log.Add("apply " + packageId);
+            return Task.FromResult(results.GetValueOrDefault(packageId, PackageApplyResult.Applied));
+        }
+    }
+
+    private sealed class FakeCommitter(List<string> log) : ICommitter
+    {
+        public Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default)
+        {
+            log.Add("commit " + packageId);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static GateStep UpdateStep() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
+
+    [Fact]
+    public async Task EachAppliedPackageIsCommittedBeforeTheNextIsApplied()
+    {
+        var log = new List<string>();
+        var runner = new FakeRunner(new());
+
+        var results = await GateRunner.RunAsync([UpdateStep()], _root, runner, updater: new FakeUpdater(["A", "B"], new(), log), committer: new FakeCommitter(log));
+
+        Assert.True(results[0].Passed);
+        Assert.Equal(["apply A", "commit A", "apply B", "commit B"], log);
+    }
+
+    [Fact]
+    public async Task ASkippedPackageCommitsNothingAndTheLoopContinues()
+    {
+        var log = new List<string>();
+        var results = await GateRunner.RunAsync(
+            [UpdateStep()],
+            _root,
+            new FakeRunner(new()),
+            updater: new FakeUpdater(["A", "B"], new() { ["A"] = PackageApplyResult.Skipped }, log),
+            committer: new FakeCommitter(log));
+
+        Assert.True(results[0].Passed);
+        Assert.Equal(["apply A", "apply B", "commit B"], log);
+    }
+
+    [Fact]
+    public async Task AFailedPackageStopsTheLoopAndTheStepFails()
+    {
+        var log = new List<string>();
+        var results = await GateRunner.RunAsync(
+            [UpdateStep(), new GateStep("build", "dotnet", ["build"])],
+            _root,
+            new FakeRunner(new()),
+            updater: new FakeUpdater(["A", "B"], new() { ["A"] = PackageApplyResult.Failed }, log),
+            committer: new FakeCommitter(log));
+
+        Assert.False(results[0].Passed);
+        Assert.True(results[1].Skipped);
+        Assert.Equal(["apply A"], log);
+    }
+
+    [Fact]
+    public async Task AMissingUpdaterFailsThePackageStepAndRunsNothing()
+    {
+        var runner = new FakeRunner(new());
+
+        var results = await GateRunner.RunAsync([UpdateStep()], _root, runner);
+
+        Assert.False(results[0].Passed);
+        Assert.Empty(runner.Ran);
+    }
+
+    [Fact]
+    public async Task ANonCommandStepIsRefusedByTheCommandRunner()
+    {
+        var runner = new FakeRunner(new());
+        var verify = new GateStep("verify", "dotnet", ["build"], Kind: GateStepKind.VerifyAfterUpdate);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => GateRunner.RunAsync([verify], _root, runner));
+        Assert.Empty(runner.Ran);
+    }
+
     [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {

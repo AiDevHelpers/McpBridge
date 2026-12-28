@@ -13,5 +13,10 @@
   <data name="RepoRulesUnreadable" xml:space="preserve"><value>{0} is not valid JSON. Fix or remove it.</value></data>
   <data name="PackageUpdatesNotBoolean" xml:space="preserve"><value>{0}: packageUpdates is not true or false; package updates stay on.</value></data>
   <data name="ProtectedBranchesInvalid" xml:space="preserve"><value>{0}: protectedBranches must be an array of branch names.</value></data>
+  <data name="UpdaterMissing" xml:space="preserve"><value>Package updates have no updater or committer; nothing was changed.</value></data>
+  <data name="PackageApplied" xml:space="preserve"><value>Applied and committed {0}.</value></data>
+  <data name="PackageSkipped" xml:space="preserve"><value>Skipped {0}; nothing was written.</value></data>
+  <data name="PackageFailed" xml:space="preserve"><value>Failed {0}; later packages were not applied.</value></data>
+  <data name="StepKindNotRunnable" xml:space="preserve"><value>The command runner cannot run a {0} step.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

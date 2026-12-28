@@ -349,12 +349,74 @@ public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> 
     }
 }
 
+/// <summary>What happened to one package in a PackageUpdate step. Skipped wrote nothing; Failed may have written partial files (unit 2 restores them).</summary>
+public enum PackageApplyResult
+{
+    Applied,
+    Skipped,
+    Failed,
+}
+
+/// <summary>Plans and applies package updates for a PackageUpdate step. The real one is plan unit 2; tests fake it.</summary>
+public interface IPackageUpdater
+{
+    /// <summary>The package ids to update, in the order they are applied.</summary>
+    Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default);
+
+    /// <summary>Applies one package and nothing else.</summary>
+    Task<PackageApplyResult> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default);
+}
+
+/// <summary>Commits one applied package in the repo that owns the solution. The real one is plan unit 3.</summary>
+public interface ICommitter
+{
+    Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default);
+}
+
 /// <summary>Runs the steps in order and stops at the first failure. Later steps are reported as skipped.</summary>
 public static class GateRunner
 {
     private static bool IsBuild(GateStep step) => step.Arguments.Contains("build", StringComparer.OrdinalIgnoreCase);
 
-    public static async Task<IReadOnlyList<GateStepResult>> RunAsync(IReadOnlyList<GateStep> steps, string root, IGateRunner runner, CancellationToken ct = default)
+    /// <summary>
+    /// Applies each planned package in order. Applied packages are committed before the next one is applied. A skipped package is
+    /// reported and the loop goes on; a failed one stops the loop. Without an updater or committer the step fails and changes nothing.
+    /// </summary>
+    private static async Task<(bool Passed, string Output)> UpdatePackagesAsync(GateStep step, IPackageUpdater? updater, ICommitter? committer, CancellationToken ct)
+    {
+        if (updater is null || committer is null)
+        {
+            return (false, Strings.Get("UpdaterMissing"));
+        }
+
+        var lines = new List<string>();
+        foreach (var id in await updater.PlanAsync(step, ct))
+        {
+            switch (await updater.ApplyAsync(step, id, ct))
+            {
+                case PackageApplyResult.Failed:
+                    lines.Add(Strings.Format("PackageFailed", id));
+                    return (false, string.Join(Environment.NewLine, lines));
+                case PackageApplyResult.Skipped:
+                    lines.Add(Strings.Format("PackageSkipped", id));
+                    break;
+                default:
+                    await committer.CommitPackageAsync(step, id, ct);
+                    lines.Add(Strings.Format("PackageApplied", id));
+                    break;
+            }
+        }
+
+        return (true, string.Join(Environment.NewLine, lines));
+    }
+
+    public static async Task<IReadOnlyList<GateStepResult>> RunAsync(
+        IReadOnlyList<GateStep> steps,
+        string root,
+        IGateRunner runner,
+        CancellationToken ct = default,
+        IPackageUpdater? updater = null,
+        ICommitter? committer = null)
     {
         var results = new List<GateStepResult>();
         var stopped = false;
@@ -365,6 +427,23 @@ public static class GateRunner
             {
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: true, ExitCode: -1, Output: string.Empty));
                 continue;
+            }
+
+            if (step.Kind == GateStepKind.PackageUpdate)
+            {
+                var (updated, updateOutput) = await UpdatePackagesAsync(step, updater, committer, ct);
+                results.Add(new GateStepResult(step.Name, command.Trim(), updated, Skipped: false, ExitCode: updated ? 0 : 1, Output: updateOutput));
+                if (!updated)
+                {
+                    stopped = true;
+                }
+
+                continue;
+            }
+
+            if (step.Kind != GateStepKind.Command)
+            {
+                throw new InvalidOperationException(Strings.Format("StepKindNotRunnable", step.Kind));
             }
 
             var (code, rawOutput) = await runner.RunAsync(step, root, ct);
