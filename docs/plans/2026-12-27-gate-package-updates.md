@@ -1,5 +1,5 @@
 # Gate applies package updates, one commit per package
-State: draft
+State: approved
 
 ## Units
 
