@@ -29,6 +29,13 @@ public interface IGateRunner
 /// <summary>The result of one step. Skipped steps never ran because an earlier step failed.</summary>
 public sealed record GateStepResult(string Name, string Command, bool Passed, bool Skipped, int ExitCode, string Output);
 
+/// <summary>Gate mode. Lite runs the repo's lite-gate.md checks over what changed; full runs the full-gate reference.</summary>
+public enum GateMode
+{
+    Full,
+    Lite,
+}
+
 /// <summary>
 /// Full gate (D6). Steps come from <c>.claude/reference/full-gate.md</c> when it exists: each line of its
 /// <c>gate</c> code block is one command, split on spaces. Otherwise the stack is detected from root files
@@ -38,7 +45,25 @@ public static class GatePlanner
 {
     public const string ReferencePath = ".claude/reference/full-gate.md";
 
-    public static IReadOnlyList<GateStep> Plan(string root)
+    /// <summary>Reads the mode text: empty or omitted is full; lite and full are case-insensitive; anything else is an error.</summary>
+    public static GateMode ParseMode(string? text) => string.IsNullOrWhiteSpace(text)
+        ? GateMode.Full
+        : text.Trim().ToLowerInvariant() switch
+        {
+            "full" => GateMode.Full,
+            "lite" => GateMode.Lite,
+            _ => throw new ArgumentException(Strings.Format("UnknownMode", text), nameof(text)),
+        };
+
+    /// <summary>The planned steps for a root. Package updates are dropped when the repo opted out in repo-rules.json.</summary>
+    public static IReadOnlyList<GateStep> Plan(string root, List<string>? warnings = null)
+    {
+        var options = GateRepoOptions.Read(root, warnings);
+        var steps = PlanSteps(root);
+        return options.PackageUpdates ? steps : steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
+    }
+
+    private static IReadOnlyList<GateStep> PlanSteps(string root)
     {
         if (!Directory.Exists(root))
         {
@@ -240,6 +265,87 @@ public static class GatePlanner
         return doc.RootElement.TryGetProperty("scripts", out var scripts)
             ? scripts.EnumerateObject().Select(p => p.Name).ToList()
             : [];
+    }
+}
+
+/// <summary>
+/// The gate keys read from <c>.aidevhelpers/repo-rules.json</c>: <c>packageUpdates</c> (default on) and <c>protectedBranches</c>
+/// (wip, dev and main are always protected; the key adds entries). Unparsable JSON, a non-array protectedBranches and a non-string entry throw.
+/// A non-boolean packageUpdates is treated as on and reported as a warning.
+/// </summary>
+public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> ProtectedBranches)
+{
+    public static readonly IReadOnlyList<string> AlwaysProtected = ["wip", "dev", "main"];
+
+    public static GateRepoOptions Read(string root, List<string>? warnings = null)
+    {
+        var file = Path.Combine(root, ".aidevhelpers", "repo-rules.json");
+        if (!File.Exists(file))
+        {
+            return new GateRepoOptions(true, AlwaysProtected);
+        }
+
+        var lenient = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true };
+        System.Text.Json.Nodes.JsonObject obj;
+        try
+        {
+            obj = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file), documentOptions: lenient) as System.Text.Json.Nodes.JsonObject
+                ?? throw new InvalidOperationException(Strings.Format("RepoRulesUnreadable", file));
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            throw new InvalidOperationException(Strings.Format("RepoRulesUnreadable", file), ex);
+        }
+
+        var packageUpdates = true;
+        if (obj["packageUpdates"] is { } flag)
+        {
+            if (flag is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<bool>(out var on))
+            {
+                packageUpdates = on;
+            }
+            else
+            {
+                warnings?.Add(Strings.Format("PackageUpdatesNotBoolean", file));
+            }
+        }
+
+        var protectedBranches = new List<string>(AlwaysProtected);
+        if (obj["protectedBranches"] is { } list)
+        {
+            if (list is not System.Text.Json.Nodes.JsonArray array)
+            {
+                throw new InvalidOperationException(Strings.Format("ProtectedBranchesInvalid", file));
+            }
+
+            foreach (var item in array)
+            {
+                if (item is not System.Text.Json.Nodes.JsonValue text || !text.TryGetValue<string>(out var pattern) || string.IsNullOrWhiteSpace(pattern))
+                {
+                    throw new InvalidOperationException(Strings.Format("ProtectedBranchesInvalid", file));
+                }
+
+                protectedBranches.Add(pattern.Trim());
+            }
+        }
+
+        return new GateRepoOptions(packageUpdates, protectedBranches);
+    }
+
+    /// <summary>True for a detached HEAD (null) or a branch matching a protected entry (wildcard '*' within a name).</summary>
+    public bool IsProtected(string? branch) =>
+        branch is null || ProtectedBranches.Any(pattern => BranchMatches(pattern, branch));
+
+    // Same rule as AiDevHelpers.Common's RepoRulesFile.BranchMatches; copied because GateHelper does not reference Common.
+    private static bool BranchMatches(string pattern, string branch)
+    {
+        if (string.IsNullOrWhiteSpace(pattern) || string.IsNullOrWhiteSpace(branch))
+        {
+            return false;
+        }
+
+        var regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern.Trim()).Replace("\\*", ".*") + "$";
+        return System.Text.RegularExpressions.Regex.IsMatch(branch.Trim(), regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
 }
 

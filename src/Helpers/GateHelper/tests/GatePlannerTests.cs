@@ -192,4 +192,85 @@ public sealed class GatePlannerTests : IDisposable
         Assert.True(results[1].Passed);
         Assert.Equal(["outdated", "test"], runner.Ran);
     }
+
+    [Theory]
+    [InlineData(null, GateMode.Full)]
+    [InlineData("", GateMode.Full)]
+    [InlineData("full", GateMode.Full)]
+    [InlineData("LITE", GateMode.Lite)]
+    [InlineData(" Lite ", GateMode.Lite)]
+    public void ModeIsCaseInsensitiveAndEmptyIsFull(string? text, GateMode expected)
+    {
+        Assert.Equal(expected, GatePlanner.ParseMode(text));
+    }
+
+    [Fact]
+    public void UnknownModeIsAnError()
+    {
+        Assert.Throws<ArgumentException>(() => GatePlanner.ParseMode("quick"));
+    }
+
+    [Fact]
+    public void OptOutDropsThePackageUpdateStepWithNoReplacement()
+    {
+        Write("App.sln", string.Empty);
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false }");
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.DoesNotContain(steps, s => s.Kind == GateStepKind.PackageUpdate);
+        Assert.Contains(steps, s => s.Name == "dotnet build");
+    }
+
+    [Fact]
+    public void NonBooleanPackageUpdatesStaysOnWithAWarning()
+    {
+        Write("App.sln", string.Empty);
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": \"no\" }");
+        var warnings = new List<string>();
+
+        var steps = GatePlanner.Plan(_root, warnings);
+
+        Assert.Contains(steps, s => s.Kind == GateStepKind.PackageUpdate);
+        Assert.Single(warnings);
+    }
+
+    [Fact]
+    public void UnparsableRepoRulesIsAPlanError()
+    {
+        Write("App.sln", string.Empty);
+        Write(".aidevhelpers/repo-rules.json", "{ not json");
+
+        Assert.Throws<InvalidOperationException>(() => GatePlanner.Plan(_root));
+    }
+
+    [Fact]
+    public void WipDevAndMainAreAlwaysProtectedAndTheKeyAddsEntries()
+    {
+        Write(".aidevhelpers/repo-rules.json", "{ \"protectedBranches\": [\"release/*\"] }");
+
+        var options = GateRepoOptions.Read(_root);
+
+        Assert.True(options.IsProtected("wip"));
+        Assert.True(options.IsProtected("dev"));
+        Assert.True(options.IsProtected("main"));
+        Assert.True(options.IsProtected("release/1.2"));
+        Assert.False(options.IsProtected("release"));
+        Assert.False(options.IsProtected("feature/x"));
+    }
+
+    [Fact]
+    public void DetachedHeadIsProtected()
+    {
+        Assert.True(GateRepoOptions.Read(_root).IsProtected(null));
+    }
+
+    [Fact]
+    public void NonArrayProtectedBranchesIsAPlanError()
+    {
+        Write("App.sln", string.Empty);
+        Write(".aidevhelpers/repo-rules.json", "{ \"protectedBranches\": \"release/*\" }");
+
+        Assert.Throws<InvalidOperationException>(() => GatePlanner.Plan(_root));
+    }
 }

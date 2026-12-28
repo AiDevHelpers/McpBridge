@@ -9,5 +9,9 @@
   <data name="FolderNotFound" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="MissingGateBlock" xml:space="preserve"><value>{0} has no ```gate block with commands.</value></data>
   <data name="NoKnownStack" xml:space="preserve"><value>No known stack at the root and no {0}. Ask for the gate commands and save them there.</value></data>
+  <data name="UnknownMode" xml:space="preserve"><value>Unknown gate mode '{0}'. Use lite or full.</value></data>
+  <data name="RepoRulesUnreadable" xml:space="preserve"><value>{0} is not valid JSON. Fix or remove it.</value></data>
+  <data name="PackageUpdatesNotBoolean" xml:space="preserve"><value>{0}: packageUpdates is not true or false; package updates stay on.</value></data>
+  <data name="ProtectedBranchesInvalid" xml:space="preserve"><value>{0}: protectedBranches must be an array of branch names.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>
