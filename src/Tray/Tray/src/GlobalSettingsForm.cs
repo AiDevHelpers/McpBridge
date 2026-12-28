@@ -13,7 +13,10 @@ public sealed record GlobalSettingsDraft(
     string PlanOrchestratorModelType,
     int MaxConcurrentUnits,
     string ReviewPrompt,
-    string RequestTemplate);
+    string RequestTemplate,
+    string ImplementationPrompt,
+    string ImplementationReviewPrompt,
+    int RecheckLimit);
 
 /// <summary>
 /// The global settings form on the Config page: every toggle, the model backend and endpoint strategy, and the code_work and plan
@@ -34,6 +37,9 @@ public sealed class GlobalSettingsForm
         SettingKeys.PlanMaxConcurrentUnits,
         SettingKeys.ReviewPrompt,
         SettingKeys.ReviewRequestTemplate,
+        SettingKeys.ImplementationPrompt,
+        SettingKeys.ImplementationReviewPrompt,
+        SettingKeys.ReviewRecheckLimit,
     ];
 
     /// <summary>Global keys the form leaves out: lists and objects that the Settings and Models tabs edit, and text values edited elsewhere (worktree root).</summary>
@@ -60,7 +66,10 @@ public sealed class GlobalSettingsForm
             SettingsFile.LoadText(_path, SettingKeys.PlanOrchestratorModelType) ?? string.Empty,
             PlanConcurrency.Parse(SettingsFile.LoadText(_path, SettingKeys.PlanMaxConcurrentUnits)),
             SettingsFile.LoadText(_path, SettingKeys.ReviewPrompt) ?? SettingsResolver.DefaultReviewPrompt,
-            SettingsFile.LoadText(_path, SettingKeys.ReviewRequestTemplate) ?? SettingsResolver.DefaultPlanReviewRequest);
+            SettingsFile.LoadText(_path, SettingKeys.ReviewRequestTemplate) ?? SettingsResolver.DefaultPlanReviewRequest,
+            SettingsFile.LoadText(_path, SettingKeys.ImplementationPrompt) ?? SettingsResolver.DefaultImplementationPrompt,
+            SettingsFile.LoadText(_path, SettingKeys.ImplementationReviewPrompt) ?? SettingsResolver.DefaultImplementationReviewPrompt,
+            PlanRechecks.TryParse(SettingsFile.LoadText(_path, SettingKeys.ReviewRecheckLimit)) ?? PlanRechecks.Default);
     }
 
     /// <summary>Writes the draft. Refuses a backend or strategy outside its list before it writes anything.</summary>
@@ -86,6 +95,11 @@ public sealed class GlobalSettingsForm
             throw new ArgumentException($"Concurrent plan units must be {PlanConcurrency.Min} to {PlanConcurrency.Max}.", nameof(draft));
         }
 
+        if (draft.RecheckLimit < PlanRechecks.Min || draft.RecheckLimit > PlanRechecks.Max)
+        {
+            throw new ArgumentException($"Re-review passes must be {PlanRechecks.Min} to {PlanRechecks.Max}.", nameof(draft));
+        }
+
         foreach (var (key, value) in draft.Toggles)
         {
             SettingsWriter.Set(_path, key, value);
@@ -99,6 +113,22 @@ public sealed class GlobalSettingsForm
         WriteMaxConcurrentUnits(draft.MaxConcurrentUnits);
         WriteDefaultable(SettingKeys.ReviewPrompt, draft.ReviewPrompt, SettingsResolver.DefaultReviewPrompt);
         WriteDefaultable(SettingKeys.ReviewRequestTemplate, draft.RequestTemplate, SettingsResolver.DefaultPlanReviewRequest);
+        WriteDefaultable(SettingKeys.ImplementationPrompt, draft.ImplementationPrompt, SettingsResolver.DefaultImplementationPrompt);
+        WriteDefaultable(SettingKeys.ImplementationReviewPrompt, draft.ImplementationReviewPrompt, SettingsResolver.DefaultImplementationReviewPrompt);
+        WriteRecheckLimit(draft.RecheckLimit);
+    }
+
+    // The default removes the key, so it stays live; any other value is stored as text.
+    private void WriteRecheckLimit(int value)
+    {
+        if (value == PlanRechecks.Default)
+        {
+            SettingsWriter.Clear(_path, SettingKeys.ReviewRecheckLimit);
+        }
+        else
+        {
+            SettingsWriter.SetText(_path, SettingKeys.ReviewRecheckLimit, value.ToString(CultureInfo.InvariantCulture));
+        }
     }
 
     // A blank or unchanged default removes the key, so the default stays live and follows later updates.

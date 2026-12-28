@@ -52,6 +52,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Commit that finished a unit (set_status done)")] string? commit = null,
         [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
         [Description("The stuck orchestrator's question, with what it tried (consult)")] string? question = null,
+        [Description("Review stage for a re-review pass (recheck): plan or implementation")] string? stage = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -70,6 +71,9 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 },
                 "consult" => await Consult(root, name, unit ?? 0, question, cancellationToken),
                 "approve" => PlanDocument.Approve(root, name),
+                "convert" => await Convert(root, name, findings, cancellationToken),
+                "range" => PlanDocument.Range(root, name),
+                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit()),
                 "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),
@@ -160,6 +164,40 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
             route => Json(new { ok = true, handoff = true, unit, modelType = typeName, model = route.Model, prompt = Strings.Format("HandoffPrompt", route.Model, request) }),
             (route, answer) => Json(new { ok = true, unit, modelType = typeName, model = route.Model, answer }),
             Strings.Get("PlanConsultEmpty"), ct);
+    }
+
+    /// <summary>
+    /// Converts an approved plan into an implementation plan: sends the plan with plan.implementationPrompt to the difficult model and saves the reply as
+    /// docs/plans/converted-&lt;name&gt;.md. A chat type hands off, unless the calling AI sends its reply back as findings. Nothing is written on a refusal or a reply with no units.
+    /// </summary>
+    private async Task<string> Convert(string root, string name, string? findings, CancellationToken ct)
+    {
+        if (!PlanDocument.TryLoad(root, name, out _, out var text, out var error))
+        {
+            return PlanDocument.Fail(error);
+        }
+
+        if (!PlanDocument.IsApproved(text))
+        {
+            return PlanDocument.Fail(Strings.Get("PlanConvertNotApproved"));
+        }
+
+        var typeName = codeWork.Value.DifficultModelType;
+        var implementationPrompt = new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ImplementationPrompt();
+        var request = implementationPrompt + "\n\n" + text;
+
+        return await AskDifficult(request, findings,
+            route => Json(new { ok = true, handoff = true, modelType = typeName, model = route.Model, prompt = Strings.Format("HandoffPrompt", route.Model, request) }),
+            (route, reply) => RecordConverted(root, name, route.Model!, reply),
+            Strings.Get("PlanReviewEmpty"), ct);
+    }
+
+    private static string RecordConverted(string root, string name, string model, string reply)
+    {
+        var error = PlanDocument.WriteConverted(root, name, reply);
+        return error is null
+            ? Json(new { ok = true, model, units = PlanDocument.CountUnits(reply), path = Path.Combine("docs", "plans", "converted-" + name + ".md"), recorded = true })
+            : PlanDocument.Fail(error);
     }
 
     /// <summary>The concurrency review (unit 0): asks the difficult model which units must finish before each unit can start.</summary>

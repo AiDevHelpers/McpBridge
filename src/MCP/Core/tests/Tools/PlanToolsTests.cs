@@ -33,6 +33,35 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     private const string Units = "[{\"title\":\"Settings\",\"body\":\"- [ ] Add the key.\"},{\"title\":\"Registry\",\"body\":\"- [ ] Add the store.\"}]";
+    [Fact]
+    public void Default_implementation_prompt_format_is_read_back_by_PlanDocument()
+    {
+        // The example block in the default prompt, with its placeholders filled in, must be a plan the parser reads.
+        var prompt = AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver.DefaultImplementationPrompt;
+        var start = prompt.IndexOf("## Units", StringComparison.Ordinal);
+        var end = prompt.IndexOf("\n\nNumber units", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "The default prompt must quote a ## Units example block.");
+
+        var example = prompt[start..end]
+            .Replace("<title>", "Settings", StringComparison.Ordinal)
+            .Replace("<step>", "Add the key.", StringComparison.Ordinal);
+
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "plans"));
+        File.WriteAllText(Path.Combine(_root, "docs", "plans", "impl-format.md"), "# Converted\nState: draft\n\n" + example + "\n");
+
+        var read = Call("read", name: "impl-format");
+
+        Assert.True(read.GetProperty("ok").GetBoolean());
+        var units = read.GetProperty("units").EnumerateArray().ToList();
+        Assert.Equal(2, units.Count);
+        Assert.Equal(1, units[0].GetProperty("number").GetInt32());
+        Assert.Equal("Settings", units[0].GetProperty("title").GetString());
+        Assert.Equal("pending", units[0].GetProperty("status").GetString());
+        Assert.Equal(2, units[1].GetProperty("number").GetInt32());
+        Assert.Equal("pending", units[1].GetProperty("status").GetString());
+        Assert.Contains("- [ ] Add the key.", File.ReadAllText(Path.Combine(_root, "docs", "plans", "impl-format.md")), StringComparison.Ordinal);
+    }
+
 
     private string Git(params string[] args)
     {
@@ -56,9 +85,9 @@ public sealed class PlanToolsTests : IDisposable
         Git("config", "user.name", "Plan Test");
     }
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -317,6 +346,168 @@ public sealed class PlanToolsTests : IDisposable
         Assert.Equal(1, text.Split("Review: ").Length - 1);
         Assert.Contains("Second.", text);
         Assert.DoesNotContain("First.", text);
+    }
+
+    [Fact]
+    public void Range_reports_do_units_1_to_N_from_the_converted_plan()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("convert", findings: ConvertedReply);
+
+        var result = Call("range");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, result.GetProperty("units").GetInt32());
+        Assert.Equal("do units 1 to 2", result.GetProperty("command").GetString());
+    }
+
+    [Fact]
+    public void Range_refuses_when_there_is_no_converted_plan()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("range").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Range_refuses_a_converted_plan_with_no_units()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "plans"));
+        File.WriteAllText(ConvertedPath(), "Sure, here it is.\n");
+
+        Assert.False(Call("range").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Range_counts_the_units_in_the_file_not_a_remembered_count()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("convert", findings: ConvertedReply);
+        File.WriteAllText(ConvertedPath(), ConvertedReply + "\n### Unit 3: Docs\nStatus: pending\n\n- [ ] Write the docs.\n");
+
+        var result = Call("range");
+
+        Assert.Equal(3, result.GetProperty("units").GetInt32());
+        Assert.Equal("do units 1 to 3", result.GetProperty("command").GetString());
+    }
+
+    private static int RecheckLimit(string root) =>
+        new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(),
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Repo(root)).ReviewRecheckLimit();
+
+    [Fact]
+    public void Recheck_allows_passes_up_to_the_limit_then_asks_the_person()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var limit = RecheckLimit(_root);
+
+        for (var pass = 1; pass <= limit; pass++)
+        {
+            var allowed = Call("recheck", stage: "plan");
+            Assert.True(allowed.GetProperty("allowed").GetBoolean());
+            Assert.Equal(pass, allowed.GetProperty("passesUsed").GetInt32());
+        }
+
+        var past = Call("recheck", stage: "plan");
+        Assert.False(past.GetProperty("allowed").GetBoolean());
+        Assert.True(past.GetProperty("ask").GetBoolean());
+        Assert.Equal(limit, past.GetProperty("passesUsed").GetInt32());
+    }
+
+    [Fact]
+    public void Recheck_counts_each_stage_separately()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("recheck", stage: "plan");
+
+        var implementation = Call("recheck", stage: "implementation");
+
+        Assert.True(implementation.GetProperty("allowed").GetBoolean());
+        Assert.Equal(1, implementation.GetProperty("passesUsed").GetInt32());
+    }
+
+    [Fact]
+    public void Recheck_refuses_an_unknown_stage()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("recheck", stage: "other").GetProperty("ok").GetBoolean());
+    }
+
+    private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";
+
+    private string ConvertedPath() => Path.Combine(_root, "docs", "plans", "converted-repo-management.md");
+
+    [Fact]
+    public void Convert_refuses_a_plan_that_is_not_approved()
+    {
+        UseModel(body: JsonSerializer.Serialize(new { response = ConvertedReply }));
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_writes_the_reply_with_its_units_and_sends_the_implementation_prompt()
+    {
+        _tools = Tools("hard");
+        var handler = UseModel(body: JsonSerializer.Serialize(new { response = ConvertedReply }));
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var result = Call("convert");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, result.GetProperty("units").GetInt32());
+        var text = File.ReadAllText(ConvertedPath());
+        Assert.Contains("### Unit 2: Registry", text);
+        Assert.Contains("Convert the approved plan", handler.Bodies[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Convert_writes_nothing_when_the_reply_has_no_units()
+    {
+        _tools = Tools("hard");
+        UseModel(body: JsonSerializer.Serialize(new { response = "Sure, here it is." }));
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_writes_nothing_when_the_model_fails()
+    {
+        _tools = Tools("hard");
+        UseModel(HttpStatusCode.InternalServerError, "{\"error\":\"down\"}");
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_hands_off_to_a_chat_model_and_records_the_findings_it_returns()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var handoff = Call("convert");
+        Assert.True(handoff.GetProperty("handoff").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+
+        var recorded = Call("convert", findings: ConvertedReply);
+        Assert.True(recorded.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, recorded.GetProperty("units").GetInt32());
+        Assert.Contains("### Unit 1: Settings", File.ReadAllText(ConvertedPath()));
     }
 
     [Fact]

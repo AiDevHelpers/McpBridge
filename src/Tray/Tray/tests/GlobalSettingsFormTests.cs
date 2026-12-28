@@ -211,4 +211,87 @@ public sealed class GlobalSettingsFormTests : IDisposable
 
         Assert.Equal(original, File.ReadAllText(_path));
     }
+
+    [Fact]
+    public void Load_shows_the_implementation_defaults_when_unset()
+    {
+        var draft = new GlobalSettingsForm(_path).Load();
+
+        Assert.Equal(SettingsResolver.DefaultImplementationPrompt, draft.ImplementationPrompt);
+        Assert.Equal(SettingsResolver.DefaultImplementationReviewPrompt, draft.ImplementationReviewPrompt);
+        Assert.Equal(PlanRechecks.Default, draft.RecheckLimit);
+    }
+
+    [Fact]
+    public void Load_reads_the_implementation_prompts_and_recheck_limit()
+    {
+        File.WriteAllText(_path, """
+            {
+              "plan.implementationPrompt": "Convert it.",
+              "plan.implementationReviewPrompt": "Review it.",
+              "plan.reviewRecheckLimit": "7"
+            }
+            """);
+
+        var draft = new GlobalSettingsForm(_path).Load();
+
+        Assert.Equal("Convert it.", draft.ImplementationPrompt);
+        Assert.Equal("Review it.", draft.ImplementationReviewPrompt);
+        Assert.Equal(7, draft.RecheckLimit);
+    }
+
+    [Fact]
+    public void Saving_the_implementation_defaults_writes_none_of_the_new_keys()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load());
+
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.False(saved.ContainsKey(SettingKeys.ImplementationPrompt));
+        Assert.False(saved.ContainsKey(SettingKeys.ImplementationReviewPrompt));
+        Assert.False(saved.ContainsKey(SettingKeys.ReviewRecheckLimit));
+    }
+
+    [Fact]
+    public void A_changed_recheck_limit_is_saved_as_text()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { RecheckLimit = 7 });
+
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.Equal("7", saved[SettingKeys.ReviewRecheckLimit]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    public void Save_refuses_a_recheck_limit_outside_1_to_10_and_writes_nothing(int value)
+    {
+        const string original = """{ "plan.reviewRecheckLimit": "7" }""";
+        File.WriteAllText(_path, original);
+        var form = new GlobalSettingsForm(_path);
+
+        Assert.Throws<ArgumentException>(() => form.Save(form.Load() with { RecheckLimit = value }));
+
+        Assert.Equal(original, File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void A_changed_implementation_prompt_is_saved_and_a_blank_one_clears_it()
+    {
+        File.WriteAllText(_path, "{}");
+        var form = new GlobalSettingsForm(_path);
+
+        form.Save(form.Load() with { ImplementationPrompt = "  Convert it.  " });
+        var saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.Equal("Convert it.", saved[SettingKeys.ImplementationPrompt]!.GetValue<string>());
+
+        form.Save(form.Load() with { ImplementationPrompt = "   " });
+        saved = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
+        Assert.False(saved.ContainsKey(SettingKeys.ImplementationPrompt));
+    }
 }

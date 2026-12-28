@@ -134,6 +134,42 @@ public sealed class SettingsResolver
         return string.IsNullOrWhiteSpace(global) ? DefaultReviewPrompt : global;
     }
 
+    /// <summary>The default prompt that converts an approved plan into an implementation plan. It quotes the format PlanDocument reads: ## Units, then ### Unit N: Title numbered from 1, a Status: pending line, and - [ ] step lines.</summary>
+    public const string DefaultImplementationPrompt = "Convert the approved plan into an implementation plan. Keep every unit, its title and its order. Reply with the implementation plan only, in this exact format, with no text before or after it:\n## Units\n\n### Unit 1: <title>\nStatus: pending\n\n- [ ] <step>\n- [ ] <step>\n\n### Unit 2: <title>\nStatus: pending\n\n- [ ] <step>\n\nNumber units from 1 with no gaps. Each step is one \"- [ ]\" line that a person or agent can check off. Do not add any other headings.";
+
+    /// <summary>The default prompt for the implementation plan review (stage 2). It asks for the same finding and question lines as the plan review.</summary>
+    public const string DefaultImplementationReviewPrompt = "Review the implementation plan for: correctness (wrong logic, wrong assumptions, unhandled edge cases); missing or weak tests; unclear or risky steps (wrong order, destructive or hard-to-undo actions, no rollback path); questions only the user can answer (decisions the plan does not settle).";
+
+    /// <summary>The implementation conversion prompt: the repo file's non-blank value, else the global value, else the default.</summary>
+    public string ImplementationPrompt() => ResolveText(SettingKeys.ImplementationPrompt, DefaultImplementationPrompt);
+
+    /// <summary>The implementation review prompt: the repo file's non-blank value, else the global value, else the default.</summary>
+    public string ImplementationReviewPrompt() => ResolveText(SettingKeys.ImplementationReviewPrompt, DefaultImplementationReviewPrompt);
+
+    /// <summary>The re-review pass limit: a repo value that parses wins, else a global value that parses, else PlanRechecks.Default.</summary>
+    public int ReviewRecheckLimit()
+    {
+        var repo = _repoPath is null ? null : PlanRechecks.TryParse(SettingsFile.LoadText(_repoPath, SettingKeys.ReviewRecheckLimit));
+        if (repo is int fromRepo)
+        {
+            return fromRepo;
+        }
+
+        return PlanRechecks.TryParse(SettingsFile.LoadText(_globalPath, SettingKeys.ReviewRecheckLimit)) ?? PlanRechecks.Default;
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        var repo = _repoPath is null ? null : SettingsFile.LoadText(_repoPath, key);
+        if (!string.IsNullOrWhiteSpace(repo))
+        {
+            return repo;
+        }
+
+        var global = SettingsFile.LoadText(_globalPath, key);
+        return string.IsNullOrWhiteSpace(global) ? fallback : global;
+    }
+
     /// <summary>The global model types (modelServer.modelTypes). Repo files are not read.</summary>
     public IReadOnlyDictionary<string, ModelTypeSettingValue> GlobalModelTypes() => SettingsFile.LoadModelTypes(_globalPath);
 

@@ -338,6 +338,9 @@
   <data name="ConfigFormPlanOrchestratorModelType"><value>Plan orchestrator model type (runs each plan unit)</value></data>
   <data name="ConfigFormMaxConcurrentUnits"><value>Concurrent plan units (1 to 8)</value></data>
   <data name="ConfigFormReviewPrompt"><value>Review prompt (blank uses the default)</value></data>
+  <data name="ConfigFormImplementationPrompt"><value>Implementation prompt (blank uses the default)</value></data>
+  <data name="ConfigFormImplementationReviewPrompt"><value>Implementation review prompt (blank uses the default)</value></data>
+  <data name="ConfigFormRecheckLimit"><value>Re-review passes per stage (1 to 10)</value></data>
   <data name="ConfigFormRequestTemplate"><value>Plan review request template ({0} prompt, {1} unit, {2} title, {3} body; all four required)</value></data>
   <data name="SettingLabelCodeWorkEnabled"><value>code_work enabled (global only)</value></data>
   <data name="TabLogs"><value>Logs</value></data>
