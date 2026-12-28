@@ -52,7 +52,8 @@ Commit: b97f1431
 - [ ] Lite gate green, commit.
 
 ### Unit 5: Review loop with forms and re-review limit
-Status: pending
+Status: done
+Commit: fb1aa505
 
 - [ ] Write tests first and record the red run: re-review touches only changed units; stops at ReviewRecheckLimit() passes per stage; asks the person after the limit; a hard question stops the loop; an easy question is answered and folded in without a stop.
 - [ ] Run the review of the plan (stage 1) and of the implementation plan (stage 2). Stage 2 uses plan.implementationReviewPrompt; the review request is built from the template, so findings come back in the format the parser reads.
