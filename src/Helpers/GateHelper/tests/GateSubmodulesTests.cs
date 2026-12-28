@@ -83,4 +83,64 @@ public sealed class GateSubmodulesTests : IDisposable
         Assert.Equal(Path.Combine(_root, "external", "Plugins"), build.WorkingDirectory);
         Assert.Contains("Plugins.sln", build.Arguments);
     }
+
+    private void RepoRules(string json)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
+        File.WriteAllText(Path.Combine(_root, ".aidevhelpers", "repo-rules.json"), json);
+    }
+
+    private void RootAndPlugins()
+    {
+        Gitmodules("", ("external/Plugins", "https://example.test/plugins.git"));
+        Folder("external/Plugins");
+        File.WriteAllText(Path.Combine(_root, "Root.sln"), string.Empty);
+        File.WriteAllText(Path.Combine(_root, "external", "Plugins", "Plugins.sln"), string.Empty);
+    }
+
+    [Fact]
+    public void ExcludedSubmoduleStepsAreDroppedWithAWarning()
+    {
+        RootAndPlugins();
+        RepoRules("{ \"gateExcludeSubmodules\": [\"./external/Plugins/\"] }");
+        var warnings = new List<string>();
+
+        var steps = GatePlanner.Plan(_root, warnings);
+
+        Assert.DoesNotContain(steps, s => s.WorkingDirectory is not null && s.WorkingDirectory.Contains("Plugins", StringComparison.Ordinal));
+        Assert.Contains(steps, s => s.Name == "dotnet build");
+        Assert.Contains(warnings, w => w.Contains("external/Plugins", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ControlRunWithoutTheExcludeKeyKeepsTheSubmoduleSteps()
+    {
+        RootAndPlugins();
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.Contains(steps, s => s.Name == "external/Plugins: dotnet build");
+    }
+
+    [Fact]
+    public void NonArrayExcludeKeyIsAnError()
+    {
+        RootAndPlugins();
+        RepoRules("{ \"gateExcludeSubmodules\": \"external/Plugins\" }");
+
+        Assert.Throws<InvalidOperationException>(() => GatePlanner.Plan(_root));
+    }
+
+    [Fact]
+    public void SubmoduleWithTwoSolutionsIsSkippedWithAWarning()
+    {
+        RootAndPlugins();
+        File.WriteAllText(Path.Combine(_root, "external", "Plugins", "Second.sln"), string.Empty);
+        var warnings = new List<string>();
+
+        var steps = GatePlanner.Plan(_root, warnings);
+
+        Assert.DoesNotContain(steps, s => s.Name.StartsWith("external/Plugins:", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.Contains("two solutions", StringComparison.OrdinalIgnoreCase));
+    }
 }

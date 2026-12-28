@@ -60,8 +60,35 @@ public static class GatePlanner
     {
         var options = GateRepoOptions.Read(root, warnings);
         var steps = PlanSteps(root, warnings);
-        return options.PackageUpdates ? steps : steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
+        if (!options.PackageUpdates)
+        {
+            steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
+        }
+
+        return DropExcluded(root, steps, options.ExcludedSubmodules, warnings);
     }
+
+    /// <summary>Drops steps that run inside an excluded submodule. Root-level steps are kept.</summary>
+    private static IReadOnlyList<GateStep> DropExcluded(string root, IReadOnlyList<GateStep> steps, IReadOnlyList<string> excluded, List<string>? warnings)
+    {
+        if (excluded.Count == 0)
+        {
+            return steps;
+        }
+
+        var blocked = excluded.Select(f => FolderPrefix(Path.Combine(root, f.Replace('/', Path.DirectorySeparatorChar)))).ToList();
+        foreach (var folder in excluded)
+        {
+            warnings?.Add(Strings.Format("SubmoduleExcluded", folder));
+        }
+
+        return steps
+            .Where(s => s.WorkingDirectory is null || !blocked.Any(b => FolderPrefix(s.WorkingDirectory).StartsWith(b, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    private static string FolderPrefix(string path) =>
+        Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
     private static IReadOnlyList<GateStep> PlanSteps(string root, List<string>? warnings)
     {
@@ -92,6 +119,13 @@ public static class GatePlanner
         foreach (var folder in GateSubmodules.Discover(root))
         {
             var directory = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
+            if (SolutionsOfKind(directory, ".slnx").Count + SolutionsOfKind(directory, ".sln").Count > 1)
+            {
+                // Two solutions: the submodule's steps are not planned yet (its per-folder build and test need project planning).
+                warnings?.Add(Strings.Format("SubmoduleTwoSolutions", folder));
+                continue;
+            }
+
             steps.AddRange(StackSteps(directory).Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
         }
 
@@ -359,7 +393,8 @@ public static class GateSubmodules
         }
     }
 
-    private static string Normalize(string path)
+    /// <summary>Forward slashes, no leading ./ and no trailing slash. Used for submodule paths and the excluded list.</summary>
+    internal static string Normalize(string path)
     {
         var text = path.Trim().Replace('\\', '/');
         while (text.StartsWith("./", StringComparison.Ordinal))
@@ -376,7 +411,7 @@ public static class GateSubmodules
 /// (wip, dev and main are always protected; the key adds entries). Unparsable JSON, a non-array protectedBranches and a non-string entry throw.
 /// A non-boolean packageUpdates is treated as on and reported as a warning.
 /// </summary>
-public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> ProtectedBranches)
+public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> ProtectedBranches, IReadOnlyList<string> ExcludedSubmodules)
 {
     public static readonly IReadOnlyList<string> AlwaysProtected = ["wip", "dev", "main"];
 
@@ -385,7 +420,7 @@ public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> 
         var file = Path.Combine(root, ".aidevhelpers", "repo-rules.json");
         if (!File.Exists(file))
         {
-            return new GateRepoOptions(true, AlwaysProtected);
+            return new GateRepoOptions(true, AlwaysProtected, []);
         }
 
         var lenient = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true };
@@ -432,7 +467,26 @@ public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> 
             }
         }
 
-        return new GateRepoOptions(packageUpdates, protectedBranches);
+        var excluded = new List<string>();
+        if (obj.ContainsKey("gateExcludeSubmodules"))
+        {
+            if (obj["gateExcludeSubmodules"] is not System.Text.Json.Nodes.JsonArray excludeArray)
+            {
+                throw new InvalidOperationException(Strings.Format("GateExcludeInvalid", file));
+            }
+
+            foreach (var item in excludeArray)
+            {
+                if (item is not System.Text.Json.Nodes.JsonValue text || !text.TryGetValue<string>(out var folder) || string.IsNullOrWhiteSpace(folder))
+                {
+                    throw new InvalidOperationException(Strings.Format("GateExcludeInvalid", file));
+                }
+
+                excluded.Add(GateSubmodules.Normalize(folder));
+            }
+        }
+
+        return new GateRepoOptions(packageUpdates, protectedBranches, excluded);
     }
 
     /// <summary>True for a detached HEAD (null) or a branch matching a protected entry (wildcard '*' within a name).</summary>
