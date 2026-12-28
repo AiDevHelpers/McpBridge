@@ -348,6 +348,53 @@ public sealed class PlanToolsTests : IDisposable
         Assert.DoesNotContain("First.", text);
     }
 
+    [Fact]
+    public void Range_reports_do_units_1_to_N_from_the_converted_plan()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("convert", findings: ConvertedReply);
+
+        var result = Call("range");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, result.GetProperty("units").GetInt32());
+        Assert.Equal("do units 1 to 2", result.GetProperty("command").GetString());
+    }
+
+    [Fact]
+    public void Range_refuses_when_there_is_no_converted_plan()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("range").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Range_refuses_a_converted_plan_with_no_units()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "plans"));
+        File.WriteAllText(ConvertedPath(), "Sure, here it is.\n");
+
+        Assert.False(Call("range").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Range_counts_the_units_in_the_file_not_a_remembered_count()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("convert", findings: ConvertedReply);
+        File.WriteAllText(ConvertedPath(), ConvertedReply + "\n### Unit 3: Docs\nStatus: pending\n\n- [ ] Write the docs.\n");
+
+        var result = Call("range");
+
+        Assert.Equal(3, result.GetProperty("units").GetInt32());
+        Assert.Equal("do units 1 to 3", result.GetProperty("command").GetString());
+    }
+
     private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";
 
     private string ConvertedPath() => Path.Combine(_root, "docs", "plans", "converted-repo-management.md");

@@ -80,6 +80,32 @@ internal static class PlanDocument
         return null;
     }
 
+    /// <summary>
+    /// The run range of a converted implementation plan: its unit count read from docs/plans/converted-&lt;name&gt;.md, and the command that runs them all.
+    /// Refused when the file is missing or has no unit headings. Starts nothing.
+    /// </summary>
+    internal static string Range(string root, string name)
+    {
+        if (!Valid(name, out var error))
+        {
+            return Fail(error);
+        }
+
+        var path = Path.Combine(Path.GetFullPath(root), "docs", "plans", "converted-" + name + ".md");
+        if (!File.Exists(path))
+        {
+            return Fail(Strings.Get("PlanRangeNoConverted"));
+        }
+
+        var count = CountUnits(File.ReadAllText(path));
+        if (count == 0)
+        {
+            return Fail(Strings.Get("PlanRangeNoUnits"));
+        }
+
+        return PlanTools.Json(new { ok = true, path, units = count, command = Strings.Format("PlanRangeCommand", count) });
+    }
+
     internal static string Read(string root, string name)
     {
         if (!Valid(name, out var error))

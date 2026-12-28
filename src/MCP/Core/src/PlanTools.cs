@@ -71,6 +71,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "consult" => await Consult(root, name, unit ?? 0, question, cancellationToken),
                 "approve" => PlanDocument.Approve(root, name),
                 "convert" => await Convert(root, name, findings, cancellationToken),
+                "range" => PlanDocument.Range(root, name),
                 "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),

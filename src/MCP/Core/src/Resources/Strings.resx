@@ -516,6 +516,9 @@ Question: {3}</value></data>
   <data name="PlanReviewNoModelType" xml:space="preserve"><value>codeWork.difficultModelType is not set, so there is no model to review the plan.</value></data>
   <data name="PlanReviewEmpty" xml:space="preserve"><value>The review model returned no findings.</value></data>
   <data name="PlanConvertNotApproved" xml:space="preserve"><value>The plan must be approved before it can be converted to an implementation plan.</value></data>
+  <data name="PlanRangeNoConverted" xml:space="preserve"><value>There is no converted implementation plan for this plan yet; convert it first.</value></data>
+  <data name="PlanRangeNoUnits" xml:space="preserve"><value>The converted implementation plan has no unit headings, so there is no run range.</value></data>
+  <data name="PlanRangeCommand" xml:space="preserve"><value>do units 1 to {0}</value></data>
   <data name="PlanConvertNoUnits" xml:space="preserve"><value>The converted reply has no unit headings (### Unit N: Title), so nothing was written.</value></data>
   <data name="PlanStateRefused" xml:space="preserve"><value>Cannot {0} a plan that is {1}.</value></data>
   <data name="PlanArchiveExists" xml:space="preserve"><value>A plan already exists at {0}.</value></data>
