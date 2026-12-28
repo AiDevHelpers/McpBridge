@@ -53,6 +53,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
         [Description("The stuck orchestrator's question, with what it tried (consult)")] string? question = null,
         [Description("Review stage for a re-review pass (recheck): plan or implementation")] string? stage = null,
+        [Description("Set true only after the person says yes to looping again past the limit (recheck): restarts that stage's pass count")] bool? resetLoop = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -73,7 +74,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "approve" => PlanDocument.Approve(root, name),
                 "convert" => await Convert(root, name, findings, cancellationToken),
                 "range" => PlanDocument.Range(root, name),
-                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit()),
+                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit(), resetLoop == true),
                 "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),

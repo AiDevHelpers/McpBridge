@@ -85,9 +85,9 @@ public sealed class PlanToolsTests : IDisposable
         Git("config", "user.name", "Plan Test");
     }
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null, bool? resetLoop = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage, resetLoop).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -429,6 +429,23 @@ public sealed class PlanToolsTests : IDisposable
 
         Assert.True(implementation.GetProperty("allowed").GetBoolean());
         Assert.Equal(1, implementation.GetProperty("passesUsed").GetInt32());
+    }
+
+    [Fact]
+    public void Recheck_with_resetLoop_at_the_limit_restarts_that_stage_count()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var limit = RecheckLimit(_root);
+        for (var pass = 1; pass <= limit; pass++)
+        {
+            Call("recheck", stage: "plan");
+        }
+
+        var reset = Call("recheck", stage: "plan", resetLoop: true);
+
+        Assert.True(reset.GetProperty("allowed").GetBoolean());
+        Assert.Equal(1, reset.GetProperty("passesUsed").GetInt32());
+        Assert.Contains("Rechecks reset", File.ReadAllText(PlanPath()));
     }
 
     [Fact]

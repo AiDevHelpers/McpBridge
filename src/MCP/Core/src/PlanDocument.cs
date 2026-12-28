@@ -84,7 +84,7 @@ internal static class PlanDocument
     /// Counts one re-review pass for a stage ("plan" or "implementation") in the plan header, up to the limit. Past the limit it allows nothing and asks the person
     /// whether to keep looping. The counts are kept on a Rechecks header line.
     /// </summary>
-    internal static string Recheck(string root, string name, string? stage, int limit)
+    internal static string Recheck(string root, string name, string? stage, int limit, bool resetLoop = false)
     {
         if (stage is not ("plan" or "implementation"))
         {
@@ -97,6 +97,14 @@ internal static class PlanDocument
         }
 
         var counts = RecheckCounts(text);
+        var lines = File.ReadAllLines(path).ToList();
+        if (resetLoop)
+        {
+            // The person said yes to looping again past the limit: restart this stage's count and record it.
+            counts[stage] = 0;
+            lines.Add($"Rechecks reset: {stage} (loop count restarted)");
+        }
+
         var used = counts[stage];
         if (used >= limit)
         {
@@ -104,7 +112,6 @@ internal static class PlanDocument
         }
 
         counts[stage] = used + 1;
-        var lines = File.ReadAllLines(path).ToList();
         UpsertHeader(lines, RecheckPrefix, $"plan={counts["plan"]} implementation={counts["implementation"]}");
         Save(path, string.Join("\n", lines) + "\n");
         return PlanTools.Json(new { ok = true, stage, allowed = true, ask = false, passesUsed = used + 1, limit });
