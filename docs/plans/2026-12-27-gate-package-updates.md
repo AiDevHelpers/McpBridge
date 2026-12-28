@@ -185,6 +185,16 @@ Review: model=sonnet prompt=7b9c2061da4c
     if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
     if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
   - Node rule for repos without a lite block: build, lint, test per package, the same order as the literal block, with missing scripts skipped with a note.
+  - Round 18 overrides (these override round 17 and every earlier bullet where they conflict; these are the final decision text for unit 1):
+  - Superproject on detached HEAD: refused before any commit, as in round 13. The refusal applies to the superproject only. Test: a lite run on a detached superproject is refused and makes no commit.
+  - Submodules on detached HEAD: never updated (skipped with a warning). Changes in a dirty detached submodule are left uncommitted; the warning names the submodule and says its changes were not committed. Tests: dirty detached submodule run is not refused; the warning names it; its HEAD, index and files are unchanged; the superproject commits without the gitlink.
+  - MSBuild: resolved at Plan only when a lite override line applies to changed files (an Installer change) or when a PackageUpdate will run on a repo that has an override folder with projects. A PackageUpdate on a repo with no override folder does not resolve MSBuild. A PackageUpdate on wip, dev or main does not resolve MSBuild, because the update is skipped there. Tests: PackageUpdate with no override folder and no MSBuild is not an error; the wip case with an Installer project does not resolve MSBuild; an Installer change with missing MSBuild is a Plan error.
+  - PluginSample is excluded from the full lines (its package feed is gitignored and downloaded by a separate script, so a fresh clone cannot build it). The exclusion is a warning at Plan. Full list: the other three submodules keep their build and test lines. Test: exact list without PluginSample, plus a warning naming it.
+  - Restore: every remaining restore is attempted after a failure, each failure is reported, and restore uses a fresh non-cancelled token. Test: one locked file fails to restore; a second file in the same run is still restored; the result reports the locked file.
+  - Opted out, or explicit reference, with two root solutions: the dotnet steps that need a solution name are omitted with a warning. Full-mode DetectStack steps with no solution name are omitted the same way. Test: the exact list with the omitted steps and the warning.
+  - Restore test: the fake updater reports the shared file in both update steps on purpose; real root and submodule updates own disjoint files.
+  - Two solutions in a submodule: PackageUpdate and verify are skipped for that submodule; changed-file checks still run for it.
+  - Superseded tests: the round 13, 14 and 16 tests named "dirty detached submodule refuses with its name" and "a clean detached submodule commits" are void. Round 17 detached-submodule tests stand.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -231,3 +241,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
