@@ -623,6 +623,54 @@ public static class LiteGate
         new(Strings.Format("LiteBlockInvalid", ReferencePath, why + ": " + line));
 }
 
+/// <summary>What the changed files are measured against (plan unit 1, base rules a to d).</summary>
+public enum ChangedBase
+{
+    /// <summary>merge-base(HEAD, wip): a work branch cut from wip.</summary>
+    MergeBaseWithWip,
+
+    /// <summary>HEAD: the working tree against the commit it is on.</summary>
+    Head,
+
+    /// <summary>HEAD~1: a clean work branch without wip, so the last commit is what changed.</summary>
+    PreviousCommit,
+
+    /// <summary>The empty tree: no base at all, so every tracked file counts.</summary>
+    EmptyTree,
+}
+
+public static class ChangedFilesBase
+{
+    /// <summary>
+    /// The base rule. wip, dev, main and a detached HEAD use HEAD (b). A work branch with wip uses merge-base with wip (a). A work
+    /// branch without wip uses HEAD when dirty and HEAD~1 when clean (c). With no commits or no parent the base is the empty tree (d).
+    /// </summary>
+    public static ChangedBase Choose(string? branch, bool wipExists, bool dirty, bool hasHead, bool hasParent)
+    {
+        if (!hasHead)
+        {
+            return ChangedBase.EmptyTree;
+        }
+
+        if (branch is null or "wip" or "dev" or "main")
+        {
+            return ChangedBase.Head;
+        }
+
+        if (wipExists)
+        {
+            return ChangedBase.MergeBaseWithWip;
+        }
+
+        if (dirty)
+        {
+            return ChangedBase.Head;
+        }
+
+        return hasParent ? ChangedBase.PreviousCommit : ChangedBase.EmptyTree;
+    }
+}
+
 /// <summary>Counts the errors and warnings a build printed, per project, so the gate shows them grouped by project.</summary>
 internal static class BuildSummary
 {

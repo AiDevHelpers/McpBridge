@@ -413,6 +413,27 @@ public sealed class GatePlannerTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => LiteGate.Parse("# no block here\n"));
     }
 
+    [Theory]
+    [InlineData("wip", true, false, ChangedBase.Head)]
+    [InlineData("dev", false, true, ChangedBase.Head)]
+    [InlineData("main", false, false, ChangedBase.Head)]
+    [InlineData(null, false, false, ChangedBase.Head)]
+    [InlineData("feature/x", true, true, ChangedBase.MergeBaseWithWip)]
+    [InlineData("feature/x", true, false, ChangedBase.MergeBaseWithWip)]
+    [InlineData("feature/x", false, true, ChangedBase.Head)]
+    [InlineData("feature/x", false, false, ChangedBase.PreviousCommit)]
+    public void BaseFollowsTheBranchRule(string? branch, bool wipExists, bool dirty, ChangedBase expected)
+    {
+        Assert.Equal(expected, ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead: true, hasParent: true));
+    }
+
+    [Fact]
+    public void CleanBranchWithNoParentOrNoHeadUsesTheEmptyTree()
+    {
+        Assert.Equal(ChangedBase.EmptyTree, ChangedFilesBase.Choose("feature/x", false, false, hasHead: true, hasParent: false));
+        Assert.Equal(ChangedBase.EmptyTree, ChangedFilesBase.Choose("feature/x", false, true, hasHead: false, hasParent: false));
+    }
+
     [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {
