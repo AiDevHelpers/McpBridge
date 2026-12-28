@@ -2,23 +2,26 @@
 State: implementing
 Change: Unit 1 review found the step had no representation, no lite/full mode, no position or failure rule, no dirty-tree guard, and missed full-gate.md. User decided: apply by default with a per-repo opt-out; replace the advisory line; lite/full as a mode on gate_plan and gate_run.
 Change: Second unit 1 review: no step representation, no lite step source, no reference-file substitution rules, no opt-out format, no dirty-tree or protected-branch rules, no solution selection. User decided: dirty tree skips and reports; lite runs the lite-gate.md checks plus the update step; wip, dev and main skip updates; submodule solutions are updated too.
+Change: Third unit 1 review: lite steps had no source; repos without a lite block had no rule; DetectStack was not substituted; submodule tests and solution selection were missing; the .NET 10 verb form was missed; malformed rules were undefined. User decided: lite steps come from a new gate block in lite-gate.md; a repo with no lite block runs the detected-stack subset plus the update step; a superproject false turns off submodules too; malformed or non-boolean packageUpdates is treated as default on, with a warning in the report.
 Branch: feature/package-update-plan
 Worktree: F:\source\McpBridge-wt\format-fix
 
 ## Units
 
-### Unit 1: Planner: step kind, mode, substitution and opt-out
+### Unit 1: Planner: step kind, modes, substitution, solutions and opt-out
 Status: pending
 
-- [ ] GateStep gets a Kind (Command or PackageUpdate). A PackageUpdate step carries one solution path and is never built from gate-line text.
-- [ ] gate_plan and gate_run take mode lite or full. Omitted is full. Unknown returns ok false and runs nothing. Test both tools for omitted, lite, full and unknown.
-- [ ] Lite returns the lite-gate.md checks (changed and affected projects) plus the update step. Full returns the full-gate.md steps plus the update step. Test the exact ordered step list of each.
-- [ ] Plan substitution on a reference file: remove every dotnet package --outdated line (with or without !, any args except --vulnerable and --deprecated) and insert one PackageUpdate step per solution at index 0. Root solution first, then submodule solutions. Tests: old line present, absent, several lines, without !, a synthetic fixture with the old line asserting the whole step list.
-- [ ] Solution selection: only .slnx or .sln at a folder root. If both exist, .slnx wins. Several solutions in one folder fail with a clear error. Subfolder solutions are not picked. Tests for each.
-- [ ] Opt-out: packageUpdates false in .aidevhelpers/repo-rules.json at the repo root. Opted-out repos keep the advisory line as written. Tests: present, absent, false, run from a subfolder. A malformed file fails the step, never reads as no rules.
+- [ ] GateStep gets a Kind (Command or PackageUpdate). A PackageUpdate step has a solution path, a name, a tool and a command text for gate_plan output, and AllowFailure false. It is never built from gate-line text.
+- [ ] Mode is lite or full, case-insensitive; empty or omitted means full. Unknown returns ok false and runs nothing. Test gate_plan and gate_run for omitted, empty, lite, Lite, full and unknown.
+- [ ] Lite steps come from a new gate block in lite-gate.md (machine-read, like full-gate.md). A repo with no lite block runs the detected-stack subset plus the update step. Test both.
+- [ ] Full steps come from full-gate.md, or from DetectStack when there is no file. Substitution applies to both paths.
+- [ ] Substitution removes every dotnet list package --outdated and dotnet package list --outdated line (with or without !, matched on tokens), and inserts one PackageUpdate step per solution at index 0. Keep-this-line cases: --vulnerable, --deprecated, plain dotnet list package, pip --outdated. Assert the whole ordered step list.
+- [ ] One solution selector for both paths: only .slnx or .sln at a folder root; .slnx wins; several in one folder is an error; .slnf and .slnLaunch are ignored; subfolder solutions are not picked. Tests with .slnx, .sln and .slnf together.
+- [ ] Submodules come from .gitmodules, nested ones included. Tests: root then submodules in .gitmodules order; uninitialised or empty submodule; submodule with no solution; root with no solution but a submodule with one; no solution anywhere gives no step.
+- [ ] Opt-out: packageUpdates in .aidevhelpers/repo-rules.json at the repo root, found from the passed folder. A false at the superproject also turns off its submodules; a submodule may set true for itself. A malformed file, a non-object file or a non-boolean value is treated as default on, with a warning in the gate report. Tests for each case and for a run from a subfolder, asserting the whole step list.
 - [ ] Plain command runner fails a non-Command kind without launching anything. Test it.
-- [ ] Edit full-gate.md (this repo's file) and lite-gate.md line 40 and the prose at full-gate.md lines 46-47. Update gate_plan, gate_run and GatePlanner doc comments.
-- [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names and GateHelper SelfTest.md.
+- [ ] Edit full-gate.md, lite-gate.md (new block; lines 5-6 and 40 reworded), the prose at full-gate.md lines 46-47, and the Description attributes of gate_plan and gate_run. Update GatePlanner doc comments, mcp-tools.md lines 121-122 and GateHelper SKILL.md.
+- [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names, DetectsDotnetAndNpmStacks and GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
 ### Unit 2: Router, updater, dirty-tree and protected-branch skips
