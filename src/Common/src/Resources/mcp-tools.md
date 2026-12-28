@@ -118,8 +118,8 @@ The MCP server exposes the tools below, reached through the shim over stdio. Rea
 
 | Tool | Purpose |
 | --- | --- |
-| `gate_plan` | Show the full gate steps for a repo without running them: the commands in .claude/reference/full-gate.md, or the steps detected from the stack. |
-| `gate_run` | Run the full gate for a repo, step by step, and stop at the first failure. Runs build and test commands in the repo. |
+| `gate_plan` | Show the gate steps for a repo without running them. `mode` is `full` (default: the commands in .claude/reference/full-gate.md, or the steps detected from the stack) or `lite` (the lite-gate.md steps for the changed files). Returns warnings. |
+| `gate_run` | Run the gate for a repo, step by step, and stop at the first failure. `mode` is `full` (default) or `lite`. Lite tool steps are refused until the tool runner is wired; package updates are listed as warnings, not applied. |
 
 ## Lint, format and resources
 
