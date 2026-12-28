@@ -1,5 +1,5 @@
 # Tray at sign-in as a Settings dropdown option
-State: implementing
+State: done
 Change: Sonnet review found: dropdown initial value must follow TrayAtLogon (unset = At sign-in and hidden; 0 or 1 = saved mode); SignIn must minimize to tray; the warning must refresh after a dropdown write; the apply logic must be testable and null-SID safe; loading must not write TrayAtLogon; BrokerAtLogonNeedsTray wording and the LogonToggles doc comment must change. User decisions: manual start stays hidden with At sign-in selected.
 Change: Unit 2 review (high): InitialChoice cannot tell absent from 1 because LogonSettings.TrayAtLogon maps both to On; the effective mode must drive both SetMode and the show/hide switch in TrayApp; the dropdown needs its SignIn item before it is wired. User decisions: the saved-mode vs TrayAtLogon mismatch is not handled specially (dev build, clean installs write both values together, so no migration code); with TrayAtLogon unset, the dropdown starts on At sign-in and the tray starts hidden; manual start stays hidden with At sign-in selected.
 Change: Unit 4 review: the At sign-in item already exists (unit 3), so drop the item steps; SetMode has no registry seam, so the load-order guard becomes a manual check; empty SID must be handled (IsNullOrEmpty); the Services box needs a refresh method; failure handling and write order (file first, then registry) must be specified and tested; tests must seed 1 and assert the stored 0 and file contents.
@@ -80,9 +80,10 @@ Commit: HEAD
 - [ ] Done: the test passes and the Services box text updates after a dropdown change (manual check).
 
 ### Unit 6: Remove the Services page tray box and reword its text
-Status: pending
+Status: done
 Review: model=sonnet prompt=1e7435da8781
 [high] NotifyTrayChangedRaisesTheCheckboxAndTheWarning asserts TrayAtLogonChecked, which this unit removes: rename to NotifyTrayChangedRaisesTheWarning and drop that assert. [high] NotifyTrayChanged still raises TrayAtLogonChecked: keep the method and its TrayApp call (the warning needs them), remove that one notification, and update its doc comment. [medium] Reword BrokerAtLogonNeedsTray with {0} and use Strings.Format("BrokerAtLogonNeedsTray", Strings.Get("StartSignIn")) in BrokerAtLogonWarningText, so the option text is not copied. [medium] Red test: seed BrokerAtLogon=1 and TrayAtLogon=0 as admin; assert the warning contains Strings.Get("StartSignIn") and neither "{0}" nor the old label text. Name the Settings tab and the "When the tray starts" group after checking them in the XAML. [low] Delete TrayAtLogonIsCheckedWhenTheValueIsAbsent and UncheckingTrayAtLogonWritesZeroUnderTheUsersSid outright: StartupChoiceTests covers writing 0 and 1 under the SID, and NoWarningWhenTheTrayStartsAtLogon covers the absent value. [low] LogonToggles.cs line 6: say TrayAtLogon is set by the start dropdown and only read by the Services warning. [low] Manual check: the Services page shows no tray box; with BrokerAtLogon on (admin), a non-sign-in mode shows the warning and At sign-in clears it. QUESTION: none.
+Commit: HEAD
 
 - [ ] Red: BrokerAtLogonNeedsTray text points to the Settings dropdown option (test: it names the option by its resource value, not the removed label).
 - [ ] Green: remove TrayAtLogonBox and its Click handler from src/Tray/Tray/src/StatusWindow.xaml and StatusWindow.xaml.cs; remove TrayAtLogonChecked, TrayAtLogonLabel and SetTrayAtLogon from ServicesViewModel.cs; remove the TrayAtLogonLabel string; reword BrokerAtLogonNeedsTray in Strings.resx.
