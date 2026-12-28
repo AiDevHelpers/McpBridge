@@ -1,5 +1,5 @@
 # Plugin system 1 of 9 (A): core contract, loader, trust, built-ins and dev loop. BEFORE IMPLEMENTING: recheck all nine plans (A, E, B, F, G, H, I, C, D) and the source for anything that needs changing, then update the plans first
-State: implementing
+State: done
 Change: Review: add trust model, host services API, coupling spike, versioning, lifecycle, failure visibility, packaging, author tooling; loaded by stdio server and Http host
 Change: Vet McMaster.NETCore.Plugins, per-file hash manifest with declared tools, Container throwaway in spike, defer speculative items to phase 1b
 Change: Tray page discovers plugins on load, shows a repeater of toggles, and seeds the enabled/disabled list with discovered plugins
@@ -126,14 +126,21 @@ Commit: bd93996
 Package AiDevHelpers.Plugins.Testing: an in-memory host for plugin unit tests that runs a plugin's Setup with fakes for IApprovalGate (approve, deny, record), contract providers, the logger and (once plan E lands) IPluginSettings, and exposes the registered tools so a test can call them. The first plugin repo's tests need it, so it ships now rather than later. TDD: fake gate records tickets, denies, a plugin's tools run, contracts resolve, missing contract fails.
 
 ### Unit 9: Unit 6: McpBridge integration (repo: McpBridge)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=6d5213d18702
 [high] deny on no entry held only at load (fixed 042ca47d). [high] parser dropped unregistered ids (fixed). [high] PolicyWriter removed allow and refused plugin ids (fixed). [high] no signing: load BuiltIn only from install-dir Plugins, refuse if user-writable or a link. [high] danger level from GetTools unchecked: use the stricter of [DangerousTool] and descriptor. [medium] tool creation errors must be caught per plugin; safe mode. [medium] hanging Setup blocks start: accepted for first-party. [medium] test a plugin-service tool parameter. [medium] keep loader pin 4c8c495. [low] wire from MCP.Http Program.cs only, no stdio. User decisions 2026-12-25: folder-only trust, no entry = deny, data in %LOCALAPPDATA%\AiDevHelpers\Plugins. Deferred: user/dev folders, trust CLI, approval tickets, contracts, signing, revocation, auto-deny, tray rows, installer payload.
+Commit: c59f9321
 
 The golden snapshot, the registry with fail-closed classification, the filter chain split and atomic policy writes are already done in unit 0c. In MCP.Core: implement IPluginTrustStore (machine-wide, admin-only ACL), IPluginPolicy and IToolRegistry; the loader runs in AddAiDevHelpersMcp before the server builds, for the stdio server and the Http host (not shim or service). Enabled state is a policy item: each plugin has an entry in the tool policy file keyed by plugin id with modes allow, request, deny. deny means not loaded and its tools hidden; request means every tool call asks on the tray; allow follows the normal rules; no entry = deny, except first-party built-ins, which are seeded per plan B's answer. The plugin item combines with the category mode, most restrictive wins. Policy items, including the core categories and the plugin item, are described by IPolicyContributor descriptors (plan E unit 3) so the tray Policy tab has one data source. ToolCatalog learns plugin tools through the registry so category policy, the gate and the tool list see them. Built-in folder: read from the install directory, trusted through the release signing key via a signed list, shipped by the installer and updater (plan C unit 5 chooses which built-ins to install). User folder: machine-wide, admin-only ACL. Lifecycle: plugins may register IHostedService; per-plugin state (loaded, denied by policy, failed with reason, unpinned, dependency missing) is exposed through a status service and surfaced in the help tool, the error list and the /healthz policy block the tray reads. A plugin that crashes repeatedly auto-denies using the CrashLoopGuard pattern; consumers of a denied provider are reported failed with the reason. Implement IApprovalGate on the existing approval pipe so tickets show on the tray naming caller and provider. The approval window and audit entries say which plugin a call came from. TDD: policy item modes, plugin and category modes combine to the stricter, request prompts, built-in vs user folder trust, auto-deny, status, ticket prompt names caller and provider.
 
 
 Built 2026-12-26 (branch feat/plugin-unit9): call timeout, result cap and concurrency limit; architecture, compatibility (frozen Notes 1.0.0), fuzz, chaos and soak tests; coverage gate (scripts/gate-coverage.ps1, 91 percent); perf gate (scripts/gate-perf.ps1, baseline is per machine); publisher key binding with plugin.xml.sig (`plugins publisher <id> <key>`, verified in McpBridge, no signing tool yet). Open (user decision): the consumer-ticket case needs plugin contracts, which get their own plan first. Found: each load of the same plugin in one process keeps about one handle and one assembly (load runs once per server start).
+
+Closed 2026-12-28 (in wip: c59f9321, 042ca47d; units 7 to 9 built and verified on it). Not built as written:
+- Signed list for built-in plugins: replaced by folder-only trust (user decision 2026-12-25).
+- IPolicyContributor (plans E and F), installer payload and tray rows (plans E, F and C), revocation (plan C): left to those plans.
+- Open: plugins cannot register IHostedService, and no later plan covers it.
+- Open: no audit entry names the plugin (the approval window does); check that a later plan covers it.
 
 ### Unit 10: Unit 7: Dev loop and a minimal plugins CLI (repo: McpBridge)
 Status: done
