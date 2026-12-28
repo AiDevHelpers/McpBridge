@@ -126,6 +126,17 @@ Review: model=sonnet prompt=f91d7aed6d3d
     if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
     if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
     if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
+  - Round 14 overrides (these override round 13 and every earlier bullet where they conflict):
+  - Changed files and untracked: expansion runs after the lite commit and uses one base rule per branch; untracked files are included in every base (a), (b), (c) and (d). Tests: a new untracked .cs is listed for each base. The round 12 phrase "after the commit" is dropped from the base rules; the lite order from round 13 stands.
+  - Superseded by text, not number: the round 12 base rule "vs HEAD" wording only. The round 12 changed-files tests (submodule recursion, gitlink-only, provider failure, full mode never calls the provider) stand.
+  - Full list (this repo, literal, Release): PackageUpdate; then # covers: build AiDevHelpers.slnx above pwsh -NoProfile -File scripts/gate-build.ps1 (the existing gate-build line, kept); then the existing reference lines in order, outdated line removed; then # covers: build external/Plugins/AiDevHelpers.Plugins.slnx above the existing Plugins test line; no root dotnet build line is added. Submodule lines: counted only for steps in the planned list. The test asserts the exact written list.
+  - Full-order test: use two references. A format-only reference gets the added root build and test. A build-only reference gets no added build, and the added root test follows it.
+  - Node: the Core build line is added to the literal block: if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build. Core runs lint, test and build.
+  - Explicit full-gate.md: PackageUpdate and the added steps are skipped with a warning when the repo has an explicit reference file and more than one root solution, and the reference runs as written. Test: explicit reference with two root solutions runs the reference and warns; no PackageUpdate step.
+  - Refusals: both checks apply. The superproject and every dirty submodule are checked for merge, rebase, cherry-pick or revert state, and for detached HEAD. Test: a dirty submodule on detached HEAD refuses with its name and no commit anywhere; a normal dirty submodule next to it commits only if the refusal check passes (no commit happens when any refusal is present).
+  - Restore: before Apply, the gate reads and keeps a copy of each reported target file (or records that it is absent). Restore writes those copies back and deletes the files that were absent. Restore does not use git, so uncommitted edits survive. Tests: restore of an existing file with uncommitted edits; delete of a created file.
+  - Missing MSBuild: a Plan error when an override line expands. The step-failure wording in the round 12 placeholder bullet is dropped. Test: missing MSBuild with an Installer change is a Plan error and no commit is made.
+  - Parse test: a test parses the real lite-gate.md block and asserts the exact arguments of one tool line inside a foreach body (foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}).
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -171,3 +182,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
