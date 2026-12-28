@@ -19,5 +19,13 @@
   <data name="PackageFailed" xml:space="preserve"><value>Failed {0}; later packages were not applied.</value></data>
   <data name="StepKindNotRunnable" xml:space="preserve"><value>The command runner cannot run a {0} step.</value></data>
   <data name="LiteBlockInvalid" xml:space="preserve"><value>{0} has an invalid lite block. {1}</value></data>
+  <data name="MissingLiteBlock" xml:space="preserve"><value>{0} is missing. Add its lite block.</value></data>
+  <data name="PackageUpdateStepName" xml:space="preserve"><value>dotnet package update</value></data>
+  <data name="LiteBlockRules" xml:space="preserve"><value>the block must be opened with ```lite, closed with ``` and hold at least one line</value></data>
+  <data name="LiteIfChangedInvalid" xml:space="preserve"><value>'if changed' needs a space-free glob list followed by a colon</value></data>
+  <data name="LiteForEachKind" xml:space="preserve"><value>foreach needs a kind: project, test-project or file</value></data>
+  <data name="LiteForEachBody" xml:space="preserve"><value>foreach needs a body after its filters</value></data>
+  <data name="LiteUnknownTool" xml:space="preserve"><value>unknown tool</value></data>
+  <data name="LiteEmptyCommand" xml:space="preserve"><value>empty command</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

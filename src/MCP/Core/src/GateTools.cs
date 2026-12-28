@@ -37,13 +37,20 @@ internal sealed class GateTools
 
     [McpServerTool(ReadOnly = true)]
     [SafeTool]
-    [Description("Show the full gate steps for a repo without running them: the commands in .claude/reference/full-gate.md, or the steps detected from the stack.")]
-    public static string GatePlan(
-        [Description("Repo root")] string root)
+    [Description("Show the gate steps for a repo without running them. mode full (default): the full-gate.md steps or the detected steps. " +
+                 "mode lite: the lite-gate.md steps for the changed files.")]
+    public static async Task<string> GatePlan(
+        [Description("Repo root")] string root,
+        [Description("full (default) or lite")] string? mode = null,
+        CancellationToken ct = default)
     {
         try
         {
-            var steps = GatePlanner.Plan(root);
+            var gateMode = GatePlanner.ParseMode(mode);
+            var warnings = new List<string>();
+            var steps = gateMode == GateMode.Lite
+                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct))
+                : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
             // The gate commands this repo's rules name that no planned step runs.
@@ -52,11 +59,13 @@ internal sealed class GateTools
             return Json(new
             {
                 ok = true,
-                steps = steps.Select(s => new { name = s.Name, command = s.Tool + " " + string.Join(" ", s.Arguments), allowFailure = s.AllowFailure }),
+                mode = gateMode.ToString().ToLowerInvariant(),
+                steps = steps.Select(s => new { name = s.Name, command = s.Tool + " " + string.Join(" ", s.Arguments), kind = s.Kind.ToString(), allowFailure = s.AllowFailure }),
+                warnings,
                 missingRequiredCommands = AiDevHelpers.Helpers.SourceControlHelper.RuleGuard.MissingGateCommands(required, commands),
             });
         }
-        catch (Exception ex) when (ex is DirectoryNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (ex is DirectoryNotFoundException or InvalidOperationException or ArgumentException)
         {
             return Json(new { ok = false, error = ex.Message });
         }
@@ -64,21 +73,48 @@ internal sealed class GateTools
 
     [McpServerTool(ReadOnly = false, Destructive = true)]
     [SafeTool]
-    [Description("Run the full gate for a repo, step by step, and stop at the first failure. Runs build and test commands in the repo.")]
+    [Description("Run the gate for a repo, step by step, and stop at the first failure. mode full (default) runs the full gate. " +
+                 "mode lite runs the lite-gate.md steps for the changed files; lite tool steps are refused until the tool runner is wired. " +
+                 "Package updates are not applied by gate_run yet; they are listed as warnings.")]
     public static async Task<string> GateRun(
-        [Description("Repo root")] string root)
+        [Description("Repo root")] string root,
+        [Description("full (default) or lite")] string? mode = null,
+        CancellationToken ct = default)
     {
         try
         {
-            var results = await GateRunner.RunAsync(GatePlanner.Plan(root), root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()));
+            var gateMode = GatePlanner.ParseMode(mode);
+            var warnings = new List<string>();
+            IReadOnlyList<GateStep> steps;
+            if (gateMode == GateMode.Lite)
+            {
+                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct));
+                if (steps.Any(s => s.Kind == GateStepKind.Tool))
+                {
+                    return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
+                }
+            }
+            else
+            {
+                steps = GatePlanner.Plan(root, warnings);
+                if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
+                {
+                    warnings.Add(Strings.Get("PackageUpdatesSkipped"));
+                    steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
+                }
+            }
+
+            var results = await GateRunner.RunAsync(steps, root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()), ct);
             var passed = results.All(r => r.Passed);
             return Json(new
             {
                 ok = passed,
+                mode = gateMode.ToString().ToLowerInvariant(),
+                warnings,
                 steps = results.Select(r => new { name = r.Name, command = r.Command, passed = r.Passed, skipped = r.Skipped, exitCode = r.ExitCode, output = Tail(r.Output) }),
             });
         }
-        catch (Exception ex) when (ex is DirectoryNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (ex is DirectoryNotFoundException or InvalidOperationException or ArgumentException)
         {
             return Json(new { ok = false, error = ex.Message });
         }
@@ -87,6 +123,51 @@ internal sealed class GateTools
     private static string Tail(string text) => TextLimit.Tail(text, 4000);
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
+}
+
+/// <summary>
+/// The changed paths for the lite gate: the working tree against the base the branch rule picks, plus untracked files.
+/// A git call that fails is an error, so a broken read never looks like "nothing changed".
+/// </summary>
+internal static class GitChangedFiles
+{
+    public static async Task<IReadOnlyList<string>> OfAsync(string root, CancellationToken ct)
+    {
+        var hasHead = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "HEAD")).Ok;
+        var hasParent = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "HEAD~1")).Ok;
+        var name = (await GitAsync(root, ct, "rev-parse", "--abbrev-ref", "HEAD")).Text;
+        var branch = name is null or "HEAD" ? null : name;
+        var wipExists = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "wip")).Ok;
+        var dirty = !string.IsNullOrWhiteSpace((await GitAsync(root, ct, "status", "--porcelain")).Text);
+
+        var rule = ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead, hasParent);
+        var tracked = rule switch
+        {
+            ChangedBase.MergeBaseWithWip => await LinesAsync(root, ct, "diff", "--name-only", (await GitAsync(root, ct, "merge-base", "HEAD", "wip")).Text ?? "HEAD"),
+            ChangedBase.Head => await LinesAsync(root, ct, "diff", "--name-only", "HEAD"),
+            ChangedBase.PreviousCommit => await LinesAsync(root, ct, "diff", "--name-only", "HEAD~1"),
+            _ => await LinesAsync(root, ct, "ls-files"),
+        };
+        var untracked = await LinesAsync(root, ct, "ls-files", "--others", "--exclude-standard");
+        return tracked.Concat(untracked).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static async Task<(bool Ok, string? Text)> GitAsync(string root, CancellationToken ct, params string[] args)
+    {
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = args.ToList(), WorkingDirectory = root }, ct);
+        return result.Launched && result.ExitCode == 0 ? (true, result.StdOut.Trim()) : (false, null);
+    }
+
+    private static async Task<IReadOnlyList<string>> LinesAsync(string root, CancellationToken ct, params string[] args)
+    {
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = args.ToList(), WorkingDirectory = root }, ct);
+        if (!result.Launched || result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(Strings.Format("GitChangedFilesFailed", string.Join(" ", args), result.StdErr.Trim()));
+        }
+
+        return result.StdOut.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(l => l.Replace('\\', '/')).ToList();
+    }
 }
 
 /// <summary>Runs one gate step through cmd, so npm and pip (which are .cmd on Windows) resolve.</summary>

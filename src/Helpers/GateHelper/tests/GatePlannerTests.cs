@@ -557,6 +557,25 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Fact]
+    public void LitePlanReadsTheBlockAndExpandsOverTheRealProjects()
+    {
+        Write(".claude/reference/lite-gate.md", "```lite\nforeach project dotnet build {project}\n```\n");
+        Write("src/A/A.csproj", "<Project />");
+        Write("src/A/x.cs", string.Empty);
+        Write("src/B/B.csproj", "<Project />");
+
+        var step = Assert.Single(LitePlanner.Plan(_root, ["src/A/x.cs"]));
+
+        Assert.Equal(["build", "src/A/A.csproj"], step.Arguments);
+    }
+
+    [Fact]
+    public void LitePlanWithoutTheBlockFileIsAnError()
+    {
+        Assert.Throws<InvalidOperationException>(() => LitePlanner.Plan(_root, []));
+    }
+
+    [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {
         Write("App.sln", string.Empty);

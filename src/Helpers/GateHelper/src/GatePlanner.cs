@@ -89,7 +89,7 @@ public static class GatePlanner
     }
 
     private static GateStep PackageUpdateStep(string solution) =>
-        new("dotnet package update", "dotnet", [solution], Kind: GateStepKind.PackageUpdate);
+        new(Strings.Get("PackageUpdateStepName"), "dotnet", [solution], Kind: GateStepKind.PackageUpdate);
 
     /// <summary>A dotnet package list --outdated line (either verb order, with or without --include-transitive).</summary>
     private static bool IsDotnetOutdatedLine(GateStep step) =>
@@ -485,6 +485,9 @@ public static class LiteGate
 {
     public const string ReferencePath = ".claude/reference/lite-gate.md";
 
+    // The grammar keyword that starts a condition. Not user-facing text.
+    private const string IfChanged = "if changed";
+
     public static readonly IReadOnlySet<string> Tools = new HashSet<string>(StringComparer.Ordinal)
     {
         "resx_check", "lint_check", "string_scan", "localization_sync_check", "project_audit", "test_affected", "run_tests",
@@ -537,7 +540,7 @@ public static class LiteGate
 
         if (!inBlock || !closed || lines.Count == 0)
         {
-            throw Invalid("(block)", "the block must be opened with ```lite, closed with ``` and hold at least one line");
+            throw Invalid("(block)", Strings.Get("LiteBlockRules"));
         }
 
         return lines;
@@ -547,14 +550,15 @@ public static class LiteGate
     {
         IReadOnlyList<string>? globs = null;
         var text = line;
-        if (text.StartsWith("if changed ", StringComparison.Ordinal))
+        if (text.StartsWith(IfChanged + " ", StringComparison.Ordinal))
         {
             // The globs are one comma list with no spaces, followed by a colon, so the first colon ends them.
-            var colon = text.IndexOf(':', "if changed ".Length);
-            var globText = colon < 0 ? string.Empty : text["if changed ".Length..colon];
+            var start = IfChanged.Length + 1;
+            var colon = text.IndexOf(':', start);
+            var globText = colon < 0 ? string.Empty : text[start..colon];
             if (colon < 0 || globText.Length == 0 || globText.Any(char.IsWhiteSpace))
             {
-                throw Invalid(line, "'if changed' needs a space-free glob list followed by a colon");
+                throw Invalid(line, Strings.Get("LiteIfChangedInvalid"));
             }
 
             globs = globText.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -571,7 +575,7 @@ public static class LiteGate
         var parts = GatePlanner.SplitArguments(text);
         if (parts.Length < 3 || !ForEachKinds.Contains(parts[1]))
         {
-            throw Invalid(line, "foreach needs a kind: project, test-project or file");
+            throw Invalid(line, Strings.Get("LiteForEachKind"));
         }
 
         var filters = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -585,7 +589,7 @@ public static class LiteGate
 
         if (i >= parts.Length)
         {
-            throw Invalid(line, "foreach needs a body after its filters");
+            throw Invalid(line, Strings.Get("LiteForEachBody"));
         }
 
         return ParseBody(line, string.Join(" ", parts[i..]), globs, covers, parts[1], filters);
@@ -604,7 +608,7 @@ public static class LiteGate
             var parts = GatePlanner.SplitArguments(text["tool:".Length..].Trim());
             if (parts.Length == 0 || !Tools.Contains(parts[0]))
             {
-                throw Invalid(line, "unknown tool");
+                throw Invalid(line, Strings.Get("LiteUnknownTool"));
             }
 
             return new LiteLine(LiteLineKind.Tool, parts[0], parts[1..], globs, covers, forEachKind, filters);
@@ -613,7 +617,7 @@ public static class LiteGate
         var command = GatePlanner.SplitArguments(text);
         if (command.Length == 0)
         {
-            throw Invalid(line, "empty command");
+            throw Invalid(line, Strings.Get("LiteEmptyCommand"));
         }
 
         return new LiteLine(LiteLineKind.Command, command[0], command[1..], globs, covers, forEachKind, filters);
@@ -828,6 +832,43 @@ public static class LitePlanner
 
         return steps;
     }
+
+    private static readonly string[] SkippedFolders = [".git", "bin", "obj", "node_modules", "TestResults"];
+
+    /// <summary>
+    /// Plans the lite steps for a repo: reads its lite-gate.md block and expands it over the changed paths. Affected tests come from
+    /// the caller (empty until the affected-tests provider is wired).
+    /// </summary>
+    public static IReadOnlyList<GateStep> Plan(string root, IReadOnlyList<string> changed, IReadOnlyList<string>? affectedTests = null)
+    {
+        if (!Directory.Exists(root))
+        {
+            throw new DirectoryNotFoundException(Strings.Format("FolderNotFound", root));
+        }
+
+        var file = Path.Combine(root, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(file))
+        {
+            throw new InvalidOperationException(Strings.Format("MissingLiteBlock", LiteGate.ReferencePath));
+        }
+
+        var all = FilesUnder(root);
+        var projects = all.Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase)).ToList();
+        return Expand(
+            LiteGate.Parse(File.ReadAllText(file)),
+            root,
+            changed.Select(c => c.Replace('\\', '/')).ToList(),
+            projects,
+            p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
+            affectedTests ?? [],
+            all);
+    }
+
+    private static List<string> FilesUnder(string root) =>
+        Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Where(f => !f.Split('/').Any(part => SkippedFolders.Contains(part, StringComparer.OrdinalIgnoreCase)))
+            .ToList();
 
     private static IEnumerable<string> Items(LiteLine line, IReadOnlyList<string> changed, IReadOnlyList<string> projects, Func<string, string> contentOf, IReadOnlyList<string> affectedTests, IReadOnlyList<string> allFiles)
     {
