@@ -348,6 +348,77 @@ public sealed class PlanToolsTests : IDisposable
         Assert.DoesNotContain("First.", text);
     }
 
+    private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";
+
+    private string ConvertedPath() => Path.Combine(_root, "docs", "plans", "converted-repo-management.md");
+
+    [Fact]
+    public void Convert_refuses_a_plan_that_is_not_approved()
+    {
+        UseModel(body: JsonSerializer.Serialize(new { response = ConvertedReply }));
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_writes_the_reply_with_its_units_and_sends_the_implementation_prompt()
+    {
+        _tools = Tools("hard");
+        var handler = UseModel(body: JsonSerializer.Serialize(new { response = ConvertedReply }));
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var result = Call("convert");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, result.GetProperty("units").GetInt32());
+        var text = File.ReadAllText(ConvertedPath());
+        Assert.Contains("### Unit 2: Registry", text);
+        Assert.Contains("Convert the approved plan", handler.Bodies[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Convert_writes_nothing_when_the_reply_has_no_units()
+    {
+        _tools = Tools("hard");
+        UseModel(body: JsonSerializer.Serialize(new { response = "Sure, here it is." }));
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_writes_nothing_when_the_model_fails()
+    {
+        _tools = Tools("hard");
+        UseModel(HttpStatusCode.InternalServerError, "{\"error\":\"down\"}");
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        Assert.False(Call("convert").GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+    }
+
+    [Fact]
+    public void Convert_hands_off_to_a_chat_model_and_records_the_findings_it_returns()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+
+        var handoff = Call("convert");
+        Assert.True(handoff.GetProperty("handoff").GetBoolean());
+        Assert.False(File.Exists(ConvertedPath()));
+
+        var recorded = Call("convert", findings: ConvertedReply);
+        Assert.True(recorded.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, recorded.GetProperty("units").GetInt32());
+        Assert.Contains("### Unit 1: Settings", File.ReadAllText(ConvertedPath()));
+    }
+
     [Fact]
     public void Create_starts_the_plan_as_a_draft_with_the_state_under_the_title()
     {

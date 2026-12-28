@@ -59,6 +59,27 @@ internal static class PlanDocument
         return PlanTools.Json(new { ok = true, path, units = units.Count });
     }
 
+    /// <summary>True when the plan text has the approved state line.</summary>
+    internal static bool IsApproved(string text) =>
+        text.Replace("\r\n", "\n").Split('\n').Any(line => line == "State: approved");
+
+    /// <summary>How many unit headings (### Unit N: Title) the text has.</summary>
+    internal static int CountUnits(string text) =>
+        text.Replace("\r\n", "\n").Split('\n').Count(line => UnitHeader.IsMatch(line));
+
+    /// <summary>Saves the converted implementation plan as docs/plans/converted-&lt;name&gt;.md. Refuses a reply with no unit headings, and writes nothing then.</summary>
+    internal static string? WriteConverted(string root, string name, string reply)
+    {
+        if (CountUnits(reply) == 0)
+        {
+            return Strings.Get("PlanConvertNoUnits");
+        }
+
+        var path = Path.Combine(Path.GetFullPath(root), "docs", "plans", "converted-" + name + ".md");
+        File.WriteAllText(path, reply.Replace("\r\n", "\n").Trim() + "\n");
+        return null;
+    }
+
     internal static string Read(string root, string name)
     {
         if (!Valid(name, out var error))
