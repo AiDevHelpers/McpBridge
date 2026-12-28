@@ -34,5 +34,6 @@
   <data name="DefaultLiteLineBuild" xml:space="preserve"><value>foreach project dotnet build -c Debug -m:1 {project}</value></data>
   <data name="DefaultLiteLineTest" xml:space="preserve"><value>foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}</value></data>
   <data name="LiteDefaultBlock" xml:space="preserve"><value>{0} is missing: the lite gate runs the default dotnet lines (build and test over changed projects).</value></data>
+  <data name="MSBuildMissing" xml:space="preserve"><value>MSBuild.exe was not found. The lite gate needs it: install Visual Studio or the Build Tools.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

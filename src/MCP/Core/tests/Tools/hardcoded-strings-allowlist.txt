@@ -46,6 +46,8 @@ WslHelper|command -v node >/dev/null 2>&1 && echo READY || echo MISSING
 GateHelper|if changed
 # The covers annotation prefix in full-gate.md; parsed, not shown to the user.
 GateHelper|# covers:
+# Visual Studio's install folder and locator, read by MsBuildLocator; not user-facing text.
+MCP.Core|Microsoft Visual Studio
 GateHelper|dotnet outdated
 GateHelper|dotnet clean
 # PwshLocator exception text and the default install folder: developer-facing, not UI text.

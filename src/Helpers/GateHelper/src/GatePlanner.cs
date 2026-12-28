@@ -986,10 +986,15 @@ public static class LitePlanner
         IReadOnlyList<string> projects,
         Func<string, string> contentOf,
         IReadOnlyList<string> affectedTests,
-        IReadOnlyList<string> allFiles)
+        IReadOnlyList<string> allFiles,
+        string? msbuild = null)
     {
         var steps = new List<GateStep>();
         var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["root"] = root };
+        if (msbuild is not null)
+        {
+            values["msbuild"] = msbuild;
+        }
         foreach (var line in lines)
         {
             if (line.Globs is not null && !LiteExpansion.AnyMatch(changed, string.Join(",", line.Globs)))
@@ -1019,7 +1024,7 @@ public static class LitePlanner
     /// Plans the lite steps for a repo: reads its lite-gate.md block and expands it over the changed paths. Affected tests come from
     /// the caller (empty until the affected-tests provider is wired).
     /// </summary>
-    public static IReadOnlyList<GateStep> Plan(string root, IReadOnlyList<string> changed, IReadOnlyList<string>? affectedTests = null, List<string>? warnings = null)
+    public static IReadOnlyList<GateStep> Plan(string root, IReadOnlyList<string> changed, IReadOnlyList<string>? affectedTests = null, List<string>? warnings = null, string? msbuild = null)
     {
         if (!Directory.Exists(root))
         {
@@ -1048,15 +1053,34 @@ public static class LitePlanner
         }
 
         var lines = Expand(
-            LiteGate.Parse(markdown),
+            RequireMsBuild(LiteGate.Parse(markdown), msbuild),
             root,
             normalized,
             projects,
             p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
             affectedTests ?? [],
-            all);
+            all,
+            msbuild);
         return WithPackageUpdate(root, lines, warnings);
     }
+
+    /// <summary>A line that names {msbuild} needs MSBuild.exe. A missing one is a plan error, before anything runs.</summary>
+    private static IReadOnlyList<LiteLine> RequireMsBuild(IReadOnlyList<LiteLine> lines, string? msbuild)
+    {
+        var needs = lines.Any(l => l.Tool.Contains("{msbuild}", StringComparison.Ordinal) || l.Arguments.Any(a => a.Contains("{msbuild}", StringComparison.Ordinal)));
+        if (needs && string.IsNullOrWhiteSpace(msbuild))
+        {
+            throw new InvalidOperationException(Strings.Get("MSBuildMissing"));
+        }
+
+        return lines;
+    }
+
+    /// <summary>Reads the first MSBuild.exe path from vswhere output. Null when there is none.</summary>
+    public static string? MsBuildFromVswhere(string output) =>
+        output.Split('\n')
+            .Select(l => l.Trim())
+            .FirstOrDefault(l => l.Length > 0 && l.EndsWith("MSBuild.exe", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The package update runs after the pre-update checks, when a solution is selected and the repo has not opted out.</summary>
     private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, List<string>? warnings)
@@ -1111,10 +1135,11 @@ public static class LitePlanner
 
     private static GateStep Make(LiteLine line, IReadOnlyDictionary<string, string> values)
     {
+        var tool = LiteExpansion.Substitute(line.Tool, values);
         var args = line.Arguments.Select(a => LiteExpansion.Substitute(a, values)).ToList();
         var kind = line.Kind == LiteLineKind.Tool ? GateStepKind.Tool : GateStepKind.Command;
-        var name = string.Join(" ", new[] { line.Tool }.Concat(args)).Trim();
-        return new GateStep(name, line.Tool, args, Kind: kind);
+        var name = string.Join(" ", new[] { tool }.Concat(args)).Trim();
+        return new GateStep(name, tool, args, Kind: kind, Covers: line.Covers);
     }
 
     private static string FolderOf(string path)

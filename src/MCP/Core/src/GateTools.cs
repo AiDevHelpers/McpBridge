@@ -49,7 +49,7 @@ internal sealed class GateTools
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
             var steps = gateMode == GateMode.Lite
-                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings)
+                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct))
                 : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
@@ -88,7 +88,7 @@ internal sealed class GateTools
             IReadOnlyList<GateStep> steps;
             if (gateMode == GateMode.Lite)
             {
-                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings);
+                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct));
                 if (steps.Any(s => s.Kind == GateStepKind.Tool))
                 {
                     return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
@@ -135,6 +135,24 @@ internal sealed class GateTools
 /// The changed paths for the lite gate: the working tree against the base the branch rule picks, plus untracked files.
 /// A git call that fails is an error, so a broken read never looks like "nothing changed".
 /// </summary>
+/// <summary>Finds MSBuild.exe with vswhere, Visual Studio's locator. Null when vswhere or MSBuild is not installed.</summary>
+internal static class MsBuildLocator
+{
+    public static async Task<string?> FindAsync(CancellationToken ct)
+    {
+        var vswhere = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft Visual Studio", "Installer", "vswhere.exe");
+        if (!File.Exists(vswhere))
+        {
+            return null;
+        }
+
+        var args = new List<string> { "-latest", "-products", "*", "-requires", "Microsoft.Component.MSBuild", "-find", @"MSBuild\**\Bin\MSBuild.exe" };
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = vswhere, Arguments = args, WorkingDirectory = Environment.SystemDirectory }, ct);
+        var found = result.Launched && result.ExitCode == 0 ? LitePlanner.MsBuildFromVswhere(result.StdOut) : null;
+        return found is not null && File.Exists(found) ? found : null;
+    }
+}
+
 internal static class GitChangedFiles
 {
     public static async Task<IReadOnlyList<string>> OfAsync(string root, CancellationToken ct)
