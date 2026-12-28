@@ -195,6 +195,14 @@ Review: model=sonnet prompt=07f5e1ea5347
   - Restore test: the fake updater reports the shared file in both update steps on purpose; real root and submodule updates own disjoint files.
   - Two solutions in a submodule: PackageUpdate and verify are skipped for that submodule; changed-file checks still run for it.
   - Superseded tests: the round 13, 14 and 16 tests named "dirty detached submodule refuses with its name" and "a clean detached submodule commits" are void. Round 17 detached-submodule tests stand.
+  - Round 19 overrides (these override round 18 and every earlier bullet where they conflict; these are the final decision text for unit 1):
+  - PluginSample mechanism: a submodule whose gitignored package feed folder holds no package files is "feedless". Plan excludes a feedless submodule from every step kind (PackageUpdate, VerifyAfterUpdate, lite and full expansion, and the changed-file lite lines) and warns by name. The check is a file-system test at Plan, not a hard-coded name. Test: a lite run with a changed PluginSample file and no feed produces no PluginSample step and one warning; the same run with a feed produces its steps.
+  - MSBuild is lite only for both clauses: resolved at Plan when a lite override line applies to changed files (an Installer change), or when a lite PackageUpdate will run on a repo with an override folder that has projects. Full mode never resolves MSBuild. Tests: full mode with PackageUpdate, an Installer project and no MSBuild is not an error; a lite PackageUpdate with an override folder with projects and no Installer change, with MSBuild missing, is a Plan error and makes no commit; a lite PackageUpdate on wip with an Installer project and no Installer change does not resolve MSBuild.
+  - Opted out, or explicit reference, with two root solutions, in full mode: the omitted dotnet steps are reported as warnings, and if no build or test step remains for a repo that has any project, the gate fails (not ok). A repo with no projects at all passes. Test: opted-out repo with two solutions and no reference, full mode: fails with the warnings listed; explicit reference with two solutions: the reference runs, and the gate passes if the reference runs at least one build or test.
+  - Locked-file restore test: the locked file is the first file restore attempts. Restore is attempted in reverse order of the update steps, and each step's files in reverse order, so the test sets the locked file in the first attempted position. Test asserts the second file is restored and the result names the locked file.
+  - Cancellation: the restore token is a new, non-cancelled token. Test: the restore receives a token that IsCancellationRequested == false in the cancellation case.
+  - Superseded tests named: the round 15 test "a detached dirty submodule plus a normal dirty submodule gives no commit in either repo or the superproject"; the round 12 test "the detached-HEAD message names the submodule"; the round 16 and 17 tests "assert all eight submodule lines" (replaced by six lines plus the PluginSample exclusion for this repo: the eight-line list is void; the six-line list is the one asserted); the round 13 and 14 tests named in round 18.
+  - Superproject commit test: asserts that the dirty-submodule warning text says "not committed" and that the superproject commit contains its own changed file, and that the gitlink is not in it.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -241,3 +249,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
