@@ -220,6 +220,18 @@ Review: model=sonnet prompt=69d4206a5ddf
   - Scope limit: the gate plans no step for PluginSample. The root build and the Core.Tests fixture (PackPluginSample target, which runs pack-sample-plugins.ps1) still build it when the root solution builds. That is accepted and is not a gate step; the plan does not change the Core.Tests target.
   - Zero-build rule: "project" means .csproj or .esproj only. npm build or test lines are countable steps but do not make a repo have projects. A repo with only package.json and npm lines runs them and passes with ok. A repo with only .esproj and a wrapper-only reference: zero countable build or test steps, so it fails before running (per round 20). Tests: npm-only with npm lines passes; npm-only with a wrapper-only reference passes with a note; esproj-only with a wrapper-only reference fails before running.
   - Stale wording: round 20's "except where marked PENDING" is void; round 22 is the final override.
+  - Round 23 overrides (final decision text for unit 1; these override round 22 and every earlier bullet where they conflict):
+  - Round 22's "no check-ignore seam" void applies to feed detection only. Body item 46 (injected git check-ignore seam; Plan warns when repo-rules.json is ignored) stands.
+  - Checklist item (new): create .aidevhelpers/repo-rules.json at the root with "gateExcludeSubmodules": ["external/PluginSample"]; add the .gitignore negation for it (already in item 46's .gitignore line); confirm with git ls-files that it is tracked. Test: the real file parses and lists external/PluginSample.
+  - Excluded paths are dropped before anything else: the changed-files provider output, dirtiness (a dirty or bumped excluded submodule does not count), if-changed conditions and foreach file expansion all ignore paths inside an excluded submodule, including its gitlink. Tests: a (c) tree dirty only in the excluded path lists nothing and uses the clean base; a changed .cs or .ts inside the excluded path runs no string_scan or npm step.
+  - Refusals: an excluded submodule is exempt from the merge, rebase, cherry-pick, revert and unmerged-entry checks, because it is never committed. Test: an excluded submodule in merge state does not refuse the run.
+  - Key parsing: a non-array value is a Plan error before any commit (never silently gate PluginSample). Entries are normalised to root-relative, forward slashes, case-insensitive, trailing slash removed. A blank entry, or an entry not listed in any .gitmodules, warns and is ignored. Nested submodule paths are matched by walking .gitmodules. Tests: non-array value is a Plan error; each normalisation form; blank entry warns; not-in-.gitmodules warns; nested path matches.
+  - Ownership: the RepoRules record owns gateExcludeSubmodules. IsEmpty includes it, and Write writes the file only when the record is non-null. Tests: a rewrite with a valid array keeps it; a rewrite with a bad value keeps the bad value and does not Set() it away.
+  - Zero-build rule: excluded projects are ignored when counting projects and countable steps. Test: a repo whose only project is excluded has zero projects, so it passes with a note.
+  - Exclusion fixture: the fixture's excluded submodule has a .slnx, a test project and an available update. A control run without the key produces its PackageUpdate, verify steps and lite commit; the run with the key produces none of them, and HEAD and files are unchanged.
+  - Exclusion coverage tests: the root PackageUpdate lists and excludes the excluded projects; VerifyAfterUpdate never expands into the excluded path; root-wide tool lines (lint_check, project_audit, resx_check) are still planned; the warning text says "left uncommitted and unchecked".
+  - Matching: a raw command or a foreach line is skipped when its WorkingDirectory or a path token is inside the excluded path. A full-mode reference line that names an excluded path is skipped with a warning; it is not run as written.
+  - Stale wording: the "Review:" text at line 24 is cleared at the next edit.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -266,3 +278,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
