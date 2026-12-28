@@ -1,5 +1,5 @@
 # Embed the plan skills and serve them on call
-State: draft
+State: approved
 
 ## Units
 
