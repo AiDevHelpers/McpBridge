@@ -1,5 +1,5 @@
 # Plan helper: context stages and loop reset
-State: draft
+State: approved
 
 ## Units
 
