@@ -1,5 +1,5 @@
 # Implementation-mode conversion and re-review loop
-State: done
+State: archived
 Change: Add a planner step after the implementation plan is approved: count its units and state the run as "do units first to last".
 Change: Fold in unit 1 review: test-first order, named accessors and defaults, ValueKeys entries, limit parsing as text, and the limit scope answer (global with per-repo override).
 Change: Fold in the second unit 1 review: JSON numbers are ignored (not read), per-layer TryParse, pinned fallback values, repo-wins and null-path tests, literal key names in tests, whitespace trim, allowlist entries for the new default texts, and the default implementation prompt must ask for the unit heading format PlanDocument parses.
