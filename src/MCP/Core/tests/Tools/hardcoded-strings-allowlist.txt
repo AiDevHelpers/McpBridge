@@ -11,6 +11,8 @@ ProjectHelper|dotnet new install {value}
 MCP.Core|Rechecks reset: {stage} (loop count restarted)
 MCP.Core|## {stage} {DateTime.UtcNow:yyyy-MM-dd HH:mm}\n{text.Trim()}\n\n
 MCP.Core|\n\nPlan context (goal, then flagged areas):\n
+# MCP tool parameter description read by clients, not UI text.
+MCP.Core|Skill name: make-plan or implement-plan
 MCP.Core|run_id returned by self_test_run_all
 RoslynHelper|Unknown or incomplete argument: {args[i]}
 RoslynHelper|Action already registered: {action}.
