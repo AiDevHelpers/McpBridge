@@ -59,32 +59,42 @@ public static class GatePlanner
     public static IReadOnlyList<GateStep> Plan(string root, List<string>? warnings = null)
     {
         var options = GateRepoOptions.Read(root, warnings);
-        var steps = PlanSteps(root);
+        var steps = PlanSteps(root, warnings);
         return options.PackageUpdates ? steps : steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
     }
 
-    private static IReadOnlyList<GateStep> PlanSteps(string root)
+    private static IReadOnlyList<GateStep> PlanSteps(string root, List<string>? warnings)
     {
         if (!Directory.Exists(root))
         {
             throw new DirectoryNotFoundException(Strings.Format("FolderNotFound", root));
         }
 
-        var reference = Path.Combine(root, ReferencePath.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(reference))
-        {
-            return DetectStack(root);
-        }
-
-        // The reference is explicit: its dotnet outdated line becomes the PackageUpdate step, placed first.
         var steps = new List<GateStep>();
-        var solution = SelectSolution(root);
-        if (solution is not null)
+        var reference = Path.Combine(root, ReferencePath.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(reference))
         {
-            steps.Add(PackageUpdateStep(solution));
+            // The reference is explicit: its dotnet outdated line becomes the PackageUpdate step, placed first.
+            var solution = SelectSolution(root);
+            if (solution is not null)
+            {
+                steps.Add(PackageUpdateStep(solution));
+            }
+
+            steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
+        }
+        else
+        {
+            steps.AddRange(DetectStack(root));
         }
 
-        steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
+        // Each submodule adds its own stack steps, run in its own folder.
+        foreach (var folder in GateSubmodules.Discover(root))
+        {
+            var directory = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
+            steps.AddRange(StackSteps(directory).Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
+        }
+
         return steps;
     }
 
@@ -204,6 +214,18 @@ public static class GatePlanner
     /// <summary>Stack detection from root files. Solutions, package.json, Python, Go and Cargo.</summary>
     public static IReadOnlyList<GateStep> DetectStack(string root)
     {
+        var steps = StackSteps(root);
+        if (steps.Count == 0)
+        {
+            throw new InvalidOperationException(Strings.Format("NoKnownStack", ReferencePath));
+        }
+
+        return steps;
+    }
+
+    /// <summary>The stack steps for one folder. Empty when the folder has no known stack (submodules may have none).</summary>
+    internal static IReadOnlyList<GateStep> StackSteps(string root)
+    {
         var steps = new List<GateStep>();
 
         var sln = SelectSolution(root);
@@ -251,11 +273,6 @@ public static class GatePlanner
             steps.Add(new GateStep("cargo test", "cargo", ["test"]));
         }
 
-        if (steps.Count == 0)
-        {
-            throw new InvalidOperationException(Strings.Format("NoKnownStack", ReferencePath));
-        }
-
         return steps;
     }
 
@@ -265,6 +282,92 @@ public static class GatePlanner
         return doc.RootElement.TryGetProperty("scripts", out var scripts)
             ? scripts.EnumerateObject().Select(p => p.Name).ToList()
             : [];
+    }
+}
+
+/// <summary>
+/// Submodule folders from each <c>.gitmodules</c>, nested ones included. A folder counts only when it exists on disk and
+/// its URL has not been seen; paths are root-relative with forward slashes.
+/// </summary>
+public static class GateSubmodules
+{
+    private const int MaxDepth = 10;
+
+    public static IReadOnlyList<string> Discover(string root)
+    {
+        var found = new List<string>();
+        Walk(root, string.Empty, found, new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0);
+        return found;
+    }
+
+    private static void Walk(string root, string prefix, List<string> found, HashSet<string> urls, int depth)
+    {
+        var file = Path.Combine(root, prefix.Replace('/', Path.DirectorySeparatorChar), ".gitmodules");
+        if (depth >= MaxDepth || !File.Exists(file))
+        {
+            return;
+        }
+
+        foreach (var (path, url) in Entries(File.ReadAllLines(file)))
+        {
+            var relative = Normalize(prefix.Length == 0 ? path : prefix + "/" + path);
+            if (relative.Length == 0 || !Directory.Exists(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))) || !urls.Add(url.Trim().TrimEnd('/')))
+            {
+                continue;
+            }
+
+            found.Add(relative);
+            Walk(root, relative, found, urls, depth + 1);
+        }
+    }
+
+    private static IEnumerable<(string Path, string Url)> Entries(string[] lines)
+    {
+        string? path = null;
+        string? url = null;
+        foreach (var raw in lines.Append("[end]"))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith('['))
+            {
+                if (path is not null)
+                {
+                    yield return (Normalize(path), url ?? string.Empty);
+                }
+
+                path = null;
+                url = null;
+                continue;
+            }
+
+            var eq = line.IndexOf('=');
+            if (eq < 0)
+            {
+                continue;
+            }
+
+            var key = line[..eq].Trim();
+            var value = line[(eq + 1)..].Trim();
+            if (key == "path")
+            {
+                path = value;
+            }
+            else if (key == "url")
+            {
+                url = value;
+            }
+        }
+    }
+
+    private static string Normalize(string path)
+    {
+        var text = path.Trim().Replace('\\', '/');
+        while (text.StartsWith("./", StringComparison.Ordinal))
+        {
+            text = text[2..];
+        }
+
+        return text.Trim('/');
     }
 }
 
@@ -446,7 +549,7 @@ public static class GateRunner
                 throw new InvalidOperationException(Strings.Format("StepKindNotRunnable", step.Kind));
             }
 
-            var (code, rawOutput) = await runner.RunAsync(step, root, ct);
+            var (code, rawOutput) = await runner.RunAsync(step, step.WorkingDirectory ?? root, ct);
             var output = IsBuild(step) ? BuildSummary.Of(rawOutput) + rawOutput : rawOutput;
             var passed = code == 0 || step.AllowFailure;
             results.Add(new GateStepResult(step.Name, command.Trim(), passed, Skipped: false, code, output));
