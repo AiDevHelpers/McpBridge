@@ -93,6 +93,12 @@ internal sealed class GateTools
                 {
                     return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
                 }
+
+                if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
+                {
+                    warnings.Add(Strings.Get("PackageUpdatesSkipped"));
+                    steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
+                }
             }
             else
             {

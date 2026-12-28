@@ -570,9 +570,17 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Fact]
-    public void LitePlanWithoutTheBlockFileIsAnError()
+    public void LitePlanWithoutTheBlockFileUsesTheDefaultDotnetLines()
     {
-        Assert.Throws<InvalidOperationException>(() => LitePlanner.Plan(_root, []));
+        // A project with no lite block: build and test over the changed projects, and a warning that the default is used.
+        Directory.CreateDirectory(Path.Combine(_root, "App"));
+        File.WriteAllText(Path.Combine(_root, "App", "App.csproj"), "<Project />");
+        var warnings = new List<string>();
+
+        var steps = LitePlanner.Plan(_root, ["App/Program.cs"], warnings: warnings);
+
+        Assert.Single(steps, s => s.Tool == "dotnet" && s.Arguments.Contains("build"));
+        Assert.Contains(warnings, w => w.Contains("lite-gate.md", StringComparison.Ordinal));
     }
 
     [Fact]

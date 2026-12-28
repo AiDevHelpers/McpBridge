@@ -132,6 +132,9 @@ public static class GatePlanner
         return steps;
     }
 
+    /// <summary>The PackageUpdate step for a solution at the root. Used by the full and lite plans.</summary>
+    public static GateStep PackageUpdateFor(string solution) => PackageUpdateStep(solution);
+
     private static GateStep PackageUpdateStep(string solution) =>
         new(Strings.Get("PackageUpdateStepName"), "dotnet", [solution], Kind: GateStepKind.PackageUpdate);
 
@@ -1012,9 +1015,16 @@ public static class LitePlanner
         }
 
         var file = Path.Combine(root, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(file))
+        string markdown;
+        if (File.Exists(file))
         {
-            throw new InvalidOperationException(Strings.Format("MissingLiteBlock", LiteGate.ReferencePath));
+            markdown = File.ReadAllText(file);
+        }
+        else
+        {
+            // No lite block: the default dotnet lines run over the changed projects. Other stacks have no lite checks yet.
+            warnings?.Add(Strings.Format("LiteDefaultBlock", LiteGate.ReferencePath));
+            markdown = "```lite\n" + Strings.Get("DefaultLiteLineBuild") + "\n" + Strings.Get("DefaultLiteLineTest") + "\n```\n";
         }
 
         var all = FilesUnder(root);
@@ -1025,14 +1035,27 @@ public static class LitePlanner
             warnings?.Add(Strings.Format("UnownedChangedFile", unowned));
         }
 
-        return Expand(
-            LiteGate.Parse(File.ReadAllText(file)),
+        var lines = Expand(
+            LiteGate.Parse(markdown),
             root,
             normalized,
             projects,
             p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
             affectedTests ?? [],
             all);
+        return WithPackageUpdate(root, lines, warnings);
+    }
+
+    /// <summary>The package update runs after the pre-update checks, when a solution is selected and the repo has not opted out.</summary>
+    private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, List<string>? warnings)
+    {
+        var solution = GatePlanner.SelectSolution(root);
+        if (solution is null || !GateRepoOptions.Read(root, warnings).PackageUpdates)
+        {
+            return lines;
+        }
+
+        return [.. lines, GatePlanner.PackageUpdateFor(solution)];
     }
 
     private static List<string> FilesUnder(string root) =>
