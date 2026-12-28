@@ -25,7 +25,8 @@ Commit: c5fcfeb9
 - [ ] Gate: ConfigHelper tests, MCP Core tests and Tray tests green. Lite gate green, commit.
 
 ### Unit 2: Tray Config page controls
-Status: pending
+Status: done
+Commit: pending
 
 - [ ] Write form tests first and record the red run: load shows defaults; unchanged save writes nothing; dropdown saves the chosen value; the three keys move from NotOnForm to FormKeys.
 - [ ] Add two multi-line text boxes for the implementation and implementation-review prompts, showing the default when unset and saving nothing when unchanged.
