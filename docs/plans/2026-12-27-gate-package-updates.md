@@ -23,6 +23,8 @@ Worktree: F:\source\McpBridge-wt\format-fix
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, solutions, opt-out (plan-level only)
 Status: pending
+Review: model=sonnet prompt=6256f10e3973
+[high] Lite runs updates right after the commit with unverified pending code, so unit 4 would revert every package on a build break. Fix: run the verify set before the first package, after the lite commit; skip updates if it fails; state the lite order. [high] Unit 4 revert target "the most recent package commit whose files are in the failing project" never matches a central Directory.Packages.props commit. Fix: map commits to projects that reference the package; state the fallback (revert newest first, then report). [high] protectedBranches has two meanings: wip, dev, main apply only when the key is absent. Fix: always protect wip, dev, main; the key adds entries; reuse RepoRulesFile.BranchMatches for matching. [medium] Unit 2 hands each package to the unit 3 commit step, which unit 1 does not seam. Fix: add an ICommitter seam in unit 1 (faked in units 1 and 2), or move the commit assertions to unit 3. [medium] Full-mode verify is contradictory: unit 1 gives each PackageUpdate a verify step but the full order lists none; unit 3 gives full mode verify steps that unit 1 defines for lite only. Fix: VerifyAfterUpdate is lite only; full relies on its planned steps; reword unit 3. [low] Unit 2's first check can be settled: plan with packages=[id], then confirm, per id. Fix: write that; remove the stop-and-ask.
 
 Status: pending
 
