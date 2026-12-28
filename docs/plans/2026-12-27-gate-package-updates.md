@@ -53,35 +53,42 @@ Review: model=sonnet prompt=b3fd208534da
 - [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names (DetectsDotnetAndNpmStacks, ReferenceFileWinsOverDetection), GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
-- [ ] Decisions and fixes (review rounds 2 to 5). These override the items above where they conflict. Lite block text comes from lite-gate.md steps 1 to 7 as they stand today.
-  - Ownership: GateRunner calls IPackageUpdater for PackageUpdate and VerifyAfterUpdate. The router handles Tool and Command steps only.
-  - Kind list: Command, PackageUpdate, Tool, VerifyAfterUpdate (lite only). Each VerifyAfterUpdate step carries its coverage and override rules, so expansion needs no other source.
-  - Full order (both existing tests and every full run): PackageUpdate at index 0 when a solution is selected, then the reference steps in their own order, then the root verify steps (build and test of the root solution's uncovered verbs), then one build and test per submodule folder. VerifyAfterUpdate is not used in full mode. Tests assert the whole ordered list. ReferenceOutdatedLineInAnyVerbOrder expects [PackageUpdate, reference build, reference test]; the uncommitted test expects [PackageUpdate] only and is updated to this list.
-  - Lite order: PackageUpdate, then VerifyAfterUpdate (expanded at run time), then the block lines in written order.
-  - Project map: built once by Plan from the repo's project files, returned in the Plan result, and passed to GateRunner.RunAsync. GateRunner is an instance class holding the process runner, IPackageUpdater and IMsBuildLocator.
-  - Restore: the update step's snapshot is taken by GateRunner before the call. Restore runs in finally, so ok false, an exception and cancellation all restore. IPackageUpdater exposes FilesToWrite(root, packages), which lists every file the update may write, including nested Directory.Packages.props files and packages.lock.json. Tests: a throwing updater restores the file; a cancelled run restores the file; a nested props file is restored.
-  - Dirty check: the skip logic is owned by unit 2, which the dirty-props test moves to. Unit 1 defines only the seam: a function taking file paths and returning dirty ones.
-  - Changed-files base: (1) branch with wip: merge-base(HEAD, wip) to working tree, including untracked files; (2) on wip or no wip branch: HEAD~1 to working tree, including untracked files; (3) merge-base or HEAD~1 missing (initial commit, shallow clone): the empty tree, so all tracked and untracked files count. Tests: a branch with several commits (rule 1); on wip with a committed bump (rule 2); no wip branch; initial commit; shallow clone; untracked file included.
-  - Submodule base: the superproject chooses the base by the rules above. The submodule's changed files are taken from the gitlink at that base to its working tree. A pin bump committed on wip is therefore visible (rule 2). Test: a bump committed on wip is listed.
-  - Lite block text (verbatim, written to lite-gate.md in this unit):
-    - Step 2: `tool: test_affected root={root}` (reads changed files from git; no changedFiles argument).
-    - Lint: `tool: lint_check root={root}`, then `if changed *.resx,*.cs: tool: resx_check root={root}`.
-    - `if changed *.cs: tool: string_scan path={file}` run per changed .cs file outside tests (exclude=**/tests/**). Only added lines are read; that is the tool's job.
-    - `if changed Strings.*.resx: foreach project tool: localization_sync_check root={projectDir}`.
-    - `tool: project_audit root={root}`.
-    - Installer override (replaces the generic lines for its path, not added to them): `foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}` and `foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build {project}`.
-    - Generic: `foreach project dotnet build -c Debug -m:1 {project}`, and `foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}`. Projects under an override path get only the override line.
-    - Test projects in an override path match by the test project's own folder. A test project outside the path gets the generic line. Test both.
-    - {msbuild} resolves through an injected vswhere locator. A missing MSBuild.exe is a stated error. Test the error.
-    - TypeScript (step 6): `if changed .ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint` and `... run test`, then `if changed .ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build`, `... run lint` and `... run test`. Lite npm runs only scripts that exist in the package.json; a missing script is skipped and reported. Test a package.json with no build script.
-    - Plugins (step 7): `if changed external/Plugins*,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1`.
-    - Nothing-to-run: decided on run results. Plan may return an empty list without throwing. Nothing-to-run is reported when no step ran and no update applied. Tests use a fixture block made only of conditional lines whose conditions are false.
-    - Lite wording: lite-gate.md line 3 "Run before each commit" becomes "Run after each commit, on the branch's changes". CLAUDE.md "before each commit" changes to "after each commit". Test asserts both files.
-  - Full list (exact, root repo; asserted as a whole list): PackageUpdate (index 0) when a solution is selected and the package feature is on; the reference steps from full-gate.md in order; then `dotnet build AiDevHelpers.slnx -c Release` and `dotnet test AiDevHelpers.slnx -c Release --filter Category!=Tpm` only for verbs the reference does not already cover; then per submodule with a solution: `dotnet build <sln> -c Release` and `dotnet test <sln> -c Release --filter Category!=Tpm`. The external/Plugins line stays as written in full-gate.md (dotnet test only); gate-plugins.ps1 is not added again, because it builds external/Plugins.* and full-gate.md already has it. Test: the list matches exactly.
-  - covers: the comment sits directly before the gate-build.ps1 line in full-gate.md and is excluded from the command text. The test asserts the planned full list has no line for `dotnet build AiDevHelpers.slnx` alone.
-  - Empty or unclosed lite block: an error naming lite-gate.md. A lite-gate.md with prose but no gate fence uses the per-stack fallback. Tests for both.
+- [ ] Decisions and fixes (review rounds 2 to 6). These override the items above where they conflict.
+  - Selection: skipped only when the repo is opted out. With full-gate.md explicit, selection still runs for PackageUpdate and verify. ReferenceFileWinsOverDetection keeps its reference steps.
+  - Ownership: GateRunner calls IPackageUpdater for PackageUpdate and VerifyAfterUpdate. The router handles Tool and Command steps only. Unit 2 item "Router sends PackageUpdate to an injected updater" is reworded to "GateRunner calls the updater".
+  - Updater split: IPackageUpdater.Plan(root, packages) returns the files it will write and the package-to-project map; Apply(plan) performs the update and returns UpdateResult { ok, error, applied, affectedProjects }. GateRunner snapshots the planned files before Apply.
+  - Restore: only when Apply did not succeed (ok false, an exception, or cancellation). Files that did not exist before are deleted. On success the edits stay. Tests: failure restores; exception restores; cancellation restores; success keeps edits; a newly created file is deleted on failure.
+  - Affected tests: an injected affected-tests provider maps the applied packages' projects to their test projects (transitive). GateRunner receives it with the updater. VerifyAfterUpdate uses the UpdateResult plus that provider.
+  - test_affected: the lite block no longer calls test_affected. Changed files come from the injected provider (the Plan-time changed-files base), so the list is the same one expansion uses.
+  - Installer: foreach project means the changed project plus its affected test projects, as lite step 4 does. The test project then builds before its --no-build test run. Test: a source-only change builds the source project and its test project, in that order, then tests with --no-build.
+  - Glob matching: a glob with no "/" matches the basename; a glob with "/" matches the path prefix. Lite block globs are *.ts,package.json; *.cs; external/Plugins*; scripts/gate-plugins.ps1. Tests for nested paths of each.
+  - Launch: MSBuild.exe is launched directly, not through cmd. Test a spaced root with {msbuild}.
+  - string_scan: the lite line runs per changed .cs file outside tests. It scans the whole file and reports only; the no-"added lines" claim is removed.
+  - Literal lite block (the fence written to lite-gate.md, exact):
+    if changed *.resx,*.cs: tool: resx_check root={root}
+    tool: lint_check root={root}
+    foreach file exclude=**/tests/** if changed *.cs: tool: string_scan path={file}
+    if changed Strings.*.resx: foreach project tool: localization_sync_check root={project}
+    tool: project_audit root={root}
+    foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build {project}
+    foreach project dotnet build -c Debug -m:1 {project}
+    foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
+    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
+    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
+    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
+    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
+    if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
+    if changed external/Plugins*,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
+    Grammar used: foreach <kind> [path=<folder>] [exclude=<globs>] <command>; kinds project, test-project, file; placeholders {root}, {file}, {project}, {msbuild}. The lite npm lines run only when the package.json script exists; a missing script is skipped and reported.
+  - Expected lite step list for a source-only change in the Installer folder: PackageUpdate, VerifyAfterUpdate (deferred), resx_check when a resx changed, string_scan per changed file, project_audit, then the Installer pair (build then --no-build test) for the changed Installer project and its tests, then the generic lines for projects outside the path. Tests assert the whole list.
+  - Full list (exact, root repo): PackageUpdate (index 0), the reference steps from full-gate.md in order, then only the uncovered verbs of the root solution (dotnet build AiDevHelpers.slnx -c Release, dotnet test AiDevHelpers.slnx -c Release --filter Category!=Tpm) when the reference does not cover them, then for each submodule with a selected solution only its uncovered verbs. The external/Plugins line stays as written in full-gate.md. gate-plugins.ps1 is not added again. Test asserts the whole list.
+  - ReferenceOutdatedLineInAnyVerbOrder and ReferenceVulnerableAndPlainList: the reference has the outdated line plus build and test lines; the expected list is [PackageUpdate, reference build, reference test]. A reference whose only line is the outdated one, with a solution, expects [PackageUpdate, root build, root test].
+  - Nothing-to-run: a PackageUpdate that applied nothing does not count as ran. Test: a solution repo with all conditions false reports nothing to run.
+  - Submodule base: when the gitlink is absent at the base, the submodule is new, its commit is missing, or it is uninitialised, its base is the empty tree and a warning is returned. Tests for each.
+  - Missing tests added: msbuild command text with -restore and -m:1; a missing npm script in the per-stack fallback; "# covers: test <path>" suppresses the added test step.
   - Configuration: lite Debug, full Release. Tests assert exact command text.
-  - No-aidevtools test: asserts over the whole of lite-gate.md.
+  - Empty or unclosed lite block: an error naming lite-gate.md. A lite-gate.md with prose but no fence uses the per-stack fallback. Tests for both.
   - Two solutions in a submodule: the submodule is skipped with a warning; Plan does not fail.
   - Existing uncommitted edits in src/Helpers/GateHelper/tests/GatePlannerTests.cs are kept and reconciled with these items before implementing.
 
@@ -127,3 +134,4 @@ Status: pending
 - [ ] Record the result in the plan.
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
