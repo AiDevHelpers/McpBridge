@@ -44,6 +44,19 @@ public sealed class LogonTogglesTests
         Assert.Empty(registry.Values);
     }
 
+    [Fact]
+    public void NotifyTrayChangedRaisesTheCheckboxAndTheWarning()
+    {
+        var vm = Page(new MemoryRegistry(), new RecordingElevated(), admin: true);
+        var raised = new List<string>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
+
+        vm.NotifyTrayChanged();
+
+        Assert.Contains(nameof(ServicesViewModel.TrayAtLogonChecked), raised);
+        Assert.Contains(nameof(ServicesViewModel.BrokerAtLogonWarningText), raised);
+    }
+
     private sealed class RecordingElevated : IElevatedRunner
     {
         public List<(string Script, string[] Args)> Calls { get; } = [];

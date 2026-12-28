@@ -91,7 +91,8 @@ public partial class StatusWindow : Window
     {
         var box = (System.Windows.Controls.CheckBox)sender;
         _services.SetTrayAtLogon(box.IsChecked == true);
-        box.IsChecked = _services.TrayAtLogonChecked;
+        // SetCurrentValue keeps the one-way binding to TrayAtLogonChecked, so later refreshes still reach the box.
+        box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, _services.TrayAtLogonChecked);
     }
 
     // The elevation-at-logon checkbox runs the elevated writer; the box then shows what is stored, so a declined prompt leaves it unchanged.

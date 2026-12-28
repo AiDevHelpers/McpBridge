@@ -177,6 +177,15 @@ public sealed class ServicesViewModel : ObservableObject
         }
 
         _logon.SetTray(on);
+        NotifyTrayChanged();
+    }
+
+    /// <summary>
+    /// Re-reads the stored tray value and the warning that depends on it. Safe at any time: it only raises change notices, so the
+    /// checkbox and warning follow a dropdown change even when the write failed part way.
+    /// </summary>
+    public void NotifyTrayChanged()
+    {
         OnPropertyChanged(nameof(TrayAtLogonChecked));
         OnPropertyChanged(nameof(BrokerAtLogonWarningText));
     }

@@ -194,6 +194,9 @@ public sealed class TrayApp : IDisposable
                 System.Diagnostics.Trace.TraceWarning($"Start setting not saved: {saved.Message}");
                 _icon.ShowNotification("AiDevHelpers", Strings.Format("StartupSaveFailed", saved.Message));
             }
+
+            // After every attempt, not only a success: a failed write can leave the stored value changed.
+            _services.NotifyTrayChanged();
         };
         _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
         _window.EditionChanged += edition => _ = SaveEditionAsync(edition);
