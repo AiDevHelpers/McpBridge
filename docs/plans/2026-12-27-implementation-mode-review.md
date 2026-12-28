@@ -34,7 +34,8 @@ Commit: 56440da8
 - [ ] Lite gate green, commit.
 
 ### Unit 3: Convert approved plan to implementation plan
-Status: pending
+Status: done
+Commit: 3f7d9234
 
 - [ ] Write tests first with a fake difficult model and record the red run: conversion request carries the prompt; reply is saved; refusal leaves the plan unchanged; the reply has countable units.
 - [ ] After plan approve, send the approved plan with plan.implementationPrompt to the difficult model and save the reply as the implementation plan steps.
