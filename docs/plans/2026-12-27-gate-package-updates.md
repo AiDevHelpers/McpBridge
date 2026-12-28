@@ -5,6 +5,7 @@ Change: Second unit 1 review: no step representation, no lite step source, no re
 Change: Third unit 1 review: lite steps had no source; repos without a lite block had no rule; DetectStack was not substituted; submodule tests and solution selection were missing; the .NET 10 verb form was missed; malformed rules were undefined. User decided: lite steps come from a new gate block in lite-gate.md; a repo with no lite block runs the detected-stack subset plus the update step; a superproject false turns off submodules too; malformed or non-boolean packageUpdates is treated as default on, with a warning in the report.
 Change: Fourth unit 1 review (about 17 findings). User decided: keep lite mode, and gate_run gains step kinds that call the lite-gate.md MCP tools; an opted-out repo's advisory outdated line is removed (no outdated check). Lite and full steps, the no-stack check, submodule build coverage, warnings in replies, command text on one GateStep property and the mode tests are restated below.
 Change: Recorded unit 1 review (3f72b055) folded in: both lite paths insert the update step at index 0; lite-gate.md block lists exact commands per stack; no-stack check runs after update steps; warnings returned by Plan and gate_plan/gate_run; root normalised once; submodule dedupe by URL; verify steps per updated solution; marker-file tests for the plain runner and for mode; one command-text property used in three places; solution selector counts defined; --include-transitive form covered; empty or unclosed lite block is an error naming lite-gate.md.
+Change: Restore units 2 to 6 dropped by the previous revise, which sent only unit 1. Unit 1 text is unchanged from 09b427e5.
 Rechecks: plan=1 implementation=0
 Branch: feature/package-update-plan
 Worktree: F:\source\McpBridge-wt\format-fix
@@ -27,3 +28,43 @@ Status: pending
 - [ ] Edit full-gate.md, lite-gate.md (new block; lines 5-6, 30-35, 40), full-gate.md lines 46-47, gate_plan and gate_run Description attributes, GatePlanner doc comments, mcp-tools.md lines 121-122, GateHelper SKILL.md.
 - [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names (DetectsDotnetAndNpmStacks, ReferenceFileWinsOverDetection), GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
+
+### Unit 2: Router, tool-kind steps, updater, dirty-tree and protected-branch skips
+Status: pending
+
+- [ ] Router sends PackageUpdate to an injected updater and tool kinds to an injected tool runner; neither reaches the command runner. Test it.
+- [ ] A dirty working tree skips the update step and reports it; other steps still run. Test it.
+- [ ] On wip, dev and main the update step is skipped and reported. Test it.
+- [ ] A missing updater fails its step without editing any file. Test it.
+- [ ] Updater: package_restore, then package_update_plan (repo's preferred IDE, default VisualStudio), then package_update_confirm. Skipped packages and reasons go to the gate report. A new major of a non-framework package is applied; the .NET rule still caps framework packages.
+- [ ] Tests green. Unit stays unmerged until unit 4 is green.
+
+### Unit 3: One commit per updated package, per repo
+Status: pending
+
+- [ ] Failing test: each applied package yields one commit touching only the project files changed for it.
+- [ ] The gate commits in the repo that owns the solution (superproject or submodule). Message names the package and old and new versions.
+- [ ] Superproject pin moves for submodule commits are not made by the gate; the report lists them.
+- [ ] Each updated solution gets build and test steps in its own repo, so its updates can be verified.
+- [ ] Tests green. Unit stays unmerged until unit 4 is green.
+
+### Unit 4: Gate reverts a package whose checks fail
+Status: pending
+
+- [ ] Failing test: when build or test fails after a package commit, that commit is reverted and the gate reports the package.
+- [ ] After updates the gate runs format, build and test and reverts failing package commits one at a time.
+- [ ] A failure with no package commits is reported as pre-existing, not blamed on packages. Test it.
+- [ ] Tests green. Merge units 1 to 4 to wip only now, with the set green.
+
+### Unit 5: Docs and tool snapshot
+Status: pending
+
+- [ ] Update features.md and ide-bridge.md for mode, kind, opt-out and skip rules.
+- [ ] Regenerate tools.snapshot.json only if a tool schema changed after unit 1; DocsMatchCodeTests green.
+
+### Unit 6: Live check through the bridge
+Status: pending
+
+- [ ] Run the gate on this repo through the bridge.
+- [ ] Confirm one commit per package and no net10.0 project moved to an 11.x package.
+- [ ] Record the result in the plan.
