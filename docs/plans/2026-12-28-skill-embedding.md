@@ -31,4 +31,4 @@ Status: pending
 
 - [ ] Document skill_get in docs/ide-bridge.md and mcp-tools.md.
 - [ ] Live check: call skill_get make-plan through the bridge and confirm the text returns only on that call.
-- [x] Record the result in the plan. Live check, 2026-12-28: a harness built from this branch called skill_get with make-plan (returned 2946 characters, starting with the frontmatter name) and with an unknown name (refused, with the known names listed). The bridge session still held its old connection, so the call through the reconnected server is pending a /mcp reconnect.
+- [x] Record the result in the plan. Live check, 2026-12-28: a harness built from this branch called skill_get with make-plan (returned 2946 characters, starting with the frontmatter name) and with an unknown name (refused, with the known names listed). After a /mcp reconnect, skill_get through the server returned make-plan and refused the unknown name.
