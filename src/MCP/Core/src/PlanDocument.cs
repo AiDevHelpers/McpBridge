@@ -330,7 +330,10 @@ internal static class PlanDocument
         }
 
         var lines = Lines(text);
-        var units = ScheduleUnits(lines);
+        var planUnits = ScheduleUnits(lines);
+        // The converted implementation plan, when convert wrote one, is the source of the steps; otherwise the approved plan is.
+        var convertedPath = Path.Combine(Path.GetDirectoryName(path)!, "converted-" + name + ".md");
+        var units = File.Exists(convertedPath) ? ScheduleUnits(Lines(File.ReadAllText(convertedPath))) : planUnits;
         var output = new System.Text.StringBuilder();
         output.Append("# Implement: ").Append(TitleOf(lines)).Append('\n')
             .Append("Plan: docs/plans/").Append(name).Append(".md\n")
@@ -364,7 +367,7 @@ internal static class PlanDocument
         UpsertHeader(planLines, "Worktree: ", worktree.Trim());
         UpsertHeader(planLines, "Branch: ", branch.Trim());
         Save(path, planLines);
-        return PlanTools.Json(new { ok = true, path = stepsPath, plan = path, units = units.Count, state = "implementing", orchestrator = new { modelType, model }, concurrencyReviewed = ConcurrencyIsCurrent(lines, units), maxConcurrent });
+        return PlanTools.Json(new { ok = true, path = stepsPath, plan = path, units = units.Count, state = "implementing", orchestrator = new { modelType, model }, concurrencyReviewed = ConcurrencyIsCurrent(lines, planUnits), maxConcurrent });
     }
 
     /// <summary>Sets a header line (State, Worktree, Branch or Concurrency) above "## Units": replaces the one there, or adds it after the State or Change line. Lines below the header are never read or changed.</summary>

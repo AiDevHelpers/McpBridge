@@ -677,6 +677,23 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void Implement_uses_the_converted_plan_units_when_one_exists()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("approve");
+        Call("convert", findings: "### Unit 1: Converted settings\nStatus: pending\n\n- [ ] Converted step only.\n");
+
+        var result = Call("implement", worktree: "F:\\wt\\repo", branch: "feat/repo");
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(1, result.GetProperty("units").GetInt32());
+        var text = File.ReadAllText(Path.Combine(_root, "docs", "plans", "implement-repo-management.md"));
+        Assert.Contains("## Unit 1: Converted settings", text);
+        Assert.Contains("- [ ] Converted step only.", text);
+        Assert.DoesNotContain("## Unit 2: Registry", text);
+    }
+
+    [Fact]
     public void Implement_refuses_a_draft_plan()
     {
         Call("create", title: "Repo management", units: Units);
