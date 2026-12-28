@@ -212,7 +212,7 @@ Review: model=sonnet prompt=494d45c310cf
   - Feedless tests: a full-mode plan and a lite update plan with a feedless submodule assert no step has a WorkingDirectory or project inside that submodule, including PackageUpdate and VerifyAfterUpdate.
   - Stale wording: the round 16 Node bullet heading "lint, test, build" is void; the order is build, lint, test.
   - Submodule list per fixture: six lines with a feedless fixture, eight with a fed fixture. Tests assert the list against a temp fixture only, never against the live repo's feed.
-  - PENDING (user decision, asked in chat): PluginSample is either (A) always excluded from this repo's gate by a stated rule, so the list is fixed at six lines, or (B) gated when its local feed can restore the pinned versions, so the list varies by machine. Until the user answers, the plan keeps round 19's feedless rule and the six-line list as the default.
+  - Round 21 (user decision, answering the PENDING item in round 20): PluginSample is always excluded from this repo's gate. The full list is fixed at six submodule lines (IdeHelpers, AgentHelpers, ProcessHelpers, each build and test). The feedless rule still applies to any other submodule. Tests assert the six-line list against a fixed fixture; PluginSample is never restored, built or tested by the gate.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
