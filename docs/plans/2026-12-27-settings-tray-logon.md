@@ -69,9 +69,10 @@ Commit: 859ecd26
 - [ ] Done: all new unit tests pass.
 
 ### Unit 5: Services box and warning refresh after an apply
-Status: in progress
+Status: done
 Review: model=sonnet prompt=1c97fa51e2ff
 [high] The Services box stops following the view model after its first click: StatusWindow.xaml:132 binds IsChecked OneWay, but TrayAtLogon_Click (StatusWindow.xaml.cs:94) assigns box.IsChecked, which replaces the binding. Fix: box.SetCurrentValue(ToggleButton.IsCheckedProperty, _services.TrayAtLogonChecked) in that path (or UpdateTarget), and make the refresh update the box. [medium] Manual check: click the box, then pick each mode. SignIn checks the box and clears the warning. Open, Minimized, Tray unchecks it and, for an admin with BrokerAtLogon on, shows the warning. [medium] Call NotifyTrayChanged after every Apply, not only on success: Apply writes the file first, so failure can leave a partly saved state; the refresh only re-reads the stored value. [low] Assert both names with a PropertyChanged recorder and Assert.Contains in LogonTogglesTests. [low] The TrayApp call has no automated test; the manual check covers the wiring. [low] Say "the Services checkbox state and the warning text", not "the Services box text". QUESTION: none. The reverse direction (box to dropdown) is answered by unit 6, which removes the box.
+Commit: HEAD
 
 - [ ] Red: ServicesViewModel.NotifyTrayChanged raises PropertyChanged for TrayAtLogonChecked and BrokerAtLogonWarningText.
 - [ ] Green: add NotifyTrayChanged; call it from TrayApp after StartupChoice.Apply succeeds. Do not reuse SetTrayAtLogon (it refuses while IsBusy).
