@@ -33,10 +33,60 @@ public sealed class GatePlannerTests : IDisposable
         var steps = GatePlanner.Plan(_root);
 
         Assert.Equal(3, steps.Count);
-        Assert.Equal("dotnet", steps[0].Tool);
-        Assert.Equal(["build", "App.sln"], steps[0].Arguments);
-        Assert.True(steps[1].AllowFailure);
-        Assert.Equal(["list", "App.sln", "package", "--outdated"], steps[1].Arguments);
+        Assert.Equal(GateStepKind.PackageUpdate, steps[0].Kind);
+        Assert.Equal(["App.sln"], steps[0].Arguments);
+        Assert.False(steps[0].AllowFailure);
+        Assert.Equal("dotnet", steps[1].Tool);
+        Assert.Equal(["build", "App.sln"], steps[1].Arguments);
+        Assert.Equal(["test", "App.sln"], steps[2].Arguments);
+        Assert.DoesNotContain(steps, s => s.Arguments.Contains("--outdated"));
+    }
+
+    [Fact]
+    public void ReferenceOutdatedLineInAnyVerbOrderBecomesTheUpdateStep()
+    {
+        Write("App.slnx", string.Empty);
+        Write(".claude/reference/full-gate.md", "```gate\ndotnet package list App.slnx --outdated\n```\n");
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.Equal([GateStepKind.PackageUpdate], steps.Select(s => s.Kind).ToList());
+    }
+
+    [Fact]
+    public void ReferenceVulnerableAndPlainListLinesAreKept()
+    {
+        Write("App.sln", string.Empty);
+        Write(".claude/reference/full-gate.md", "```gate\ndotnet list App.sln package --vulnerable\ndotnet list App.sln package\npip list --outdated\n```\n");
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.Equal(GateStepKind.PackageUpdate, steps[0].Kind);
+        Assert.Equal(["list", "App.sln", "package", "--vulnerable"], steps[1].Arguments);
+        Assert.Equal(["list", "App.sln", "package"], steps[2].Arguments);
+        Assert.Equal(["list", "--outdated"], steps[3].Arguments);
+        Assert.Equal(4, steps.Count);
+    }
+
+    [Fact]
+    public void SolutionSelectorPrefersSlnxOverSln()
+    {
+        Write("App.slnx", string.Empty);
+        Write("App.sln", string.Empty);
+        Write("App.slnf", string.Empty);
+
+        var steps = GatePlanner.DetectStack(_root);
+
+        Assert.Equal(["App.slnx"], steps[0].Arguments);
+    }
+
+    [Fact]
+    public void TwoSolutionsOfTheSameKindAreAnError()
+    {
+        Write("A.sln", string.Empty);
+        Write("B.sln", string.Empty);
+
+        Assert.Throws<InvalidOperationException>(() => GatePlanner.DetectStack(_root));
     }
 
     [Fact]
@@ -64,7 +114,7 @@ public sealed class GatePlannerTests : IDisposable
         var names = GatePlanner.DetectStack(_root).Select(s => s.Name).ToList();
 
         Assert.Equal(
-            ["dotnet outdated", "dotnet clean", "dotnet build", "dotnet lint", "dotnet format", "dotnet rebuild", "dotnet test"],
+            ["dotnet package update", "dotnet clean", "dotnet build", "dotnet lint", "dotnet format", "dotnet rebuild", "dotnet test"],
             names.Take(7));
     }
 

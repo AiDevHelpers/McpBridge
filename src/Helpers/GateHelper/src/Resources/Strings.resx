@@ -9,4 +9,5 @@
   <data name="FolderNotFound" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="MissingGateBlock" xml:space="preserve"><value>{0} has no ```gate block with commands.</value></data>
   <data name="NoKnownStack" xml:space="preserve"><value>No known stack at the root and no {0}. Ask for the gate commands and save them there.</value></data>
+  <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

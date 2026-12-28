@@ -2,8 +2,23 @@ using System.Text.Json;
 
 namespace AiDevHelpers.Helpers.GateHelper;
 
-/// <summary>One command of the gate. AllowFailure is for reports that are advisory (such as outdated packages).</summary>
-public sealed record GateStep(string Name, string Tool, IReadOnlyList<string> Arguments, bool AllowFailure = false);
+/// <summary>What a gate step does. Command runs a tool; PackageUpdate applies package updates (plan unit 2 runs it).</summary>
+public enum GateStepKind
+{
+    Command,
+    PackageUpdate,
+    Tool,
+    VerifyAfterUpdate,
+}
+
+/// <summary>One command of the gate. AllowFailure is for reports that are advisory (such as vulnerable packages).</summary>
+public sealed record GateStep(
+    string Name,
+    string Tool,
+    IReadOnlyList<string> Arguments,
+    bool AllowFailure = false,
+    GateStepKind Kind = GateStepKind.Command,
+    string? WorkingDirectory = null);
 
 /// <summary>Runs one gate command. Injected so tests don't start tools.</summary>
 public interface IGateRunner
@@ -31,10 +46,55 @@ public static class GatePlanner
         }
 
         var reference = Path.Combine(root, ReferencePath.Replace('/', Path.DirectorySeparatorChar));
-        return File.Exists(reference)
-            ? FromReference(File.ReadAllText(reference))
-            : DetectStack(root);
+        if (!File.Exists(reference))
+        {
+            return DetectStack(root);
+        }
+
+        // The reference is explicit: its dotnet outdated line becomes the PackageUpdate step, placed first.
+        var steps = new List<GateStep>();
+        var solution = SelectSolution(root);
+        if (solution is not null)
+        {
+            steps.Add(PackageUpdateStep(solution));
+        }
+
+        steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
+        return steps;
     }
+
+    private static GateStep PackageUpdateStep(string solution) =>
+        new("dotnet package update", "dotnet", [solution], Kind: GateStepKind.PackageUpdate);
+
+    /// <summary>A dotnet package list --outdated line (either verb order, with or without --include-transitive).</summary>
+    private static bool IsDotnetOutdatedLine(GateStep step) =>
+        step.Tool == "dotnet"
+        && step.Arguments.Contains("list", StringComparer.Ordinal)
+        && step.Arguments.Contains("package", StringComparer.Ordinal)
+        && step.Arguments.Contains("--outdated", StringComparer.Ordinal);
+
+    /// <summary>
+    /// The root solution: one .slnx wins over one .sln. Two of the same kind is an error. .slnf and .slnLaunch are ignored.
+    /// Returns the file name, or null when the root has no solution.
+    /// </summary>
+    public static string? SelectSolution(string root)
+    {
+        var slnx = SolutionsOfKind(root, ".slnx");
+        var sln = SolutionsOfKind(root, ".sln");
+        if (slnx.Count > 1 || sln.Count > 1)
+        {
+            throw new InvalidOperationException(Strings.Format("TwoSolutions", root));
+        }
+
+        return slnx.FirstOrDefault() ?? sln.FirstOrDefault();
+    }
+
+    private static List<string> SolutionsOfKind(string root, string extension) =>
+        Directory.EnumerateFiles(root, "*" + extension, SearchOption.TopDirectoryOnly)
+            .Where(f => string.Equals(Path.GetExtension(f), extension, StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFileName)
+            .Select(f => f!)
+            .ToList();
 
     /// <summary>Parses the <c>gate</c> code block of a full-gate reference file.</summary>
     public static IReadOnlyList<GateStep> FromReference(string markdown)
@@ -121,14 +181,13 @@ public static class GatePlanner
     {
         var steps = new List<GateStep>();
 
-        var solution = Directory.EnumerateFiles(root, "*.sln*", SearchOption.TopDirectoryOnly).FirstOrDefault();
-        if (solution is not null)
+        var sln = SelectSolution(root);
+        if (sln is not null)
         {
-            var sln = Path.GetFileName(solution);
-            // Clean, then build with warnings as errors so every notice, warning and error shows up and fails the gate.
+            // Package update first, then clean, then build with warnings as errors so every notice, warning and error shows up and fails the gate.
             // Then analyzers (lint), format all code, rebuild because format may have changed files, and run all tests.
             // Visual Studio's Code Cleanup profile is IDE-only; it runs through the IDE tools, not this list.
-            steps.Add(new GateStep("dotnet outdated", "dotnet", ["list", sln, "package", "--outdated"], AllowFailure: true));
+            steps.Add(PackageUpdateStep(sln));
             steps.Add(new GateStep("dotnet clean", "dotnet", ["clean", sln, "-c", "Release"]));
             steps.Add(new GateStep("dotnet build", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]));
             steps.Add(new GateStep("dotnet lint", "dotnet", ["format", "analyzers", sln, "--verify-no-changes"]));
