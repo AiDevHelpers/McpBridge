@@ -671,6 +671,120 @@ public static class ChangedFilesBase
     }
 }
 
+/// <summary>Pure helpers for the lite block: globs, placeholders and the changed-item expansion (plan unit 1).</summary>
+public static class LiteExpansion
+{
+    private static readonly string[] SelectAllFiles = ["Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "global.json", "nuget.config"];
+
+    /// <summary>Replaces each {key} in the text with its value. Keys are case-sensitive; unknown placeholders are left as they are.</summary>
+    public static string Substitute(string text, IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var (key, value) in values)
+        {
+            text = text.Replace("{" + key + "}", value, StringComparison.Ordinal);
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// True when the path matches the glob. '**' crosses folders, '*' does not. A glob with no '/' matches the file name in any folder.
+    /// </summary>
+    public static bool GlobMatch(string glob, string path)
+    {
+        var p = path.Replace('\\', '/');
+        var g = glob.Replace('\\', '/');
+        if (!g.Contains('/'))
+        {
+            p = p[(p.LastIndexOf('/') + 1)..];
+        }
+
+        var regex = new System.Text.StringBuilder("^");
+        for (var i = 0; i < g.Length; i++)
+        {
+            if (g[i] == '*' && i + 1 < g.Length && g[i + 1] == '*')
+            {
+                var slash = i + 2 < g.Length && g[i + 2] == '/';
+                regex.Append(slash ? "(?:.*/)?" : ".*");
+                i += slash ? 2 : 1;
+            }
+            else if (g[i] == '*')
+            {
+                regex.Append("[^/]*");
+            }
+            else if (g[i] == '?')
+            {
+                regex.Append("[^/]");
+            }
+            else
+            {
+                regex.Append(System.Text.RegularExpressions.Regex.Escape(g[i].ToString()));
+            }
+        }
+
+        regex.Append('$');
+        return System.Text.RegularExpressions.Regex.IsMatch(p, regex.ToString(), System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>True when any changed path matches any of the comma-separated globs.</summary>
+    public static bool AnyMatch(IEnumerable<string> changed, string globs) =>
+        changed.Any(file => globs.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(glob => GlobMatch(glob, file)));
+
+    /// <summary>
+    /// The projects that own the changed files: each file belongs to the nearest project above it. Changing a shared props, global.json
+    /// or nuget.config selects every project under its folder. A file no project owns is left out.
+    /// </summary>
+    public static IReadOnlyList<string> OwnerProjects(IEnumerable<string> changed, IReadOnlyList<string> projects)
+    {
+        var owners = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in changed)
+        {
+            var file = raw.Replace('\\', '/');
+            var folder = FolderOf(file);
+            if (SelectAllFiles.Contains(Path.GetFileName(file), StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (var project in projects.Where(p => folder.Length == 0 || p.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    owners.Add(project);
+                }
+
+                continue;
+            }
+
+            var owner = projects
+                .Where(p => FolderOf(p) is var pf && (pf.Length == 0 || file.StartsWith(pf + "/", StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(p => FolderOf(p).Length)
+                .FirstOrDefault();
+            if (owner is not null)
+            {
+                owners.Add(owner);
+            }
+        }
+
+        return [.. owners];
+    }
+
+    /// <summary>A test project references a test framework or is named *.Test or *.Tests.</summary>
+    public static bool IsTestProject(string projectPath, string projectText)
+    {
+        var name = Path.GetFileNameWithoutExtension(projectPath);
+        if (name.EndsWith(".Test", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return projectText.Contains("xunit", StringComparison.OrdinalIgnoreCase)
+            || projectText.Contains("NUnit", StringComparison.OrdinalIgnoreCase)
+            || projectText.Contains("MSTest", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FolderOf(string path)
+    {
+        var slash = path.LastIndexOf('/');
+        return slash < 0 ? string.Empty : path[..slash];
+    }
+}
+
 /// <summary>Counts the errors and warnings a build printed, per project, so the gate shows them grouped by project.</summary>
 internal static class BuildSummary
 {

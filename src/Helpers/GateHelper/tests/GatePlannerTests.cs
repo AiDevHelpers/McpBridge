@@ -434,6 +434,58 @@ public sealed class GatePlannerTests : IDisposable
         Assert.Equal(ChangedBase.EmptyTree, ChangedFilesBase.Choose("feature/x", false, true, hasHead: false, hasParent: false));
     }
 
+    [Theory]
+    [InlineData("*.cs", "src/a/Foo.cs", true)]
+    [InlineData("*.cs", "src/a/Foo.ts", false)]
+    [InlineData("src/*.cs", "src/Foo.cs", true)]
+    [InlineData("src/*.cs", "src/a/Foo.cs", false)]
+    [InlineData("src/**/*.cs", "src/a/b/Foo.cs", true)]
+    [InlineData("**/tests/**", "src/tests/x/a.cs", true)]
+    public void GlobsMatchAsDocumented(string glob, string path, bool expected)
+    {
+        Assert.Equal(expected, LiteExpansion.GlobMatch(glob, path));
+    }
+
+    [Fact]
+    public void PlaceholdersAreReplacedAndUnknownOnesStay()
+    {
+        var text = LiteExpansion.Substitute("tool: x root={root} {unknown}", new Dictionary<string, string> { ["root"] = "F:/r" });
+
+        Assert.Equal("tool: x root=F:/r {unknown}", text);
+    }
+
+    [Fact]
+    public void ChangedFileIsOwnedByTheNearestProject()
+    {
+        var owners = LiteExpansion.OwnerProjects(["src/A/Sub/Foo.cs"], ["src/A/A.csproj", "src/A/Sub/Sub.csproj"]);
+
+        Assert.Equal(["src/A/Sub/Sub.csproj"], owners);
+    }
+
+    [Fact]
+    public void SharedPropsSelectEveryProjectUnderItsFolder()
+    {
+        var owners = LiteExpansion.OwnerProjects(
+            ["src/Directory.Packages.props"],
+            ["src/A/A.csproj", "src/B/B.csproj", "other/C.csproj"]);
+
+        Assert.Equal(["src/A/A.csproj", "src/B/B.csproj"], owners);
+    }
+
+    [Fact]
+    public void FileOwnedByNoProjectIsIgnored()
+    {
+        Assert.Empty(LiteExpansion.OwnerProjects(["docs/readme.md"], ["src/A/A.csproj"]));
+    }
+
+    [Fact]
+    public void TestProjectsAreFoundByFrameworkOrName()
+    {
+        Assert.True(LiteExpansion.IsTestProject("tests/Foo.csproj", "<PackageReference Include=\"xunit\" />"));
+        Assert.True(LiteExpansion.IsTestProject("src/Foo.Tests/Foo.Tests.csproj", string.Empty));
+        Assert.False(LiteExpansion.IsTestProject("src/Foo/Foo.csproj", "<Project />"));
+    }
+
     [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {
