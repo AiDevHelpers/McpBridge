@@ -16,3 +16,6 @@ Pass 4 findings (bef68268): paste the full literal lite block; select for Packag
 ## problem 2026-12-28 08:45
 Review pass 4 of unit 1 (recorded at 222d8927) found: the last two rewrites dropped earlier resolutions from 8b875d42 (lite commit placement, submodule base rule, failed-check commit rule, path= override claim rule, Plugins covers comments); the lite commit is described as expanding inside GateRunner, but expansion is in Plan; no submodule base rule, so a committed submodule change is undetectable; localization_sync_check gets a file path where it needs the folder, and its changed-only condition is wrong; string_scan lacks include=*.cs; external/Plugins* misses files inside the submodule and also matches external/PluginSample; the full order is stated three ways; VerifyAfterUpdate is not a Kind; the Plugin test line lacks --filter Category!=Tpm; the unit boundary omits ICommitter and the changed-files provider; stale lines 29, 37, 41 and 88 are unchanged. Open for the user: whether to reset the loop count and rebuild the unit 1 block from 8b875d42 plus these findings.
 
+## goal 2026-12-28 08:59
+Decision from the user: if a package update fails partway in lite or full mode, the gate restores every file it wrote and reports what was restored. Each repo's commits made before the failure are reported with their SHAs and undo commands.
+
