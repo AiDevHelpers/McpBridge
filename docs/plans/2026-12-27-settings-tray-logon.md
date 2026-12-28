@@ -2,6 +2,7 @@
 State: implementing
 Change: Sonnet review found: dropdown initial value must follow TrayAtLogon (unset = At sign-in and hidden; 0 or 1 = saved mode); SignIn must minimize to tray; the warning must refresh after a dropdown write; the apply logic must be testable and null-SID safe; loading must not write TrayAtLogon; BrokerAtLogonNeedsTray wording and the LogonToggles doc comment must change. User decisions: manual start stays hidden with At sign-in selected.
 Change: Unit 2 review (high): InitialChoice cannot tell absent from 1 because LogonSettings.TrayAtLogon maps both to On; the effective mode must drive both SetMode and the show/hide switch in TrayApp; the dropdown needs its SignIn item before it is wired. User decisions: the saved-mode vs TrayAtLogon mismatch is not handled specially (dev build, clean installs write both values together, so no migration code); with TrayAtLogon unset, the dropdown starts on At sign-in and the tray starts hidden; manual start stays hidden with At sign-in selected.
+Change: Unit 4 review: the At sign-in item already exists (unit 3), so drop the item steps; SetMode has no registry seam, so the load-order guard becomes a manual check; empty SID must be handled (IsNullOrEmpty); the Services box needs a refresh method; failure handling and write order (file first, then registry) must be specified and tested; tests must seed 1 and assert the stored 0 and file contents.
 Branch: feat/settings-tray-logon
 Worktree: F:\source\McpBridge-wt\settings-tray-logon
 
@@ -49,34 +50,34 @@ Commit: ce37d10c
 - [ ] Files: src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/tests/DropdownRulesTests.cs.
 - [ ] Done: tests pass and the manual check is recorded.
 
-### Unit 4: Dropdown offers the sign-in choice and applies it
-Status: pending
-Review: model=sonnet prompt=d509207c8b5a
-[high] Null or empty SID: SetTray checks only null, so "" throws; use string.IsNullOrEmpty in SetTray (LogonToggles.cs), test null and "" separately. [high] StartSignIn item and resx text already exist (unit 3): delete the four-items Red and the add-item Green; drop Strings.resx and StatusWindow.xaml.cs from Files. [high] "SetMode does not touch TrayAtLogon" is vacuous (WPF, no registry seam): extract the load-then-subscribe order in TrayApp.cs into a testable seam and test it, or state it as a manual check. [medium] Services box stays stale after Apply: add ServicesViewModel method raising TrayAtLogonChecked and BrokerAtLogonWarningText, call it after Apply, test it; do not reuse SetTrayAtLogon (refuses while IsBusy). [medium] Failure handling: Apply catches IOException, UnauthorizedAccessException, SecurityException around both writes and returns a result; test with a throwing fake registry and an unwritable settings path. [medium] Name what consumes the failure result (TrayApp traces it and shows a tray notification; new resx string if so). [medium] Write order: save the settings file first, then the registry; assert the file holds the new mode when the registry write fails or there is no SID. [medium] Test seed 1, all three modes, assert stored 0 and the saved mode in the file; SignIn asserts "signin" and the value 1 under the SID. [low] Pass the existing logon instance (TrayApp.cs:185) to Apply rather than building another. [low] Name it StartupChoice.Apply throughout.
-
-- [ ] Red: the dropdown has four items; StartSignIn (Tag SignIn) is among them.
-- [ ] Red: ApplyChoice(SignIn) writes startup "signin" and TrayAtLogon 1 for the signed-in SID; ApplyChoice(Open, Minimized or Tray) writes TrayAtLogon 0. Seed 0 first and assert the stored value changes to 1 for SignIn.
-- [ ] Red: ApplyChoice with a null or empty SID writes the settings file and returns a no-SID result without throwing.
-- [ ] Red: a registry write failure is caught and returned as a failure result.
-- [ ] Red: loading the saved mode (SetMode) does not touch TrayAtLogon.
-- [ ] Green: add StartupChoice.Apply(mode, settingsPath, LogonToggles toggles) using LogonToggles.SetTray; add the StartSignIn item and text "At sign-in (hidden in the tray)" in Strings.resx.
-- [ ] Files: src/Tray/Tray/src/StartupChoice.cs (new), src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/StatusWindow.xaml.cs, src/Tray/Tray/src/Resources/Strings.resx, src/Tray/Tray/tests/StartupChoiceTests.cs (new).
-- [ ] Done: all new tests pass and loading does not write the registry.
-
-### Unit 5: Warning refreshes after a dropdown write
+### Unit 4: Startup choice applies the file and the logon value
 Status: pending
 
-- [ ] Red: after StartupChoice.Apply changes the tray value, ServicesViewModel raises PropertyChanged for BrokerAtLogonWarningText and its text flips when the tray value flips.
-- [ ] Green: add ServicesViewModel.NotifyTrayChanged() that raises PropertyChanged for TrayAtLogonChecked and BrokerAtLogonWarningText; call it from the dropdown path in TrayApp.cs.
+- [ ] Red: StartupChoice.Apply(SignIn) writes startup "signin" to the settings file and TrayAtLogon 1 under the SID; the test seeds 0 first and asserts the stored value changes.
+- [ ] Red: StartupChoice.Apply(Open), (Minimized) and (Tray) each seed 1, then assert TrayAtLogon 0 and the matching startup name in the file.
+- [ ] Red: a null SID and an empty SID each write the settings file, return a no-SID result, and do not throw.
+- [ ] Red: a throwing fake registry returns a failure result (caught IOException, UnauthorizedAccessException, SecurityException), and the settings file already holds the new mode (file is written first).
+- [ ] Red: an unwritable settings path returns a failure result without throwing.
+- [ ] Green: add StartupChoice.Apply(mode, settingsPath, LogonToggles toggles): write the file first, then LogonToggles.SetTray; catch the three exception types around both writes.
+- [ ] Green: LogonToggles.SetTray uses string.IsNullOrEmpty.
+- [ ] Green: StatusWindow.xaml.cs and TrayApp.cs StartupChanged call StartupChoice.Apply with the logon instance held at TrayApp.cs (the one built for StartupPlan); a failure is traced and shows a tray notification (new resx string StartupSaveFailed).
+- [ ] Files: src/Tray/Tray/src/StartupChoice.cs (new), src/Tray/Tray/src/LogonToggles.cs, src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/src/Resources/Strings.resx, src/Tray/Tray/tests/StartupChoiceTests.cs (new), src/Tray/Tray/tests/LogonTogglesTests.cs.
+- [ ] Manual check (not unit-tested): load with the saved mode does not change TrayAtLogon (the subscribe order in TrayApp stays SetMode before StartupChanged).
+- [ ] Done: all new unit tests pass.
+
+### Unit 5: Services box and warning refresh after an apply
+Status: pending
+
+- [ ] Red: ServicesViewModel.NotifyTrayChanged raises PropertyChanged for TrayAtLogonChecked and BrokerAtLogonWarningText.
+- [ ] Green: add NotifyTrayChanged; call it from TrayApp after StartupChoice.Apply succeeds. Do not reuse SetTrayAtLogon (it refuses while IsBusy).
 - [ ] Files: src/Tray/Tray/src/ServicesViewModel.cs, src/Tray/Tray/src/TrayApp.cs, src/Tray/Tray/tests/LogonTogglesTests.cs.
-- [ ] Done: the warning text updates with the dropdown and the test passes.
+- [ ] Done: the test passes and the Services box text updates after a dropdown change (manual check).
 
 ### Unit 6: Remove the Services page tray box and reword its text
 Status: pending
 
-- [ ] Red: BrokerAtLogonNeedsTray text points to the Settings dropdown option (test: it names the tray option by its resource value, not the removed label).
+- [ ] Red: BrokerAtLogonNeedsTray text points to the Settings dropdown option (test: it names the option by its resource value, not the removed label).
 - [ ] Green: remove TrayAtLogonBox and its Click handler from src/Tray/Tray/src/StatusWindow.xaml and StatusWindow.xaml.cs; remove TrayAtLogonChecked, TrayAtLogonLabel and SetTrayAtLogon from ServicesViewModel.cs; remove the TrayAtLogonLabel string; reword BrokerAtLogonNeedsTray in Strings.resx.
-- [ ] Delete TrayAtLogonIsCheckedWhenTheValueIsAbsent and UncheckingTrayAtLogonWritesZeroUnderTheUsersSid in src/Tray/Tray/tests/LogonTogglesTests.cs only after units 2 to 4 cover the same behaviour.
-- [ ] Update the doc comment at src/Tray/Tray/src/LogonToggles.cs line 6 (no longer the Services page's two settings).
-- [ ] Keep LogonToggles.Tray() and the sign-in warning.
+- [ ] Delete TrayAtLogonIsCheckedWhenTheValueIsAbsent and UncheckingTrayAtLogonWritesZeroUnderTheUsersSid in src/Tray/Tray/tests/LogonTogglesTests.cs once unit 4 covers the same behaviour.
+- [ ] Update the doc comment at src/Tray/Tray/src/LogonToggles.cs line 6.
 - [ ] Done: no Services-page tray box remains, the tests pass, and resx_check reports no unused keys.
