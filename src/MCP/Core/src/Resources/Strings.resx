@@ -520,6 +520,10 @@ Question: {3}</value></data>
   <data name="PlanRangeNoUnits" xml:space="preserve"><value>The converted implementation plan has no unit headings, so there is no run range.</value></data>
   <data name="PlanRecheckStage" xml:space="preserve"><value>The recheck stage must be plan or implementation.</value></data>
   <data name="PlanRecheckAsk" xml:space="preserve"><value>The re-review passes for this stage are used up. Keep looping?</value></data>
+  <data name="PlanRecheckNeedsProblem" xml:space="preserve"><value>Add a problem context entry for the flagged areas before looping again past the limit.</value></data>
+  <data name="PlanContextStage" xml:space="preserve"><value>The context stage must be goal or problem.</value></data>
+  <data name="PlanContextEmpty" xml:space="preserve"><value>The context text is empty.</value></data>
+  <data name="PlanContextNeedsGoal" xml:space="preserve"><value>Record the goal first: call context with stage goal before the first review.</value></data>
   <data name="PlanRangeCommand" xml:space="preserve"><value>do units 1 to {0}</value></data>
   <data name="PlanConvertNoUnits" xml:space="preserve"><value>The converted reply has no unit headings (### Unit N: Title), so nothing was written.</value></data>
   <data name="PlanStateRefused" xml:space="preserve"><value>Cannot {0} a plan that is {1}.</value></data>
