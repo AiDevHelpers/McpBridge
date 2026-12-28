@@ -34,6 +34,16 @@ public sealed class LogonTogglesTests
         Assert.Equal(LogonReadKind.Unreadable, toggles.TrayRead().Kind);
     }
 
+    [Fact]
+    public void SetTrayWithEmptySidWritesNothingAndReturnsFalse()
+    {
+        var registry = new MemoryRegistry();
+        var toggles = new LogonToggles(registry, string.Empty, new BrokerAtLogonWriter(new RecordingElevated()), () => false);
+
+        Assert.False(toggles.SetTray(on: true));
+        Assert.Empty(registry.Values);
+    }
+
     private sealed class RecordingElevated : IElevatedRunner
     {
         public List<(string Script, string[] Args)> Calls { get; } = [];

@@ -25,6 +25,8 @@
   <data name="StartMinimized"><value>Minimized to the taskbar</value></data>
   <data name="StartTray"><value>Hidden in the tray (minimizing hides it there)</value></data>
   <data name="StartSignIn"><value>At sign-in (hidden in the tray)</value></data>
+  <data name="StartupNoSid"><value>the signed-in user has no SID to save the sign-in setting under</value></data>
+  <data name="StartupSaveFailed"><value>Could not save the start setting: {0}</value></data>
   <data name="TabStatus"><value>Status</value></data>
   <data name="TabInstances"><value>IDE instances</value></data>
   <data name="ColIde"><value>IDE</value></data>

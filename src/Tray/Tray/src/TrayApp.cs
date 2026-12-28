@@ -107,6 +107,12 @@ public sealed class TrayApp : IDisposable
         var serviceState = ServiceState.NotInstalled;
         var packageFolder = AppContext.BaseDirectory;
         var scriptHelper = AiDevHelpers.Core.ConfigRepository.FromEnvironment().ScriptHelper;
+        // One instance for the Services page and the start dropdown, so both read and write the same logon settings.
+        var logon = new LogonToggles(
+            new RegistryLogonRegistry(),
+            WindowsIdentity.GetCurrent().User?.Value,
+            new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)),
+            AdministratorAccount.IsAdministrator);
         _services = new ServicesViewModel(
             () => serviceState,
             new ServiceActions(
@@ -125,11 +131,7 @@ public sealed class TrayApp : IDisposable
             // The Services page's Start and Restart are later requests: they bypass the decline cooldown, and share the logon check's session.
             brokerStart: ct => TrayBroker.Session.EnsureRunningAsync(ct, bypassCooldown: true),
             brokerStopper: new UacScriptRunner(packageFolder),
-            logon: new LogonToggles(
-                new AiDevHelpers.Common.Logon.RegistryLogonRegistry(),
-                System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value,
-                new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)),
-                AdministratorAccount.IsAdministrator));
+            logon: logon);
         StartBrokerPolling();
 
         _feeds.Add(service.ObserveOn(ui).Subscribe(s =>
@@ -182,10 +184,17 @@ public sealed class TrayApp : IDisposable
         var settings = TraySettings.Read(TraySettings.DefaultPath);
         // Computed once: the same plan drives the dropdown and the show/hide switch below. SetMode runs before StartupChanged is
         // subscribed, so loading never writes the settings file or the tray value.
-        var logon = new LogonToggles(new RegistryLogonRegistry(), WindowsIdentity.GetCurrent().User?.Value, new BrokerAtLogonWriter(new UacScriptRunner(packageFolder)), AdministratorAccount.IsAdministrator);
         var plan = StartupPlan.For(settings.Startup, logon.TrayRead());
         _window.SetMode(plan.Mode);
-        _window.StartupChanged += mode => TraySettings.Write(TraySettings.DefaultPath, mode);
+        _window.StartupChanged += mode =>
+        {
+            var saved = StartupChoice.Apply(mode, TraySettings.DefaultPath, logon);
+            if (!saved.Ok)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Start setting not saved: {saved.Message}");
+                _icon.ShowNotification("AiDevHelpers", Strings.Format("StartupSaveFailed", saved.Message));
+            }
+        };
         _window.SetEdition(GlobalEdition.Read(GlobalEdition.DefaultPath) ?? "Normal");
         _window.EditionChanged += edition => _ = SaveEditionAsync(edition);
         StartClientsPolling();

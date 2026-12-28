@@ -18,7 +18,7 @@ public sealed class LogonToggles(ILogonRegistry registry, string? sid, BrokerAtL
     /// <summary>Writes the user's TrayAtLogon value. Returns false when the signed-in user has no SID to write under.</summary>
     public bool SetTray(bool on)
     {
-        if (sid is null)
+        if (string.IsNullOrEmpty(sid))
         {
             return false;
         }
