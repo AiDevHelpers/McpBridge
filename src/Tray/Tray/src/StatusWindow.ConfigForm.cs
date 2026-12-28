@@ -18,6 +18,9 @@ public partial class StatusWindow
     private ComboBox? _configMaxUnits;
     private TextBox? _configReviewPrompt;
     private TextBox? _configRequestTemplate;
+    private TextBox? _configImplementationPrompt;
+    private TextBox? _configImplementationReviewPrompt;
+    private ComboBox? _configRecheckLimit;
     private TextBlock? _configFormStatus;
     private GlobalSettingsForm? _globalForm;
 
@@ -53,6 +56,12 @@ public partial class StatusWindow
                 .ToArray());
         _configReviewPrompt = TextArea(Strings.Get("ConfigFormReviewPrompt"));
         _configRequestTemplate = TextArea(Strings.Get("ConfigFormRequestTemplate"));
+        _configImplementationPrompt = TextArea(Strings.Get("ConfigFormImplementationPrompt"));
+        _configImplementationReviewPrompt = TextArea(Strings.Get("ConfigFormImplementationReviewPrompt"));
+        _configRecheckLimit = ChoiceBox(Strings.Get("ConfigFormRecheckLimit"),
+            Enumerable.Range(PlanRechecks.Min, PlanRechecks.Max - PlanRechecks.Min + 1)
+                .Select(number => (number.ToString(CultureInfo.InvariantCulture), number.ToString(CultureInfo.InvariantCulture)))
+                .ToArray());
 
         var save = new Button { Content = Strings.Get("ConfigFormSave"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(12, 2, 12, 2) };
         save.Click += (_, _) => SaveConfigForm();
@@ -85,6 +94,9 @@ public partial class StatusWindow
         SelectChoice(_configMaxUnits!, draft.MaxConcurrentUnits.ToString(CultureInfo.InvariantCulture));
         _configReviewPrompt!.Text = draft.ReviewPrompt;
         _configRequestTemplate!.Text = draft.RequestTemplate;
+        _configImplementationPrompt!.Text = draft.ImplementationPrompt;
+        _configImplementationReviewPrompt!.Text = draft.ImplementationReviewPrompt;
+        SelectChoice(_configRecheckLimit!, draft.RecheckLimit.ToString(CultureInfo.InvariantCulture));
     }
 
     private void SaveConfigForm()
@@ -104,7 +116,10 @@ public partial class StatusWindow
             _configPlanOrchestratorModel!.Text,
             int.Parse(ChoiceValue(_configMaxUnits!), CultureInfo.InvariantCulture),
             _configReviewPrompt!.Text,
-            _configRequestTemplate!.Text);
+            _configRequestTemplate!.Text,
+            _configImplementationPrompt!.Text,
+            _configImplementationReviewPrompt!.Text,
+            int.Parse(ChoiceValue(_configRecheckLimit!), CultureInfo.InvariantCulture));
 
         try
         {
