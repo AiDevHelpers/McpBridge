@@ -20,8 +20,8 @@ Worktree: F:\source\McpBridge-wt\format-fix
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, substitution, solutions and opt-out
 Status: pending
-Review: model=sonnet prompt=7b9c2061da4c
-[high] Round 17 drops the superproject detached refusal. Fix: keep it for the superproject; remove only for submodules; test it. [high] MSBuild trigger too broad (any PackageUpdate; wip/dev/main). Fix: require an override folder with projects and an update that runs, or an applicable override line; test no-override and wip cases. [medium] Dirty detached submodule's changes unreported. Fix: warn by name; test HEAD, index and files unchanged and the superproject commits without the gitlink. [medium] PluginSample build and test need a gitignored feed. Fix: exclude PluginSample from full lines with a stated reason. [medium] Restore stops at the first failure and may use a cancelled token. Fix: attempt every restore, report each failure, use a non-cancelled token; test a locked file with a second file still restored. [medium] Opted out with two root solutions leaves dotnet steps without a solution name. Fix: omit those steps with a warning; assert the list. [low] Shared-file restore test needs the fake updater to report it in both steps. Fix: state it. [low] Two-solution submodule skip scope unstated. Fix: PackageUpdate and verify skipped; changed-file checks still run. [low] Superseded detached-submodule tests not named. Fix: name them as superseded.
+Review: model=sonnet prompt=07f5e1ea5347
+[high] PluginSample exclusion covers only full lines; updates, verify and lite expansion can still touch it, and no mechanism is named. Fix: name the mechanism, apply it everywhere, test a lite run with a changed PluginSample file and no feed. [medium] MSBuild round 18 clauses lack "lite only". Fix: say lite only for both; test full mode with PackageUpdate and an Installer project. [medium] MSBuild positive case missing. Fix: add the override-folder case with no Installer change; the wip test has no Installer change. [medium] Locked-file restore test passes if the unlocked file is restored first. Fix: the locked file is the first restore attempted. [medium] Opt-out with two root solutions in full mode: result unstated. Fix: state it; test it. [low] Cancelled token: no assertion that would catch reuse. Fix: assert the restore token is not cancelled. [low] Superseded tests not all named. Fix: name them. [low] Superproject commit assertion passes regardless. Fix: assert the warning text and the superproject's own file.
 
 - [ ] Add a fenced gate block to lite-gate.md (today it has none; the planner reads nothing from it). Prose stays for the AI. Tests read this file and assert the planned list.
 - [ ] Tool names in the blocks use one prefix: mcp__AiDevHelpers__ (the registered server). Lite prose line 3 onward is updated to match. A test asserts no mcp__aidevtools__ remains in the gate blocks.
@@ -241,4 +241,3 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
-
