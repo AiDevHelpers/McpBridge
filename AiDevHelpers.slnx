@@ -125,6 +125,10 @@
     <Project Path="src/MCP/Core/tests/AiDevHelpers.MCP.Core.Tests.csproj" />
     <Project Path="src/MCP/Core/tests/PluginFixture/PluginFixture.csproj" />
     <Project Path="src/MCP/Core/tests/TestBackend/TestBackend.csproj" />
+    <Project Path="external/Plugins/tests/Fixtures/Fixture.Common/Fixture.Common.csproj" />
+    <Project Path="external/Plugins/tests/Fixtures/Fixture.Contracts/Fixture.Contracts.csproj" />
+    <Project Path="external/Plugins/tests/Fixtures/Fixture.Provider/Fixture.Provider.csproj" />
+    <Project Path="external/Plugins/tests/Fixtures/Fixture.Consumer/Fixture.Consumer.csproj" />
   </Folder>
   <Folder Name="/MCP/Shim/">
     <Project Path="src/MCP/Shim/src/AiDevHelpers.MCP.Shim.csproj" />
