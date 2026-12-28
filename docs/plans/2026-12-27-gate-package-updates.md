@@ -92,6 +92,40 @@ Review: model=sonnet prompt=d71d5abd3604
   - Selection: an opted-out repo skips selection only for PackageUpdate and verify. Two solutions in a submodule: the submodule is skipped with a warning; Plan does not fail.
   - Configuration: lite Debug, full Release. Tests assert exact command text.
   - Existing uncommitted edits in src/Helpers/GateHelper/tests/GatePlannerTests.cs are kept and reconciled with these items before implementing.
+  - Round 13 overrides (these override every round 2 to 12 bullet above where they conflict):
+  - Foreach body: foreach <kind> [path=] [has=] [include=] [exclude=] <body>, where <body> is a tool line or a command. Literal lines below use tool lines in the body.
+  - has=<glob>: matches when any file under the project folder matches the glob. Tests: a project with a culture resx matches; a project with only Strings.resx does not match Strings.*.resx.
+  - Selection: solution selection runs for an explicit full-gate.md too. Body item 41's "skipped when full-gate.md is explicit" is superseded. Test: explicit full-gate.md with one .slnx still gets PackageUpdate and the added root steps.
+  - foreach file iterates existing files only; deleted and renamed files are skipped. Tests: a deleted .cs and a renamed .cs produce no string_scan step.
+  - Lite order, revised: Plan parses the block, selects the solution and expands the changed files before anything is committed; then the lite commit runs; then the steps run. A Plan error (unparsable block, unknown tool, two root solutions, provider or MSBuild lookup failure) stops before any commit. Tests: each Plan error leaves HEAD and the index unchanged.
+  - Full order (one rule): PackageUpdate (index 0), added root build, reference steps in order, added root test, submodule verbs. Test: a reference with a build line and an uncovered test line runs the added build before the reference build and the added test after the reference test.
+  - Node: the Node bullet applies only to repos without a lite block, and only to changed .ts, .js or package.json files. The npm lines in the literal block run only under that condition, and the script list is lint, test, build for each package (missing scripts skipped with a note).
+  - AiDevTools.VsCode.csproj is an npm wrapper: its dotnet build runs with -p:SkipNpm=true. Test: a package.json change in the VS Code Installer folder runs no npm install through dotnet build.
+  - Failed or partial update: the gate does not write files; IPackageUpdater.Plan reports every target file (including files to be created) before Apply. A failed Apply restores the reported files, deletes the created ones, and runs no later step. Lint or verify failures after a successful Apply are not restored here (unit 4 owns that revert). Tests: a created file is deleted on a failed Apply; an existing file is restored; a failed lint after a successful Apply restores nothing.
+  - Commit refusals: a superproject in merge, rebase, cherry-pick or revert state, a superproject on detached HEAD, and unmerged index entries are all refused before the first commit. One test per case.
+  - No commit in gate_plan or full mode: a throwing fake ICommitter proves it in both.
+  - .esproj: a changed file under an .esproj yields no dotnet build step. Named test.
+  - Result of a lite run lists every committed file, so untracked secrets are visible in the result.
+  - A new submodule gitlink staged together with .gitmodules is refused before the commit.
+  - Superseded body items: 27 and 34 (changed files vs HEAD) are replaced by the base rules of round 12. Their wording does not apply.
+  - Literal full list (this repo, every line in order, Release): PackageUpdate; # covers: build AiDevHelpers.slnx; dotnet build AiDevHelpers.slnx -c Release; the existing reference lines of full-gate.md in order, with the gate-build line and the outdated line removed; # covers: build external/Plugins/AiDevHelpers.Plugins.slnx above the existing Plugins test line; then for each of IdeHelpers, AgentHelpers, ProcessHelpers and PluginSample: dotnet build <its .slnx> -c Release and dotnet test <its .slnx> -c Release --filter Category!=Tpm, adding only the verbs not covered by its own reference file; Plugins gets no added line. The test asserts this exact list.
+  - Literal lite block (round 13; replaces the round 12 literal block; tool names are bare):
+    if changed *.resx,*.cs: tool: resx_check root={root}
+    tool: lint_check root={root}
+    if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}
+    foreach project has=Strings.*.resx tool: localization_sync_check root={projectdir}
+    tool: project_audit root={root}
+    foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+    foreach test-project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
+    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build --filter Category!=Tpm {project}
+    foreach project dotnet build -c Debug -m:1 -p:SkipNpm=true {project}
+    foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
+    if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
+    if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -137,3 +171,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
