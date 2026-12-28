@@ -232,6 +232,18 @@ Review: model=sonnet prompt=9c7aded8e402
   - Exclusion coverage tests: the root PackageUpdate lists and excludes the excluded projects; VerifyAfterUpdate never expands into the excluded path; root-wide tool lines (lint_check, project_audit, resx_check) are still planned; the warning text says "left uncommitted and unchecked".
   - Matching: a raw command or a foreach line is skipped when its WorkingDirectory or a path token is inside the excluded path. A full-mode reference line that names an excluded path is skipped with a warning; it is not run as written.
   - Stale wording: the "Review:" text at line 24 is cleared at the next edit.
+  - Round 24 overrides (final decision text for unit 1; these override round 23 and every earlier bullet where they conflict):
+  - Clean base: a clean tree (no entries outside excluded paths) uses HEAD~1 to the working tree, listing the last commit's non-excluded files. Test: a last commit that touches a normal file and the excluded gitlink lists only the normal file.
+  - Bad key values are Plan errors before any commit: a non-array value, null, a non-string entry, and an unparsable or non-object repo-rules.json. Each test asserts HEAD and the index are unchanged. Round 22's "defaults to no exclusions" and "malformed warns" for this key are void. Blank entries and entries not in any .gitmodules still warn and are ignored.
+  - Ownership: RepoRulesFile.Read returns the record with a nullable list (ExcludeSubmodules) and an invalid marker (ExcludeSubmodulesInvalid). Write leaves the key exactly as read when the list is null or invalid, so a bad value survives a rewrite. An empty array is valid and means no exclusions. IsEmpty ignores an invalid marker (Plan already errors on it). Tests: rewrite with a valid array keeps it; rewrite with a bad value keeps the raw value; empty array means no exclusions.
+  - Projects selected indirectly are filtered: the project map, the affected-tests provider results and path= claims drop every project inside an excluded path. A root Directory.Build.props, global.json or nuget.config change selects no excluded project. Tests: a root props change and an affected test inside the excluded path select nothing there.
+  - Foreach and token matching: a foreach line is never dropped; only its items inside an excluded path are filtered. Path tokens are normalised like key entries (root-relative, forward slashes, case-insensitive; a --opt=path token is split at =; quotes removed; absolute paths made root-relative). Match is by path-segment prefix, so external/PluginSample2 does not match external/PluginSample. Tests: each token form; a sibling PluginSample2 is not matched.
+  - Skipped reference lines (lines naming an excluded path, after filtering) give no # covers: coverage and do not count toward the zero-build rule. Test: a skipped covered line does not suppress an added step and does not satisfy zero-build.
+  - Control run: the fixture superproject and the excluded submodule are on work branches (not wip, dev or main; not detached). The control run without the key produces the PackageUpdate, verify steps and the lite commit. The key run asserts the index as well as HEAD and files unchanged.
+  - Refusal tests (added): a gitlink bump on the excluded path is not counted as dirty; rebase, cherry-pick, revert and unmerged-entry states in the excluded submodule do not refuse the run; a no-key control with the same state refuses.
+  - Warning text: "not built, tested or updated; root-wide checks still apply".
+  - Index: an excluded path's gitlink staged by the user is left staged; the gate neither unstages nor refuses it. Test: a user-staged excluded gitlink stays in the index after a lite run.
+  - Checklist: the repo-rules.json creation item is a "- [ ]" checkbox item.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -278,3 +290,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
