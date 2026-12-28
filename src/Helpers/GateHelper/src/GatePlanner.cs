@@ -164,7 +164,7 @@ public static class GatePlanner
     }
 
     /// <summary>Splits a gate line on spaces. Text inside double quotes stays one argument and the quotes are dropped.</summary>
-    private static string[] SplitArguments(string line)
+    internal static string[] SplitArguments(string line)
     {
         var parts = new List<string>();
         var current = new System.Text.StringBuilder();
@@ -458,6 +458,169 @@ public static class GateRunner
 
         return results;
     }
+}
+
+/// <summary>The kind of one lite line.</summary>
+public enum LiteLineKind
+{
+    Command,
+    Tool,
+}
+
+/// <summary>
+/// One line of the lite block: a command or a tool call, optionally run only when changed files match <c>Globs</c>, and optionally
+/// repeated over changed items (<c>ForEachKind</c> with <c>Filters</c>). <c>Covers</c> is the verb and path from a '# covers:' line above it.
+/// </summary>
+public sealed record LiteLine(
+    LiteLineKind Kind,
+    string Tool,
+    IReadOnlyList<string> Arguments,
+    IReadOnlyList<string>? Globs,
+    string? Covers,
+    string? ForEachKind,
+    IReadOnlyDictionary<string, string> Filters);
+
+/// <summary>Parses the <c>```lite</c> block of lite-gate.md (plan unit 1). Expanding foreach lines over changed items is a later step.</summary>
+public static class LiteGate
+{
+    public const string ReferencePath = ".claude/reference/lite-gate.md";
+
+    public static readonly IReadOnlySet<string> Tools = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "resx_check", "lint_check", "string_scan", "localization_sync_check", "project_audit", "test_affected", "run_tests",
+    };
+
+    public static readonly IReadOnlySet<string> ForEachKinds = new HashSet<string>(StringComparer.Ordinal) { "project", "test-project", "file" };
+
+    private static readonly string[] FilterKeys = ["path", "has", "include", "exclude"];
+
+    public static IReadOnlyList<LiteLine> Parse(string markdown)
+    {
+        var lines = new List<LiteLine>();
+        var inBlock = false;
+        var closed = false;
+        string? covers = null;
+        foreach (var raw in markdown.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r').Trim();
+            if (!inBlock)
+            {
+                inBlock = line == "```lite";
+                continue;
+            }
+
+            if (line == "```")
+            {
+                closed = true;
+                break;
+            }
+
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (line.StartsWith("# covers:", StringComparison.Ordinal))
+            {
+                covers = line["# covers:".Length..].Trim();
+                continue;
+            }
+
+            if (line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            lines.Add(ParseLine(line, covers));
+            covers = null;
+        }
+
+        if (!inBlock || !closed || lines.Count == 0)
+        {
+            throw Invalid("(block)", "the block must be opened with ```lite, closed with ``` and hold at least one line");
+        }
+
+        return lines;
+    }
+
+    private static LiteLine ParseLine(string line, string? covers)
+    {
+        IReadOnlyList<string>? globs = null;
+        var text = line;
+        if (text.StartsWith("if changed ", StringComparison.Ordinal))
+        {
+            // The globs are one comma list with no spaces, followed by a colon, so the first colon ends them.
+            var colon = text.IndexOf(':', "if changed ".Length);
+            var globText = colon < 0 ? string.Empty : text["if changed ".Length..colon];
+            if (colon < 0 || globText.Length == 0 || globText.Any(char.IsWhiteSpace))
+            {
+                throw Invalid(line, "'if changed' needs a space-free glob list followed by a colon");
+            }
+
+            globs = globText.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            text = text[(colon + 1)..].Trim();
+        }
+
+        return text.StartsWith("foreach ", StringComparison.Ordinal)
+            ? ParseForEach(line, text, globs, covers)
+            : ParseBody(line, text, globs, covers, null, new Dictionary<string, string>(StringComparer.Ordinal));
+    }
+
+    private static LiteLine ParseForEach(string line, string text, IReadOnlyList<string>? globs, string? covers)
+    {
+        var parts = GatePlanner.SplitArguments(text);
+        if (parts.Length < 3 || !ForEachKinds.Contains(parts[1]))
+        {
+            throw Invalid(line, "foreach needs a kind: project, test-project or file");
+        }
+
+        var filters = new Dictionary<string, string>(StringComparer.Ordinal);
+        var i = 2;
+        while (i < parts.Length && IsFilter(parts[i]))
+        {
+            var eq = parts[i].IndexOf('=');
+            filters[parts[i][..eq]] = parts[i][(eq + 1)..];
+            i++;
+        }
+
+        if (i >= parts.Length)
+        {
+            throw Invalid(line, "foreach needs a body after its filters");
+        }
+
+        return ParseBody(line, string.Join(" ", parts[i..]), globs, covers, parts[1], filters);
+    }
+
+    private static bool IsFilter(string token)
+    {
+        var eq = token.IndexOf('=');
+        return eq > 0 && FilterKeys.Contains(token[..eq]);
+    }
+
+    private static LiteLine ParseBody(string line, string text, IReadOnlyList<string>? globs, string? covers, string? forEachKind, IReadOnlyDictionary<string, string> filters)
+    {
+        if (text.StartsWith("tool:", StringComparison.Ordinal))
+        {
+            var parts = GatePlanner.SplitArguments(text["tool:".Length..].Trim());
+            if (parts.Length == 0 || !Tools.Contains(parts[0]))
+            {
+                throw Invalid(line, "unknown tool");
+            }
+
+            return new LiteLine(LiteLineKind.Tool, parts[0], parts[1..], globs, covers, forEachKind, filters);
+        }
+
+        var command = GatePlanner.SplitArguments(text);
+        if (command.Length == 0)
+        {
+            throw Invalid(line, "empty command");
+        }
+
+        return new LiteLine(LiteLineKind.Command, command[0], command[1..], globs, covers, forEachKind, filters);
+    }
+
+    private static InvalidOperationException Invalid(string line, string why) =>
+        new(Strings.Format("LiteBlockInvalid", ReferencePath, why + ": " + line));
 }
 
 /// <summary>Counts the errors and warnings a build printed, per project, so the gate shows them grouped by project.</summary>

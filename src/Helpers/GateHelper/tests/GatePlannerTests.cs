@@ -351,6 +351,68 @@ public sealed class GatePlannerTests : IDisposable
         Assert.Empty(runner.Ran);
     }
 
+    private static string LiteMarkdown(params string[] lines) => "```lite\n" + string.Join("\n", lines) + "\n```\n";
+
+    [Fact]
+    public void ForEachFileLineKeepsItsExactArguments()
+    {
+        var line = LiteGate.Parse(LiteMarkdown("if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}")).Single();
+
+        Assert.Equal(LiteLineKind.Tool, line.Kind);
+        Assert.Equal("string_scan", line.Tool);
+        Assert.Equal(["path={file}"], line.Arguments);
+        Assert.Equal(["*.cs"], line.Globs);
+        Assert.Equal("file", line.ForEachKind);
+        Assert.Equal("*.cs", line.Filters["include"]);
+        Assert.Equal("**/tests/**", line.Filters["exclude"]);
+    }
+
+    [Fact]
+    public void CommandLineSplitsIntoToolAndArguments()
+    {
+        var line = LiteGate.Parse(LiteMarkdown("if changed *.ts: npm --prefix src/a run build")).Single();
+
+        Assert.Equal(LiteLineKind.Command, line.Kind);
+        Assert.Equal("npm", line.Tool);
+        Assert.Equal(["--prefix", "src/a", "run", "build"], line.Arguments);
+        Assert.Equal(["*.ts"], line.Globs);
+    }
+
+    [Fact]
+    public void CoversLineAppliesToTheNextCommandOnly()
+    {
+        var lines = LiteGate.Parse(LiteMarkdown("# covers: build src/x.sln", "dotnet build src/x.sln", "dotnet test src/x.sln"));
+
+        Assert.Equal("build src/x.sln", lines[0].Covers);
+        Assert.Null(lines[1].Covers);
+    }
+
+    [Fact]
+    public void UnknownToolIsAnError()
+    {
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse(LiteMarkdown("tool: nope root={root}")));
+    }
+
+    [Fact]
+    public void UnknownForEachKindIsAnError()
+    {
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse(LiteMarkdown("foreach bogus tool: lint_check root={root}")));
+    }
+
+    [Fact]
+    public void IfChangedWithoutAColonIsAnError()
+    {
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse(LiteMarkdown("if changed *.cs tool: lint_check root={root}")));
+    }
+
+    [Fact]
+    public void EmptyAndUnclosedLiteBlocksAreErrors()
+    {
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse("```lite\n```\n"));
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse("```lite\ndotnet build\n"));
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse("# no block here\n"));
+    }
+
     [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {

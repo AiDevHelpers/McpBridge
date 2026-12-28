@@ -18,5 +18,6 @@
   <data name="PackageSkipped" xml:space="preserve"><value>Skipped {0}; nothing was written.</value></data>
   <data name="PackageFailed" xml:space="preserve"><value>Failed {0}; later packages were not applied.</value></data>
   <data name="StepKindNotRunnable" xml:space="preserve"><value>The command runner cannot run a {0} step.</value></data>
+  <data name="LiteBlockInvalid" xml:space="preserve"><value>{0} has an invalid lite block. {1}</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>
