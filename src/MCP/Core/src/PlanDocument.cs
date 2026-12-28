@@ -81,6 +81,56 @@ internal static class PlanDocument
     }
 
     /// <summary>
+    /// Counts one re-review pass for a stage ("plan" or "implementation") in the plan header, up to the limit. Past the limit it allows nothing and asks the person
+    /// whether to keep looping. The counts are kept on a Rechecks header line.
+    /// </summary>
+    internal static string Recheck(string root, string name, string? stage, int limit)
+    {
+        if (stage is not ("plan" or "implementation"))
+        {
+            return Fail(Strings.Get("PlanRecheckStage"));
+        }
+
+        if (!TryLoad(root, name, out var path, out var text, out var error))
+        {
+            return Fail(error);
+        }
+
+        var counts = RecheckCounts(text);
+        var used = counts[stage];
+        if (used >= limit)
+        {
+            return PlanTools.Json(new { ok = true, stage, allowed = false, ask = true, passesUsed = used, limit, question = Strings.Get("PlanRecheckAsk") });
+        }
+
+        counts[stage] = used + 1;
+        var lines = File.ReadAllLines(path).ToList();
+        UpsertHeader(lines, RecheckPrefix, $"plan={counts["plan"]} implementation={counts["implementation"]}");
+        Save(path, string.Join("\n", lines) + "\n");
+        return PlanTools.Json(new { ok = true, stage, allowed = true, ask = false, passesUsed = used + 1, limit });
+    }
+
+    private const string RecheckPrefix = "Rechecks: ";
+
+    /// <summary>The re-review passes used so far for each stage, read from the Rechecks header line. Zero when the line is absent.</summary>
+    private static Dictionary<string, int> RecheckCounts(string text)
+    {
+        var counts = new Dictionary<string, int> { ["plan"] = 0, ["implementation"] = 0 };
+        var line = text.Replace("\r\n", "\n").Split('\n').FirstOrDefault(candidate => candidate.StartsWith(RecheckPrefix, StringComparison.Ordinal));
+        if (line is null)
+        {
+            return counts;
+        }
+
+        foreach (Match pair in Regex.Matches(line, @"(plan|implementation)=(\d+)"))
+        {
+            counts[pair.Groups[1].Value] = int.Parse(pair.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return counts;
+    }
+
+    /// <summary>
     /// The run range of a converted implementation plan: its unit count read from docs/plans/converted-&lt;name&gt;.md, and the command that runs them all.
     /// Refused when the file is missing or has no unit headings. Starts nothing.
     /// </summary>

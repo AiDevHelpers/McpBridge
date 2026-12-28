@@ -85,9 +85,9 @@ public sealed class PlanToolsTests : IDisposable
         Git("config", "user.name", "Plan Test");
     }
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question).GetAwaiter().GetResult();
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -393,6 +393,50 @@ public sealed class PlanToolsTests : IDisposable
 
         Assert.Equal(3, result.GetProperty("units").GetInt32());
         Assert.Equal("do units 1 to 3", result.GetProperty("command").GetString());
+    }
+
+    private static int RecheckLimit(string root) =>
+        new AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsResolver(
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Global(),
+            AiDevHelpers.Helpers.ConfigHelper.Settings.SettingsLocations.Repo(root)).ReviewRecheckLimit();
+
+    [Fact]
+    public void Recheck_allows_passes_up_to_the_limit_then_asks_the_person()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var limit = RecheckLimit(_root);
+
+        for (var pass = 1; pass <= limit; pass++)
+        {
+            var allowed = Call("recheck", stage: "plan");
+            Assert.True(allowed.GetProperty("allowed").GetBoolean());
+            Assert.Equal(pass, allowed.GetProperty("passesUsed").GetInt32());
+        }
+
+        var past = Call("recheck", stage: "plan");
+        Assert.False(past.GetProperty("allowed").GetBoolean());
+        Assert.True(past.GetProperty("ask").GetBoolean());
+        Assert.Equal(limit, past.GetProperty("passesUsed").GetInt32());
+    }
+
+    [Fact]
+    public void Recheck_counts_each_stage_separately()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("recheck", stage: "plan");
+
+        var implementation = Call("recheck", stage: "implementation");
+
+        Assert.True(implementation.GetProperty("allowed").GetBoolean());
+        Assert.Equal(1, implementation.GetProperty("passesUsed").GetInt32());
+    }
+
+    [Fact]
+    public void Recheck_refuses_an_unknown_stage()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("recheck", stage: "other").GetProperty("ok").GetBoolean());
     }
 
     private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";

@@ -52,6 +52,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
         [Description("Commit that finished a unit (set_status done)")] string? commit = null,
         [Description("Set true when a clarifying question was asked in the unit, false to clear it (set_status)")] bool? questions = null,
         [Description("The stuck orchestrator's question, with what it tried (consult)")] string? question = null,
+        [Description("Review stage for a re-review pass (recheck): plan or implementation")] string? stage = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -72,6 +73,7 @@ internal sealed class PlanTools(IOptions<CodeWorkOptions> codeWork, IOptions<Mod
                 "approve" => PlanDocument.Approve(root, name),
                 "convert" => await Convert(root, name, findings, cancellationToken),
                 "range" => PlanDocument.Range(root, name),
+                "recheck" => PlanDocument.Recheck(root, name, stage, new SettingsResolver(SettingsLocations.Global(), SettingsLocations.Repo(root)).ReviewRecheckLimit()),
                 "next" => NextUnit(root, name),
                 "revise" => PlanDocument.Revise(root, name, units, reason),
                 "archive" => PlanDocument.Archive(root, name),
