@@ -1,5 +1,5 @@
 # Plugin system 1 of 9 (A): core contract, loader, trust, built-ins and dev loop. BEFORE IMPLEMENTING: recheck all nine plans (A, E, B, F, G, H, I, C, D) and the source for anything that needs changing, then update the plans first
-State: done
+State: archived
 Change: Review: add trust model, host services API, coupling spike, versioning, lifecycle, failure visibility, packaging, author tooling; loaded by stdio server and Http host
 Change: Vet McMaster.NETCore.Plugins, per-file hash manifest with declared tools, Container throwaway in spike, defer speculative items to phase 1b
 Change: Tray page discovers plugins on load, shows a repeater of toggles, and seeds the enabled/disabled list with discovered plugins
