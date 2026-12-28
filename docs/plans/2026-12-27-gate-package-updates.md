@@ -53,26 +53,29 @@ Review: model=sonnet prompt=ff8e0629de4c
 - [ ] Update tools.snapshot.json, hardcoded-strings-allowlist.txt, GatePlannerTests expected names (DetectsDotnetAndNpmStacks, ReferenceFileWinsOverDetection), GateHelper SelfTest.md.
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
-- [ ] Decisions and fixes (review rounds 2 to 10). These override the items above where they conflict. Where this block and an earlier item differ, this block wins.
-  - Commit timing: the lite commit runs after Plan and before the first step. ForEachChanged expansion stays in Plan. The file list is the same either way (base to working tree; after the commit the working tree equals the committed state). Protected branches commit nothing.
-  - Lite commit message: "Lite gate: pending changes". The commit stays when a later check fails; undo with git reset --soft HEAD~1. Tests: a failing check after the commit leaves the commit; a clean tree makes no commit and no error.
-  - Changed-files base, per repo and per submodule: the superproject base follows the rules (a) to (d). A submodule's base is the gitlink the superproject records at its base commit; the submodule's changes are diffed from that commit to its worktree, committed and uncommitted. An absent or uninitialised submodule gets the empty tree and a warning. Tests: a committed submodule change; an uncommitted one; a detached submodule; a submodule without wip.
-  - No wip branch and nothing pending: HEAD~1 is accepted; the base then includes the previous commit. Documented in lite-gate.md prose. Test that the documented behaviour holds.
-  - Full order (one rule): PackageUpdate (index 0), then the added uncovered root build, then the added uncovered root test, then the reference steps in order, then each submodule's uncovered verbs. Items 37 and 88 are edited to this order. Test: a test-only reference gets the added root build before its test line.
-  - VerifyAfterUpdate is a GateStep Kind: a placeholder step planned in lite mode only. gate_plan shows "VerifyAfterUpdate (after PackageUpdate)". GateRunner expands it after Apply into build and test lines. The plain command runner rejects it. Item 36 is read with this: verify lines exist only when Apply applied something, which is known at run time.
-  - Kinds: Command, PackageUpdate, Tool, VerifyAfterUpdate.
-  - Grammar: foreach <kind> [path=<folder>] [has=<glob>] [include=<globs>] [exclude=<globs>] <command>. include= and exclude= use the same glob rules. A foreach file skips deleted files.
-  - path= override: a path= line claims every project under that folder, matched by the project's own folder (for test-projects too). Projects claimed by an override get only the override lines. A Core change whose affected test projects include an Installer test project gets the Installer lines for that test project, and no generic dotnet test for it. Test: a mixed change of Installer, non-Installer and Core-with-Installer-tests.
-  - {projectdir}: the project's folder. localization_sync_check takes root={projectdir}.
+- [ ] Decisions and fixes (review rounds 2 to 10). These override the items above where they conflict.
+  - Lite commit owner: ICommitter, injected into GateRunner, runs before ForEachChanged expansion. gate_plan and full mode never commit. Tests: gate_plan leaves HEAD and the index unchanged; full mode leaves HEAD and the index unchanged.
+  - Changed-files base, by branch: (a) a work branch with wip: merge-base(HEAD, wip) to the working tree, which includes the lite commit; (b) wip, dev or main (lite does not commit there): HEAD to the working tree, plus untracked files; (c) a work branch with no wip branch: HEAD~1 to the working tree, which includes the lite commit; (d) no merge-base or HEAD~1 (root commit, shallow clone): the empty tree. Tests: (a) several commits; (b) on wip with uncommitted edits lists only those edits, not earlier commits; (c); (d) root commit and shallow clone.
+  - Lite commit skip: wip, dev and main each skip the commit (judged per repo on that repo's own branch). Tests: wip, dev and main each skip; a work branch commits.
+  - Lite commit refusals and submodules: all refusals are checked for the superproject and every dirty submodule before the first commit (merge, rebase, cherry-pick or revert in progress; detached HEAD; rejected hook is handled at commit time). The detached-HEAD message names the submodule. Commits run submodules first, then the superproject. If a later commit fails, the result reports the SHAs already made and stops. Tests: a dirty submodule on detached HEAD refuses with its name and no commit anywhere; a hook rejection reports earlier SHAs.
+  - Gitlinks: the superproject commit excludes gitlinks by pathspec. If nothing is staged after exclusions, it is nothing to commit, not a failure. A gitlink the user had already staged is unstaged (git restore --staged on that path) and reported; the gate never commits a pin. Tests: a submodule-only change leaves no superproject commit and no error; a staged gitlink is unstaged and not committed; a bump committed on wip is listed by the base rules.
+  - Untracked files: included in the lite commit; submodule folders excluded. Test: a new file is committed; a submodule folder is not added to the superproject.
+  - Plan signature: IPackageUpdater.Plan(root) returns UpdatePlan { files, packageToProject }; the updater finds its packages itself (unit 2 wires the real package_update_plan). Apply(plan) returns UpdateResult { ok, error, applied, affectedProjects }. The affected-tests provider signature: (root, projects) returns the test projects that reference any of them, transitively.
+  - Grammar, one order: "if changed <globs>: <line>" for a condition, where <line> is a tool line (tool: <name> key=value), a foreach line (foreach <kind> [path=<folder>] [has=<glob>] [exclude=<globs>] <command>, where <command> may be a tool line), or a command. Test each form.
+  - Globs: comma-separated lists are OR. * matches within one path segment and never crosses "/". ** matches zero or more segments. A pattern without "/" matches the basename; a pattern with "/" matches the root-relative path from its start. Matching is case-insensitive (Windows). Tests: *.cs matches a nested file by basename; **/tests/** matches tests/x.cs and a/tests/b/c.cs and not testsuite/x.cs; external/Plugins* matches external/Plugins.x and external/Plugins/y and not other/external/Plugins.x; *.resx,*.cs matches either; Strings.*.resx matches Strings.fr.resx nested and not Strings.resx.
+  - {msbuild}: a placeholder resolved by IMsBuildLocator (vswhere, as scripts/gate-build.ps1 does). A missing MSBuild.exe fails that step with a stated error. Test with a fake locator and with a missing one.
+  - {project}: the project file path. A folder with two project files gives two steps, one per file.
+  - Installer lines: foreach project (changed projects) and foreach test-project (affected test projects) each get an MSBuild line, the test-project one before the --no-build test. Expected sequence for a source-only Installer change: MSBuild source project, MSBuild test project, dotnet test --no-build for the test project. Test that order.
+  - Localization: foreach project has=Strings.*.resx runs only on changed projects that contain such a file. Test: of several changed projects, only the one with a culture resx runs.
   - Literal lite block (the fence written to lite-gate.md, in this order):
     if changed *.resx,*.cs: tool: resx_check root={root}
     tool: lint_check root={root}
-    if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}
-    foreach project has=Strings.*.resx tool: localization_sync_check root={projectdir}
+    if changed *.cs: foreach file exclude=**/tests/** tool: string_scan path={file}
+    if changed Strings.*.resx: foreach project has=Strings.*.resx tool: localization_sync_check root={project}
     tool: project_audit root={root}
     foreach project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
     foreach test-project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:1 -p:Configuration=Debug {project}
-    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build --filter Category!=Tpm {project}
+    foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build {project}
     foreach project dotnet build -c Debug -m:1 {project}
     foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
     if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
@@ -80,20 +83,26 @@ Review: model=sonnet prompt=ff8e0629de4c
     if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
     if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
     if changed *.ts,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
-    if changed external/Plugins*,external/Plugins*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
-  - Expected lite list for a source-only Installer change (block order, one changed .cs file under a non-test source): PackageUpdate, VerifyAfterUpdate, resx_check, lint_check, string_scan for that file, project_audit, MSBuild source project, MSBuild test project, dotnet test --no-build with the filter, then the generic lines for projects outside the path. Tests assert the whole list.
-  - Glob rules (item 65, restated): * never crosses "/"; the plugins line lists both external/Plugins* and external/Plugins*/**, so nested files match. The matcher test for external/Plugins* expects a non-matching nested file to be covered by the second pattern.
-  - Full list (root repo, exact, Release): PackageUpdate, the added root build, the added root test, the reference steps in order, then each submodule's uncovered verbs. full-gate.md gets "# covers: build external/Plugins/AiDevHelpers.Plugins.slnx" directly above its existing external/Plugins dotnet test line, so no Plugins build is added. Test asserts the whole list.
+    if changed external/Plugins*,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
+  - Expected lite list for a source-only Installer change (block order, changed .cs file): PackageUpdate, VerifyAfterUpdate, resx_check, lint_check, string_scan for each changed .cs outside tests, project_audit, MSBuild source project, MSBuild test project, dotnet test --no-build, then the generic lines for projects outside the path. Tests assert the whole list.
+  - Full list (root repo, exact, Release): PackageUpdate (index 0), then the added uncovered root build, then the reference steps in order, then the added uncovered root test, then each submodule's uncovered verbs. full-gate.md gets "# covers: build external/Plugins/AiDevHelpers.Plugins.slnx" directly above its existing external/Plugins dotnet test line, so no Plugins build is added. Test asserts the whole list.
   - Prefix rule: every line in lite-gate.md and full-gate.md that uses mcp__aidevhelpers__ (lowercase) or mcp__aidevtools__ is rewritten to mcp__AiDevHelpers__. The test asserts neither file contains either lowercase form.
-  - Selection: an opted-out repo skips selection only for PackageUpdate and verify. A reference file does not skip selection.
-  - Plan signature, unchanged from round 9: IPackageUpdater.Plan(root) returns UpdatePlan { files, packageToProject }; Apply(plan) returns UpdateResult { ok, error, applied, affectedProjects }; the affected-tests provider is (root, projects) and returns the transitively referencing test projects.
-  - Localization: foreach project has=Strings.*.resx runs on changed projects that contain a culture resx; there is no change condition on the line. Test: a .cs-only change in a localized project runs the check.
-  - Localization and string_scan test cases: a mixed change of .md, .resx, a deleted .cs and a .cs: only the .cs is scanned.
-  - ReferenceOutdatedLineInAnyVerbOrder and ReferenceVulnerableAndPlainList assert the whole list from their fixtures.
+  - Selection: an opted-out repo skips selection only for PackageUpdate and verify. A reference file does not skip selection. The earlier clause about full-gate.md being explicit is removed.
+  - Full order: root build and test are added after PackageUpdate and before the reference steps' first test, so a test-only reference never tests before the added build. Item 37 wording is changed to match.
+  - ReferenceOutdatedLineInAnyVerbOrder and ReferenceVulnerableAndPlainList assert the whole list from their fixtures; expected lists follow the rules above.
   - Configuration: lite Debug, full Release. Tests assert exact command text.
   - Empty or unclosed lite block: an error naming lite-gate.md. A lite-gate.md with prose but no fence uses the per-stack fallback. Tests for both.
   - Two solutions in a submodule: the submodule is skipped with a warning; Plan does not fail.
   - Existing uncommitted edits in src/Helpers/GateHelper/tests/GatePlannerTests.cs are kept and reconciled with these items before implementing.
+  - Round 10 overrides (these override the round 9 bullets above where they conflict):
+    - Changed-files base: the superproject base follows rules (a) to (d) of round 9. The file list is not "working tree vs HEAD". After the lite commit, the list still includes the committed superproject, submodule and pin changes. Test: after the lite commit, the list includes the committed superproject change, the committed submodule change and the pin change.
+    - Glob rules (full): comma-separated lists are OR; * matches within one path segment and never crosses "/"; ** matches zero or more segments; a pattern without "/" matches the basename; a pattern with "/" matches the root-relative path. external/Plugins* does not match external/Plugins/a/b; external/Plugins*/** does. Tests: *.cs matches a nested file by basename; **/tests/** matches tests/x.cs and a/tests/b/c.cs and not testsuite/x.cs; external/Plugins* does not match external/Plugins/a/b; external/Plugins*/** does; Strings.*.resx matches a nested Strings.fr.resx and not Strings.resx.
+    - Placeholders: {root}, {file}, {project}, {projectdir}, {msbuild}. {project} is the project file path; a folder with two project files gives two steps. {projectdir} is the project folder. {msbuild} is resolved by IMsBuildLocator (vswhere, as scripts/gate-build.ps1 does); a missing MSBuild.exe fails that step with a stated error. Tests: fake locator; missing locator.
+    - Project kinds: "project" means non-test projects. A test project is one that references a test framework (xunit, NUnit, MSTest) or whose name ends in .Tests or .Test. foreach project never claims a test project; a test project changed or affected is handled only by foreach test-project. Test: a change inside a test project runs test-project lines only, once.
+    - Stale lines, edited in place by this round: line 29 (no path=/has=) follows the grammar in round 9. Line 37: full order is PackageUpdate, then the reference steps in order, then the submodule uncovered verbs, as round 10 says; added root lines follow the full order rule. Line 41: two solutions in a submodule are skipped with a warning (not an error). Line 88: selection rule is as in round 9. Item 61 cross-reference names round 9 and 10.
+    - Unit boundary: unit 1 adds IPackageUpdater, the GateRunner call and the VerifyAfterUpdate expansion, tested against a fake updater. Unit 2 wires the real updater.
+    - Block tool names are bare (tool: resx_check). The mcp__AiDevHelpers__ prefix applies to prose mentions only.
+    - This repo's full list (exact): the "# covers: build AiDevHelpers.slnx" comment is added above the existing gate-build line; no root build or test line is added. Then each submodule's uncovered verbs as computed by the coverage rule (IdeHelpers, AgentHelpers, ProcessHelpers, PluginSample, Plugins), with the exact list asserted by the test.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -138,3 +147,4 @@ Status: pending
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
