@@ -147,6 +147,16 @@ Review: model=sonnet prompt=e1b42086d1ad
   - Restore: on a failed Apply, a thrown exception, or cancellation, the gate restores every file from its pre-Apply copy and deletes created files, then runs no later step. Tests: each of the three cases with real files, including byte-exact restore of a BOM file and a CRLF file, and uncommitted edits surviving.
   - Refusals: the superproject and every submodule are checked for merge, rebase, cherry-pick or revert state, detached HEAD, and unmerged index entries, before any commit. Test: a detached dirty submodule plus a normal dirty submodule gives no commit in either repo or the superproject; a separate test per refusal kind, including unmerged submodule entries.
   - Superseded wording: only the phrase "(working tree vs HEAD, including untracked)" on the changed-files item is replaced. Round 12 line "items 27 and 34" is void.
+  - Round 16 overrides (these override round 15 and every earlier bullet where they conflict):
+  - Refusals: the detached-HEAD check applies to the superproject and to dirty submodules only. A clean submodule is normally detached and is not refused. Tests: a clean detached submodule commits; a dirty detached submodule refuses by name. The merge, rebase, cherry-pick, revert and unmerged-entry checks apply to the superproject and every submodule.
+  - Superseded by round 16: only the case "two root solutions with an explicit reference file" of item 41 and the round 13 Plan-error bullet for that case. "Explicit" means a full-gate.md that contains a gate block. All other selector rules stand: .slnx over .sln, .slnf and .slnLaunch ignored, App.slnx on every dotnet step, the same selector in submodules, two solutions in a submodule is an error, two root solutions with no explicit reference is a Plan error, and every Plan error leaves HEAD and the index unchanged.
+  - MSBuild: resolved at Plan whenever a PackageUpdate step is planned and an override folder contains projects. A missing MSBuild.exe is a Plan error before any commit. Test: missing MSBuild with a PackageUpdate plan and an Installer project is a Plan error and makes no commit.
+  - Changed-files base (c): the lite run uses HEAD to the working tree when the tree is dirty, and HEAD~1 to the working tree when it is clean. Test: a dirty (c) tree lists only the uncommitted files; a clean (c) tree lists the last commit's files. A work branch with no wip and uncommitted edits checks only the pending changes.
+  - Restore: when any update step fails, throws or is cancelled, the gate restores the pre-Apply copies of every update step that ran in this run, in reverse order, and deletes created files. Earlier successful steps are restored too. Test: two update steps, the second fails; both are restored; a byte-exact check with BOM and CRLF.
+  - Node order (one order for both cases, lint, test, build; the Core build line is placed before the Core lint line): if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build; then Core lint; then Core test; then Installer build, lint and test. The literal lite block uses this order.
+  - Relabel: the superseded-items sentence in the round 13 block, which names "items 27 and 34", is void; only the phrase "(working tree vs HEAD, including untracked)" on the changed-files item is replaced.
+  - Submodule lines written out (this repo, literal, in order, after the Plugins covers line): for IdeHelpers, AgentHelpers, ProcessHelpers and PluginSample, each with a .slnx: "dotnet build <name>.slnx -c Release" and "dotnet test <name>.slnx -c Release --filter Category!=Tpm", with <name> as the folder's .slnx file name. All eight lines are in the planned list because no submodule reference file has a gate block. The test asserts the exact eight lines.
+  - Decision on the question from review: with no wip branch and uncommitted edits, lite checks only the pending changes (HEAD to the working tree). Clean tree on that branch: HEAD~1 to the working tree.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, dirty-tree and protected-branch skips
 Status: pending
@@ -193,3 +203,4 @@ Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
 Rechecks reset: plan (loop count restarted)
+
