@@ -1020,6 +1020,17 @@ public static class LitePlanner
 
     private static readonly string[] SkippedFolders = [".git", "bin", "obj", "node_modules", "TestResults"];
 
+    /// <summary>The lite lines used when a repo has no lite-gate.md. Each line's text is a resource.</summary>
+    private static IReadOnlyList<string> DefaultLiteLines =>
+    [
+        Strings.Get("DefaultLiteLineBuild"),
+        Strings.Get("DefaultLiteLineTest"),
+        Strings.Get("DefaultLiteLineGoBuild"),
+        Strings.Get("DefaultLiteLineGoTest"),
+        Strings.Get("DefaultLiteLineCargoBuild"),
+        Strings.Get("DefaultLiteLineCargoTest"),
+    ];
+
     /// <summary>
     /// Plans the lite steps for a repo: reads its lite-gate.md block and expands it over the changed paths. Affected tests come from
     /// the caller (empty until the affected-tests provider is wired).
@@ -1039,9 +1050,10 @@ public static class LitePlanner
         }
         else
         {
-            // No lite block: the default dotnet lines run over the changed projects. Other stacks have no lite checks yet.
+            // No lite block: dotnet builds and tests the changed projects; Go and Cargo run when their files changed.
+            // npm and pip need a per-folder loop the grammar does not have yet, so they have no default lines.
             warnings?.Add(Strings.Format("LiteDefaultBlock", LiteGate.ReferencePath));
-            markdown = "```lite\n" + Strings.Get("DefaultLiteLineBuild") + "\n" + Strings.Get("DefaultLiteLineTest") + "\n```\n";
+            markdown = "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
         }
 
         var all = FilesUnder(root);
