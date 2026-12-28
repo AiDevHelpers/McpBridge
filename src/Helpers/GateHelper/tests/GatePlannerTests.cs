@@ -486,6 +486,61 @@ public sealed class GatePlannerTests : IDisposable
         Assert.False(LiteExpansion.IsTestProject("src/Foo/Foo.csproj", "<Project />"));
     }
 
+    private static IReadOnlyList<GateStep> Expand(string markdown, string[] changed, string[] projects, string[]? affected = null, string[]? files = null) =>
+        LitePlanner.Expand(LiteGate.Parse(markdown), "R:/r", changed, projects, _ => "<Project />", affected ?? [], files ?? changed);
+
+    [Fact]
+    public void ToolLineRunsOnlyWhenAMatchingFileChanged()
+    {
+        var markdown = LiteMarkdown("if changed *.resx,*.cs: tool: resx_check root={root}");
+
+        var hit = Expand(markdown, ["src/a/S.resx"], []).Single();
+        Assert.Equal(GateStepKind.Tool, hit.Kind);
+        Assert.Equal("resx_check", hit.Tool);
+        Assert.Equal(["root=R:/r"], hit.Arguments);
+        Assert.Empty(Expand(markdown, ["src/a/x.txt"], []));
+    }
+
+    [Fact]
+    public void ForEachProjectRunsForChangedNonTestProjectsOnly()
+    {
+        var markdown = LiteMarkdown("foreach project dotnet build -c Debug {project}");
+
+        var steps = Expand(markdown, ["src/A/x.cs", "src/T/T.cs"], ["src/A/A.csproj", "src/T/T.Tests.csproj"]);
+
+        Assert.Equal(["build", "-c", "Debug", "src/A/A.csproj"], steps.Single().Arguments);
+    }
+
+    [Fact]
+    public void ForEachTestProjectIncludesAffectedTests()
+    {
+        var markdown = LiteMarkdown("foreach test-project dotnet test -c Debug {project}");
+
+        var steps = Expand(markdown, ["src/A/x.cs"], ["src/A/A.csproj", "src/T/T.Tests.csproj"], affected: ["src/T/T.Tests.csproj"]);
+
+        Assert.Equal(["test", "-c", "Debug", "src/T/T.Tests.csproj"], steps.Single().Arguments);
+    }
+
+    [Fact]
+    public void ForEachFileAppliesIncludeAndExcludeAndSubstitutesTheFile()
+    {
+        var markdown = LiteMarkdown("if changed *.cs: foreach file include=*.cs exclude=**/tests/** tool: string_scan path={file}");
+
+        var steps = Expand(markdown, ["src/a/x.cs", "src/tests/y.cs", "z.md"], []);
+
+        var step = Assert.Single(steps);
+        Assert.Equal("string_scan", step.Tool);
+        Assert.Equal(["path=src/a/x.cs"], step.Arguments);
+    }
+
+    [Fact]
+    public void EsprojIsNeverAProjectStep()
+    {
+        var steps = Expand(LiteMarkdown("foreach project dotnet build {project}"), ["web/x.ts"], ["web/App.esproj"]);
+
+        Assert.Empty(steps);
+    }
+
     [Fact]
     public void NonArrayProtectedBranchesIsAPlanError()
     {

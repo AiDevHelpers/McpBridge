@@ -785,6 +785,98 @@ public static class LiteExpansion
     }
 }
 
+/// <summary>Turns parsed lite lines into steps for one run: conditions, then foreach expansion over changed items (plan unit 1).</summary>
+public static class LitePlanner
+{
+    /// <param name="lines">The parsed lite block.</param>
+    /// <param name="root">Repo root, substituted for {root}.</param>
+    /// <param name="changed">Root-relative changed paths with forward slashes.</param>
+    /// <param name="projects">Root-relative project paths (.csproj and .esproj).</param>
+    /// <param name="contentOf">Project file text, used to tell test projects apart.</param>
+    /// <param name="affectedTests">Test projects that reference a changed project (from the affected-tests provider).</param>
+    /// <param name="allFiles">Every root-relative file, used by has=.</param>
+    public static IReadOnlyList<GateStep> Expand(
+        IReadOnlyList<LiteLine> lines,
+        string root,
+        IReadOnlyList<string> changed,
+        IReadOnlyList<string> projects,
+        Func<string, string> contentOf,
+        IReadOnlyList<string> affectedTests,
+        IReadOnlyList<string> allFiles)
+    {
+        var steps = new List<GateStep>();
+        var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["root"] = root };
+        foreach (var line in lines)
+        {
+            if (line.Globs is not null && !LiteExpansion.AnyMatch(changed, string.Join(",", line.Globs)))
+            {
+                continue;
+            }
+
+            if (line.ForEachKind is null)
+            {
+                steps.Add(Make(line, values));
+                continue;
+            }
+
+            foreach (var item in Items(line, changed, projects, contentOf, affectedTests, allFiles))
+            {
+                var itemValues = new Dictionary<string, string>(values, StringComparer.Ordinal) { ["file"] = item, ["project"] = item, ["projectdir"] = FolderOf(item) };
+                steps.Add(Make(line, itemValues));
+            }
+        }
+
+        return steps;
+    }
+
+    private static IEnumerable<string> Items(LiteLine line, IReadOnlyList<string> changed, IReadOnlyList<string> projects, Func<string, string> contentOf, IReadOnlyList<string> affectedTests, IReadOnlyList<string> allFiles)
+    {
+        var filters = line.Filters;
+        if (line.ForEachKind == "file")
+        {
+            return changed.Where(f =>
+                (!filters.TryGetValue("include", out var include) || LiteExpansion.AnyMatch([f], include))
+                && (!filters.TryGetValue("exclude", out var exclude) || !LiteExpansion.AnyMatch([f], exclude)));
+        }
+
+        var owners = LiteExpansion.OwnerProjects(changed, projects).AsEnumerable();
+        if (line.ForEachKind == "test-project")
+        {
+            owners = owners.Concat(affectedTests).Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var selected = owners
+            .Where(p => !p.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase))
+            .Where(p => LiteExpansion.IsTestProject(p, contentOf(p)) == (line.ForEachKind == "test-project"));
+
+        if (filters.TryGetValue("path", out var path))
+        {
+            selected = selected.Where(p => p.StartsWith(path.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (filters.TryGetValue("has", out var has))
+        {
+            selected = selected.Where(p => allFiles.Any(f => f.StartsWith(FolderOf(p) + "/", StringComparison.OrdinalIgnoreCase) && LiteExpansion.GlobMatch(has, f)));
+        }
+
+        return selected.ToList();
+    }
+
+    private static GateStep Make(LiteLine line, IReadOnlyDictionary<string, string> values)
+    {
+        var args = line.Arguments.Select(a => LiteExpansion.Substitute(a, values)).ToList();
+        var kind = line.Kind == LiteLineKind.Tool ? GateStepKind.Tool : GateStepKind.Command;
+        var name = string.Join(" ", new[] { line.Tool }.Concat(args)).Trim();
+        return new GateStep(name, line.Tool, args, Kind: kind);
+    }
+
+    private static string FolderOf(string path)
+    {
+        var slash = path.LastIndexOf('/');
+        return slash < 0 ? string.Empty : path[..slash];
+    }
+}
+
 /// <summary>Counts the errors and warnings a build printed, per project, so the gate shows them grouped by project.</summary>
 internal static class BuildSummary
 {
