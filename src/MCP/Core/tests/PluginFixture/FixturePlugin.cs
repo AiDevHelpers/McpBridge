@@ -4,14 +4,14 @@ using ModelContextProtocol.Server;
 
 namespace PluginFixture;
 
-/// <summary>One plugin whose behavior the tests pick through its configuration.</summary>
+/// <summary>One plugin whose behavior the tests pick through its settings.</summary>
 public sealed class FixturePlugin : IMcpPlugin, IToolProvider
 {
     public PluginInfo Info { get; } = new("acme.fixture", "Fixture", new Version(1, 0, 0), "Test fixture.", PluginApiVersion.Current);
 
     public void Setup(IPluginContext context)
     {
-        if (context.Configuration["behavior"] == "throw")
+        if (context.Settings.Get<string>("behavior") == "throw")
         {
             throw new InvalidOperationException("boom");
         }

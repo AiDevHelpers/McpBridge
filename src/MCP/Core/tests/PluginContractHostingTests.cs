@@ -51,13 +51,14 @@ public sealed class PluginContractHostingTests : IDisposable
         var listed = contract ? $"<Contract {Copy("Fixture.Contracts.dll")}/>" : string.Empty;
         File.WriteAllText(Path.Combine(folder, "README.md"), "# " + name);
         File.WriteAllText(Path.Combine(folder, "plugin.xml"), $"""
-            <Plugin xmlns="urn:aidevhelpers:plugin:1" SchemaVersion="2" Id="acme.{name.ToLowerInvariant()}" Name="{name}" DisplayNameKey="Plugin_Name"
+            <Plugin xmlns="urn:aidevhelpers:plugin:1" SchemaVersion="3" Id="acme.{name.ToLowerInvariant()}" Name="{name}" DisplayNameKey="Plugin_Name"
                     Version="1.0.0" ApiVersion="1" Type="Other" IsIdeBased="false">
               <SupportedIdes />
               <Assemblies><Common {Copy("Fixture.Common.dll")}/><Core {Copy($"Fixture.{name}.dll")}/>{listed}</Assemblies>
               <Tools><Tool Name="{tool}" /></Tools>
               <DataEntries />
               {declarations}
+              <Settings><Setting Key="behavior" Kind="Text" Title="Behavior" Description="What the fixture does." /></Settings>
             </Plugin>
             """);
     }
@@ -80,7 +81,7 @@ public sealed class PluginContractHostingTests : IDisposable
         services.AddSingleton(store);
         using var set = PluginHosting.Add(services, new PluginHostingOptions(
             Plugins, Path.Combine(temp, "data"), store, new AlwaysTrusted(), ToolRegistry.Default,
-            NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build())
+            NullLoggerFactory.Instance)
         {
             CallTimeout = timeout,
         });
@@ -185,7 +186,7 @@ public sealed class PluginContractHostingTests : IDisposable
         services.AddSingleton(store);
         using var set = PluginHosting.Add(services, new PluginHostingOptions(
             Plugins, Path.Combine(temp, "data"), store, new AlwaysTrusted(), ToolRegistry.Default,
-            NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build()));
+            NullLoggerFactory.Instance));
         var toServer = new Pipe();
         var toClient = new Pipe();
         builder.WithStreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream());

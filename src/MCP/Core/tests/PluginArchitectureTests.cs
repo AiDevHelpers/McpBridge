@@ -93,8 +93,7 @@ public sealed class PluginArchitectureTests : IDisposable
 
         using var set = PluginHosting.Add(new Microsoft.Extensions.DependencyInjection.ServiceCollection(), new PluginHostingOptions(
             Path.Combine(temp, "Plugins"), Path.Combine(temp, "data"), new ToolPolicyStore(policy), new AlwaysTrustedPlugin(),
-            new ToolRegistry([]), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
-            _ => new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
+            new ToolRegistry([]), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance));
 
         Assert.Equal("loaded", Assert.Single(set.Plugins).State);
     }

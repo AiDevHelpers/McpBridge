@@ -22,9 +22,11 @@ public sealed record PluginHostingOptions(
     ToolPolicyStore Policy,
     IPluginTrustStore Trust,
     ToolRegistry Registry,
-    ILoggerFactory LoggerFactory,
-    Func<string, IConfiguration> ConfigurationFor)
+    ILoggerFactory LoggerFactory)
 {
+    /// <summary>Where plugin setting values come from; without one every setting has its default.</summary>
+    public IPluginValueSource? Values { get; init; }
+
     /// <summary>Loads no plugin at all.</summary>
     public bool SafeMode { get; init; }
 
@@ -210,8 +212,7 @@ public static class PluginHosting
             new ToolPolicyStore(ToolPolicyStore.DefaultPath),
             new HostPluginTrust(PluginFolderGuard.IsProtected, store),
             ToolRegistry.Default,
-            loggerFactory,
-            id => configuration.GetSection("Plugins:" + id))
+            loggerFactory)
         {
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
             UserFolder = PluginStore.UserPluginsIn(storeFolder),
@@ -250,8 +251,9 @@ public static class PluginHosting
                 options.SafeMode,
                 trust,
                 policy,
-                new PluginLoadOptions(options.DataRoot, options.ConfigurationFor, options.LoggerFactory)
+                new PluginLoadOptions(options.DataRoot, options.LoggerFactory)
                 {
+                    Values = options.Values,
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
                     ContractBindings = options.ContractBindings,
                     AllowContractCall = contracts.Allow,
