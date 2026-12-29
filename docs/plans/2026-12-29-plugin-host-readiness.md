@@ -1,5 +1,5 @@
 # Plugin host readiness: what plans B and later need from the host
-State: draft
+State: approved
 Change: Unit review findings and user decisions: diagnostic audit log, any configured model backend with secret scan and audit, updates wait for long calls.
 Change: Second review: audit log before elevation and model, release after all Plugins changes, Host to MCP.Http channel, host provider handling in the contract gate, upgrade seeding order.
 
