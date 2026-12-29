@@ -4,6 +4,7 @@ Change: Whole-plan review: E keeps only what plan B needs (config sections, logg
 Change: Developer experience for AI-authored plugins: manifest generated from code, validator with stable error codes, analyzers, scaffolder, AI-facing docs, one-shot dev loop and an AI author trial
 Change: The user chose a new unit after unit 3 for the McpBridge side of unit 3; remaining units restated with their review changes folded in.
 Change: User decisions 2026-12-28: release after units 9-10 (new unit 11); packages stay GitHub release assets; scaffolds assume a third-party author. Unit 8 review folded in.
+Change: Unit 11 review findings and the person's answers of 2026-12-29
 Branch: feat/plugin-shared-services
 Worktree: F:\source\McpBridge-wt\plugin-shared-services
 
@@ -163,11 +164,14 @@ Lite gate per unit, full gate before any PR.
 
 ### Unit 11: Plugins release, Sample CI and cookbook
 Status: pending
-Review: model=sonnet prompt=0bb3fc7cc60f
-[high] Cookbook and Sample come after publish, so an API gap needs a second release: write and pass them against the dry-run artifact, then move Unshipped to Shipped and publish. [high] Version is not knowable in advance (NBGV height, -g suffix off main): read it from the published assets and re-verify them. [high] new-plugin.Tests.ps1 always packs from source: add a -ReleaseVersion mode. [high] Nothing runs the reusable workflow as a third party does: Sample CI calls it at the release tag. [medium] release.yml does not check the asset list (7 nupkgs + SHA256SUMS, one version); smoke Sdk and Templates. [medium] Sample version lives in several files: keep it in Directory.Packages.props and test it. [medium] Order the outward steps: push branches, dry run on the branch, wip, CI, dev, main, publish, repin; submodules first; keep the pinned commit reachable. [medium] Publish is irreversible: never retag, fix forward; the ask names ref, SHA, version, assets. [low] CatalogTests needs the reverse direction. [low] Decide whether McpBridge sample zips keep using submodule packs.
 
-- [ ] Bump Plugins version.json to 1.1-alpha, move PublicAPI Unshipped to Shipped, check the PLG catalog, remove local feed packages
-- [ ] Dry run release.yml with publish=false and install from the artifact; packages stay GitHub release assets
-- [ ] Ask the user before each outward step: merge and push wip, PRs to dev and main, release.yml with publish=true
-- [ ] Re-run the scaffold test against the real release; Sample uses one source for the pinned version and its CI is green; McpBridge submodule pointers bumped
-- [ ] Cookbook of compiled samples in Sample (hosted service, secret setting, settings page, contract), built and tested by Sample CI
+Decisions 2026-12-29: 1.1-alpha stays a prerelease; Sample is promoted to dev and main too; Sample CI alone proves the reusable workflow (no throwaway repo); McpBridge keeps building sample zips from submodule packs.
+
+- [ ] Plugins: version.json 1.1-alpha; release.yml fails (publish true or false) unless the assets are exactly Abstractions, Approvals, Cli, Loader, Sdk, Templates, Testing at one version plus SHA256SUMS; CatalogTests also fails on a catalog code nothing uses
+- [ ] Plugins: new-plugin.Tests.ps1 and the scaffold get a release mode that uses only the packages of a folder or release, with no local pack
+- [ ] Sample: version only in Directory.Packages.props, with a test that no other file hard-codes it (the reusable workflow ref must match); compiled cookbook samples (hosted service, secret setting, settings page, contract) built and tested by Sample CI
+- [ ] Push the branches (submodules first), dry run release.yml publish=false on the branch, then pass the release-mode test, the Sdk and Templates install and the cookbook against that artifact; fix any API gap now
+- [ ] Only then move PublicAPI Unshipped to Shipped
+- [ ] Outward steps in order, asking before each: merge and push wip, green CI, PR Plugins to dev, PR to main, release.yml publish=true from main (the ask names ref, SHA, expected version and assets). Never retag or delete a release; fix forward with a new version
+- [ ] Read the version from the published assets, re-verify them (names, one version, SHA256SUMS, install), pin Sample and the workflow ref to it, keep the pinned Plugins commit reachable
+- [ ] Sample CI green calling the reusable workflow at the release tag; then ask before Sample PRs to dev and main; bump McpBridge submodule pointers
