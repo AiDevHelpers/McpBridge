@@ -137,9 +137,10 @@ Commit: 2feff229
 No --extends, keygen or signing.
 
 ### Unit 9: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
-Status: pending
+Status: done
 Review: model=sonnet prompt=9d977cf65ea0
 [high] Smoke tests live in tests/<Name>.Smoke referencing only Testing (IsTestProject=false, never Core; --smoke overrides); [PluginSmokeTest(Allow, TimeoutSeconds)] static methods taking ISmokeContext; missing or bad signature is coded. [high] Gate: wrap CreateTools results, deny dangerous unless in Allow, ApproveOperation stays false; it is a safety net, not a sandbox. [high] IsError and gate denial fail the test; ExpectErrorAsync for expected errors. [high] Load and smoke in a child process with overall deadline, tree kill, result file, drained output; bound builds. [high] Check ServiceFailures after start and after tests. [medium] Use PluginHost.LoadAll with providers; build once, validate and smoke the same stage; fresh data per test. [medium] New PLG5xx codes; pinned JSON and exit codes 0/1/2. [medium] --host: status and printed full AiDevHelpers.Host.exe plugins dev add/remove with a persistent stage root; runs only dev list. [low] Tests: hanging Setup/call/service, failing background service, allowed dangerous call runs, smoke referencing Core, zip holds no smoke assembly. McpBridge needs only the submodule pointer.
+Commit: 96788a7c
 
 - [ ] Failing tests first: failing build, invalid manifest, missing contract or dependency, throwing Setup, tool throws, dangerous call denied and body never ran, zero smoke tests is a coded failure, all green
 - [ ] plugins dev <csproj>: build, generate, validate, load through PluginDiscovery, Verifier and Activator from the staged folder, run [PluginSmokeTest] tests with a gate that denies DangerousTool unless a test allows it, JSON summary, non-zero on failure; bound Setup, calls and hosted services with timeouts
@@ -148,7 +149,9 @@ Review: model=sonnet prompt=9d977cf65ea0
 No skill evals.
 
 ### Unit 10: AI author trial and verification
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=51c6205d31c8
+[high] Contract consumer blocked: ship Notes.Contracts package plus Notes zip in the trial feed, fix nuget mapping, document consuming a contract. [high] Document installing the plugins tool, and settings (with a secret example) before the trial; fix stale hand-written plugin.xml text. [high] plugins dev --host must also print plugins enable and remove. [medium] Document contract approvals, testing and --provider. [medium] Trial: separate headless agent with no global/project instructions, folder under F:\scratch, fresh package cache, transcript saved; feed holds all packages; tasks fix exact ids, tools, parameters and keys. [medium] Hidden tests in the Plugins repo trials\ folder outside slnx and template: smoke projects plus an acceptance check of the zip and settings. [medium] Live checks need a wip install and elevation; extend verify-plugins.ps1 and repin; cover CLI round trip, denied plugin, invalid value and log listing in tests first; IDEs only call tools, tray by screenshot.
 
 - [ ] Fix acceptance tests for three plugins (one tool; config section and dangerous tool; requires a named contract whose package ships), hidden from the trial
 - [ ] Fresh agent in a clean folder outside any repo, given only the README, llms.txt, CLAUDE.md and the kit from a local feed; record files read, attempts and error codes
