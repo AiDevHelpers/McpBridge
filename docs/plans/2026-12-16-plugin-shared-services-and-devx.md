@@ -3,6 +3,7 @@ State: implementing
 Change: Whole-plan review: E keeps only what plan B needs (config sections, logging, secret keys via the secrets contract); filters, instruction injection, dogfood, diagnostics and tray move to plan F
 Change: Developer experience for AI-authored plugins: manifest generated from code, validator with stable error codes, analyzers, scaffolder, AI-facing docs, one-shot dev loop and an AI author trial
 Change: The user chose a new unit after unit 3 for the McpBridge side of unit 3; remaining units restated with their review changes folded in.
+Change: User decisions 2026-12-28: release after units 9-10 (new unit 11); packages stay GitHub release assets; scaffolds assume a third-party author. Unit 8 review folded in.
 Branch: feat/plugin-shared-services
 Worktree: F:\source\McpBridge-wt\plugin-shared-services
 
@@ -121,20 +122,18 @@ Commit: 2a60da64
 - [ ] plugins validate <folder|csproj>: new dotnet tool absorbing PluginCheck, JSON output, non-zero on error; schema, declared vs registered tools (Setup out of process with timeout), contracts, capabilities, hashes, token and startup budgets, README and docs rules
 - [ ] Analyzers in a netstandard2.0 project (stdout writes, missing description or category, Process/HttpClient/file writes without Capability, ApprovalTicket reflection, undeclared contract calls, secret-looking literals); test that a consumer gets them. No missing-reason analyzer unless plugin tools are excluded from reason injection
 
-### Unit 8: Unit 8: Authoring kit 3: scaffold and AI-facing docs (repos: AiDevHelpers.Plugins, AiDevHelpers.Plugins.Sample)
+### Unit 8: Authoring kit 3: scaffold and AI-facing docs (repos: AiDevHelpers.Plugins, AiDevHelpers.Plugins.Sample)
 Status: pending
-Review: model=sonnet prompt=ee9c5e9fb11f
-[high] Release after the scaffold, template, workflow input and docs are green against a locally packed feed; re-run against the real release. [high] Bump Plugins version.json to 1.1-alpha before promoting; drop local feed packages; pin exactly. [high] Reusable workflow needs a plugins-version input, checksum-verified download and plugins validate; scaffold needs its own download script and nuget.config. [high] Zero tests must fail (TreatNoTestsAsError) with a negative test. [high] Release steps are outward and irreversible: list them, ask before each, dry-run release.yml first. [medium] Before release move PublicAPI Unshipped to Shipped and check the catalog. [medium] Test submodule and nupkg modes, IDE choices, non-empty target, bad names, spaces, missing version; isolated cache outside any repo. [medium] One template source for plugins new and dotnet new; pin reusable workflow to a release tag. [medium] Docs check sources: analyzer and generator descriptors, targets, SkipReason, errors.md; add Example field; absolute help links; validator help path must resolve. [medium] Sample CI: one source for the version, green run required, McpBridge pointer bumps. [low] Scaffold carries AI docs; define data rebuild test and cookbook sample list.
 
-- [ ] Failing tests first: scaffold from an empty folder with an isolated package cache compiles, validates and passes tests, zero tests fails
-- [ ] plugins new <Name> --source submodule|nupkg plus a dotnet new template: Common, Core, optional IDE projects, README, CHANGELOG, neutral resx, data folder rebuild test, CI using the reusable workflow with a plugins-version input
-- [ ] CLAUDE.md and AGENTS.md author rules, llms.txt, one-page API map; docs check enumerates attributes and codes from the assemblies and needs cause, fix and example
-- [ ] Plugins release before nupkg mode (release in plan E; merge to main only with the user's approval), Sample CI fix
-- [ ] Cookbook of compiled samples in Sample after the release
+- [ ] Failing tests first: scaffold outside any repo with NUGET_PACKAGES set and sources cleared to a locally packed feed plus nuget.org, compiles, validates, passes tests and resolves the expected package versions; removing all tests fails
+- [ ] Negative tests for plugins new: non-empty target, invalid or reserved names, path with spaces, unavailable version, nothing left half-written; both --source submodule (local repo as submodule source) and nupkg, IDE project on and off
+- [ ] plugins new <Name> --source submodule|nupkg --id-prefix --author plus a dotnet new template from the same files: Common, Core, optional IDE projects, README, CHANGELOG, neutral resx, data rebuild test (delete the data folder, it is recreated), nuget.config, checksum-verified package download script, runsettings TreatNoTestsAsError. Third-party author: no AiDevHelpers license or branding
+- [ ] Reusable workflow: plugins-version input, verified download, plugins validate; scaffold CI pins the workflow to a release tag; update or retire new-plugin-repo.ps1
+- [ ] Scaffold carries CLAUDE.md, AGENTS.md, llms.txt and a one-page API map; docs check compares analyzer and generator descriptors, targets and SkipReason with errors.md both ways and needs cause, fix and example; diagnostic help links are absolute
 
 No --extends, keygen or signing.
 
-### Unit 9: Unit 9: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
+### Unit 9: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
 - [ ] Failing tests first: failing build, invalid manifest, missing contract or dependency, throwing Setup, tool throws, dangerous call denied and body never ran, zero smoke tests is a coded failure, all green
@@ -143,12 +142,21 @@ Status: pending
 
 No skill evals.
 
-### Unit 10: Unit 10: AI author trial and verification
+### Unit 10: AI author trial and verification
 Status: pending
 
 - [ ] Fix acceptance tests for three plugins (one tool; config section and dangerous tool; requires a named contract whose package ships), hidden from the trial
-- [ ] Fresh agent in a clean folder outside any repo, given only the README, llms.txt, CLAUDE.md and the kit; record files read, attempts and error codes
+- [ ] Fresh agent in a clean folder outside any repo, given only the README, llms.txt, CLAUDE.md and the kit from a local feed; record files read, attempts and error codes
 - [ ] All three pass in a fresh run, at most 2 fix-and-rerun rounds, then ask the user; commit a result table and a regression test per fix
 - [ ] In real VS and VS Code bridge instances: settings for a denied plugin survive a tray save and a CLI round trip, an invalid value warns with a code without rewriting the file, the plugin log shows in the Logs page; name the install, dev add and dev remove steps
 
 Lite gate per unit, full gate before any PR.
+
+### Unit 11: Plugins release, Sample CI and cookbook
+Status: pending
+
+- [ ] Bump Plugins version.json to 1.1-alpha, move PublicAPI Unshipped to Shipped, check the PLG catalog, remove local feed packages
+- [ ] Dry run release.yml with publish=false and install from the artifact; packages stay GitHub release assets
+- [ ] Ask the user before each outward step: merge and push wip, PRs to dev and main, release.yml with publish=true
+- [ ] Re-run the scaffold test against the real release; Sample uses one source for the pinned version and its CI is green; McpBridge submodule pointers bumped
+- [ ] Cookbook of compiled samples in Sample (hosted service, secret setting, settings page, contract), built and tested by Sample CI
