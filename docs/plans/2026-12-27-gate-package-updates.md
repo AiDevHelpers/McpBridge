@@ -33,6 +33,8 @@ Worktree: F:\source\McpBridge-wt\format-fix
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, solutions, opt-out, seams (plan-level only)
 Status: pending
+Review: model=sonnet prompt=d8c7259a09ba
+NO FINDINGS (read-only Sonnet pass over units 1 to 4 after revision 8590dc05 and the unit 2 finding 59a30a44).
 
 - [ ] GateStep gains Kind (Command, PackageUpdate, Tool, VerifyAfterUpdate) and WorkingDirectory. One command-text property feeds GateRunner, gate_plan and the result. Tests: runner result, gate_plan and property give the same exact quoted string for an argument with a space; GateRunner passes WorkingDirectory to the runner (a submodule step's runner receives the submodule folder, including via GateStepRouter -Root).
 - [ ] Mode: lite or full, case-insensitive; empty or omitted is full; unknown returns ok false and runs nothing. gate_plan and gate_run take mode and return warnings. Tests: lite and full blocks each writing its own marker; unknown mode; empty is full; mixed case.
