@@ -2,8 +2,8 @@
 
 Run before each commit. It is the fast check; the full gate in `full-gate.md` still runs before a PR to `dev` or `main`.
 
-The steps use the aidevtools MCP tools, so they run in an open Visual Studio instance on the solution. This file is
-prose on purpose: `GatePlanner` reads only the `gate` block in `full-gate.md`, so these steps are not run by `gate_run`.
+The steps use the `mcp__AiDevHelpers__` tools, so they run in an open Visual Studio instance on the solution. The
+machine block below is what `gate_plan` and `gate_run` read in `lite` mode; the prose is the same gate by hand.
 
 ## Steps
 
