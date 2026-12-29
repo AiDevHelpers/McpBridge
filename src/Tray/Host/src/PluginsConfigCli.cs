@@ -124,6 +124,34 @@ internal static class PluginsConfigCli
         return Ok;
     }
 
+    /// <summary><c>plugins log-level id level</c>: how much of what a plugin logs is kept. Machine-wide, so it needs elevation.</summary>
+    public static int LogLevel(PluginsCliContext context, string id, string level, DiscoveredPlugin? plugin)
+    {
+        if (plugin is null)
+        {
+            return Fail(context, Strings.Format("NoPlugin", id), Refused);
+        }
+
+        if (!context.IsAdmin())
+        {
+            return Fail(context, Strings.Get("NeedsElevation"), Refused);
+        }
+
+        context.Protect(context.StoreFolder);
+        var store = new PluginSettingsStore(Path.Combine(context.StoreFolder, PluginSettingsStore.GlobalFileName), context.SettingsAudit);
+        try
+        {
+            store.Set(plugin.Manifest.Id, PluginLogLevel.Descriptor, level, null, Environment.UserName + " cli");
+        }
+        catch (PluginSettingException ex)
+        {
+            return Fail(context, $"{ex.Code} {ex.Message}", Refused);
+        }
+
+        context.Output.WriteLine($"log-level {id} {level}");
+        return Ok;
+    }
+
     private static string Line(PluginSettingsStore store, string id, SettingDescriptor setting, string? repo)
     {
         if (setting.IsSecret)

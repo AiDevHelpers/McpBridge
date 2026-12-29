@@ -24,6 +24,12 @@
   <data name="SemanticQueryEmpty" xml:space="preserve"><value>Query is empty. Describe what to look for in a few words.</value></data>
   <data name="SessionArgsInvalid" xml:space="preserve"><value>root and a sessionId of 1 to 200 characters are required.</value></data>
   <data name="SessionCondenseFailed" xml:space="preserve"><value>The session could not be condensed, so nothing was saved: {0}</value></data>
+  <data name="PluginActionDeclined" xml:space="preserve"><value>{0}: the action was not approved.</value></data>
+  <data name="PluginActionDenied" xml:space="preserve"><value>{0}: the plugin is not running or the policy denies it.</value></data>
+  <data name="PluginActionFailed" xml:space="preserve"><value>{0}: the action failed: {1}</value></data>
+  <data name="PluginActionReason" xml:space="preserve"><value>You clicked {0}.</value></data>
+  <data name="PluginActionTitle" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="PluginActionUnknown" xml:space="preserve"><value>{0}: has no such action.</value></data>
   <data name="PluginBlocked" xml:space="preserve"><value>The plugin {0} is blocked until the server restarts: its tools failed three times in ten minutes.</value></data>
   <data name="PluginBusy" xml:space="preserve"><value>The plugin {0} is busy: too many of its calls are still running.</value></data>
   <data name="PluginTimedOut" xml:space="preserve"><value>A call to the plugin {0} did not finish in time and was given up.</value></data>

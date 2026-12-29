@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 namespace PluginFixture;
 
 /// <summary>One plugin whose behavior the tests pick through its settings.</summary>
-public sealed class FixturePlugin : IMcpPlugin, IToolProvider
+public sealed class FixturePlugin : IMcpPlugin, IToolProvider, AiDevHelpers.Plugins.Settings.ISettingsContributor
 {
     public PluginInfo Info { get; } = new("acme.fixture", "Fixture", new Version(1, 0, 0), "Test fixture.", PluginApiVersion.Current);
 
@@ -24,6 +24,8 @@ public sealed class FixturePlugin : IMcpPlugin, IToolProvider
         context.AddSingleton<IGreeter, Greeter>();
         context.AddToolType(typeof(FixtureTools));
     }
+
+    public IReadOnlyList<AiDevHelpers.Plugins.Settings.PageDescriptor> GetPages() => [];
 
     // fixture_danger says None here but [DangerousTool] on the method: the host must take the stricter one.
     public IReadOnlyList<ToolDescriptor> GetTools() =>

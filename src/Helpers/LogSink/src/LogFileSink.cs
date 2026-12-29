@@ -19,9 +19,10 @@ public sealed class LogFileSink : IDisposable
     private readonly int _retainFiles;
     private readonly int _maxLineLength;
     private readonly object _gate = new();
+    private readonly TimeProvider _clock;
     private string _path;
 
-    public LogFileSink(string directory, string channel, long maxBytes, int retainFiles, int maxLineLength = 4096)
+    public LogFileSink(string directory, string channel, long maxBytes, int retainFiles, int maxLineLength = 4096, TimeProvider? clock = null)
     {
         if (!Regex.IsMatch(channel, "^[a-z]+$"))
         {
@@ -33,8 +34,10 @@ public sealed class LogFileSink : IDisposable
         _maxBytes = maxBytes;
         _retainFiles = Math.Max(1, retainFiles);
         _maxLineLength = maxLineLength;
+        _clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(_directory);
         _path = OpenPath();
+        Prune();
     }
 
     /// <summary>Appends one message as a line. Never throws for a write failure: logging must not break the process.</summary>
@@ -44,17 +47,25 @@ public sealed class LogFileSink : IDisposable
         {
             try
             {
-                var today = DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+                var now = _clock.GetLocalNow().DateTime;
+                var today = now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+                var rolled = false;
                 if (!Path.GetFileName(_path).StartsWith($"{_channel}-{today}-", StringComparison.Ordinal))
                 {
                     _path = Path.Combine(_directory, $"{_channel}-{today}-000001.log");
+                    rolled = true;
                 }
 
-                var line = $"{DateTime.Now:yyyy-MM-ddTHH:mm:ss.fff} {Clean(message)}";
+                var line = $"{now:yyyy-MM-ddTHH:mm:ss.fff} {Clean(message)}";
                 File.AppendAllText(_path, line + Environment.NewLine);
                 if (new FileInfo(_path).Length >= _maxBytes)
                 {
                     _path = NextPath(_path);
+                    rolled = true;
+                }
+
+                if (rolled)
+                {
                     Prune();
                 }
             }
@@ -86,7 +97,7 @@ public sealed class LogFileSink : IDisposable
 
     private string OpenPath()
     {
-        var today = DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        var today = _clock.GetLocalNow().ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
         var existing = LogFiles.Find(_directory, _channel).LastOrDefault();
         if (existing is null || !Path.GetFileName(existing).StartsWith($"{_channel}-{today}-", StringComparison.Ordinal))
         {

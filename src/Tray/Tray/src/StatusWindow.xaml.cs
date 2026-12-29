@@ -274,6 +274,7 @@ public partial class StatusWindow : Window
         InitializeModelsTab();
         InitializeSimpleModelServer();
         InitializeSettingsTab();
+        InitializePluginsTab();
 
         // In tray mode, minimizing hides the window to the tray instead of the taskbar.
         StateChanged += (_, _) =>

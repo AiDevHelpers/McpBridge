@@ -70,6 +70,18 @@ public sealed class PluginsCliTests : IDisposable
         Assert.Equal(3 + 1, File.ReadAllLines(Path.Combine(temp, "audit.log")).Length);
     }
 
+    [Fact]
+    public void TheLogLevelNeedsElevationAKnownPluginAndALevelName()
+    {
+        AddConfigurable();
+
+        Assert.Equal(1, Run(["log-level", "acme.one", "Debug"], admin: false));
+        Assert.Equal(1, Run(["log-level", "acme.none", "Debug"]));
+        Assert.Equal(1, Run(["log-level", "acme.one", "99"]));
+        Assert.Equal(0, Run(["log-level", "acme.one", "Debug"]));
+        Assert.Contains("\"logLevel\": \"Debug\"", File.ReadAllText(Path.Combine(Store, "settings.json")), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("token", "hunter2")]
     [InlineData("count", "hunter2")]

@@ -61,6 +61,29 @@ public sealed class LogsViewModel : ObservableObject
         }
 
         RefreshIdeChannels();
+        RefreshPluginChannels();
+    }
+
+    private const string PluginPrefix = "plugin:";
+
+    private string PluginFolder(string id) => Path.Combine(_directory, "plugins", id);
+
+    private void RefreshPluginChannels()
+    {
+        var root = Path.Combine(_directory, "plugins");
+        if (!System.IO.Directory.Exists(root))
+        {
+            return;
+        }
+
+        foreach (var channel in System.IO.Directory.GetDirectories(root).Select(Path.GetFileName)
+            .Where(id => PluginLogFactory.IsPluginId(id!)).Order(StringComparer.Ordinal).Select(id => PluginPrefix + id))
+        {
+            if (!Channels.Contains(channel))
+            {
+                Channels.Add(channel);
+            }
+        }
     }
 
     /// <summary>Adds the IDE channels that appeared and drops the ones that went, keeping the selected one.</summary>
@@ -89,6 +112,12 @@ public sealed class LogsViewModel : ObservableObject
     /// <summary>The files a channel reads, oldest first. An IDE channel is one file, and only while the guard accepts it.</summary>
     private IReadOnlyList<string> FilesOf(string channel)
     {
+        if (channel.StartsWith(PluginPrefix, StringComparison.Ordinal))
+        {
+            var id = channel[PluginPrefix.Length..];
+            return PluginLogFactory.IsPluginId(id) ? LogFiles.Find(PluginFolder(id), PluginLogFactory.Channel) : [];
+        }
+
         if (!channel.StartsWith(IdeLogChannels.Prefix, StringComparison.Ordinal))
         {
             return LogFiles.Find(_directory, channel);
@@ -212,6 +241,7 @@ public sealed class LogsViewModel : ObservableObject
         _tailFile = null;
         _tailOffset = 0;
         RefreshIdeChannels();
+        RefreshPluginChannels();
         if (_eventLog is not null && SelectedChannel == EventLogChannel)
         {
             _all = _eventLog.ReadRecent(maxLines).ToList();
@@ -322,7 +352,8 @@ public sealed class LogsViewModel : ObservableObject
     /// <summary>Writes the lines the filters show to a new file in the log folder, redacted. Returns its path.</summary>
     public string Export()
     {
-        var channel = SelectedChannel ?? "all";
+        // A colon in a file name would write an alternate data stream.
+        var channel = (SelectedChannel ?? "all").Replace(':', '-');
         var path = Path.Combine(_directory, $"export-{channel}-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
         File.WriteAllLines(path, Lines.Select(line => ConfigRedactor.Redact(line)));
         return path;

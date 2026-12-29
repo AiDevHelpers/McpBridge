@@ -40,3 +40,17 @@ Date 2026-12-25. Source of detail: docs/plans/2026-12-16-plugin-system.md items 
 ## Deferred, with no v1 impact
 
 Gallery format (NuGet v3 versus a custom Ed25519 index) goes to plan C. The license is asked of the user at repo publishing. Out-of-process child tool names are registered at runtime through the same registry in plan I.
+
+## Logging
+
+- A plugin logs to `%ProgramData%\AiDevHelpers\logs\plugins\<id>\` only (5 files of 5 MB), read with `plugin_log` or the tray's Logs page. Nothing it logs can fail a call.
+- The level is `plugins.<id>.logLevel` (default Information), set with `plugins log-level <id> <level>` and read live.
+- Secrets handed to a plugin are masked before a line is escaped or cut. A secret in an exception that reaches the host's own log, or in a skip message, is not masked; the host has no secrets provider yet.
+
+## Settings screens, buttons and policy rows
+
+- The server writes what settings exist to `%ProgramData%\AiDevHelpers\settings-schema.json`: declarations only, no values, plugins that did not load included with why. A reader treats it as untrusted.
+- The tray's Plugins tab draws from that file. A repo value is written directly; a global value goes through the elevated `plugins config set|reset`.
+- Which value counts is one rule (`SettingRules`), shared by what a plugin reads and what the tray shows. A repo may only tighten a `TightenOnly` setting.
+- A button click reaches the server on a per-user pipe and counts only from the installed tray. The click is the approval, except for a High or Critical action, a dev-folder plugin, or a dangerous action under a strict policy. Nothing runs for a plugin that is denied or has no policy entry. Actions share the tool calls' slots, time limit and error block, and are recorded in `logs\settings-audit.log`.
+- A plugin's policy row is stored in the policy file as `plugin.id/item` and can only tighten the plugin's mode, for the tools and contracts it names.

@@ -41,7 +41,7 @@ public sealed class PluginArchitectureTests : IDisposable
     private string FrozenPlugin()
     {
         var folder = Path.Combine(temp, "Plugins", "Notes");
-        ZipFile.ExtractToDirectory(Path.Combine(RepoRoot(), "src", "MCP", "Core", "tests", "compat", "Notes-1.0.0.zip"), folder);
+        ZipFile.ExtractToDirectory(Path.Combine(RepoRoot(), "src", "MCP", "Core", "tests", "compat", "Notes-1.1.0.zip"), folder);
         return folder;
     }
 

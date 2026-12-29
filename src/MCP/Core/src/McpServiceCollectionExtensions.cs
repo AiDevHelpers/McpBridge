@@ -431,6 +431,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<IdeTools>()
             .WithTools<VsUiDelayTools>()
             .WithTools<ConfigTools>()
+            .WithTools<PluginLogTools>()
             .WithTools<ErrorTools>()
             .WithTools<AiDevHelpers.MCP.Core.Tools.DebuggerAnalysisTools>()
             .WithTools<ExtensionTools>()
