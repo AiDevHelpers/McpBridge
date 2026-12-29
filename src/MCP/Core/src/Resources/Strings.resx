@@ -160,6 +160,7 @@ Does the response correctly and completely address the task? Reply YES or NO onl
   <data name="GateSubmoduleUninitialised" xml:space="preserve"><value>Submodule {0} is not initialised; its files are not checked.</value></data>
   <data name="GateSubmoduleCommitMissing" xml:space="preserve"><value>Submodule {0} does not have commit {1}, which its parent pins. Fetch it first.</value></data>
   <data name="GitChangedFilesFailed" xml:space="preserve"><value>git {0} failed: {1}</value></data>
+  <data name="GatePackageNothingToDo" xml:space="preserve"><value>Nothing to change: an earlier update already raised it, or no newer version is allowed.</value></data>
   <data name="GateUnknownTool" xml:space="preserve"><value>Unknown gate tool step: {0}</value></data>
   <data name="SolutionFileNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
   <data name="BridgeNotRegistered" xml:space="preserve"><value>Visual Studio did not register a bridge for {0} within {1} seconds.</value></data>

@@ -1,8 +1,253 @@
 using System.Diagnostics;
+using AiDevHelpers.Helpers.GateHelper;
+using AiDevHelpers.Helpers.PackageHelper;
 using AiDevHelpers.MCP.Core.Tools;
 using Xunit;
+using PackageApplyResult = AiDevHelpers.Helpers.GateHelper.PackageApplyResult;
 
 namespace AiDevHelpers.MCP.Core.Tests.Tools;
+
+public sealed class GatePackageUpdaterTests : IDisposable
+{
+    private const string Props = "Directory.Packages.props";
+    private readonly string _root = Directory.CreateTempSubdirectory("gate-updater").FullName;
+    private readonly FakeDotnet _dotnet;
+
+    public GatePackageUpdaterTests()
+    {
+        _dotnet = new FakeDotnet(_root);
+        Git("init", "-q");
+        Git("config", "user.email", "test@example.test");
+        Git("config", "user.name", "Test");
+        Git("config", "core.autocrlf", "false");
+        Write("App.slnx", "<Solution />");
+        Write(".gitignore", "obj/\n");
+        Write("src/App.csproj", "\uFEFF<Project>\r\n  <ItemGroup><PackageReference Include=\"Lib\" Version=\"1.0.0\" /></ItemGroup>\r\n</Project>\r\n");
+        Write("other.txt", "start");
+        Git("add", ".");
+        Git("commit", "-q", "-m", "start");
+    }
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private void Git(params string[] args)
+    {
+        using var process = Process.Start(new ProcessStartInfo("git", args) { WorkingDirectory = _root, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    private string Full(string path) => Path.Combine(_root, path);
+
+    private void Write(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Full(path))!);
+        File.WriteAllBytes(Full(path), System.Text.Encoding.UTF8.GetBytes(text));
+    }
+
+    private sealed class FakeDotnet(string root) : IPackageRunner
+    {
+        public List<string> Calls { get; } = [];
+        public Dictionary<string, (string Current, string Latest)> Outdated { get; } = new() { ["Lib"] = ("1.0.0", "2.0.0") };
+        public Action<string> OnAdd { get; set; } = _ => { };
+        public int AddExit { get; set; }
+
+        public Task<(int ExitCode, string Output)> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            Calls.Add(arguments[0]);
+            if (arguments[0] == "add")
+            {
+                OnAdd(arguments[3]);
+                return Task.FromResult((AddExit, AddExit == 0 ? string.Empty : "rejected"));
+            }
+
+            if (arguments[0] == "package")
+            {
+                return Task.FromResult((0, "{\"searchResult\":[{\"packages\":[{\"version\":\"10.0.1\"},{\"version\":\"11.0.0\"}]}]}"));
+            }
+
+            if (arguments[0] == "restore")
+            {
+                return Task.FromResult((0, string.Empty));
+            }
+
+            var json = System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    projects = new[]
+                    {
+                        new
+                        {
+                            path = Path.Combine(root, "src", "App.csproj"),
+                            frameworks = new[] { new { framework = "net10.0", topLevelPackages = Outdated.Select(p => new { id = p.Key, resolvedVersion = p.Value.Current, latestVersion = p.Value.Latest }) } },
+                        },
+                    },
+                },
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            return Task.FromResult((0, json));
+        }
+    }
+
+    private sealed class NoSupport : IPackageSupport
+    {
+        public Task<IReadOnlyList<string>> FrameworksAsync(string id, string version, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    private static readonly GateStep Step = new("update", "dotnet", ["App.slnx"], Kind: GateStepKind.PackageUpdate);
+
+    private GatePackageUpdater Updater() => new(_root, _dotnet, new NoSupport());
+
+    private void Bump(string path) => File.WriteAllText(Full(path), File.ReadAllText(Full(path)).Replace("1.0.0", "2.0.0"));
+
+    [Fact]
+    public async Task RestoresOnceAndReportsTheAppliedFilesVersionsAndProjects()
+    {
+        _dotnet.OnAdd = _ =>
+        {
+            Bump("src/App.csproj");
+            Write("src/obj/App.g.props", "<Project />");
+        };
+        var updater = Updater();
+
+        var ids = await updater.PlanAsync(Step);
+        var applied = await updater.ApplyAsync(Step, Assert.Single(ids));
+
+        Assert.Equal("Lib", ids[0]);
+        Assert.Single(_dotnet.Calls, c => c == "restore");
+        Assert.Equal(PackageApplyResult.Applied, applied.Result);
+        Assert.Equal(("1.0.0", "2.0.0"), (applied.OldVersion, applied.NewVersion));
+        Assert.Equal(["src/App.csproj"], applied.Files);
+        Assert.Equal(["src/App.csproj"], applied.Projects);
+    }
+
+    [Fact]
+    public async Task ACreatedLockFileAndACentralPropsFileAreReported()
+    {
+        Write(Props, "<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include=\"Lib\" Version=\"1.0.0\" /></ItemGroup></Project>");
+        _dotnet.OnAdd = _ =>
+        {
+            Bump(Props);
+            Write("src/packages.lock.json", "{}");
+        };
+
+        var applied = await Updater().ApplyAsync(Step, "Lib");
+
+        Assert.Equal([Props, "src/packages.lock.json"], applied.Files!.OrderBy(f => f, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Missing", 0, PackageApplyResult.Skipped)]
+    [InlineData("Lib", 0, PackageApplyResult.Skipped)]
+    [InlineData("Lib", 1, PackageApplyResult.Failed)]
+    public async Task NothingToApplyIsSkippedAndARefusalIsFailed(string id, int exit, PackageApplyResult expected)
+    {
+        _dotnet.AddExit = exit;
+
+        var applied = await Updater().ApplyAsync(Step, id);
+
+        Assert.Equal(expected, applied.Result);
+        Assert.NotEqual(string.Empty, applied.Reason ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task ADotNetPackageStaysOnTheProjectsMajor()
+    {
+        _dotnet.Outdated.Clear();
+        _dotnet.Outdated["Microsoft.Extensions.Logging"] = ("10.0.0", "11.0.0");
+        _dotnet.OnAdd = _ => Write("src/App.csproj", "<Project />");
+
+        var applied = await Updater().ApplyAsync(Step, "Microsoft.Extensions.Logging");
+
+        Assert.Equal("10.0.1", applied.NewVersion);
+    }
+
+    [Fact]
+    public async Task RestorePutsTheBytesBackDeletesCreatedFilesAndUnstages()
+    {
+        var before = File.ReadAllBytes(Full("src/App.csproj"));
+        _dotnet.OnAdd = _ =>
+        {
+            Bump("src/App.csproj");
+            Write("src/packages.lock.json", "{}");
+        };
+        File.WriteAllText(Full("other.txt"), "uncommitted");
+        var updater = Updater();
+        await updater.ApplyAsync(Step, "Lib");
+        Git("add", "src/App.csproj", "src/packages.lock.json");
+
+        await updater.RestoreAsync(Step, "Lib");
+
+        Assert.Equal(before, File.ReadAllBytes(Full("src/App.csproj")));
+        Assert.False(File.Exists(Full("src/packages.lock.json")));
+        Assert.Equal("uncommitted", File.ReadAllText(Full("other.txt")));
+        using var diff = Process.Start(new ProcessStartInfo("git", ["diff", "--cached", "--name-only"]) { WorkingDirectory = _root, UseShellExecute = false, RedirectStandardOutput = true })!;
+        Assert.Equal(string.Empty, diff.StandardOutput.ReadToEnd().Trim());
+    }
+
+    [Fact]
+    public async Task ACancelDuringApplyCanBeRestored()
+    {
+        var before = File.ReadAllBytes(Full("src/App.csproj"));
+        _dotnet.OnAdd = _ =>
+        {
+            Bump("src/App.csproj");
+            throw new OperationCanceledException();
+        };
+        var updater = Updater();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.ApplyAsync(Step, "Lib"));
+        await updater.RestoreAsync(Step, "Lib");
+
+        Assert.Equal(before, File.ReadAllBytes(Full("src/App.csproj")));
+    }
+
+    [Fact]
+    public async Task ALockedFileIsReportedAndTheOtherIsStillRestored()
+    {
+        Write("src/A.props", "<Project><!-- 1.0.0 --></Project>");
+        _dotnet.OnAdd = _ =>
+        {
+            Bump("src/A.props");
+            Bump("src/App.csproj");
+        };
+        var updater = Updater();
+        await updater.ApplyAsync(Step, "Lib");
+
+        Exception error;
+        using (new FileStream(Full("src/A.props"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            error = await Assert.ThrowsAnyAsync<Exception>(() => updater.RestoreAsync(Step, "Lib"));
+        }
+
+        Assert.Contains("A.props", error.Message);
+        Assert.Contains("1.0.0", File.ReadAllText(Full("src/App.csproj")));
+    }
+
+    [Fact]
+    public async Task FilesUnderAnExcludedSubmoduleAreNeverTouched()
+    {
+        Write("external/S/S.csproj", "<Project />");
+        var step = Step with { Arguments = ["App.slnx", "--exclude", "external/S"] };
+        _dotnet.OnAdd = _ =>
+        {
+            Bump("src/App.csproj");
+            Write("external/S/S.csproj", "changed");
+        };
+
+        var applied = await Updater().ApplyAsync(step, "Lib");
+
+        Assert.Equal(["src/App.csproj"], applied.Files);
+    }
+}
 
 public sealed class GitChangedFilesTests : IDisposable
 {

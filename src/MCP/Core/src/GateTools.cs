@@ -5,6 +5,7 @@ using AiDevHelpers.Common.Processes;
 using AiDevHelpers.Helpers.GateHelper;
 using AiDevHelpers.Helpers.PackageHelper;
 using ModelContextProtocol.Server;
+using PackageApplyResult = AiDevHelpers.Helpers.GateHelper.PackageApplyResult;
 
 namespace AiDevHelpers.MCP.Core.Tools;
 
@@ -136,6 +137,162 @@ internal static class GateAffectedTests
         return reply.RootElement.GetProperty("projects").EnumerateArray()
             .Select(p => Path.GetRelativePath(full, Path.GetFullPath(p.GetProperty("project").GetString()!, full)).Replace('\\', '/'))
             .ToList();
+    }
+}
+
+/// <summary>
+/// Updates one package at a time with <c>dotnet add package</c>, never through an IDE (a bridge action keeps writing after a cancel).
+/// The tools report no written files, so each apply is compared with a copy of the repo's project, props, targets and lock files.
+/// </summary>
+internal sealed class GatePackageUpdater(string root, IPackageRunner runner, IPackageSupport support) : IPackageUpdater
+{
+    private readonly PackageApplyService _service = new(runner, support);
+
+    // The files as they were before an apply, keyed by repo and package. A null value is a file that did not exist.
+    private readonly Dictionary<string, Dictionary<string, byte[]>> _snapshots = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default)
+    {
+        var repo = step.WorkingDirectory ?? root;
+        var restore = await new PackageRestorer(runner).RestoreAsync(repo, step.Arguments[0], ct);
+        if (!restore.Ok)
+        {
+            throw new InvalidOperationException(restore.Output);
+        }
+
+        var plan = await _service.PlanAsync(repo, Options(step, null), ct);
+        return plan.Changes.Select(c => c.Package).Concat(plan.Skipped.Select(s => s.Package))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
+    {
+        var repo = step.WorkingDirectory ?? root;
+        var plan = await _service.PlanAsync(repo, Options(step, packageId), ct);
+        if (plan.Changes.Count == 0)
+        {
+            var why = string.Join(" ", plan.Skipped.Select(s => s.Note).Distinct());
+            return new PackageApply(PackageApplyResult.Skipped, why.Length > 0 ? why : Strings.Get("GatePackageNothingToDo"));
+        }
+
+        var before = await SnapshotAsync(step, repo, ct);
+        _snapshots[Key(repo, packageId)] = before;
+        var outcome = await _service.ConfirmAsync(plan.Token, null, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!outcome.Ok)
+        {
+            var errors = string.Join(" ", outcome.Results.Where(r => !r.Ok).Select(r => r.Error));
+            return new PackageApply(PackageApplyResult.Failed, outcome.Error ?? errors);
+        }
+
+        var after = await SnapshotAsync(step, repo, ct);
+        var written = before.Keys.Union(after.Keys, StringComparer.OrdinalIgnoreCase)
+            .Where(f => !before.TryGetValue(f, out var old) || !after.TryGetValue(f, out var now) || !old.AsSpan().SequenceEqual(now))
+            .ToList();
+        if (written.Count == 0)
+        {
+            return new PackageApply(PackageApplyResult.Skipped, Strings.Get("GatePackageNothingToDo"));
+        }
+
+        var projects = plan.Changes.SelectMany(c => c.Projects ?? [c.Project])
+            .Select(p => Path.GetRelativePath(repo, Path.GetFullPath(p, repo)).Replace('\\', '/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new PackageApply(PackageApplyResult.Applied, null, plan.Changes[0].Current, plan.Changes[0].Version, written, projects);
+    }
+
+    public async Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
+    {
+        var repo = step.WorkingDirectory ?? root;
+        if (!_snapshots.TryGetValue(Key(repo, packageId), out var before))
+        {
+            return;
+        }
+
+        var after = await SnapshotAsync(step, repo, ct);
+        var changed = new List<string>();
+        var failed = new List<string>();
+        foreach (var file in before.Keys.Union(after.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            var path = Path.Combine(repo, file);
+            var existed = before.TryGetValue(file, out var old);
+            if (existed && after.TryGetValue(file, out var now) && old.AsSpan().SequenceEqual(now))
+            {
+                continue;
+            }
+
+            // Every file is tried, so one locked file does not leave the others changed.
+            try
+            {
+                if (existed)
+                {
+                    await File.WriteAllBytesAsync(path, old!, ct);
+                }
+                else
+                {
+                    File.Delete(path);
+                }
+
+                changed.Add(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failed.Add(file + ": " + ex.Message);
+            }
+        }
+
+        // A commit that failed can leave the package's files staged.
+        if (changed.Count > 0)
+        {
+            var reset = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = ["reset", "-q", "--", .. changed], WorkingDirectory = repo }, ct);
+            if (!reset.Launched || reset.ExitCode != 0)
+            {
+                failed.Add(reset.StdErr.Trim());
+            }
+        }
+
+        if (failed.Count > 0)
+        {
+            throw new IOException(string.Join("; ", failed));
+        }
+    }
+
+    private static string Key(string repo, string packageId) => repo + "|" + packageId;
+
+    private static List<string> Excluded(GateStep step) =>
+        step.Arguments.Zip(step.Arguments.Skip(1)).Where(p => p.First == "--exclude").Select(p => p.Second).ToList();
+
+    private static PackagePlanOptions Options(GateStep step, string? packageId) =>
+        new(packageId is null ? null : [packageId], ExcludedFolders: Excluded(step), Solution: step.Arguments[0]);
+
+    // Git's own file list leaves out ignored files (restore writes under obj/) and the content of submodules.
+    private static async Task<Dictionary<string, byte[]>> SnapshotAsync(GateStep step, string repo, CancellationToken ct)
+    {
+        var result = await CommandRunner.RunAsync(
+            new CommandRequest { FileName = "git", Arguments = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], WorkingDirectory = repo }, ct);
+        if (!result.Launched || result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(result.StdErr.Trim());
+        }
+
+        var excluded = Excluded(step).Select(f => f.TrimEnd('/') + "/").ToList();
+        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in result.StdOut.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim('\r', '\n')))
+        {
+            var candidate = file.Length > 0
+                && (Path.GetExtension(file).ToLowerInvariant() is ".csproj" or ".props" or ".targets"
+                    || Path.GetFileName(file).Equals("packages.lock.json", StringComparison.OrdinalIgnoreCase))
+                && !file.Split('/').Any(s => s is "bin" or "obj")
+                && !excluded.Any(e => file.StartsWith(e, StringComparison.OrdinalIgnoreCase));
+            var path = Path.Combine(repo, file);
+            if (candidate && File.Exists(path))
+            {
+                files[file] = await File.ReadAllBytesAsync(path, ct);
+            }
+        }
+
+        return files;
     }
 }
 
