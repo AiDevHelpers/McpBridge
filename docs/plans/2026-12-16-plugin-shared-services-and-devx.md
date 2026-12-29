@@ -36,6 +36,8 @@ Scope split (recheck): items 1 to 5 and 7 to 8 are v1; presets, profiles and the
 
 ### Unit 4: Unit 4: Logging in the host (repo: McpBridge)
 Status: pending
+Review: model=sonnet prompt=1841b76b52e1
+[high] LogFileSink channels allow only ^[a-z]+$ and the tray lists top-level files -- fixed channel per plugin folder, change LogFiles/LogsViewModel. [high] plugin:<id> scheme unknown to ChannelId; server seems not to call AddLogHelper -- add scheme and provider, test via the log tool. [medium] Sink prunes only on size roll -- prune on day change. [medium] Redaction misses LogHelper rules and resolved secrets -- apply Redactor plus exact-value masking. [medium] No plugin stderr sink -- name the setting or drop. [medium] CLI level change not seen by the running server -- read live through unit 2 notification.
 
 Route each plugin's ILogger to a per-plugin log: file under %ProgramData%\AiDevHelpers\logs\plugins\<plugin id>\ (rolling, size-capped, redacted with the existing Redactor), plus the host stderr sink at the configured level. Register each plugin log as a source in LogHelper (channel plugin:<id>) so the existing log tools and the tray Logs page read it. Per-plugin level through plugins.<id>.logLevel (default Information); the CLI gets plugins log-level <id> <level>, and plan F adds the tray debug toggle. A logging failure never fails a plugin or the host. TDD: category and scope carry the plugin id, per-plugin level, redaction, rolling, LogHelper source listing, a failing sink does not throw.
 
