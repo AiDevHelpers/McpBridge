@@ -210,10 +210,17 @@ public static class GatePlanner
         if (File.Exists(reference))
         {
             // The reference is explicit: its dotnet outdated line becomes the PackageUpdate step, placed first.
-            var solution = SelectSolution(root);
-            if (solution is not null)
+            // With two solutions the explicit reference still runs; only the update has nothing to select.
+            if (!HasTwoSolutions(root))
             {
-                steps.Add(PackageUpdateStep(solution, GateSubmodules.Discover(root)));
+                if (SelectSolution(root) is { } solution)
+                {
+                    steps.Add(PackageUpdateStep(solution, GateSubmodules.Discover(root)));
+                }
+            }
+            else if (GateRepoOptions.Read(root).PackageUpdates)
+            {
+                warnings?.Add(Strings.Format("RootTwoSolutions", root));
             }
 
             steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
@@ -310,6 +317,9 @@ public static class GatePlanner
 
         return slnx.FirstOrDefault() ?? sln.FirstOrDefault();
     }
+
+    private static bool HasTwoSolutions(string root) =>
+        SolutionsOfKind(root, ".slnx").Count > 1 || SolutionsOfKind(root, ".sln").Count > 1;
 
     private static List<string> SolutionsOfKind(string root, string extension) =>
         Directory.EnumerateFiles(root, "*" + extension, SearchOption.TopDirectoryOnly)
@@ -423,8 +433,14 @@ public static class GatePlanner
     {
         var steps = new List<GateStep>();
 
-        var sln = SelectSolution(root);
-        if (sln is not null)
+        // Opted out with two solutions: there is nothing to select, so each solution gets the dotnet verbs.
+        var each = HasTwoSolutions(root) && !GateRepoOptions.Read(root).PackageUpdates;
+        if (each)
+        {
+            steps.AddRange(PerSolutionSteps(root));
+        }
+
+        if (!each && SelectSolution(root) is { } sln)
         {
             // Package update first, then clean, then build with warnings as errors so every notice, warning and error shows up and fails the gate.
             // Then analyzers (lint) and a format check that writes nothing, and run all tests.
@@ -1385,9 +1401,9 @@ public static class LitePlanner
     /// <summary>The package update runs after the pre-update checks, when a solution is selected and the repo has not opted out.</summary>
     private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, List<string>? warnings)
     {
-        var solution = GatePlanner.SelectSolution(root);
+        // The opt-out wins over the selector, so an opted-out repo with two solutions is not an error.
         var options = GateRepoOptions.Read(root, warnings);
-        if (solution is null || !options.PackageUpdates)
+        if (!options.PackageUpdates || GatePlanner.SelectSolution(root) is not { } solution)
         {
             return lines;
         }
