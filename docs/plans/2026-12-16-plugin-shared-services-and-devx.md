@@ -1,7 +1,9 @@
 # Plugin system 2 of 9 (E): config sections, logging and the authoring kit
-State: approved
+State: implementing
 Change: Whole-plan review: E keeps only what plan B needs (config sections, logging, secret keys via the secrets contract); filters, instruction injection, dogfood, diagnostics and tray move to plan F
 Change: Developer experience for AI-authored plugins: manifest generated from code, validator with stable error codes, analyzers, scaffolder, AI-facing docs, one-shot dev loop and an AI author trial
+Branch: feat/plugin-shared-services
+Worktree: F:\source\McpBridge-wt\plugin-shared-services
 
 ## Units
 
