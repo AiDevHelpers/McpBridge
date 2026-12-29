@@ -26,7 +26,7 @@ public sealed class PluginPublisherTests : IDisposable
     private DiscoveredPlugin Plugin()
     {
         var root = Path.Combine(temp, "user");
-        ZipFile.ExtractToDirectory(Path.Combine(AppContext.BaseDirectory, "compat", "Notes-1.0.0.zip"), Path.Combine(root, "Notes"));
+        ZipFile.ExtractToDirectory(Path.Combine(AppContext.BaseDirectory, "compat", "Notes-1.1.0.zip"), Path.Combine(root, "Notes"));
         return Assert.Single(PluginDiscovery.Discover([new PluginRoot(root, PluginSource.User)], safeMode: false).Plugins);
     }
 
