@@ -203,7 +203,15 @@ public static class GatePlanner
             var own = new List<GateStep>();
             if (SelectSolution(directory) is { } solution)
             {
-                own.Add(PackageUpdateStep(solution, []));
+                // A submodule's opt-out, or a parent submodule's, turns off its update; the root's is applied by Plan.
+                var optedOut = GateSubmodules.Discover(root)
+                    .Where(p => folder.Equals(p, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))
+                    .Any(p => !GateRepoOptions.Read(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar)), warnings).PackageUpdates);
+                if (!optedOut)
+                {
+                    own.Add(PackageUpdateStep(solution, []));
+                }
+
                 own.AddRange(SubmoduleDotnetVerbs(solution));
             }
 

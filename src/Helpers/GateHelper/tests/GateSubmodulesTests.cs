@@ -171,6 +171,43 @@ public sealed class GateSubmodulesTests : IDisposable
         Assert.All(formats, s => Assert.Contains("--verify-no-changes", s.Arguments));
     }
 
+    private void SubmoduleRules(string relative, string json)
+    {
+        var folder = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar), ".aidevhelpers");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "repo-rules.json"), json);
+    }
+
+    private IEnumerable<GateStep> Updates() => GatePlanner.Plan(_root).Where(s => s.Kind == GateStepKind.PackageUpdate);
+
+    [Fact]
+    public void ASubmoduleOptOutTurnsOffOnlyItsOwnUpdate()
+    {
+        RootAndPlugins();
+        SubmoduleRules("external/Plugins", "{ \"packageUpdates\": false }");
+
+        var update = Assert.Single(Updates());
+
+        Assert.Null(update.WorkingDirectory);
+    }
+
+    [Fact]
+    public void AParentOptOutWinsOverAChildOptIn()
+    {
+        Gitmodules("", ("libs/outer", "https://example.test/outer.git"));
+        Gitmodules("libs/outer", ("inner", "https://example.test/inner.git"));
+        Folder("libs/outer/inner");
+        File.WriteAllText(Path.Combine(_root, "Root.sln"), string.Empty);
+        File.WriteAllText(Path.Combine(_root, "libs", "outer", "Outer.sln"), string.Empty);
+        File.WriteAllText(Path.Combine(_root, "libs", "outer", "inner", "Inner.sln"), string.Empty);
+        SubmoduleRules("libs/outer", "{ \"packageUpdates\": false }");
+        SubmoduleRules("libs/outer/inner", "{ \"packageUpdates\": true }");
+
+        var update = Assert.Single(Updates());
+
+        Assert.Null(update.WorkingDirectory);
+    }
+
     [Fact]
     public void TwoSolutionSubmoduleGetsBuildAndTestButNoUpdate()
     {
