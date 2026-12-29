@@ -39,5 +39,9 @@
   <data name="DefaultLiteLineCargoTest" xml:space="preserve"><value>if changed *.rs: cargo test</value></data>
   <data name="LiteDefaultBlock" xml:space="preserve"><value>{0} is missing: the lite gate runs the default dotnet lines (build and test over changed projects).</value></data>
   <data name="MSBuildMissing" xml:space="preserve"><value>MSBuild.exe was not found. The lite gate needs it: install Visual Studio or the Build Tools.</value></data>
+  <data name="VerifyAfterUpdateStepName" xml:space="preserve"><value>verify after update</value></data>
+  <data name="VerifyNothingApplied" xml:space="preserve"><value>No package was applied, so there is nothing to verify.</value></data>
+  <data name="VerifyNeedsExpander" xml:space="preserve"><value>Packages were applied but no verify expander is wired.</value></data>
+  <data name="VerifyExpanded" xml:space="preserve"><value>Verify steps for the applied packages: {0}.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
 </root>

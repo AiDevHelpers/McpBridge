@@ -345,9 +345,9 @@ public sealed class GatePlannerTests : IDisposable
     public async Task ANonCommandStepIsRefusedByTheCommandRunner()
     {
         var runner = new FakeRunner(new());
-        var verify = new GateStep("verify", "dotnet", ["build"], Kind: GateStepKind.VerifyAfterUpdate);
+        var tool = new GateStep("lint", "lint_check", ["root=."], Kind: GateStepKind.Tool);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => GateRunner.RunAsync([verify], _root, runner));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => GateRunner.RunAsync([tool], _root, runner));
         Assert.Empty(runner.Ran);
     }
 

@@ -575,7 +575,7 @@ public static class GateRunner
     /// Applies each planned package in order. Applied packages are committed before the next one is applied. A skipped package is
     /// reported and the loop goes on; a failed one stops the loop. Without an updater or committer the step fails and changes nothing.
     /// </summary>
-    private static async Task<(bool Passed, string Output)> UpdatePackagesAsync(GateStep step, IPackageUpdater? updater, ICommitter? committer, CancellationToken ct)
+    private static async Task<(bool Passed, string Output)> UpdatePackagesAsync(GateStep step, IPackageUpdater? updater, ICommitter? committer, List<string> applied, CancellationToken ct)
     {
         if (updater is null || committer is null)
         {
@@ -595,6 +595,7 @@ public static class GateRunner
                     break;
                 default:
                     await committer.CommitPackageAsync(step, id, ct);
+                    applied.Add(id);
                     lines.Add(Strings.Format("PackageApplied", id));
                     break;
             }
@@ -603,18 +604,26 @@ public static class GateRunner
         return (true, string.Join(Environment.NewLine, lines));
     }
 
+    /// <summary>
+    /// Runs the steps in order. A VerifyAfterUpdate step runs after the package loop: with nothing applied it runs nothing; otherwise
+    /// <paramref name="expandVerify"/> gives the steps for the applied package ids, and they run in its place.
+    /// </summary>
     public static async Task<IReadOnlyList<GateStepResult>> RunAsync(
         IReadOnlyList<GateStep> steps,
         string root,
         IGateRunner runner,
         CancellationToken ct = default,
         IPackageUpdater? updater = null,
-        ICommitter? committer = null)
+        ICommitter? committer = null,
+        Func<IReadOnlyList<string>, IReadOnlyList<GateStep>>? expandVerify = null)
     {
         var results = new List<GateStepResult>();
+        var queue = steps.ToList();
+        var applied = new List<string>();
         var stopped = false;
-        foreach (var step in steps)
+        for (var i = 0; i < queue.Count; i++)
         {
+            var step = queue[i];
             var command = step.Tool + " " + string.Join(" ", step.Arguments);
             if (stopped)
             {
@@ -624,13 +633,34 @@ public static class GateRunner
 
             if (step.Kind == GateStepKind.PackageUpdate)
             {
-                var (updated, updateOutput) = await UpdatePackagesAsync(step, updater, committer, ct);
+                var (updated, updateOutput) = await UpdatePackagesAsync(step, updater, committer, applied, ct);
                 results.Add(new GateStepResult(step.Name, command.Trim(), updated, Skipped: false, ExitCode: updated ? 0 : 1, Output: updateOutput));
                 if (!updated)
                 {
                     stopped = true;
                 }
 
+                continue;
+            }
+
+            if (step.Kind == GateStepKind.VerifyAfterUpdate)
+            {
+                if (applied.Count == 0)
+                {
+                    results.Add(new GateStepResult(step.Name, command.Trim(), Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Get("VerifyNothingApplied")));
+                    continue;
+                }
+
+                if (expandVerify is null)
+                {
+                    results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("VerifyNeedsExpander")));
+                    stopped = true;
+                    continue;
+                }
+
+                var expanded = expandVerify(applied);
+                queue.InsertRange(i + 1, expanded);
+                results.Add(new GateStepResult(step.Name, command.Trim(), Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Format("VerifyExpanded", expanded.Count)));
                 continue;
             }
 
@@ -1124,7 +1154,8 @@ public static class LitePlanner
             return lines;
         }
 
-        return [.. lines, GatePlanner.PackageUpdateFor(solution, GateSubmodules.Discover(root))];
+        var verifyName = Strings.Get("VerifyAfterUpdateStepName");
+        return [.. lines, GatePlanner.PackageUpdateFor(solution, GateSubmodules.Discover(root)), new GateStep(verifyName, verifyName, [], Kind: GateStepKind.VerifyAfterUpdate)];
     }
 
     private static List<string> FilesUnder(string root) =>
