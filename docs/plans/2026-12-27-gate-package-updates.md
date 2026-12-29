@@ -25,6 +25,7 @@ Change: User chose to cut the submodule push, merge and gate-branch path (2026-1
 Change: Fold the unit 1 review ec881fd2 (22 findings) into units 1 to 3. Decisions made by default, without questions (user asked for fewer questions): Tool steps fail on ok:false, on lint_check and project_audit severity error, on resx_check missing, on localization_sync_check missing or placeholder mismatch, on any failed test in test tools; string_scan only reports. Full mode carries Release verbs and format; lite carries block and default lines; two-solution verbs in both. Both modes commit and may revert. gate_run DangerLevel High. protectedBranches also skips a dirty submodule; its verify lines still run. CommitLite(root, skipPaths) returns per-repo results. Revert(repo, sha) is on ICommitter. Cancel asserts Restore once (HEAD unchanged) or zero (HEAD moved). Restore failure is reported, marks the result failed, skips re-run and revert, lists SHAs. Fake exe test covers %PATH%, & and ^. WorkingDirectory reaches the runner. PackageUpdate: one step per repo with a selected solution, not opted out or protected, whatever the lines; replaces DetectStack dotnet outdated. Full mode puts PackageUpdate first. VerifyAfterUpdate includes root consumers of a submodule package and their tests. Lite fence is ```lite; ```gate is not the block. project means non-test projects; test-project means test projects. missingRequiredCommands computed in full mode only, unquoted match, required outdated satisfied by PackageUpdate. Work-branch control asserts calls; protected runs still verify. Affected-tests provider failure is a Plan error. DetectStack uses --verify-no-changes, drops rebuild. Named test WipDevAndMainAreAlwaysProtected not found: rewritten to say so. full-gate.md: remove only the dotnet list package --outdated phrase. lite-gate.md lines 5-6 rewritten.
 Change: Fold the unit 1 pass finding (088550c7: package tools cannot exclude submodule folders) and the units 2 to 4 review (6 findings, no unit 4 findings). Defaults taken without questions: package service gains excluded folders and returns every project listing an id; written files come from a before/after byte snapshot of candidate files; Skipped is zero planned changes or an empty file diff, Failed is any tool refusal or throw and is restored; the gate updater always uses the dotnet add package path, never the VS bridge; test_affected fails only on ok:false; CommitLite commits innermost submodule first and a parent stages a committed child gitlink.
 Change: Fold the pass on f2c8c20b (2 high findings): snapshot candidates exclude bin/, obj/ and git-ignored files; a submodule on dev, main, a protectedBranches match or a detached HEAD gets no PackageUpdate whether dirty or clean, stated the same way in every bullet, with a clean detached-submodule test.
+Concurrency: 2a563f57cabd
 Rechecks: plan=1 implementation=0 reset=5
 Branch: feature/package-update-plan
 Worktree: F:\source\McpBridge-wt\format-fix
@@ -35,6 +36,7 @@ Worktree: F:\source\McpBridge-wt\format-fix
 Status: pending
 Review: model=sonnet prompt=d8c7259a09ba
 NO FINDINGS (read-only Sonnet pass over units 1 to 4 after revision 8590dc05 and the unit 2 finding 59a30a44).
+Depends: none
 
 - [ ] GateStep gains Kind (Command, PackageUpdate, Tool, VerifyAfterUpdate) and WorkingDirectory. One command-text property feeds GateRunner, gate_plan and the result. Tests: runner result, gate_plan and property give the same exact quoted string for an argument with a space; GateRunner passes WorkingDirectory to the runner (a submodule step's runner receives the submodule folder, including via GateStepRouter -Root).
 - [ ] Mode: lite or full, case-insensitive; empty or omitted is full; unknown returns ok false and runs nothing. gate_plan and gate_run take mode and return warnings. Tests: lite and full blocks each writing its own marker; unknown mode; empty is full; mixed case.
@@ -101,6 +103,7 @@ NO FINDINGS (read-only Sonnet pass over units 1 to 4 after revision 8590dc05 and
 Status: pending
 Review: model=sonnet prompt=800afd26ebbc
 [medium] A PackageReference declared in an imported .props or .targets without central management (e.g. Nerdbank.GitVersioning in the Directory.Build.props of AgentHelpers, IdeHelpers, ProcessHelpers) is planned as a per-csproj change, and dotnet add package cannot update an imported reference (reviewer's claim, not run). -- Add to the package service changes: plan such an id as Skipped with that reason (no confirm, no edit). Test with a real project.
+Depends: 1
 
 - [ ] GateRunner calls the updater for PackageUpdate steps; the router sends Tool steps to an injected tool runner. Neither reaches the command runner. Test it.
 - [ ] Real tool runner: lint_check, resx_check, localization_sync_check, project_audit, test_affected, run_tests and string_scan run in MCP Core behind the seam, with the unit 1 fail rules (test_affected runs no tests; it fails only on ok:false). Real affected-tests provider uses test_affected. Both wired into gate_plan and gate_run. A GateTools test runs them.
@@ -118,6 +121,7 @@ Review: model=sonnet prompt=800afd26ebbc
 
 ### Unit 3: One commit per updated package and local lite commit (no pushes, no branches)
 Status: pending
+Depends: 1, 2
 
 - [ ] One package at a time: each applied package is committed before the next is applied. A commit touches only the files that package changed (project files, and Directory.Packages.props when central), using the written files from Applied. Test: two packages in one Directory.Packages.props each get their own commit; the second commit's diff contains only the second package's change.
 - [ ] The gate commits in the repo that owns the solution. Message names the package and the old and new versions. A package commit in a submodule does not move the superproject pointer; the report lists the pin move the user must make.
@@ -130,6 +134,7 @@ Status: pending
 
 ### Unit 4: Gate reverts a package whose checks fail
 Status: pending
+Depends: 2, 3
 
 - [ ] Failing test: when the verify set fails after package commits, the newest package commit still in place is reverted and the gate reports it.
 - [ ] Verify set after a failure: the pre-update lite steps (unit 1) plus VerifyAfterUpdate with its original expansion for the applied packages (not re-expanded after a revert); in full mode, the planned full steps minus PackageUpdate. Every format step uses --verify-no-changes. The updater is never called again during a revert or re-check. Test: updater called once per package across all reverts; no writing format step in the set.
@@ -142,12 +147,14 @@ Status: pending
 
 ### Unit 5: Docs and tool snapshot
 Status: pending
+Depends: 4
 
 - [ ] Update features.md and ide-bridge.md for mode, kind, grammar, opt-out and skip rules (protected: dev, main, detached superproject HEAD, protectedBranches; wip is not protected; submodule skip rule; submodule branch and push path is in plan 2026-12-29-submodule-protected-branch-commits).
 - [ ] Regenerate tools.snapshot.json only if a tool schema changed after unit 1; DocsMatchCodeTests green.
 
 ### Unit 6: Live check through the bridge
 Status: pending
+Depends: 5
 
 - [ ] Run the gate on this repo through the bridge.
 - [ ] Confirm one commit per package and no net10.0 project moved to an 11.x package.
