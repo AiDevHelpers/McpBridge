@@ -363,7 +363,7 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Fact]
-    public async Task AFailedPackageStopsTheLoopAndTheStepFails()
+    public async Task AFailedPackageDoesNotStopTheOthersAndTheStepStillFails()
     {
         var log = new List<string>();
         var results = await GateRunner.RunAsync(
@@ -374,8 +374,8 @@ public sealed class GatePlannerTests : IDisposable
             committer: new FakeCommitter(log));
 
         Assert.False(results[0].Passed);
-        Assert.True(results[1].Skipped);
-        Assert.Equal(["apply A"], log);
+        Assert.False(results[1].Skipped);
+        Assert.Equal(["apply A", "apply B", "commit B"], log);
     }
 
     [Fact]

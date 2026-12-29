@@ -11,6 +11,37 @@ public interface IPackageRunner
     Task<(int ExitCode, string Output)> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Keeps each successful outdated listing and version search for as long as this object lives. A run that applies packages one at a
+/// time would otherwise list the whole solution twice per package.
+/// </summary>
+public sealed class CachedListingRunner(IPackageRunner inner) : IPackageRunner
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int ExitCode, string Output)> _kept = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task<(int ExitCode, string Output)> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+    {
+        if (!arguments.Contains("--outdated") && !arguments.Contains("search"))
+        {
+            return await inner.RunAsync(workingDirectory, arguments, ct);
+        }
+
+        var key = workingDirectory + "\n" + string.Join('\n', arguments);
+        if (_kept.TryGetValue(key, out var kept))
+        {
+            return kept;
+        }
+
+        var result = await inner.RunAsync(workingDirectory, arguments, ct);
+        if (result.ExitCode == 0)
+        {
+            _kept[key] = result;
+        }
+
+        return result;
+    }
+}
+
 /// <summary>Runs dotnet.exe through the shared Common runner and returns stdout and stderr together.</summary>
 public sealed class ProcessPackageRunner : IPackageRunner
 {

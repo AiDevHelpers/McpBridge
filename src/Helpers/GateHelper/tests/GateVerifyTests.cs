@@ -229,7 +229,7 @@ public sealed class GateVerifyTests
     {
         var (results, log) = await Red(greenAfter: 2);
 
-        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "commit B", "run verify", "revert sha2", "run pre", "run verify", "revert sha1", "run pre", "run verify"], log);
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "commit B", "run verify", "run verify", "revert sha2", "run pre", "run verify", "run verify", "revert sha1", "run pre", "run verify"], log);
         Assert.Contains(results, r => !r.Passed && !r.Skipped);
         Assert.Contains("sha2", Text(results), StringComparison.Ordinal);
     }
@@ -296,7 +296,40 @@ public sealed class GateVerifyTests
     {
         var (_, log) = await Red(greenAfter: 1, updater: l => new ScriptedUpdater(l, ["A", "B"]) { Fails = "B" });
 
-        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify", "revert sha1", "run pre", "run verify"], log);
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify", "run verify", "revert sha1", "run pre", "run verify"], log);
+    }
+
+    // Fails the first test run only, the way a half-written build output does.
+    private sealed class FlakyRunner(List<string> log) : IGateRunner
+    {
+        private bool _failed;
+
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            log.Add(string.Join(' ', step.Arguments));
+            var fails = step.Arguments[0] == "test" && !_failed;
+            _failed |= fails;
+            return Task.FromResult((fails ? 1 : 0, string.Empty));
+        }
+    }
+
+    [Fact]
+    public async Task ACheckThatPassesOnARebuildRevertsNothing()
+    {
+        var log = new List<string>();
+
+        var results = await GateRunner.RunAsync(
+            [Update(), Verify()],
+            ".",
+            new FlakyRunner(log),
+            updater: new ScriptedUpdater(log, ["A"]),
+            committer: new ScriptedCommitter(log),
+            expandVerify: _ => [new GateStep("verify", "dotnet", ["test", "-c", "Debug", "--filter", "x", "t/App.Tests.csproj"])]);
+
+        Assert.Equal(
+            ["apply A", "commit A", "test -c Debug --filter x t/App.Tests.csproj", "build -c Debug --no-incremental -m:1 t/App.Tests.csproj", "test -c Debug --filter x t/App.Tests.csproj"],
+            log);
+        Assert.All(results, r => Assert.True(r.Passed));
     }
 
     private sealed class LoggingRunner(List<string> log) : IGateRunner
@@ -330,7 +363,7 @@ public sealed class GateVerifyTests
     {
         var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B", "C"]) { Fails = throws ? null : "B", Throws = throws ? "B" : null });
 
-        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify A"], log);
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "apply C", "commit C", "run pre", "run verify A+C"], log);
         Assert.False(results[1].Passed);
         Assert.Contains("git revert --no-edit sha1", results[1].Output, StringComparison.Ordinal);
     }
@@ -414,7 +447,7 @@ public sealed class GateVerifyTests
     private static GateStep SubUpdate() => Update() with { Name = "sub update", WorkingDirectory = "sub" };
 
     [Fact]
-    public async Task AFailureInOneRepoStopsEveryLaterRepoAndTheResultStaysFailed()
+    public async Task AFailedApplyDoesNotStopLaterReposAndTheChecksRunAgainOnce()
     {
         var log = new List<string>();
 
@@ -426,9 +459,26 @@ public sealed class GateVerifyTests
             committer: new ScriptedCommitter(log),
             expandVerify: _ => [new GateStep("verify", "dotnet", ["test"])]);
 
-        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify"], log);
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify"], log);
         Assert.False(results[1].Passed);
-        Assert.True(results[2].Skipped);
+        Assert.False(results[2].Passed);
+        Assert.False(results[2].Skipped);
+    }
+
+    [Fact]
+    public async Task ACommitFailureStillStopsLaterRepos()
+    {
+        var log = new List<string>();
+
+        var results = await GateRunner.RunAsync(
+            [Update(), SubUpdate()],
+            ".",
+            new LoggingRunner(log),
+            updater: new ScriptedUpdater(log, ["A", "B"]),
+            committer: new ScriptedCommitter(log) { Throws = "B" });
+
+        Assert.Equal(["apply A", "commit A", "apply B", "commit B", "restore B"], log);
+        Assert.True(results[1].Skipped);
     }
 
     [Fact]
