@@ -149,9 +149,10 @@ Commit: 96788a7c
 No skill evals.
 
 ### Unit 10: AI author trial and verification
-Status: in progress
+Status: done
 Review: model=sonnet prompt=51c6205d31c8
 [high] Contract consumer blocked: ship Notes.Contracts package plus Notes zip in the trial feed, fix nuget mapping, document consuming a contract. [high] Document installing the plugins tool, and settings (with a secret example) before the trial; fix stale hand-written plugin.xml text. [high] plugins dev --host must also print plugins enable and remove. [medium] Document contract approvals, testing and --provider. [medium] Trial: separate headless agent with no global/project instructions, folder under F:\scratch, fresh package cache, transcript saved; feed holds all packages; tasks fix exact ids, tools, parameters and keys. [medium] Hidden tests in the Plugins repo trials\ folder outside slnx and template: smoke projects plus an acceptance check of the zip and settings. [medium] Live checks need a wip install and elevation; extend verify-plugins.ps1 and repin; cover CLI round trip, denied plugin, invalid value and log listing in tests first; IDEs only call tools, tray by screenshot.
+Commit: 996a05bb
 
 - [ ] Fix acceptance tests for three plugins (one tool; config section and dangerous tool; requires a named contract whose package ships), hidden from the trial
 - [ ] Fresh agent in a clean folder outside any repo, given only the README, llms.txt, CLAUDE.md and the kit from a local feed; record files read, attempts and error codes
