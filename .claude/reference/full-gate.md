@@ -29,7 +29,7 @@ npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode test
 
 ## Steps through aidevtools
 
-The `gate` block above is what `gate_run` runs. The same gate through the aidevtools MCP tools, in an open Visual Studio
+The `gate` block above is what `gate_run` runs, except that it replaces the advisory outdated line with package updates. The same gate through the aidevtools MCP tools, in an open Visual Studio
 instance on the solution, is below. Stop at the first failing step. Close the running `AiDevHelpers.MCP` servers yourself first.
 
 1. **Instance.** `mcp__aidevhelpers__ide_list_instances`; if `AiDevHelpers.slnx` is not open, `mcp__aidevhelpers__ide_open_solution`.
