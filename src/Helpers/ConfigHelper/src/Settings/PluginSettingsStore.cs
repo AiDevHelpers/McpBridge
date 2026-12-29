@@ -30,10 +30,7 @@ public sealed class PluginSettingsStore(string globalPath, string auditPath)
 
     public static string RepoPathIn(string repository) => Path.Combine(repository, RepoSettingsFile.FolderName, "config.json");
 
-    public static bool AllowsRepo(SettingDescriptor setting) =>
-        setting.Scope is SettingScopeMode.RepoOnly or SettingScopeMode.GlobalAndRepo
-        && setting.Security is SettingSecurity.None or SettingSecurity.TightenOnly
-        && !setting.IsSecret;
+    public static bool AllowsRepo(SettingDescriptor setting) => SettingRules.AllowsRepo(setting);
 
     /// <summary>The stored text (JSON for anything that is not a string) at one level, or null. A null repository is global.</summary>
     public string? Find(string pluginId, string key, string? repository)
@@ -63,6 +60,12 @@ public sealed class PluginSettingsStore(string globalPath, string auditPath)
         if (!SettingValidator.IsValid(setting, value))
         {
             throw new PluginSettingException(SettingValidator.InvalidValueCode, Strings.Format("PluginSettingInvalid", setting.Key));
+        }
+
+        if (repository is not null && Find(pluginId, setting.Key, null) is var global
+            && !SettingRules.MayOverride(setting, value, global is not null && SettingValidator.IsValid(setting, global) ? global : null))
+        {
+            throw new PluginSettingException(SettingValidator.InvalidValueCode, Strings.Format("PluginSettingLoosens", setting.Key));
         }
 
         var node = setting.Kind switch

@@ -14,6 +14,7 @@
   <data name="InvalidPath" xml:space="preserve"><value>Invalid path.</value></data>
   <data name="PathOutsideAllowedRoots" xml:space="preserve"><value>Path is outside the allowed roots.</value></data>
   <data name="PluginSettingInvalid" xml:space="preserve"><value>{0}: not a value this setting can hold</value></data>
+  <data name="PluginSettingLoosens" xml:space="preserve"><value>{0}: a repo may only make this stricter</value></data>
   <data name="PluginSettingPlainSecret" xml:space="preserve"><value>{0}: is a secret, so the value in the settings file is ignored</value></data>
   <data name="PluginSettingScope" xml:space="preserve"><value>{0}: cannot be set at this scope</value></data>
   <data name="PluginSettingSecret" xml:space="preserve"><value>{0}: is a secret and is never written to a settings file</value></data>

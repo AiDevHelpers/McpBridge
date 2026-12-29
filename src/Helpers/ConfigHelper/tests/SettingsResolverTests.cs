@@ -1,3 +1,4 @@
+using AiDevHelpers.Plugins.Settings;
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using Xunit;
 

@@ -1,15 +1,9 @@
+using AiDevHelpers.Plugins.Settings;
+
 namespace AiDevHelpers.Helpers.ConfigHelper.Settings;
 
 /// <summary>The effective value of every key, with the problems found in the files.</summary>
 public sealed record SettingsSnapshot(IReadOnlyDictionary<string, bool> Values, IReadOnlyList<string> Problems);
-
-/// <summary>Which layer supplied a value.</summary>
-public enum SettingSource
-{
-    Default,
-    Global,
-    Repo,
-}
 
 /// <summary>One key's effective value and the layer it came from.</summary>
 public sealed record SettingValue(string Key, bool Value, SettingSource Source);
