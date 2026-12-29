@@ -1142,8 +1142,22 @@ public static class LitePlanner
         Func<string, string> contentOf,
         IReadOnlyList<string> affectedTests,
         IReadOnlyList<string> allFiles,
-        string? msbuild = null)
+        string? msbuild = null,
+        IReadOnlyList<string>? excluded = null)
     {
+        // foreach lines never reach into a submodule (each has its own lines); 'if changed' globs still see every path.
+        var prefixes = (excluded ?? []).Select(e => e.TrimEnd('/') + "/").ToList();
+        bool Own(string path) => !prefixes.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        var ownChanged = changed.Where(Own).ToList();
+        var ownProjects = projects.Where(Own).ToList();
+        var ownAffected = affectedTests.Where(Own).ToList();
+        var existing = new HashSet<string>(allFiles, StringComparer.OrdinalIgnoreCase);
+
+        // A project that a path= line of a kind matches is left out of that kind's unfiltered dotnet build and test lines.
+        var claims = lines
+            .Where(l => l.ForEachKind is not null && l.Filters.ContainsKey("path"))
+            .Select(l => (Kind: l.ForEachKind!, Prefix: l.Filters["path"].TrimEnd('/') + "/"))
+            .ToList();
         var steps = new List<GateStep>();
         var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["root"] = root };
         if (msbuild is not null)
@@ -1163,9 +1177,28 @@ public static class LitePlanner
                 continue;
             }
 
-            foreach (var item in Items(line, changed, projects, contentOf, affectedTests, allFiles))
+            var items = Items(line, ownChanged, ownProjects, contentOf, ownAffected, allFiles);
+            if (line.ForEachKind == "file")
             {
-                var itemValues = new Dictionary<string, string>(values, StringComparer.Ordinal) { ["file"] = item, ["project"] = item, ["projectdir"] = FolderOf(item) };
+                items = items.Where(existing.Contains);
+            }
+            else if (IsUnfilteredDotnetLine(line))
+            {
+                items = items.Where(i => !claims.Any(c => c.Kind == line.ForEachKind && i.StartsWith(c.Prefix, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            foreach (var item in items)
+            {
+                // Tools get absolute paths; commands run in the root, so theirs stay relative.
+                var folder = FolderOf(item);
+                var tool = line.Kind == LiteLineKind.Tool;
+                var path = tool ? Absolute(root, item) : item;
+                var itemValues = new Dictionary<string, string>(values, StringComparer.Ordinal)
+                {
+                    ["file"] = path,
+                    ["project"] = path,
+                    ["projectdir"] = tool ? Absolute(root, folder) : folder.Length == 0 ? "." : folder,
+                };
                 steps.Add(Make(line, itemValues));
             }
         }
@@ -1174,6 +1207,13 @@ public static class LitePlanner
     }
 
     private static readonly string[] SkippedFolders = [".git", "bin", "obj", "node_modules", "TestResults"];
+
+    private static bool IsUnfilteredDotnetLine(LiteLine line) =>
+        line.Kind == LiteLineKind.Command && !line.Filters.ContainsKey("path") && line.Tool == "dotnet"
+        && line.Arguments.Count > 0 && line.Arguments[0] is "build" or "test";
+
+    private static string Absolute(string root, string relative) =>
+        relative.Length == 0 ? root : Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>The lite lines used when a repo has no lite-gate.md. Each line's text is a resource.</summary>
     private static IReadOnlyList<string> DefaultLiteLines =>
@@ -1227,7 +1267,8 @@ public static class LitePlanner
             p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
             affectedTests ?? [],
             all,
-            msbuild);
+            msbuild,
+            GateSubmodules.Discover(root));
         return WithPackageUpdate(root, lines, warnings);
     }
 
@@ -1295,7 +1336,7 @@ public static class LitePlanner
 
         if (filters.TryGetValue("has", out var has))
         {
-            selected = selected.Where(p => allFiles.Any(f => f.StartsWith(FolderOf(p) + "/", StringComparison.OrdinalIgnoreCase) && LiteExpansion.GlobMatch(has, f)));
+            selected = selected.Where(p => allFiles.Any(f => (FolderOf(p) is var folder && (folder.Length == 0 || f.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))) && LiteExpansion.GlobMatch(has, f)));
         }
 
         return selected.ToList();

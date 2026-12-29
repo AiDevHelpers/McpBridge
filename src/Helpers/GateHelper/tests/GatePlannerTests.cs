@@ -549,7 +549,7 @@ public sealed class GatePlannerTests : IDisposable
 
         var step = Assert.Single(steps);
         Assert.Equal("string_scan", step.Tool);
-        Assert.Equal(["path=src/a/x.cs"], step.Arguments);
+        Assert.Equal(["path=" + Path.Combine("R:/r", "src", "a", "x.cs")], step.Arguments);
     }
 
     [Fact]
