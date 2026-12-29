@@ -982,12 +982,22 @@ public static class Gate
         IGateToolRunner? toolRunner = null,
         List<string>? warnings = null,
         string? msbuild = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyList<string>>>? affectedTests = null)
     {
-        // Planned first, from the working tree as it is: the changed files are read before the commit moves HEAD.
-        var steps = mode == GateMode.Lite
-            ? LitePlanner.Plan(root, await changedFiles(ct), warnings: warnings, msbuild: msbuild)
-            : GatePlanner.Plan(root, warnings);
+        // Planned first, from the working tree as it is: the changed files are read before the commit moves HEAD. A provider that
+        // fails throws here, before anything is committed.
+        IReadOnlyList<GateStep> steps;
+        if (mode == GateMode.Lite)
+        {
+            var changed = await changedFiles(ct);
+            var affected = affectedTests is null ? [] : await affectedTests(changed, ct);
+            steps = LitePlanner.Plan(root, changed, affected, warnings, msbuild);
+        }
+        else
+        {
+            steps = GatePlanner.Plan(root, warnings);
+        }
 
         var options = GateRepoOptions.Read(root);
         if (mode == GateMode.Lite && !GitHead.IsProtected(root, options) && await committer.IsPendingAsync(root, ct))
@@ -1012,6 +1022,12 @@ public static class Gate
                 var name = Strings.Get("LiteCommitStepName");
                 return [new GateStepResult(name, name, Passed: false, Skipped: false, ExitCode: 1, Output: refusal)];
             }
+        }
+
+        if (steps.Count == 0)
+        {
+            var nothing = Strings.Get("NothingToRunStepName");
+            return [new GateStepResult(nothing, nothing, Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Get("NothingToRun"))];
         }
 
         return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, toolRunner: toolRunner);

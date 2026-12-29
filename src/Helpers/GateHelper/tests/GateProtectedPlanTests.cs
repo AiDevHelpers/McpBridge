@@ -172,6 +172,42 @@ public sealed class GateProtectedPlanTests : IDisposable
     }
 
     [Fact]
+    public async Task ALiteRunWithNothingToRunSaysSoAndStillCommits()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".claude/reference/lite-gate.md", "```lite\nif changed *.md: echo pre\n```\n");
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false }");
+        var log = new List<string>();
+
+        var results = await Gate.RunAsync(_root, GateMode.Lite, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false));
+
+        var note = Assert.Single(results);
+        Assert.True(note.Passed);
+        Assert.Contains("Nothing to run", note.Output, StringComparison.Ordinal);
+        Assert.Equal(["commit-lite skip="], log);
+    }
+
+    [Fact]
+    public async Task AffectedTestsJoinTheTestLinesAndAFailingProviderStopsBeforeTheCommit()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write("t/T.Tests.csproj", "<Project />");
+        Write(".claude/reference/lite-gate.md", "```lite\nforeach test-project echo {project}\n```\n");
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false }");
+        var log = new List<string>();
+        Task<IReadOnlyList<string>> Changed(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(["a.cs"]);
+
+        await Gate.RunAsync(_root, GateMode.Lite, Changed, new LiteRunner(log), new LiteCommitter(log, pending: false, refuse: false),
+            affectedTests: (_, _) => Task.FromResult<IReadOnlyList<string>>(["t/T.Tests.csproj"]));
+
+        Assert.Equal(["run echo t/T.Tests.csproj"], log);
+        log.Clear();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Gate.RunAsync(_root, GateMode.Lite, Changed, new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false),
+            affectedTests: (_, _) => throw new InvalidOperationException("no index")));
+        Assert.Empty(log);
+    }
+
+    [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {
         Repo(On("main"), On("feature/x"));

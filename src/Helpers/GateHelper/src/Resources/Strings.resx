@@ -13,6 +13,8 @@
   <data name="RepoRulesUnreadable" xml:space="preserve"><value>{0} is not valid JSON. Fix or remove it.</value></data>
   <data name="PackageUpdatesNotBoolean" xml:space="preserve"><value>{0}: packageUpdates is not true or false; package updates stay on.</value></data>
   <data name="ProtectedBranchesInvalid" xml:space="preserve"><value>{0}: protectedBranches must be an array of branch names.</value></data>
+  <data name="NothingToRunStepName" xml:space="preserve"><value>nothing to run</value></data>
+  <data name="NothingToRun" xml:space="preserve"><value>Nothing to run: no line's condition was met.</value></data>
   <data name="LiteCommitStepName" xml:space="preserve"><value>lite commit</value></data>
   <data name="GateCancelled" xml:space="preserve"><value>Cancelled; nothing more was run.</value></data>
   <data name="RestoreFailed" xml:space="preserve"><value>Could not restore {0}: {1}. Nothing more was run.</value></data>
