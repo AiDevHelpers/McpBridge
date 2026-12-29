@@ -138,9 +138,10 @@ Depends: 1, 2
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
 ### Unit 4: Gate reverts a package whose checks fail
-Status: in progress
+Status: done
 Review: model=sonnet prompt=5527d10765e7
 [high] A revert loop keyed on failure would also fire on aborts (cancel, restore failed, HEAD unreadable, blocked) -- keep a separate no-revert flag; test that each abort makes no Revert call. [high] RevertAsync passes the cancel token to git revert -- check before, run revert and abort without it. [high] RevertAsync runs revert --abort on any failure, which would abort a revert the user started -- check BlockedAsync before each revert and stop without aborting; test. [high] A dirtied tracked file (lock file) makes git revert refuse and a bool loses why -- return the git error, report it with the remaining undo commands; never reset or checkout; real-repo test. [medium] The re-check set is not what the queue holds -- build it as the planned Command and Tool steps (lite: the pre-update ones plus the VerifyAfterUpdate expansion for the applied packages), once, before the first revert. [medium] A throw from a runner or the expander loses the committed SHAs -- catch, report undo commands, do not revert; test. [medium] A commit hook rejecting a revert needs a real-repo test asserting a clean tree and index. [medium] Tests: newest-first order across repos; reverted SHAs excluded from the remaining list; green control makes no Revert call. [low] gate_run's description does not mention reverts; re-run step names repeat -- update the description and suffix re-run names with the reverted SHA. Decision: a run whose checks failed stays ok=false after reverts make the re-check green, like a failed apply.
+Commit: 106f0cd1
 Depends: 2, 3
 
 - [ ] Failing test: when the verify set fails after package commits, the newest package commit still in place is reverted and the gate reports it.
