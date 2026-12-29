@@ -28,6 +28,45 @@ public sealed class GateVerifyTests
         public Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
+    private sealed class FixedToolRunner(string reply) : IGateToolRunner
+    {
+        public List<string> Folders { get; } = [];
+
+        public Task<string> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            Folders.Add(workingDirectory);
+            return Task.FromResult(reply);
+        }
+    }
+
+    [Theory]
+    [InlineData("lint_check", "{\"ok\":false}", false)]
+    [InlineData("lint_check", "{\"ok\":true,\"findings\":[{\"Severity\":\"error\"}]}", false)]
+    [InlineData("lint_check", "{\"ok\":true,\"findings\":[{\"Severity\":\"warning\"}]}", true)]
+    [InlineData("project_audit", "{\"ok\":true,\"findings\":[{\"severity\":\"error\"}]}", false)]
+    [InlineData("resx_check", "{\"ok\":true,\"findings\":[{\"Kind\":\"missing\"}]}", false)]
+    [InlineData("resx_check", "{\"ok\":true,\"findings\":[{\"Kind\":\"unused\"}]}", true)]
+    [InlineData("localization_sync_check", "{\"ok\":true,\"findings\":[{\"kind\":\"placeholder-mismatch\"}]}", false)]
+    [InlineData("localization_sync_check", "{\"ok\":true,\"findings\":[{\"kind\":\"missing\"}]}", false)]
+    [InlineData("localization_sync_check", "{\"ok\":true,\"findings\":[{\"kind\":\"extra\"}]}", true)]
+    [InlineData("string_scan", "{\"ok\":true,\"findings\":[{\"Literal\":\"x\"}]}", true)]
+    [InlineData("run_tests", "{\"ok\":true,\"passed\":false}", false)]
+    [InlineData("run_tests", "{\"ok\":true,\"summary\":{\"failed\":1}}", false)]
+    [InlineData("run_tests", "{\"ok\":true,\"summary\":{\"failed\":0}}", true)]
+    [InlineData("test_affected", "{\"ok\":true,\"count\":3}", true)]
+    [InlineData("test_affected", "{\"ok\":false}", false)]
+    [InlineData("lint_check", "not json", false)]
+    public async Task AToolStepPassesOrFailsByItsReply(string tool, string reply, bool passes)
+    {
+        var step = new GateStep(tool, tool, [], Kind: GateStepKind.Tool, WorkingDirectory: "sub");
+        var toolRunner = new FixedToolRunner(reply);
+
+        var results = await GateRunner.RunAsync([step], ".", new CountingRunner(), toolRunner: toolRunner);
+
+        Assert.Equal(passes, results[0].Passed);
+        Assert.Equal(["sub"], toolRunner.Folders);
+    }
+
     private static GateStep Update() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
 
     private static GateStep Verify() => new("verify", "verify", [], Kind: GateStepKind.VerifyAfterUpdate);

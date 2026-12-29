@@ -27,6 +27,75 @@ public interface IGateRunner
     Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default);
 }
 
+/// <summary>Runs one tool step and returns the tool's JSON reply. The real one is plan unit 2; tests fake it.</summary>
+public interface IGateToolRunner
+{
+    Task<string> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default);
+}
+
+/// <summary>Decides from a tool's JSON reply whether the step passed. A reply that is not a JSON object, or has ok false, fails.</summary>
+public static class ToolStepVerdict
+{
+    public static bool Passed(string tool, string reply)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(reply);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || (Property(root, "ok") is { } ok && ok.ValueKind != JsonValueKind.True))
+            {
+                return false;
+            }
+
+            return tool switch
+            {
+                "lint_check" or "project_audit" => !Findings(root, "severity").Contains("error"),
+                "resx_check" => !Findings(root, "kind").Contains("missing"),
+                "localization_sync_check" => !Findings(root, "kind").Any(k => k is "missing" or "placeholder-mismatch"),
+                "run_tests" => TestsPassed(root),
+                _ => true,
+            };
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TestsPassed(JsonElement root)
+    {
+        if (Property(root, "passed") is { ValueKind: JsonValueKind.False })
+        {
+            return false;
+        }
+
+        return !(Property(root, "summary") is { ValueKind: JsonValueKind.Object } summary
+            && Property(summary, "failed") is { ValueKind: JsonValueKind.Number } failed
+            && failed.GetInt32() > 0);
+    }
+
+    private static IEnumerable<string> Findings(JsonElement root, string key) =>
+        Property(root, "findings") is { ValueKind: JsonValueKind.Array } findings
+            ? findings.EnumerateArray()
+                .Select(f => f.ValueKind == JsonValueKind.Object && Property(f, key) is { ValueKind: JsonValueKind.String } v ? v.GetString()! : string.Empty)
+                .ToList()
+            : [];
+
+    // The tools serialize some replies with record names (PascalCase) and some with anonymous lower-case names.
+    private static JsonElement? Property(JsonElement element, string name)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return null;
+    }
+}
+
 /// <summary>The result of one step. Skipped steps never ran because an earlier step failed.</summary>
 public sealed record GateStepResult(string Name, string Command, bool Passed, bool Skipped, int ExitCode, string Output);
 
@@ -615,7 +684,8 @@ public static class GateRunner
         CancellationToken ct = default,
         IPackageUpdater? updater = null,
         ICommitter? committer = null,
-        Func<IReadOnlyList<string>, IReadOnlyList<GateStep>>? expandVerify = null)
+        Func<IReadOnlyList<string>, IReadOnlyList<GateStep>>? expandVerify = null,
+        IGateToolRunner? toolRunner = null)
     {
         var results = new List<GateStepResult>();
         var queue = steps.ToList();
@@ -661,6 +731,19 @@ public static class GateRunner
                 var expanded = expandVerify(applied);
                 queue.InsertRange(i + 1, expanded);
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Format("VerifyExpanded", expanded.Count)));
+                continue;
+            }
+
+            if (step.Kind == GateStepKind.Tool && toolRunner is not null)
+            {
+                var reply = await toolRunner.RunAsync(step, step.WorkingDirectory ?? root, ct);
+                var verdict = ToolStepVerdict.Passed(step.Tool, reply);
+                results.Add(new GateStepResult(step.Name, command.Trim(), verdict, Skipped: false, ExitCode: verdict ? 0 : 1, Output: reply));
+                if (!verdict)
+                {
+                    stopped = true;
+                }
+
                 continue;
             }
 
