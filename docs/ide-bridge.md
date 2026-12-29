@@ -202,7 +202,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `template_install_confirm` | ProjectHelper | Runs a `template_install_plan` token. Refuses a local source that changed after the plan. Single use; expires after 15 minutes. |
 | `package_update_plan`, `package_update_confirm` | PackageHelper | Plans NuGet updates (the `package_outdated` rule, with a package filter and a no-new-major option), then applies them once. Through Visual Studio, opening it when no instance has the solution; with `dotnet add package` for VS Code. |
 | `package_outdated` | PackageHelper | Lists the outdated NuGet packages of a solution (`dotnet list package --outdated`) with the version to move to. A package that versions with .NET (`System.*`, `Microsoft.Extensions.*` and the like) is never moved past the .NET major of its project, so a net10.0 project does not get an 11.x package. Edits nothing. |
-| `gate_plan`, `gate_run` | GateHelper | The full gate. Steps come from the `gate` block in `.claude/reference/full-gate.md`, or from the detected stack. A run stops at the first failure. `gate_plan` also returns `missingRequiredCommands` (gate commands in `repo-rules.json` that no step runs). |
+| `gate_plan`, `gate_run` | GateHelper | `mode` `full` (default): steps come from the `gate` block in `.claude/reference/full-gate.md`, or from the detected stack. `mode` `lite`: steps come from the `lite` block in `.claude/reference/lite-gate.md`, or default lines, over the changed files. A check run stops at the first failure. In full mode `gate_plan` also returns `missingRequiredCommands` (gate commands in `repo-rules.json` that no step runs). `gate_run` updates NuGet packages and commits locally; see "Gate runs" below. |
 | `server_control_set`, `server_control_status` | (server) | Pause, close and resume every aidevtools server on this machine for an update. `paused` makes each server refuse tool calls with a message and pushes a log notification (`AiDevHelpers.Control`) to its chat. `closing` makes each server exit after a short pause, which releases its files. `running` resumes. These two tools work in every state. State lives in `%ProgramData%\AiDevHelpers\control\state.json`. `scripts/update-aidevtools.ps1` runs pause, close, update, resume and always resumes at the end. |
 | `self_test_list`, `self_test_read` | each helper | Lists helpers with their versions and the server version, and reads a helper's embedded self-test markdown. |
 | `self_test_run_all` | (server) | Starts the automated test suite for the AiDevHelpers solution (`dotnet test`) in the background and returns a `run_id` at once. This does not run manual IDE or live integration checks. Dangerous: executes the solution's tests. |
@@ -220,6 +220,19 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `ide_reset_instance` | `IdeResetTools` | Resets a Visual Studio instance whose UI thread stopped answering (health `ui_responsive` false, or no answer). Without `confirm` it changes nothing; with `confirm` true it kills the devenv process, which closes it without saving. |
 | `ide_focus_instance` | `IdeResetTools` | Brings a Visual Studio instance's window to the front. A responsive instance is focused directly. An unresponsive one is focused only with `confirm` true, after the user agreed. It changes only the shown window, nothing is stopped or saved. |
 
+## Gate runs
+
+`gate_run` commits locally and never pushes.
+
+- **Full (default):** updates packages (root, then submodules), then runs the checks. The advisory `dotnet list package --outdated` lines are dropped. A repo with uncommitted changes is not updated.
+- **Lite:** commits the pending changes first (`Lite gate: pending changes`, submodules before their parent, untracked files included), runs the lite steps over the changed files, then updates packages and builds and tests what the updates reach. It refuses to commit during a merge, rebase, cherry-pick or revert, or with unmerged files.
+- **Step kinds:** `Command`, `Tool`, `PackageUpdate`, `VerifyAfterUpdate`.
+- **Lite line grammar:** `[if changed glob,glob:] [foreach project|test-project|file [path=|has=|include=|exclude=] ...] (command | tool: <name> [key=value ...])`. Tools: `resx_check`, `lint_check`, `string_scan`, `localization_sync_check`, `project_audit`, `test_affected`, `run_tests` (`dotnet test --filter Category!=Tpm`). Placeholders: `{root}`, `{file}`, `{project}`, `{projectdir}`, `{msbuild}`.
+- **Package updates:** NuGet only, within each project's .NET major, one commit per package (`Update <id> from <old> to <new>`) in the repo that owns the files. The superproject's submodule pointer is not moved. A failed update restores its files and applies no later one.
+- **Failing checks after updates:** package commits are reverted with `git revert`, newest first, checking again after each, until the checks pass. The run still reports failure. Nothing is reverted after a cancel, a failed restore or a runner that could not run; the kept commits are listed.
+- **Opt-out:** `"packageUpdates": false` in `.aidevhelpers/repo-rules.json` (root: everything; a submodule: it and its nested submodules). `gateExcludeSubmodules` folders are not built, tested, updated or committed.
+- **Protected branches:** `dev`, `main`, a detached HEAD and the `protectedBranches` patterns. `wip` is not protected unless listed. A protected superproject gets no commit and no update; a protected submodule is skipped. Checks still run. Branching and pushing submodules is the plan `2026-12-29-submodule-protected-branch-commits`, not built yet.
+
 ## Limits
 
 - **VS Code output:** VS Code's API can't read other output channels. `getOutput`, `searchOutput`, and
@@ -235,7 +248,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 - **Continuous testing:** VS Code only, through Test Explorer's run commands. Visual Studio has no continuous testing setting, so it uses `live_test_start`.
 - **Output channels:** `outputWrite` creates a channel on first use and appends. VS Code can't read a channel back, and Visual Studio reads panes through `IdeGetOutput` only for the panes it lists.
 - **Source control:** Visual Studio has no public Git operation API, so `git_*` runs `git.exe` for both IDEs. VS Code has a git API (its built-in git extension), used by the `git*` bridge actions in the VS Code extension. The MCP `git_*` tools do not route to it yet, so they still run `git.exe`.
-- **Gate:** `gate_run` runs the repo's build and test commands. It does not read `package.json` in subfolders, so list those steps in `.claude/reference/full-gate.md`. The lite gate is not defined.
+- **Gate:** `gate_run` does not read `package.json` in subfolders, so list those steps in `.claude/reference/full-gate.md`. The lite gate is the `lite` block in `.claude/reference/lite-gate.md`.
 - **Live checks not run:** `outputWrite` in both IDEs, the `git_*` tools in an IDE, and `ide_set_preferred` routing with two live instances.
 - **Unverified on a real install:** the `.vsconfig` key `aidevhelpersErrors`, and the
   Marketplace query shape used by ExtensionsHelper.

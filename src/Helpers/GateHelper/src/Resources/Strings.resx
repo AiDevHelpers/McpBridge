@@ -9,4 +9,55 @@
   <data name="FolderNotFound" xml:space="preserve"><value>Folder not found: {0}</value></data>
   <data name="MissingGateBlock" xml:space="preserve"><value>{0} has no ```gate block with commands.</value></data>
   <data name="NoKnownStack" xml:space="preserve"><value>No known stack at the root and no {0}. Ask for the gate commands and save them there.</value></data>
+  <data name="UnknownMode" xml:space="preserve"><value>Unknown gate mode '{0}'. Use lite or full.</value></data>
+  <data name="RepoRulesUnreadable" xml:space="preserve"><value>{0} is not valid JSON. Fix or remove it.</value></data>
+  <data name="PackageUpdatesNotBoolean" xml:space="preserve"><value>{0}: packageUpdates is not true or false; package updates stay on.</value></data>
+  <data name="ProtectedBranchesInvalid" xml:space="preserve"><value>{0}: protectedBranches must be an array of branch names.</value></data>
+  <data name="NothingToRunStepName" xml:space="preserve"><value>nothing to run</value></data>
+  <data name="NothingToRun" xml:space="preserve"><value>Nothing to run: no line's condition was met.</value></data>
+  <data name="SubmoduleNotCommitted" xml:space="preserve"><value>{0} has changes and is on a protected branch or a detached HEAD: they are not committed.</value></data>
+  <data name="LiteCommitStepName" xml:space="preserve"><value>lite commit</value></data>
+  <data name="GateCancelled" xml:space="preserve"><value>Cancelled; nothing more was run.</value></data>
+  <data name="RestoreFailed" xml:space="preserve"><value>Could not restore {0}: {1}. Nothing more was run.</value></data>
+  <data name="PackagePlanFailed" xml:space="preserve"><value>Could not list the package updates: {0}</value></data>
+  <data name="RootTwoSolutions" xml:space="preserve"><value>{0}: two solutions at the root, so the package update is skipped.</value></data>
+  <data name="ProtectedSuperproject" xml:space="preserve"><value>Package updates skipped: the branch is protected or HEAD is detached.</value></data>
+  <data name="ProtectedSubmodule" xml:space="preserve"><value>{0}: package update skipped: its branch is protected or its HEAD is detached.</value></data>
+  <data name="UpdaterMissing" xml:space="preserve"><value>Package updates have no updater or committer; nothing was changed.</value></data>
+  <data name="PackageApplied" xml:space="preserve"><value>Applied and committed {0} as {1}; undo with: git revert --no-edit {1}</value></data>
+  <data name="PackageSkipped" xml:space="preserve"><value>Skipped {0}; nothing was written.</value></data>
+  <data name="PackageFailed" xml:space="preserve"><value>Failed {0}; later packages were not applied.</value></data>
+  <data name="StepKindNotRunnable" xml:space="preserve"><value>The command runner cannot run a {0} step.</value></data>
+  <data name="LiteBlockInvalid" xml:space="preserve"><value>{0} has an invalid lite block. {1}</value></data>
+  <data name="MissingLiteBlock" xml:space="preserve"><value>{0} is missing. Add its lite block.</value></data>
+  <data name="PackageUpdateStepName" xml:space="preserve"><value>dotnet package update</value></data>
+  <data name="LiteBlockRules" xml:space="preserve"><value>the block must be opened with ```lite, closed with ``` and hold at least one line</value></data>
+  <data name="LiteIfChangedInvalid" xml:space="preserve"><value>'if changed' needs a space-free glob list followed by a colon</value></data>
+  <data name="LiteForEachKind" xml:space="preserve"><value>foreach needs a kind: project, test-project or file</value></data>
+  <data name="LiteForEachBody" xml:space="preserve"><value>foreach needs a body after its filters</value></data>
+  <data name="LiteUnknownTool" xml:space="preserve"><value>unknown tool</value></data>
+  <data name="LiteEmptyCommand" xml:space="preserve"><value>empty command</value></data>
+  <data name="GateExcludeInvalid" xml:space="preserve"><value>gateExcludeSubmodules in {0} must be an array of folder paths.</value></data>
+  <data name="SubmoduleExcluded" xml:space="preserve"><value>Submodule {0} is excluded in repo-rules: it is not built, tested or updated.</value></data>
+  <data name="SubmoduleTwoSolutions" xml:space="preserve"><value>Submodule {0} has two solutions: no package update; each solution is built and tested.</value></data>
+  <data name="UnownedChangedFile" xml:space="preserve"><value>Changed file {0} is not owned by any project and is ignored.</value></data>
+  <data name="DefaultLiteLineBuild" xml:space="preserve"><value>foreach project dotnet build -c Debug -m:1 {project}</value></data>
+  <data name="DefaultLiteLineTest" xml:space="preserve"><value>foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}</value></data>
+  <data name="LiteDefaultBlock" xml:space="preserve"><value>{0} is missing: the lite gate runs the default lines (dotnet over changed projects; npm, pytest, go and cargo in the folder that owns a changed file).</value></data>
+  <data name="MSBuildMissing" xml:space="preserve"><value>MSBuild.exe was not found. The lite gate needs it: install Visual Studio or the Build Tools.</value></data>
+  <data name="VerifyAfterUpdateStepName" xml:space="preserve"><value>verify after update</value></data>
+  <data name="VerifyNothingApplied" xml:space="preserve"><value>No package was applied, so there is nothing to verify.</value></data>
+  <data name="VerifyNeedsExpander" xml:space="preserve"><value>Packages were applied but no verify expander is wired.</value></data>
+  <data name="VerifyExpanded" xml:space="preserve"><value>Verify steps for the applied packages: {0}.</value></data>
+  <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
+  <data name="DirtyTreeUpdateSkipped" xml:space="preserve"><value>{0}: package update skipped: the repo has uncommitted changes.</value></data>
+  <data name="PackageRestored" xml:space="preserve"><value>Restored after {0}: {1}</value></data>
+  <data name="PinMoveNeeded" xml:space="preserve"><value>The superproject pointer was not moved; to move it: git add {0}</value></data>
+  <data name="HeadUnreadable" xml:space="preserve"><value>Failed {0}: HEAD could not be read ({1}), so its files were left as they are. Nothing more was run.</value></data>
+  <data name="LiteCommitted" xml:space="preserve"><value>{0}: committed {1}; undo with: git revert --no-edit {1}</value></data>
+  <data name="RevertStepName" xml:space="preserve"><value>package revert</value></data>
+  <data name="PackageReverted" xml:space="preserve"><value>Reverted {0} (commit {1}).</value></data>
+  <data name="RevertFailed" xml:space="preserve"><value>Could not revert {0} (commit {1}): {2}. Nothing more was reverted.</value></data>
+  <data name="AfterRevert" xml:space="preserve"><value>{0} (after revert {1})</value></data>
+  <data name="StillFailingAfterReverts" xml:space="preserve"><value>The checks still fail after every package commit was reverted, so the failure is not attributed to the packages. They stay reverted.</value></data>
 </root>

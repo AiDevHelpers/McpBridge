@@ -308,16 +308,16 @@
     "Category": "build-test",
     "Level": "None",
     "StandaloneOnly": false,
-    "DescriptionHash": "D0CE64F42520125E",
-    "SchemaHash": "5D30AB3508A60C85"
+    "DescriptionHash": "CB42AE2D12B21036",
+    "SchemaHash": "66E862CD3E5E4B13"
   },
   {
     "Name": "gate_run",
     "Category": "build-test",
-    "Level": "None",
+    "Level": "High",
     "StandaloneOnly": false,
-    "DescriptionHash": "80BF62878A796F22",
-    "SchemaHash": "5D30AB3508A60C85"
+    "DescriptionHash": "B295B7F60407A005",
+    "SchemaHash": "66E862CD3E5E4B13"
   },
   {
     "Name": "get_build_diagnostics",

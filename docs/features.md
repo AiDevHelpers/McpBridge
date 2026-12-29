@@ -52,7 +52,7 @@ What McpBridge does, by area. Tool names, arguments and limits are in [ide-bridg
 
 ## Build, test and quality
 
-- Gate: `gate_plan` and `gate_run` run the repo's full gate.
+- Gate: `gate_plan` and `gate_run` run the repo's full or lite gate. `gate_run` updates NuGet packages one commit at a time and reverts them when checks fail (see docs/ide-bridge.md, Gate runs).
 - Tests: `test_affected`, `test_watch`, `test_failures`, `test_coverage`, `live_test_start`, and `test_hosts_list`/`test_hosts_stop` for stray test hosts.
 - Lint: `lint_check`.
 - Localization: `string_scan`, `resx_check`, `localization_sync_check`, `localization_sync`, `localization_extract`, `localization_culture_check`, `localization_pseudo`, `localization_translate`.
