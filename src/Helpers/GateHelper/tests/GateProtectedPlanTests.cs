@@ -207,6 +207,46 @@ public sealed class GateProtectedPlanTests : IDisposable
         Assert.Empty(log);
     }
 
+    private void Project(string path, params string[] references) =>
+        Write(path, "<Project>" + string.Concat(references.Select(r => $"<ProjectReference Include=\"{r}\" />")) + "</Project>");
+
+    private AppliedPackage Applied(string? folder, params string[] projects) =>
+        new(
+            new GateStep("u", "dotnet", [], Kind: GateStepKind.PackageUpdate, WorkingDirectory: folder is null ? null : Path.Combine(_root, folder)),
+            "Pkg",
+            new PackageApply(PackageApplyResult.Applied, Projects: projects),
+            "sha");
+
+    [Fact]
+    public void VerifyStepsCoverTheReferencingProjectAndTheTestsThatReachIt()
+    {
+        Project("A/A.csproj");
+        Project("B/B.csproj");
+        Project("C/C.csproj", "..\\A\\A.csproj");
+        Project("T/T.Tests.csproj", "..\\C\\C.csproj");
+
+        var steps = LitePlanner.VerifySteps(_root, [Applied(null, "A/A.csproj")]);
+
+        Assert.Equal(
+            ["dotnet build -c Debug -m:1 A/A.csproj", "dotnet test -c Debug --filter Category!=Tpm T/T.Tests.csproj"],
+            steps.Select(s => s.CommandText));
+        Assert.Empty(LitePlanner.VerifySteps(_root, []));
+    }
+
+    [Fact]
+    public void ASubmodulePackageIsAlsoCheckedInItsRootConsumers()
+    {
+        Write(".gitmodules", "[submodule \"s\"]\n\tpath = external/S\n\turl = https://example.test/s\n");
+        Project("external/S/L/L.csproj");
+        Project("App/App.csproj", "..\\external\\S\\L\\L.csproj");
+
+        var steps = LitePlanner.VerifySteps(_root, [Applied("external/S", "L/L.csproj")]);
+
+        Assert.Equal(["dotnet build -c Debug -m:1 L/L.csproj", "dotnet build -c Debug -m:1 App/App.csproj"], steps.Select(s => s.CommandText));
+        Assert.Equal(Path.Combine(_root, "external", "S"), steps[0].WorkingDirectory);
+        Assert.Null(steps[1].WorkingDirectory);
+    }
+
     [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {

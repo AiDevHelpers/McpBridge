@@ -1030,7 +1030,7 @@ public static class Gate
             return [new GateStepResult(nothing, nothing, Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Get("NothingToRun"))];
         }
 
-        return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, toolRunner: toolRunner);
+        return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, applied => LitePlanner.VerifySteps(root, applied, msbuild), toolRunner);
     }
 }
 
@@ -1639,6 +1639,120 @@ public static class LitePlanner
         }
 
         return WithPackageUpdate(root, lines, warnings);
+    }
+
+    /// <summary>
+    /// The build and test steps for the applied packages: in each updated repo, the referencing projects and the test projects that
+    /// reach them; then, for submodule packages, the root projects that consume them.
+    /// </summary>
+    public static IReadOnlyList<GateStep> VerifySteps(string root, IReadOnlyList<AppliedPackage> applied, string? msbuild = null)
+    {
+        var rootPath = Path.GetFullPath(root);
+        var steps = new List<GateStep>();
+        if (applied.Count == 0)
+        {
+            return steps;
+        }
+
+        var submodules = GateSubmodules.Discover(rootPath);
+        var all = FilesUnder(rootPath);
+        var projects = all.Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)).ToList();
+        var references = projects.ToDictionary(p => p, p => ProjectReferences(rootPath, p), StringComparer.OrdinalIgnoreCase);
+        bool InSubmodule(string p) => submodules.Any(s => p.StartsWith(s + "/", StringComparison.OrdinalIgnoreCase));
+        bool IsTest(string p) => projects.Contains(p, StringComparer.OrdinalIgnoreCase) && LiteExpansion.IsTestProject(p, File.ReadAllText(Absolute(rootPath, p)));
+
+        var checkedInRoot = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var consumers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var repo in applied.GroupBy(a => Path.GetFullPath(a.Step.WorkingDirectory ?? rootPath), StringComparer.OrdinalIgnoreCase))
+        {
+            var folder = Path.GetRelativePath(rootPath, repo.Key).Replace('\\', '/');
+            var prefix = folder == "." ? string.Empty : folder + "/";
+            var named = repo.SelectMany(a => a.Change.Projects ?? []).Select(p => prefix + p.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var dependents = Dependents(named, references);
+            var reached = dependents.Where(p => named.Contains(p) || IsTest(p)).ToList();
+            if (prefix.Length == 0)
+            {
+                checkedInRoot.UnionWith(reached);
+            }
+            else
+            {
+                // A submodule's package can break the root projects that reference it.
+                consumers.UnionWith(dependents.Where(p => !InSubmodule(p)));
+            }
+
+            steps.AddRange(StepsFor(rootPath, prefix, reached, all, submodules, msbuild));
+        }
+
+        consumers.ExceptWith(checkedInRoot);
+        steps.AddRange(StepsFor(rootPath, string.Empty, consumers, all, submodules, msbuild));
+        return steps;
+    }
+
+    /// <summary>The projects and every project that references one of them, directly or through others.</summary>
+    private static HashSet<string> Dependents(IEnumerable<string> start, IReadOnlyDictionary<string, IReadOnlyList<string>> references)
+    {
+        var found = new HashSet<string>(start, StringComparer.OrdinalIgnoreCase);
+        bool added;
+        do
+        {
+            added = false;
+            foreach (var (project, targets) in references)
+            {
+                added |= !found.Contains(project) && targets.Any(found.Contains) && found.Add(project);
+            }
+        }
+        while (added);
+
+        return found;
+    }
+
+    private static IReadOnlyList<string> ProjectReferences(string root, string project)
+    {
+        var folder = Path.GetDirectoryName(Absolute(root, project))!;
+        return System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Absolute(root, project)), "<ProjectReference\\s+Include=\"([^\"]+)\"")
+            .Select(m => Path.GetRelativePath(root, Path.GetFullPath(m.Groups[1].Value.Replace('\\', Path.DirectorySeparatorChar), folder)).Replace('\\', '/'))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The dotnet and MSBuild foreach lines of one repo's lite block (or the default lines), over that repo's affected projects. A
+    /// non-test project is built; a test project is tested.
+    /// </summary>
+    private static IEnumerable<GateStep> StepsFor(
+        string root,
+        string prefix,
+        IReadOnlyCollection<string> affected,
+        IReadOnlyList<string> all,
+        IReadOnlyList<string> submodules,
+        string? msbuild)
+    {
+        var folder = prefix.Length == 0 ? root : Absolute(root, prefix.TrimEnd('/'));
+        bool Own(string p) => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && !submodules.Any(s => s.Length + 1 > prefix.Length && p.StartsWith(s + "/", StringComparison.OrdinalIgnoreCase));
+        var projects = affected.Where(Own).Select(p => p[prefix.Length..]).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        if (projects.Count == 0)
+        {
+            return [];
+        }
+
+        var file = Path.Combine(folder, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
+        var markdown = File.Exists(file) ? File.ReadAllText(file) : "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
+        var lines = LiteGate.Parse(markdown)
+            .Where(l => l.ForEachKind is "project" or "test-project" && l.Kind == LiteLineKind.Command)
+            .Where(l => l.Tool == "{msbuild}" || (l.Tool == "dotnet" && l.Arguments.Count > 0 && l.Arguments[0] is "build" or "test"))
+            .Select(l => l with { Globs = null })
+            .ToList();
+        var expanded = Expand(
+            RequireMsBuild(lines, msbuild),
+            folder,
+            projects,
+            projects,
+            p => File.ReadAllText(Absolute(folder, p)),
+            [],
+            all.Where(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(f => f[prefix.Length..]).ToList(),
+            msbuild);
+        return prefix.Length == 0 ? expanded : expanded.Select(s => s with { WorkingDirectory = folder });
     }
 
     /// <summary>A line that names {msbuild} needs MSBuild.exe. A missing one is a plan error, before anything runs.</summary>
