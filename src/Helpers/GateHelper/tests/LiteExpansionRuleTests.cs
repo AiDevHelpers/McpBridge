@@ -7,6 +7,82 @@ public sealed class LiteExpansionRuleTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "lite rules root");
 
+    private static string RepoRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "AiDevHelpers.slnx")))
+            {
+                return folder.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("The repo root was not found.");
+    }
+
+    private const string Installer = "src/Installers/Vs2026/Installer/P/";
+    private const string Core = "src/Installers/VsCode/Core/AiDevTools.VsCode.Core";
+
+    private static List<string> Committed(string[] changed, string[] projects, string[] affected)
+    {
+        var lines = LiteGate.Parse(File.ReadAllText(Path.Combine(RepoRoot(), ".claude", "reference", "lite-gate.md")));
+        string[] files = [.. changed, .. projects, Core + "/package.json"];
+        return LitePlanner.Expand(lines, Root, changed, projects, p => p.EndsWith(".json", StringComparison.Ordinal)
+                ? "{ \"scripts\": { \"build\": \"a\", \"lint\": \"b\", \"test\": \"c\" } }"
+                : string.Empty, affected, files, "MSBuild.exe")
+            .Select(s => s.Kind == GateStepKind.Tool ? s.Tool : s.CommandText)
+            .ToList();
+    }
+
+    [Fact]
+    public void TheCommittedBlockForACoreOnlyChangeRunsOnlyTheCoreNpmLines() =>
+        Assert.Equal(
+            ["lint_check", "project_audit", $"npm --prefix {Core} run build", $"npm --prefix {Core} run lint", $"npm --prefix {Core} run test"],
+            Committed([Core + "/src/a.ts"], [], []));
+
+    [Fact]
+    public void TheCommittedBlockBuildsAnInstallerChangeWithMsBuildOnly() =>
+        Assert.Equal(
+            ["resx_check", "lint_check", "string_scan", "project_audit", $"MSBuild.exe -restore -m:1 -p:Configuration=Debug {Installer}P.csproj"],
+            Committed([Installer + "A.cs"], [Installer + "P.csproj"], []));
+
+    [Fact]
+    public void TheCommittedBlockForAMixedChangeBuildsBothKindsAndRunsTheAffectedTest() =>
+        Assert.Equal(
+            [
+                "resx_check", "lint_check", "string_scan", "string_scan", "project_audit",
+                $"MSBuild.exe -restore -m:1 -p:Configuration=Debug {Installer}P.csproj",
+                "dotnet build -c Debug -m:1 -p:SkipNpm=true src/A/A.csproj",
+                "dotnet test -c Debug --filter Category!=Tpm tests/T.Tests.csproj",
+            ],
+            Committed([Installer + "A.cs", "src/A/x.cs"], [Installer + "P.csproj", "src/A/A.csproj"], ["tests/T.Tests.csproj"]));
+
+    [Fact]
+    public void TheCommittedBlockRunsThePluginGateForAPinMove() =>
+        Assert.Equal(
+            ["lint_check", "project_audit", "pwsh -NoProfile -File scripts/gate-plugins.ps1"],
+            Committed(["external/Plugins"], [], []));
+
+    [Fact]
+    public void TheRepoRulesFileIsTrackedAndNotIgnored()
+    {
+        static int Git(params string[] args)
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git", args)
+            {
+                WorkingDirectory = RepoRoot(),
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+            process.WaitForExit();
+            return process.ExitCode;
+        }
+
+        Assert.Equal(1, Git("check-ignore", "--no-index", "-q", ".aidevhelpers/repo-rules.json"));
+        Assert.Equal(0, Git("ls-files", "--error-unmatch", ".aidevhelpers/repo-rules.json"));
+    }
+
     private static IReadOnlyList<GateStep> Expand(string block, string[] changed, string[] files, string[]? excluded = null) =>
         LitePlanner.Expand(
             LiteGate.Parse("```lite\n" + block + "\n```\n"),

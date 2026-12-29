@@ -44,6 +44,26 @@ public sealed class LiteDefaultsTests : IDisposable
     }
 
     [Fact]
+    public void AMixedStackRunsDotnetThenNpmPipGoCargoThenTheUpdate()
+    {
+        Marker("App.slnx");
+        Marker("A/A.csproj", "<Project />");
+        Marker("package.json", "{ \"scripts\": { \"test\": \"c\" } }");
+        Marker("pyproject.toml");
+        Marker("go.mod");
+        Marker("Cargo.toml");
+
+        var steps = LitePlanner.Plan(_root, ["A/x.cs", "a.ts", "a.py", "a.go", "a.rs"]);
+
+        Assert.Equal(
+            [
+                "dotnet build -c Debug -m:1 A/A.csproj", "npm run test", "pytest", "go build ./...", "go test ./...", "cargo build", "cargo test",
+            ],
+            steps.Where(s => s.Kind == GateStepKind.Command).Select(s => s.CommandText));
+        Assert.Equal([GateStepKind.PackageUpdate, GateStepKind.VerifyAfterUpdate], steps.TakeLast(2).Select(s => s.Kind));
+    }
+
+    [Fact]
     public void ADefaultNpmFolderWithoutALintScriptGetsNoLintLine()
     {
         Marker("package.json", "{ \"scripts\": { \"test\": \"c\" } }");

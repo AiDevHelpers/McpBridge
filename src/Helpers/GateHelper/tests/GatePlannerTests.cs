@@ -53,6 +53,27 @@ public sealed class GatePlannerTests : IDisposable
         Assert.Equal([GateStepKind.PackageUpdate], steps.Select(s => s.Kind).ToList());
     }
 
+    [Theory]
+    [InlineData("dotnet list package --outdated", false)]
+    [InlineData("! dotnet list package --outdated", false)]
+    [InlineData("dotnet list App.sln package --outdated --include-transitive", false)]
+    [InlineData("dotnet package list --outdated", false)]
+    [InlineData("dotnet package list App.sln --outdated", false)]
+    [InlineData("dotnet list package --vulnerable", true)]
+    [InlineData("dotnet list package --deprecated", true)]
+    [InlineData("dotnet list package", true)]
+    [InlineData("pip list --outdated", true)]
+    public void OnlyTheDotnetOutdatedLineIsReplacedByTheUpdate(string line, bool kept)
+    {
+        Write("App.sln", string.Empty);
+        Write(".claude/reference/full-gate.md", "```gate\n" + line + "\n```\n");
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.Equal(kept ? 2 : 1, steps.Count);
+        Assert.Equal(GateStepKind.PackageUpdate, steps[0].Kind);
+    }
+
     [Fact]
     public void ReferenceVulnerableAndPlainListLinesAreKept()
     {
