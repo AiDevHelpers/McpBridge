@@ -155,6 +155,8 @@ Depends: 2, 3
 
 ### Unit 5: Docs and tool snapshot
 Status: pending
+Review: model=sonnet prompt=b0e5bbe73b6f
+[medium] src/Common/src/Resources/mcp-tools.md states that lite tool steps are refused and packages are not applied -- rewrite both gate rows. [medium] docs/features.md and docs/ide-bridge.md omit lite mode, package commits, reverts and skip rules -- add one gate section and point the other lines at it. [low] full-gate.md says gate_run runs the outdated line; it is dropped and replaced by the update step -- correct the note. [low] No tool parameter changed, so the snapshot needs no regeneration.
 Depends: 4
 
 - [ ] Update features.md and ide-bridge.md for mode, kind, grammar, opt-out and skip rules (protected: dev, main, detached superproject HEAD, protectedBranches; wip is not protected; submodule skip rule; submodule branch and push path is in plan 2026-12-29-submodule-protected-branch-commits).
