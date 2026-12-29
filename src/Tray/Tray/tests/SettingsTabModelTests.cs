@@ -27,7 +27,7 @@ public sealed class SettingsTabModelTests : IDisposable
         var model = new SettingsTabModel(Global, repoRoot: null);
         Assert.False(model.RestartPending);
 
-        model.Apply(SettingKeys.SkillProcessTools, ToggleState.Off);
+        model.Apply(SettingKeys.SkillProcessTools, "false");
 
         Assert.True(model.RestartPending);
     }
@@ -37,7 +37,7 @@ public sealed class SettingsTabModelTests : IDisposable
     {
         var model = new SettingsTabModel(Global, repoRoot: null);
 
-        model.Apply(SettingKeys.ContextClean, ToggleState.Off);
+        model.Apply(SettingKeys.ContextClean, "false");
 
         Assert.False(model.RestartPending);
     }
@@ -47,7 +47,7 @@ public sealed class SettingsTabModelTests : IDisposable
     {
         var model = new SettingsTabModel(Global, repoRoot: null);
 
-        model.Apply(SettingKeys.ContextClean, ToggleState.Off);
+        model.Apply(SettingKeys.ContextClean, "false");
 
         Assert.Equal(Global, model.TargetPath);
         Assert.False(SettingsFile.Load(Global).Values[SettingKeys.ContextClean]);
@@ -59,7 +59,7 @@ public sealed class SettingsTabModelTests : IDisposable
         var repo = Path.Combine(_root, "repo-a");
         var model = new SettingsTabModel(Global, repo);
 
-        model.Apply(SettingKeys.ContextClean, ToggleState.Off);
+        model.Apply(SettingKeys.ContextClean, "false");
 
         Assert.Equal(SettingsLocations.Repo(repo), model.TargetPath);
         Assert.False(SettingsFile.Load(SettingsLocations.Repo(repo)).Values[SettingKeys.ContextClean]);
@@ -73,8 +73,8 @@ public sealed class SettingsTabModelTests : IDisposable
 
         var row = Row(model, SettingKeys.ContextClean);
 
-        Assert.Equal(ToggleState.Inherit, row.State);
-        Assert.True(row.EffectiveValue);
+        Assert.Equal(OverrideState.Inherited, row.State);
+        Assert.Equal("true", row.Value);
     }
 
     [Fact]
@@ -82,24 +82,24 @@ public sealed class SettingsTabModelTests : IDisposable
     {
         var repo = Path.Combine(_root, "repo-c");
         var model = new SettingsTabModel(Global, repo);
-        model.Apply(SettingKeys.ContextClean, ToggleState.Off);
-        Assert.False(Row(model, SettingKeys.ContextClean).EffectiveValue);
+        model.Apply(SettingKeys.ContextClean, "false");
+        Assert.Equal("false", Row(model, SettingKeys.ContextClean).Value);
 
-        model.Apply(SettingKeys.ContextClean, ToggleState.Inherit);
+        model.Apply(SettingKeys.ContextClean, null);
 
-        Assert.Equal(ToggleState.Inherit, Row(model, SettingKeys.ContextClean).State);
-        Assert.True(Row(model, SettingKeys.ContextClean).EffectiveValue);
+        Assert.Equal(OverrideState.Inherited, Row(model, SettingKeys.ContextClean).State);
+        Assert.Equal("true", Row(model, SettingKeys.ContextClean).Value);
     }
 
     [Fact]
     public void Global_off_shows_as_effective_in_a_repo_that_does_not_override_it()
     {
-        new SettingsTabModel(Global, repoRoot: null).Apply(SettingKeys.DebuggerTelemetry, ToggleState.Off);
+        new SettingsTabModel(Global, repoRoot: null).Apply(SettingKeys.DebuggerTelemetry, "false");
 
         var repoRow = Row(new SettingsTabModel(Global, Path.Combine(_root, "repo-d")), SettingKeys.DebuggerTelemetry);
 
-        Assert.Equal(ToggleState.Inherit, repoRow.State);
-        Assert.False(repoRow.EffectiveValue);
+        Assert.Equal(OverrideState.Inherited, repoRow.State);
+        Assert.Equal("false", repoRow.Value);
     }
 
     [Fact]

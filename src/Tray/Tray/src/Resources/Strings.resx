@@ -403,5 +403,23 @@
   <data name="SecretsNotStarted"><value>The helper did not start.</value></data>
   <data name="SecretsNoReply"><value>The helper did not answer. The change may not have been made.</value></data>
   <data name="SecretsDeclined"><value>The administrator prompt was declined.</value></data>
+  <data name="TabPlugins" xml:space="preserve"><value>Plugins</value></data>
+  <data name="PluginsRepoLabel" xml:space="preserve"><value>Repository folder (empty for global)</value></data>
+  <data name="PluginsNone" xml:space="preserve"><value>No plugin settings. The server lists them when it starts.</value></data>
+  <data name="PluginsNotRunning" xml:space="preserve"><value>{0} (not running: {1})</value></data>
+  <data name="PluginsSave" xml:space="preserve"><value>Save</value></data>
+  <data name="PluginsReset" xml:space="preserve"><value>Reset</value></data>
+  <data name="PluginsCustomize" xml:space="preserve"><value>Customize</value></data>
+  <data name="PluginsCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="PluginsInherited" xml:space="preserve"><value>Inherited</value></data>
+  <data name="PluginsIgnored" xml:space="preserve"><value>The stored value is ignored.</value></data>
+  <data name="PluginsNeedsRestart" xml:space="preserve"><value>Takes effect after a restart.</value></data>
+  <data name="PluginsPolicyDefault" xml:space="preserve"><value>Default: {0}</value></data>
+  <data name="PluginsModeAllow" xml:space="preserve"><value>Allow</value></data>
+  <data name="PluginsModeRequest" xml:space="preserve"><value>Ask</value></data>
+  <data name="PluginsModeDeny" xml:space="preserve"><value>Deny</value></data>
+  <data name="PluginsNoServer" xml:space="preserve"><value>The server did not answer.</value></data>
+  <data name="PluginsElevationFailed" xml:space="preserve"><value>Administrator approval was not given.</value></data>
+  <data name="PluginsCommandFailed" xml:space="preserve"><value>The command failed with exit code {0}.</value></data>
 </root>
 

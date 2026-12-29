@@ -426,6 +426,14 @@
         </StackPanel>
       </StackPanel>
     </TabItem>
+    <TabItem x:Name="PluginsTab">
+      <DockPanel Margin="8">
+        <ComboBox x:Name="PluginsRepoBox" DockPanel.Dock="Top" IsEditable="True" Width="420" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="PluginsPanel"/>
+        </ScrollViewer>
+      </DockPanel>
+    </TabItem>
     <TabItem x:Name="SettingsTab">
       <StackPanel Margin="8">
         <StackPanel Orientation="Horizontal">

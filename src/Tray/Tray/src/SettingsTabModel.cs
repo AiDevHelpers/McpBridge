@@ -1,81 +1,49 @@
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
+using AiDevHelpers.Plugins.Settings;
 
 namespace AiDevHelpers.Tray;
 
-/// <summary>How one toggle is set in the file being edited: inherit from the layer below, or forced on or off.</summary>
-public enum ToggleState
-{
-    Inherit,
-    On,
-    Off,
-}
-
-/// <summary>One row of the Settings tab: the key, its state in the edited file, and its effective value.</summary>
-public sealed record SettingRow(string Key, ToggleState State, bool EffectiveValue);
+/// <summary>One row of the Settings tab: the key, whether the edited file holds its own value, and the value in effect.</summary>
+public sealed record SettingRow(string Key, OverrideState State, string Value);
 
 /// <summary>
 /// The Settings tab's logic, free of WPF so it can be tested. Edits the global file when no repo root is given,
 /// otherwise the repo's <c>.aidevhelpers\config.json</c>. Only the tray writes these files.
 /// </summary>
-public sealed class SettingsTabModel
+public sealed class SettingsTabModel(string globalPath, string? repoRoot)
 {
-    private readonly string _globalPath;
-
-    public SettingsTabModel(string globalPath, string? repoRoot)
-    {
-        _globalPath = globalPath;
-        RepoRoot = repoRoot;
-        TargetPath = repoRoot is null ? globalPath : SettingsLocations.Repo(repoRoot);
-    }
+    private readonly LayeredSettings _settings = CoreSettings.Open(globalPath, repoRoot);
 
     /// <summary>The repo being edited, or null when the global file is being edited.</summary>
-    public string? RepoRoot { get; }
+    public string? RepoRoot => repoRoot;
 
     /// <summary>The file the Apply calls write.</summary>
-    public string TargetPath { get; }
+    public string TargetPath => repoRoot is null ? globalPath : SettingsLocations.Repo(repoRoot);
 
-    /// <summary>The state of each key in the target file, plus its effective value after every layer.</summary>
-    public IReadOnlyList<SettingRow> Rows()
-    {
-        var local = SettingsFile.Load(TargetPath).Values;
-        var effective = new SettingsResolver(_globalPath, RepoRoot is null ? null : TargetPath).Current().Values;
-
-        // Global-only keys (codeWork.*) are not per-repo toggles, so this tab does not list them.
-        return SettingKeys.Defaults.Keys
-            .Where(key => !SettingKeys.GlobalOnlyToggles.Contains(key))
-            .OrderBy(key => key, StringComparer.Ordinal)
-            .Select(key => new SettingRow(
-                key,
-                local.TryGetValue(key, out var value) ? (value ? ToggleState.On : ToggleState.Off) : ToggleState.Inherit,
-                effective[key]))
-            .ToList();
-    }
+    /// <summary>The toggles of the target file. Global-only ones (codeWork.*) are not listed.</summary>
+    public IReadOnlyList<SettingRow> Rows() =>
+        [.. _settings.Rows()
+            .Where(r => r.Descriptor.Kind == SettingKind.Toggle && !SettingKeys.GlobalOnlyToggles.Contains(r.Descriptor.Key))
+            .OrderBy(r => r.Descriptor.Key, StringComparer.Ordinal)
+            .Select(r => new SettingRow(r.Descriptor.Key, r.State, r.Value!))];
 
     /// <summary>True after a skills.* toggle changed: those gate tool registration at startup, so the server must restart.</summary>
     public bool RestartPending { get; private set; }
 
-    /// <summary>Writes the state to the target file. Inherit removes the key so the layer below applies.</summary>
-    public void Apply(string key, ToggleState state)
+    /// <summary>Writes the value to the target file. Null removes the key so the layer below applies.</summary>
+    public void Apply(string key, string? value)
     {
-        if (key.StartsWith("skills.", StringComparison.Ordinal))
+        if (value is null)
         {
-            RestartPending = true;
+            _settings.Reset(key);
+        }
+        else
+        {
+            _settings.Set(key, value);
         }
 
-        switch (state)
-        {
-            case ToggleState.On:
-                SettingsWriter.Set(TargetPath, key, true);
-                break;
-            case ToggleState.Off:
-                SettingsWriter.Set(TargetPath, key, false);
-                break;
-            default:
-                SettingsWriter.Clear(TargetPath, key);
-                break;
-        }
+        RestartPending |= !CoreSettings.Descriptors.First(d => d.Key == key).Reloadable;
     }
-
     /// <summary>The resource name of the label for a key.</summary>
     public static string LabelResource(string key) => key switch
     {

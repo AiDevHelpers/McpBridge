@@ -90,22 +90,23 @@ public partial class StatusWindow
         });
 
         var box = new ComboBox { Width = 110, Margin = new Thickness(0, 0, 8, 0) };
-        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingInherit"), Tag = ToggleState.Inherit });
-        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOn"), Tag = ToggleState.On });
-        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOff"), Tag = ToggleState.Off });
-        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (ToggleState)item.Tag! == row.State);
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingInherit"), Tag = string.Empty });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOn"), Tag = "true" });
+        box.Items.Add(new ComboBoxItem { Content = Strings.Get("SettingOff"), Tag = "false" });
+        var shown = row.State == OverrideState.Inherited ? string.Empty : row.Value;
+        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag! == shown);
         box.SelectionChanged += (_, _) =>
         {
-            if (!_loadingSettings && box.SelectedItem is ComboBoxItem { Tag: ToggleState state })
+            if (!_loadingSettings && box.SelectedItem is ComboBoxItem { Tag: string chosen })
             {
-                ApplySetting(row.Key, state);
+                ApplySetting(row.Key, chosen.Length == 0 ? null : chosen);
             }
         };
         line.Children.Add(box);
 
         line.Children.Add(new TextBlock
         {
-            Text = Strings.Format("SettingsEffective", Strings.Get(row.EffectiveValue ? "SettingOn" : "SettingOff")),
+            Text = Strings.Format("SettingsEffective", Strings.Get(row.Value == "true" ? "SettingOn" : "SettingOff")),
             VerticalAlignment = VerticalAlignment.Center,
         });
         return line;
@@ -148,7 +149,7 @@ public partial class StatusWindow
         return line;
     }
 
-    private void ApplySetting(string key, ToggleState state)
+    private void ApplySetting(string key, string? value)
     {
         if (_settingsModel is null)
         {
@@ -157,10 +158,10 @@ public partial class StatusWindow
 
         try
         {
-            _settingsModel.Apply(key, state);
+            _settingsModel.Apply(key, value);
             _restartPending |= _settingsModel.RestartPending;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PluginSettingException)
         {
             MessageBox.Show(Strings.Format("SettingsSaveFailed", ex.Message), Strings.Get("AppName"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
