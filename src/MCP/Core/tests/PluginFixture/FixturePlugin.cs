@@ -16,6 +16,11 @@ public sealed class FixturePlugin : IMcpPlugin, IToolProvider
             throw new InvalidOperationException("boom");
         }
 
+        if (context.Settings.Get<string>("behavior") == "hosted-throw")
+        {
+            context.AddHostedService<ThrowingWorker>();
+        }
+
         context.AddSingleton<IGreeter, Greeter>();
         context.AddToolType(typeof(FixtureTools));
     }
@@ -27,6 +32,13 @@ public sealed class FixturePlugin : IMcpPlugin, IToolProvider
         new("fixture_danger", Info.Id, DangerLevel.None, ToolMode.Allow),
         new("fixture_greet", Info.Id, DangerLevel.None, ToolMode.Allow),
     ];
+}
+
+public sealed class ThrowingWorker : Microsoft.Extensions.Hosting.IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("no start");
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public interface IGreeter

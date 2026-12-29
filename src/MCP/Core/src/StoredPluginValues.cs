@@ -1,5 +1,6 @@
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Plugins.Loader;
+using AiDevHelpers.Plugins.Settings;
 
 namespace AiDevHelpers.MCP.Core.Services;
 
@@ -16,6 +17,10 @@ public sealed class StoredPluginValues(PluginSettingsStore store, Func<string, b
 
     public string? Find(string pluginId, string key, string? repository) =>
         repository is null && !globalIsProtected(store.GlobalPath) ? null : store.Find(pluginId, key, repository);
+
+    /// <summary>The global values that are ignored; none while the global file is not read.</summary>
+    public IReadOnlyList<PluginSettingProblem> Check(string pluginId, IReadOnlyList<SettingDescriptor> settings) =>
+        globalIsProtected(store.GlobalPath) ? store.Check(pluginId, settings, null) : [];
 
     public IDisposable OnChanged(string pluginId, Action changed)
     {

@@ -7,6 +7,7 @@ using AiDevHelpers.Common;
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Updates;
 using AiDevHelpers.Plugins.Loader;
+using AiDevHelpers.Plugins.Manifest;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -53,6 +54,9 @@ public sealed record PluginHostingOptions(
     public IReadOnlyDictionary<string, string> ContractBindings { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
+/// <summary>A problem of a loaded plugin: an ignored setting (the item is its key) or a failed service (the item is its class).</summary>
+public sealed record PluginError(string Code, string PluginId, string Item);
+
 /// <summary>One plugin folder's outcome, for the log and <c>/healthz</c>.</summary>
 public sealed record PluginStatus(string Name, string State, string? Reason, string? Message, bool Slow, IReadOnlyList<string> Tools)
 {
@@ -64,6 +68,9 @@ public sealed record PluginStatus(string Name, string State, string? Reason, str
 
     /// <summary>The contracts the plugin requires.</summary>
     public IReadOnlyList<string> Requires { get; init; } = [];
+
+    /// <summary>What is wrong with a plugin that still runs.</summary>
+    public IReadOnlyList<PluginError> Errors { get; init; } = [];
 }
 
 /// <summary>The plugins of one server. Disposing it takes their tools out of the registry and unloads them.</summary>
@@ -72,11 +79,13 @@ public sealed class PluginSet : IDisposable
     private readonly PluginLoadReport? report;
     private readonly ToolRegistry registry;
 
-    internal PluginSet(PluginLoadReport? report, ToolRegistry registry, IReadOnlyList<PluginStatus> plugins)
+    private readonly List<IDisposable> listeners;
+
+    internal PluginSet(PluginLoadReport? report, ToolRegistry registry, List<IDisposable> listeners)
     {
         this.report = report;
         this.registry = registry;
-        registry.Plugins = plugins;
+        this.listeners = listeners;
     }
 
     /// <summary>The current state of each plugin folder; a plugin blocked for repeated errors changes here.</summary>
@@ -84,6 +93,7 @@ public sealed class PluginSet : IDisposable
 
     public void Dispose()
     {
+        listeners.ForEach(l => l.Dispose());
         foreach (var plugin in report?.Loaded ?? [])
         {
             registry.Unregister(plugin.Info.Id);
@@ -300,7 +310,46 @@ public static class PluginHosting
             log.LogInformation("Plugin {Name}: {State} {Reason} {Message}", status.Name, status.State, status.Reason, status.Message);
         }
 
-        return new PluginSet(report, options.Registry, statuses);
+        options.Registry.Plugins = statuses;
+        var listeners = new List<IDisposable>();
+        foreach (var plugin in report?.Loaded ?? [])
+        {
+            WatchErrors(options, plugin, trust.Manifests.GetValueOrDefault(plugin.Info.Id), listeners);
+        }
+
+        return new PluginSet(report, options.Registry, listeners);
+    }
+
+    // Read again whenever a service fails or the global settings change.
+    private static void WatchErrors(PluginHostingOptions options, LoadedPlugin plugin, PluginManifest? manifest, List<IDisposable> listeners)
+    {
+        var id = plugin.Info.Id;
+        var stored = options.Values as StoredPluginValues;
+        void Refresh() => Change(options.Registry, plugin.Info.Name, status => status with
+        {
+            Errors =
+            [
+                .. (stored?.Check(id, manifest?.Settings ?? []) ?? []).Select(p => new PluginError(p.Code, id, p.Key)),
+                .. plugin.ServiceFailures.Select(f => new PluginError(f.Code, id, f.Service)),
+            ],
+        });
+
+        plugin.ServiceFailed += (_, _) => Refresh();
+        if (stored is not null)
+        {
+            listeners.Add(stored.OnChanged(id, Refresh));
+        }
+
+        Refresh();
+    }
+
+    // Errors and blocks arrive on their own threads; each one replaces the whole list.
+    private static void Change(ToolRegistry registry, string name, Func<PluginStatus, PluginStatus> change)
+    {
+        lock (registry)
+        {
+            registry.Plugins = [.. registry.Plugins.Select(p => p.Name == name ? change(p) : p)];
+        }
     }
 
     private static PluginStatus AddTools(IServiceCollection services, PluginHostingOptions options, LoadedPlugin plugin, bool devMode)
@@ -340,7 +389,7 @@ public static class PluginHosting
     }
 
     private static void MarkBlocked(ToolRegistry registry, string name) =>
-        registry.Plugins = [.. registry.Plugins.Select(p => p.Name == name ? p with { State = "denied", Reason = "RepeatedErrors" } : p)];
+        Change(registry, name, p => p with { State = "denied", Reason = "RepeatedErrors" });
 
     /// <summary>
     /// Three unexpected errors from one plugin within ten minutes block it until the server restarts. The server cannot write the

@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using AiDevHelpers.Common;
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.MCP.Core.Services;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
@@ -60,7 +61,7 @@ public sealed class PluginHostingTests : IDisposable
               <Assemblies><Common File="Fixture.Common.dll" Sha256="{common}" /><Core File="PluginFixture.dll" Sha256="{core}" /></Assemblies>
               <Tools><Tool Name="fixture_echo" /><Tool Name="fixture_danger" /><Tool Name="fixture_greet" /></Tools>
               <DataEntries />
-              <Settings><Setting Key="behavior" Kind="Text" Title="Behavior" Description="What the fixture does." /></Settings>
+              <Settings><Setting Key="behavior" Kind="Text" Title="Behavior" Description="What the fixture does." /><Setting Key="flag" Kind="Toggle" Title="Flag" Description="On or off." /></Settings>
             </Plugin>
             """);
     }
@@ -68,7 +69,7 @@ public sealed class PluginHostingTests : IDisposable
     private void Policy(string? mode) =>
         File.WriteAllText(PolicyFile, mode is null ? "{}" : "{\"categories\":{\"acme.fixture\":\"" + mode + "\"}}");
 
-    private PluginSet Add(IServiceCollection services, ToolRegistry registry, ToolPolicyStore? store = null, IPluginTrustStore? trust = null, bool safeMode = false, string behavior = "") =>
+    private PluginSet Add(IServiceCollection services, ToolRegistry registry, ToolPolicyStore? store = null, IPluginTrustStore? trust = null, bool safeMode = false, string behavior = "", IPluginValueSource? values = null) =>
         PluginHosting.Add(services, new PluginHostingOptions(
             Plugins,
             Path.Combine(temp, "data"),
@@ -77,7 +78,7 @@ public sealed class PluginHostingTests : IDisposable
             registry,
             NullLoggerFactory.Instance)
         {
-            Values = new BehaviorValues(behavior),
+            Values = values ?? new BehaviorValues(behavior),
             SafeMode = safeMode,
         });
 
@@ -126,6 +127,39 @@ public sealed class PluginHostingTests : IDisposable
 
         Assert.Equal(reason, Assert.Single(set.Plugins).Reason);
         Assert.Empty(registry.All);
+    }
+
+    [Fact]
+    public void AStoredValueItsSettingCannotHoldIsShownByKeyAndTheFileStays()
+    {
+        AddFixture();
+        Policy("allow");
+        var file = Path.Combine(temp, "settings.json");
+        const string content = """{"plugins":{"acme.fixture":{"flag":"hunter2"}}}""";
+        File.WriteAllText(file, content);
+        using var values = new StoredPluginValues(new PluginSettingsStore(file, Path.Combine(temp, "audit.log")), _ => true, TimeSpan.FromMinutes(1));
+
+        using var set = Add(new ServiceCollection(), new ToolRegistry([]), values: values);
+
+        var status = Assert.Single(set.Plugins);
+        Assert.Equal("loaded", status.State);
+        Assert.Equal(new PluginError("PLG300", "acme.fixture", "flag"), Assert.Single(status.Errors));
+        Assert.Equal(content, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void AHostedServiceThatFailsIsShownAndTheToolsStay()
+    {
+        AddFixture();
+        Policy("allow");
+        var registry = new ToolRegistry([]);
+
+        using var set = Add(new ServiceCollection(), registry, behavior: "hosted-throw");
+
+        var status = Assert.Single(set.Plugins);
+        Assert.Equal("loaded", status.State);
+        Assert.Equal(new PluginError("PLG310", "acme.fixture", "ThrowingWorker"), Assert.Single(status.Errors));
+        Assert.NotNull(registry.Find("fixture_echo"));
     }
 
     [Fact]
