@@ -80,6 +80,26 @@ public sealed class GateProtectedPlanTests : IDisposable
         Assert.Contains(warnings, w => w.Contains("external/Plugins", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheLitePlanIgnoresAnExcludedSubmodule(bool excluded)
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write("external/Plugins/P.csproj", "<Project />");
+        Write("external/Plugins/P.cs", string.Empty);
+        Write(".claude/reference/lite-gate.md", "```lite\nif changed external/**: echo fired\ntool: lint_check root={root}\n```\n");
+        if (excluded)
+        {
+            Write(".aidevhelpers/repo-rules.json", "{ \"gateExcludeSubmodules\": [\"external/Plugins\"] }");
+        }
+
+        var names = LitePlanner.Plan(_root, ["external/Plugins/P.cs"]).Select(s => s.Name).ToList();
+
+        Assert.Equal(!excluded, names.Contains("echo fired"));
+        Assert.Contains(names, n => n.StartsWith("lint_check", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {

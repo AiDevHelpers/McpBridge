@@ -1335,6 +1335,17 @@ public static class LitePlanner
         var all = FilesUnder(root);
         var projects = all.Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase)).ToList();
         var normalized = changed.Select(c => c.Replace('\\', '/')).ToList();
+
+        // An excluded submodule is not built, tested or updated, so nothing under it is a changed file or a project.
+        foreach (var folder in GateRepoOptions.Read(root).ExcludedSubmodules)
+        {
+            var prefix = folder.TrimEnd('/') + "/";
+            bool Inside(string path) => (path + "/").StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+            all.RemoveAll(Inside);
+            projects.RemoveAll(Inside);
+            normalized.RemoveAll(Inside);
+            warnings?.Add(Strings.Format("SubmoduleExcluded", folder));
+        }
         foreach (var unowned in LiteExpansion.Unowned(normalized, projects))
         {
             warnings?.Add(Strings.Format("UnownedChangedFile", unowned));
