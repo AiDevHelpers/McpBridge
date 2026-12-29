@@ -163,6 +163,8 @@ Lite gate per unit, full gate before any PR.
 
 ### Unit 11: Plugins release, Sample CI and cookbook
 Status: pending
+Review: model=sonnet prompt=0bb3fc7cc60f
+[high] Cookbook and Sample come after publish, so an API gap needs a second release: write and pass them against the dry-run artifact, then move Unshipped to Shipped and publish. [high] Version is not knowable in advance (NBGV height, -g suffix off main): read it from the published assets and re-verify them. [high] new-plugin.Tests.ps1 always packs from source: add a -ReleaseVersion mode. [high] Nothing runs the reusable workflow as a third party does: Sample CI calls it at the release tag. [medium] release.yml does not check the asset list (7 nupkgs + SHA256SUMS, one version); smoke Sdk and Templates. [medium] Sample version lives in several files: keep it in Directory.Packages.props and test it. [medium] Order the outward steps: push branches, dry run on the branch, wip, CI, dev, main, publish, repin; submodules first; keep the pinned commit reachable. [medium] Publish is irreversible: never retag, fix forward; the ask names ref, SHA, version, assets. [low] CatalogTests needs the reverse direction. [low] Decide whether McpBridge sample zips keep using submodule packs.
 
 - [ ] Bump Plugins version.json to 1.1-alpha, move PublicAPI Unshipped to Shipped, check the PLG catalog, remove local feed packages
 - [ ] Dry run release.yml with publish=false and install from the artifact; packages stay GitHub release assets
