@@ -114,8 +114,8 @@ public sealed class GatePlannerTests : IDisposable
         var names = GatePlanner.DetectStack(_root).Select(s => s.Name).ToList();
 
         Assert.Equal(
-            ["dotnet package update", "dotnet clean", "dotnet build", "dotnet lint", "dotnet format", "dotnet rebuild", "dotnet test"],
-            names.Take(7));
+            ["dotnet package update", "dotnet clean", "dotnet build", "dotnet lint", "dotnet format", "dotnet test"],
+            names.Take(6));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class GatePlannerTests : IDisposable
         var steps = GatePlanner.DetectStack(_root);
 
         Assert.Contains(steps, s => s.Name == "dotnet build" && s.Arguments.Contains("-warnaserror"));
-        Assert.Contains(steps, s => s.Name == "dotnet rebuild" && s.Arguments.Contains("-warnaserror"));
+        Assert.DoesNotContain(steps, s => s.Name == "dotnet rebuild");
     }
 
     [Fact]

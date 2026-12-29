@@ -142,6 +142,36 @@ public sealed class GateSubmodulesTests : IDisposable
     }
 
     [Fact]
+    public void SubmoduleDotnetVerbsAreBuildLintFormatCheckAndTest()
+    {
+        RootAndPlugins();
+
+        var lines = GatePlanner.Plan(_root)
+            .Where(s => s.Name.StartsWith("external/Plugins:", StringComparison.Ordinal) && s.Kind == GateStepKind.Command)
+            .Select(s => s.Tool + " " + string.Join(" ", s.Arguments));
+
+        Assert.Equal(
+            [
+                "dotnet build -c Release -warnaserror --no-incremental Plugins.sln",
+                "dotnet format analyzers Plugins.sln --verify-no-changes",
+                "dotnet format Plugins.sln --verify-no-changes",
+                "dotnet test -c Release --filter Category!=Tpm Plugins.sln",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public void DetectedStackNeverPlansAWritingFormatStep()
+    {
+        RootAndPlugins();
+
+        var formats = GatePlanner.Plan(_root).Where(s => s.Arguments.Contains("format")).ToList();
+
+        Assert.NotEmpty(formats);
+        Assert.All(formats, s => Assert.Contains("--verify-no-changes", s.Arguments));
+    }
+
+    [Fact]
     public void TwoSolutionSubmoduleGetsBuildAndTestButNoUpdate()
     {
         RootAndPlugins();

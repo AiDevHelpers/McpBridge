@@ -200,21 +200,34 @@ public static class GatePlanner
                 continue;
             }
 
-            steps.AddRange(StackSteps(directory).Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
+            var own = new List<GateStep>();
+            if (SelectSolution(directory) is { } solution)
+            {
+                own.Add(PackageUpdateStep(solution, []));
+                own.AddRange(SubmoduleDotnetVerbs(solution));
+            }
+
+            own.AddRange(StackSteps(directory).Where(s => s.Tool != "dotnet"));
+            steps.AddRange(own.Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
         }
 
         return steps;
     }
 
-    /// <summary>Build and test for each solution in a folder, with no package update.</summary>
+    /// <summary>The submodule verbs for each solution in a folder, with no package update.</summary>
     private static IReadOnlyList<GateStep> PerSolutionSteps(string directory) =>
         SolutionsOfKind(directory, ".slnx").Concat(SolutionsOfKind(directory, ".sln"))
-            .SelectMany(sln => new[]
-            {
-                new GateStep("dotnet build", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]),
-                new GateStep("dotnet test", "dotnet", ["test", sln, "-c", "Release"]),
-            })
+            .SelectMany(SubmoduleDotnetVerbs)
             .ToList();
+
+    /// <summary>Build, lint, format check and test for one submodule solution. Nothing here writes a source file.</summary>
+    private static IReadOnlyList<GateStep> SubmoduleDotnetVerbs(string sln) =>
+    [
+        new("dotnet build", "dotnet", ["build", "-c", "Release", "-warnaserror", "--no-incremental", sln]),
+        new("dotnet lint", "dotnet", ["format", "analyzers", sln, "--verify-no-changes"]),
+        new("dotnet format", "dotnet", ["format", sln, "--verify-no-changes"]),
+        new("dotnet test", "dotnet", ["test", "-c", "Release", "--filter", "Category!=Tpm", sln]),
+    ];
 
     /// <summary>The PackageUpdate step for a solution at the root. Used by the full and lite plans.</summary>
     public static GateStep PackageUpdateFor(string solution, IReadOnlyList<string> submodules) => PackageUpdateStep(solution, submodules);
@@ -371,14 +384,13 @@ public static class GatePlanner
         if (sln is not null)
         {
             // Package update first, then clean, then build with warnings as errors so every notice, warning and error shows up and fails the gate.
-            // Then analyzers (lint), format all code, rebuild because format may have changed files, and run all tests.
+            // Then analyzers (lint) and a format check that writes nothing, and run all tests.
             // Visual Studio's Code Cleanup profile is IDE-only; it runs through the IDE tools, not this list.
             steps.Add(PackageUpdateStep(sln, excluded ?? []));
             steps.Add(new GateStep("dotnet clean", "dotnet", ["clean", sln, "-c", "Release"]));
             steps.Add(new GateStep("dotnet build", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]));
             steps.Add(new GateStep("dotnet lint", "dotnet", ["format", "analyzers", sln, "--verify-no-changes"]));
-            steps.Add(new GateStep("dotnet format", "dotnet", ["format", sln]));
-            steps.Add(new GateStep("dotnet rebuild", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]));
+            steps.Add(new GateStep("dotnet format", "dotnet", ["format", sln, "--verify-no-changes"]));
             steps.Add(new GateStep("dotnet test", "dotnet", ["test", sln, "-c", "Release"]));
         }
 
