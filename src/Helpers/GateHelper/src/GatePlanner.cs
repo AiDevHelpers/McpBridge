@@ -109,14 +109,14 @@ public static class GatePlanner
             var solution = SelectSolution(root);
             if (solution is not null)
             {
-                steps.Add(PackageUpdateStep(solution));
+                steps.Add(PackageUpdateStep(solution, GateSubmodules.Discover(root)));
             }
 
             steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
         }
         else
         {
-            steps.AddRange(DetectStack(root));
+            steps.AddRange(DetectStack(root, GateSubmodules.Discover(root)));
         }
 
         // Each submodule adds its own stack steps, run in its own folder.
@@ -137,10 +137,20 @@ public static class GatePlanner
     }
 
     /// <summary>The PackageUpdate step for a solution at the root. Used by the full and lite plans.</summary>
-    public static GateStep PackageUpdateFor(string solution) => PackageUpdateStep(solution);
+    public static GateStep PackageUpdateFor(string solution, IReadOnlyList<string> submodules) => PackageUpdateStep(solution, submodules);
 
-    private static GateStep PackageUpdateStep(string solution) =>
-        new(Strings.Get("PackageUpdateStepName"), "dotnet", [solution], Kind: GateStepKind.PackageUpdate);
+    /// <summary>The update for a root solution. Submodule folders are listed as --exclude pairs: their projects belong to the submodule's own update.</summary>
+    private static GateStep PackageUpdateStep(string solution, IReadOnlyList<string> submodules)
+    {
+        var args = new List<string> { solution };
+        foreach (var folder in submodules)
+        {
+            args.Add("--exclude");
+            args.Add(folder);
+        }
+
+        return new(Strings.Get("PackageUpdateStepName"), "dotnet", args, Kind: GateStepKind.PackageUpdate);
+    }
 
     /// <summary>A dotnet package list --outdated line (either verb order, with or without --include-transitive).</summary>
     private static bool IsDotnetOutdatedLine(GateStep step) =>
@@ -261,9 +271,9 @@ public static class GatePlanner
     }
 
     /// <summary>Stack detection from root files. Solutions, package.json, Python, Go and Cargo.</summary>
-    public static IReadOnlyList<GateStep> DetectStack(string root)
+    public static IReadOnlyList<GateStep> DetectStack(string root, IReadOnlyList<string>? excluded = null)
     {
-        var steps = StackSteps(root);
+        var steps = StackSteps(root, excluded);
         if (steps.Count == 0)
         {
             throw new InvalidOperationException(Strings.Format("NoKnownStack", ReferencePath));
@@ -273,7 +283,7 @@ public static class GatePlanner
     }
 
     /// <summary>The stack steps for one folder. Empty when the folder has no known stack (submodules may have none).</summary>
-    internal static IReadOnlyList<GateStep> StackSteps(string root)
+    internal static IReadOnlyList<GateStep> StackSteps(string root, IReadOnlyList<string>? excluded = null)
     {
         var steps = new List<GateStep>();
 
@@ -283,7 +293,7 @@ public static class GatePlanner
             // Package update first, then clean, then build with warnings as errors so every notice, warning and error shows up and fails the gate.
             // Then analyzers (lint), format all code, rebuild because format may have changed files, and run all tests.
             // Visual Studio's Code Cleanup profile is IDE-only; it runs through the IDE tools, not this list.
-            steps.Add(PackageUpdateStep(sln));
+            steps.Add(PackageUpdateStep(sln, excluded ?? []));
             steps.Add(new GateStep("dotnet clean", "dotnet", ["clean", sln, "-c", "Release"]));
             steps.Add(new GateStep("dotnet build", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]));
             steps.Add(new GateStep("dotnet lint", "dotnet", ["format", "analyzers", sln, "--verify-no-changes"]));
@@ -1103,7 +1113,7 @@ public static class LitePlanner
             return lines;
         }
 
-        return [.. lines, GatePlanner.PackageUpdateFor(solution)];
+        return [.. lines, GatePlanner.PackageUpdateFor(solution, GateSubmodules.Discover(root))];
     }
 
     private static List<string> FilesUnder(string root) =>

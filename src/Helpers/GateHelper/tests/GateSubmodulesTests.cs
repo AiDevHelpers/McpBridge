@@ -84,6 +84,16 @@ public sealed class GateSubmodulesTests : IDisposable
         Assert.Contains("Plugins.sln", build.Arguments);
     }
 
+    [Fact]
+    public void RootPackageUpdateExcludesSubmoduleFolders()
+    {
+        RootAndPlugins();
+
+        var rootUpdate = Assert.Single(GatePlanner.Plan(_root), s => s.Kind == GateStepKind.PackageUpdate && s.WorkingDirectory is null);
+
+        Assert.Equal(["Root.sln", "--exclude", "external/Plugins"], rootUpdate.Arguments);
+    }
+
     private void RepoRules(string json)
     {
         Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
