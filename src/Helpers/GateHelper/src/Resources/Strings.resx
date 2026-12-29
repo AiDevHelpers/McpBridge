@@ -55,4 +55,9 @@
   <data name="PinMoveNeeded" xml:space="preserve"><value>The superproject pointer was not moved; to move it: git add {0}</value></data>
   <data name="HeadUnreadable" xml:space="preserve"><value>Failed {0}: HEAD could not be read ({1}), so its files were left as they are. Nothing more was run.</value></data>
   <data name="LiteCommitted" xml:space="preserve"><value>{0}: committed {1}; undo with: git revert --no-edit {1}</value></data>
+  <data name="RevertStepName" xml:space="preserve"><value>package revert</value></data>
+  <data name="PackageReverted" xml:space="preserve"><value>Reverted {0} (commit {1}).</value></data>
+  <data name="RevertFailed" xml:space="preserve"><value>Could not revert {0} (commit {1}): {2}. Nothing more was reverted.</value></data>
+  <data name="AfterRevert" xml:space="preserve"><value>{0} (after revert {1})</value></data>
+  <data name="StillFailingAfterReverts" xml:space="preserve"><value>The checks still fail after every package commit was reverted, so the failure is not attributed to the packages. They stay reverted.</value></data>
 </root>

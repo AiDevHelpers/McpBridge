@@ -807,8 +807,8 @@ public interface ICommitter
 
     Task<string> HeadAsync(string repo, CancellationToken ct = default);
 
-    /// <summary>Reverts a commit. False when the revert was aborted.</summary>
-    Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default);
+    /// <summary>Reverts a commit. Null when reverted; otherwise why not, with the attempt aborted.</summary>
+    Task<string?> RevertAsync(string repo, string sha, CancellationToken ct = default);
 
     /// <summary>Why nothing may be committed in the repo (a merge, rebase, cherry-pick or revert in progress, unmerged files), or null.</summary>
     Task<string?> BlockedAsync(string repo, CancellationToken ct = default);
@@ -997,6 +997,8 @@ public static class GateRunner
         var applied = new List<AppliedPackage>();
         var stopped = false;
         var updateFailed = false;
+        var checksFailed = false;
+        var noRevert = false;
         for (var i = 0; i < queue.Count; i++)
         {
             var step = queue[i];
@@ -1022,6 +1024,7 @@ public static class GateRunner
                 if (!update.Passed)
                 {
                     updateFailed = true;
+                    noRevert |= update.Abort;
                     stopped = update.Abort || applied.Count == 0;
 
                     // Lite: the checks that ran before the update run again, ahead of the verify step.
@@ -1052,64 +1055,173 @@ public static class GateRunner
                     continue;
                 }
 
-                var expanded = expandVerify(applied);
+                IReadOnlyList<GateStep> expanded;
+                try
+                {
+                    expanded = expandVerify(applied);
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: ex.Message));
+                    stopped = noRevert = true;
+                    continue;
+                }
+
                 queue.InsertRange(i + 1, expanded);
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Format("VerifyExpanded", expanded.Count)));
                 continue;
             }
 
-            if (step.Kind == GateStepKind.Tool && toolRunner is not null)
-            {
-                string reply;
-                try
-                {
-                    reply = await toolRunner.RunAsync(step, step.WorkingDirectory ?? root, ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("GateCancelled")));
-                    stopped = true;
-                    continue;
-                }
-
-                var verdict = ToolStepVerdict.Passed(step.Tool, reply);
-                results.Add(new GateStepResult(step.Name, command.Trim(), verdict, Skipped: false, ExitCode: verdict ? 0 : 1, Output: reply));
-                if (!verdict)
-                {
-                    stopped = true;
-                }
-
-                continue;
-            }
-
-            if (step.Kind != GateStepKind.Command)
-            {
-                throw new InvalidOperationException(Strings.Format("StepKindNotRunnable", step.Kind));
-            }
-
-            int code;
-            string rawOutput;
-            try
-            {
-                (code, rawOutput) = await runner.RunAsync(step, step.WorkingDirectory ?? root, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("GateCancelled")));
-                stopped = true;
-                continue;
-            }
-
-            var output = IsBuild(step) ? BuildSummary.Of(rawOutput) + rawOutput : rawOutput;
-            var passed = code == 0 || step.AllowFailure;
-            results.Add(new GateStepResult(step.Name, command.Trim(), passed, Skipped: false, code, output));
-            if (!passed)
+            var run = await RunStepAsync(step, root, runner, toolRunner, applied.Count > 0, ct);
+            results.Add(run.Result);
+            if (!run.Result.Passed)
             {
                 stopped = true;
+                checksFailed = true;
+                noRevert |= run.Broke;
             }
         }
 
+        if (applied.Count == 0 || committer is null)
+        {
+            return results;
+        }
+
+        if (checksFailed && !noRevert && !ct.IsCancellationRequested)
+        {
+            await RevertAsync();
+        }
+        else if (noRevert || ct.IsCancellationRequested)
+        {
+            // Nothing is reverted after an abort; the commits that stay are listed with their undo commands.
+            results.Add(Note(false, applied.Select(Kept)));
+        }
+
         return results;
+
+        static string Kept(AppliedPackage package) => Strings.Format("PackageApplied", package.Id, package.Sha);
+
+        static GateStepResult Note(bool ok, IEnumerable<string> lines)
+        {
+            var name = Strings.Get("RevertStepName");
+            return new GateStepResult(name, name, ok, Skipped: false, ExitCode: ok ? 0 : 1, Output: string.Join(Environment.NewLine, lines));
+        }
+
+        // Takes the package commits out newest first, checking again after each, until the checks pass or none is left.
+        async Task RevertAsync()
+        {
+            var remaining = applied.ToList();
+            IReadOnlyList<GateStep> checks;
+            try
+            {
+                // Built once, from the plan and every applied package: the same checks after each revert, with no new update.
+                checks =
+                [
+                    .. steps.Where(s => s.Kind is GateStepKind.Command or GateStepKind.Tool),
+                    .. steps.Any(s => s.Kind == GateStepKind.VerifyAfterUpdate) && expandVerify is not null ? expandVerify(applied) : [],
+                ];
+            }
+            catch (Exception ex)
+            {
+                results.Add(Note(false, [ex.Message, .. remaining.Select(Kept)]));
+                return;
+            }
+
+            while (remaining.Count > 0)
+            {
+                var package = remaining[^1];
+                var repo = package.Step.WorkingDirectory ?? root;
+                string? error;
+                try
+                {
+                    // A revert or merge the person started meanwhile is theirs: never abort it.
+                    error = await committer.BlockedAsync(repo, CancellationToken.None)
+                        ?? await committer.RevertAsync(repo, package.Sha, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+
+                if (error is not null)
+                {
+                    results.Add(Note(false, [Strings.Format("RevertFailed", package.Id, package.Sha, error), .. remaining.Select(Kept)]));
+                    return;
+                }
+
+                remaining.RemoveAt(remaining.Count - 1);
+                results.Add(Note(true, [Strings.Format("PackageReverted", package.Id, package.Sha)]));
+                var green = true;
+                foreach (var check in checks)
+                {
+                    if (ct.IsCancellationRequested)
+                    {
+                        results.Add(Note(false, [Strings.Get("GateCancelled"), .. remaining.Select(Kept)]));
+                        return;
+                    }
+
+                    var run = await RunStepAsync(check, root, runner, toolRunner, true, ct);
+                    results.Add(run.Result with { Name = Strings.Format("AfterRevert", run.Result.Name, package.Sha) });
+                    if (run.Broke)
+                    {
+                        results.Add(Note(false, remaining.Select(Kept)));
+                        return;
+                    }
+
+                    if (!run.Result.Passed)
+                    {
+                        green = false;
+                        break;
+                    }
+                }
+
+                if (green)
+                {
+                    return;
+                }
+            }
+
+            results.Add(Note(false, [Strings.Get("StillFailingAfterReverts")]));
+        }
+    }
+
+    /// <summary>
+    /// Runs one command or tool step. Broke means the step never gave a verdict: it was cancelled, or, once packages are
+    /// committed, its runner threw (before that the throw goes to the caller).
+    /// </summary>
+    private static async Task<(GateStepResult Result, bool Broke)> RunStepAsync(
+        GateStep step, string root, IGateRunner runner, IGateToolRunner? toolRunner, bool committed, CancellationToken ct)
+    {
+        var command = step.CommandText.Trim();
+        var isTool = step.Kind == GateStepKind.Tool && toolRunner is not null;
+        if (!isTool && step.Kind != GateStepKind.Command)
+        {
+            throw new InvalidOperationException(Strings.Format("StepKindNotRunnable", step.Kind));
+        }
+
+        var folder = step.WorkingDirectory ?? root;
+        GateStepResult Broken(string why) => new(step.Name, command, Passed: false, Skipped: false, ExitCode: 1, Output: why);
+        try
+        {
+            if (isTool)
+            {
+                var reply = await toolRunner!.RunAsync(step, folder, ct);
+                var verdict = ToolStepVerdict.Passed(step.Tool, reply);
+                return (new(step.Name, command, verdict, Skipped: false, ExitCode: verdict ? 0 : 1, Output: reply), false);
+            }
+
+            var (code, rawOutput) = await runner.RunAsync(step, folder, ct);
+            var output = IsBuild(step) ? BuildSummary.Of(rawOutput) + rawOutput : rawOutput;
+            return (new(step.Name, command, code == 0 || step.AllowFailure, Skipped: false, code, output), false);
+        }
+        catch (OperationCanceledException)
+        {
+            return (Broken(Strings.Get("GateCancelled")), true);
+        }
+        catch (Exception ex) when (committed)
+        {
+            return (Broken(ex.Message), true);
+        }
     }
 }
 

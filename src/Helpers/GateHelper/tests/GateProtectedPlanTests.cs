@@ -125,7 +125,7 @@ public sealed class GateProtectedPlanTests : IDisposable
 
         public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
 
-        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<string?> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult<string?>(null);
     }
 
     private sealed class LiteRunner(List<string> log) : IGateRunner

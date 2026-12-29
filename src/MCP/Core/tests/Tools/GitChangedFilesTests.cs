@@ -452,9 +452,34 @@ public sealed class GateCommitterTests : IDisposable
         Git(_root, "commit", "-q", "-am", "three");
         var committer = new GateCommitter(_root);
 
-        Assert.False(await committer.RevertAsync(_root, two));
+        Assert.NotNull(await committer.RevertAsync(_root, two));
         Assert.Null(await committer.BlockedAsync(_root));
-        Assert.True(await committer.RevertAsync(_root, Head(_root)));
+        Assert.Null(await committer.RevertAsync(_root, Head(_root)));
+    }
+
+    [Theory]
+    [InlineData("hook")]
+    [InlineData("dirty")]
+    public async Task ARevertThatGitRefusesLeavesTheTreeAsItWas(string why)
+    {
+        Write(_root, "a.txt", "two");
+        Git(_root, "commit", "-q", "-am", "two");
+        var head = Head(_root);
+        if (why == "hook")
+        {
+            File.WriteAllText(Path.Combine(_root, ".git", "hooks", "prepare-commit-msg"), "#!/bin/sh\nexit 1\n");
+        }
+        else
+        {
+            Write(_root, "a.txt", "edited");
+        }
+
+        var error = await new GateCommitter(_root).RevertAsync(_root, head);
+
+        Assert.NotNull(error);
+        Assert.Equal(head, Head(_root));
+        Assert.Equal(why == "hook" ? "two" : "edited", File.ReadAllText(Path.Combine(_root, "a.txt")));
+        Assert.Equal(why == "hook" ? string.Empty : "M a.txt", Git(_root, "status", "--porcelain"));
     }
 }
 

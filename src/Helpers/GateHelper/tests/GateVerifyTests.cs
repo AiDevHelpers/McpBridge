@@ -36,7 +36,7 @@ public sealed class GateVerifyTests
 
         public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
 
-        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<string?> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
         public Task<string?> BlockedAsync(string repo, CancellationToken ct = default) => Task.FromResult<string?>(null);
     }
@@ -172,7 +172,131 @@ public sealed class GateVerifyTests
         public Task<string> HeadAsync(string repo, CancellationToken ct = default) =>
             _unreadable ? throw new IOException("no head") : Task.FromResult("sha" + _head);
 
-        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+        public string? RevertError { get; init; }
+
+        public Action? OnRevert { get; init; }
+
+        public Task<string?> RevertAsync(string repo, string sha, CancellationToken ct = default)
+        {
+            log.Add("revert " + sha);
+            OnRevert?.Invoke();
+            return Task.FromResult(RevertError);
+        }
+    }
+
+    // Fails every test run until the log holds the wanted number of reverts.
+    private sealed class RedRunner(List<string> log, int greenAfter) : IGateRunner
+    {
+        public bool Throws { get; init; }
+
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            log.Add("run " + step.Name);
+            var verify = step.Arguments.Contains("test");
+            if (verify && Throws)
+            {
+                throw new InvalidOperationException("could not start");
+            }
+
+            var reverts = log.Count(l => l.StartsWith("revert ", StringComparison.Ordinal));
+            return Task.FromResult((verify && reverts < greenAfter ? 1 : 0, string.Empty));
+        }
+    }
+
+    private static async Task<(IReadOnlyList<GateStepResult> Results, List<string> Log)> Red(
+        int greenAfter,
+        Func<List<string>, ScriptedCommitter>? committer = null,
+        bool throws = false,
+        CancellationToken ct = default,
+        Func<List<string>, IPackageUpdater>? updater = null)
+    {
+        var log = new List<string>();
+        var results = await GateRunner.RunAsync(
+            [new GateStep("pre", "dotnet", ["build"]), Update(), Verify()],
+            ".",
+            new RedRunner(log, greenAfter) { Throws = throws },
+            ct,
+            updater?.Invoke(log) ?? new ScriptedUpdater(log, ["A", "B"]),
+            committer?.Invoke(log) ?? new ScriptedCommitter(log),
+            applied => [new GateStep("verify", "dotnet", ["test"])]);
+        return (results, log);
+    }
+
+    private static string Text(IReadOnlyList<GateStepResult> results) => string.Join("\n", results.Select(r => r.Name + " " + r.Output));
+
+    [Fact]
+    public async Task ARedCheckRevertsTheNewestPackagesUntilGreen()
+    {
+        var (results, log) = await Red(greenAfter: 2);
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "commit B", "run verify", "revert sha2", "run pre", "run verify", "revert sha1", "run pre", "run verify"], log);
+        Assert.Contains(results, r => !r.Passed && !r.Skipped);
+        Assert.Contains("sha2", Text(results), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AGreenCheckRevertsNothing()
+    {
+        var (_, log) = await Red(greenAfter: 0);
+
+        Assert.DoesNotContain(log, l => l.StartsWith("revert", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task StillRedAfterEveryRevertIsNotBlamedOnThePackages()
+    {
+        var (results, log) = await Red(greenAfter: 9);
+
+        Assert.Equal(2, log.Count(l => l.StartsWith("revert", StringComparison.Ordinal)));
+        Assert.Contains("not attributed", Text(results), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFailedRevertStopsAndListsWhatIsLeft()
+    {
+        var (results, log) = await Red(greenAfter: 9, l => new ScriptedCommitter(l) { RevertError = "conflict in x" });
+
+        Assert.Single(log, l => l.StartsWith("revert", StringComparison.Ordinal));
+        Assert.Contains("conflict in x", Text(results), StringComparison.Ordinal);
+        Assert.Contains("git revert --no-edit sha1", Text(results), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACancelDuringARevertStopsAndListsWhatIsLeft()
+    {
+        using var cancel = new CancellationTokenSource();
+
+        var (results, log) = await Red(greenAfter: 9, l => new ScriptedCommitter(l) { OnRevert = cancel.Cancel }, ct: cancel.Token);
+
+        Assert.Single(log, l => l.StartsWith("revert", StringComparison.Ordinal));
+        Assert.Equal("revert sha2", log[^1]);
+        Assert.Contains("git revert --no-edit sha1", Text(results), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARunnerThatThrowsKeepsTheCommitsAndRevertsNothing()
+    {
+        var (results, log) = await Red(greenAfter: 9, throws: true);
+
+        Assert.DoesNotContain(log, l => l.StartsWith("revert", StringComparison.Ordinal));
+        Assert.Contains("could not start", Text(results), StringComparison.Ordinal);
+        Assert.Contains("git revert --no-edit sha1", Text(results), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnAbortRevertsNothing()
+    {
+        var (_, log) = await Red(greenAfter: 9, updater: l => new ScriptedUpdater(l, ["A", "B"]) { Fails = "B", RestoreThrows = true });
+
+        Assert.DoesNotContain(log, l => l.StartsWith("revert", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARedReRunAfterAFailedApplyRevertsTheCommittedPackage()
+    {
+        var (_, log) = await Red(greenAfter: 1, updater: l => new ScriptedUpdater(l, ["A", "B"]) { Fails = "B" });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify", "revert sha1", "run pre", "run verify"], log);
     }
 
     private sealed class LoggingRunner(List<string> log) : IGateRunner

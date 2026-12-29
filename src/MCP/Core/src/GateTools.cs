@@ -78,7 +78,8 @@ internal sealed class GateTools
     [Description("Run the gate for a repo, step by step, and stop at the first failure. Both modes commit locally and push nothing. " +
                  "mode full (default) updates NuGet packages one at a time, one commit each, then runs the full gate; a repo with " +
                  "uncommitted changes is not updated. mode lite first commits the pending changes ('Lite gate: pending changes'), then " +
-                 "runs the lite-gate.md steps for the changed files and updates packages the same way. A protected branch gets no commit " +
+                 "runs the lite-gate.md steps for the changed files and updates packages the same way. When the checks fail after an " +
+                 "update, the package commits are reverted newest first (git revert) until they pass. A protected branch gets no commit " +
                  "and no update.")]
     public static async Task<string> GateRun(
         [Description("Repo root")] string root,
@@ -458,15 +459,32 @@ internal sealed class GateCommitter(string root) : ICommitter
 
     public Task<string> HeadAsync(string repo, CancellationToken ct = default) => RequireAsync(repo, ct, "rev-parse", "HEAD");
 
-    public async Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default)
+    public async Task<string?> RevertAsync(string repo, string sha, CancellationToken ct = default)
     {
-        if ((await RunAsync(repo, ct, ["revert", "--no-edit", sha])).Ok)
+        ct.ThrowIfCancellationRequested();
+
+        var clean = (await RunAsync(repo, CancellationToken.None, ["diff", "--cached", "--quiet"])).Ok;
+
+        // Not cancellable once started: a killed revert leaves index.lock or a half revert.
+        var revert = await RunAsync(repo, CancellationToken.None, ["revert", "--no-edit", sha]);
+        if (revert.Ok)
         {
-            return true;
+            return null;
         }
 
-        await RunAsync(repo, CancellationToken.None, ["revert", "--abort"]);
-        return false;
+        if (!(await RunAsync(repo, CancellationToken.None, ["revert", "--abort"])).Ok && clean)
+        {
+            // A rejecting commit hook leaves the reverted files staged with nothing to abort. The index was clean, so every
+            // staged file is the revert's own, and git does not start over an edited one.
+            var staged = (await RequireAsync(repo, CancellationToken.None, "diff", "--cached", "--name-only", "-z", "--no-renames"))
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            if (staged.Length > 0)
+            {
+                await RequireAsync(repo, CancellationToken.None, ["restore", "--source=HEAD", "--staged", "--worktree", "--", .. staged.Select(p => ":(literal)" + p)]);
+            }
+        }
+
+        return revert.Error;
     }
 
     private static string Label(string path) => path.Length == 0 ? "." : path;
