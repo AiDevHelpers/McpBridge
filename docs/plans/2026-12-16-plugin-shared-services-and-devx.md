@@ -81,7 +81,7 @@ Builds on unit 2's PluginSettingsStore (global file in the admin-only plugin sto
 - [ ] Descriptors written to %ProgramData%\AiDevHelpers\settings-schema.json (versioned)
 
 ### Unit 5: Unit 5: Logging in the host (repo: McpBridge)
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=4d3e7b929102
 [high] No MCP log tool is registered -- decide whether this unit adds one or tests through ILogService. [high] Host log factories default to Information -- plugins get their own logger factory with a live level. [high] A failing sink can throw on a plugin thread -- guard IsEnabled, BeginScope, Log and sink creation. [high] Mask raw text before escaping and truncating. [high] Scopes are never written -- capture them as strings. [high] No host secret resolver exists -- record what options.Secrets hands out and mask it; note what bypasses it. [medium] Export file name must not contain the colon; LogFiles and the tray must enumerate plugin folders; add the plugin channel scheme with id validation. [medium] Sink needs a TimeProvider, prune on open and day change, a per-plugin cap, and refusal of reparse points. [medium] logLevel needs a host-side descriptor, level names only, elevation, and OnChanged. [medium] Tests must prove Debug per plugin and live, masking with opaque values across multiline and truncation, non-IO sink failures, day pruning, traversal ids. [low] Reuse existing scope, sink, redactors and change polling; one sink per id; assert nothing on stderr. QUESTION: add an MCP log tool, and do plugin lines stay in the shared mcp log?
 
