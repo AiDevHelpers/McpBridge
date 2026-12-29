@@ -486,7 +486,7 @@ public static class GatePlanner
         return steps;
     }
 
-    private static IEnumerable<string> ScriptsIn(string packageJson)
+    internal static IEnumerable<string> ScriptsIn(string packageJson)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(packageJson));
         return doc.RootElement.TryGetProperty("scripts", out var scripts)
@@ -1509,16 +1509,75 @@ public static class LitePlanner
     private static string Absolute(string root, string relative) =>
         relative.Length == 0 ? root : Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
 
-    /// <summary>The lite lines used when a repo has no lite-gate.md. Each line's text is a resource.</summary>
+    /// <summary>The dotnet lite lines used when a repo has no lite-gate.md. Each line's text is a resource.</summary>
     private static IReadOnlyList<string> DefaultLiteLines =>
     [
         Strings.Get("DefaultLiteLineBuild"),
         Strings.Get("DefaultLiteLineTest"),
-        Strings.Get("DefaultLiteLineGoBuild"),
-        Strings.Get("DefaultLiteLineGoTest"),
-        Strings.Get("DefaultLiteLineCargoBuild"),
-        Strings.Get("DefaultLiteLineCargoTest"),
     ];
+
+    private static readonly string[] NpmScripts = ["build", "lint", "test"];
+
+    /// <summary>
+    /// The npm, pip, go and cargo steps when there is no lite block: each runs in the folder that owns a changed source file, which is
+    /// the nearest one with that stack's marker file.
+    /// </summary>
+    private static IEnumerable<GateStep> DefaultStackSteps(string root, IReadOnlyList<string> changed, IReadOnlyList<string> files)
+    {
+        var existing = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+
+        IEnumerable<string> Owners(string[] markers, string[] globs)
+        {
+            var owners = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in changed.Where(f => globs.Any(g => LiteExpansion.GlobMatch(g, f))))
+            {
+                for (var folder = FolderOf(file); ; folder = FolderOf(folder))
+                {
+                    if (markers.Any(m => existing.Contains(folder.Length == 0 ? m : folder + "/" + m)))
+                    {
+                        owners.Add(folder);
+                        break;
+                    }
+
+                    if (folder.Length == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return owners;
+        }
+
+        GateStep In(string folder, string tool, params string[] args) =>
+            new(string.Join(" ", args.Prepend(tool)), tool, args, WorkingDirectory: folder.Length == 0 ? null : Absolute(root, folder));
+
+        foreach (var folder in Owners(["package.json"], ["*.ts", "*.js", "*.mjs", "tsconfig*.json", "package.json"]))
+        {
+            var scripts = GatePlanner.ScriptsIn(Path.Combine(Absolute(root, folder), "package.json")).ToList();
+            foreach (var script in NpmScripts.Where(scripts.Contains))
+            {
+                yield return In(folder, "npm", "run", script);
+            }
+        }
+
+        foreach (var folder in Owners(["pyproject.toml", "requirements.txt"], ["*.py", "requirements*.txt", "pyproject.toml"]))
+        {
+            yield return In(folder, "pytest");
+        }
+
+        foreach (var folder in Owners(["go.mod"], ["*.go", "go.mod", "go.sum"]))
+        {
+            yield return In(folder, "go", "build", "./...");
+            yield return In(folder, "go", "test", "./...");
+        }
+
+        foreach (var folder in Owners(["Cargo.toml"], ["*.rs", "Cargo.toml", "Cargo.lock"]))
+        {
+            yield return In(folder, "cargo", "build");
+            yield return In(folder, "cargo", "test");
+        }
+    }
 
     /// <summary>
     /// Plans the lite steps for a repo: reads its lite-gate.md block and expands it over the changed paths. Affected tests come from
@@ -1533,14 +1592,14 @@ public static class LitePlanner
 
         var file = Path.Combine(root, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
         string markdown;
-        if (File.Exists(file))
+        var defaults = !File.Exists(file);
+        if (!defaults)
         {
             markdown = File.ReadAllText(file);
         }
         else
         {
-            // No lite block: dotnet builds and tests the changed projects; Go and Cargo run when their files changed.
-            // npm and pip need a per-folder loop the grammar does not have yet, so they have no default lines.
+            // No lite block: dotnet builds and tests the changed projects; the other stacks run in their owning folders.
             warnings?.Add(Strings.Format("LiteDefaultBlock", LiteGate.ReferencePath));
             markdown = "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
         }
@@ -1574,6 +1633,11 @@ public static class LitePlanner
             all,
             msbuild,
             GateSubmodules.Discover(root));
+        if (defaults)
+        {
+            lines = [.. lines, .. DefaultStackSteps(root, normalized, all)];
+        }
+
         return WithPackageUpdate(root, lines, warnings);
     }
 

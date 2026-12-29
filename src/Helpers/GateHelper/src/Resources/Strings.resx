@@ -42,11 +42,7 @@
   <data name="UnownedChangedFile" xml:space="preserve"><value>Changed file {0} is not owned by any project and is ignored.</value></data>
   <data name="DefaultLiteLineBuild" xml:space="preserve"><value>foreach project dotnet build -c Debug -m:1 {project}</value></data>
   <data name="DefaultLiteLineTest" xml:space="preserve"><value>foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}</value></data>
-  <data name="DefaultLiteLineGoBuild" xml:space="preserve"><value>if changed *.go: go build ./...</value></data>
-  <data name="DefaultLiteLineGoTest" xml:space="preserve"><value>if changed *.go: go test ./...</value></data>
-  <data name="DefaultLiteLineCargoBuild" xml:space="preserve"><value>if changed *.rs: cargo build</value></data>
-  <data name="DefaultLiteLineCargoTest" xml:space="preserve"><value>if changed *.rs: cargo test</value></data>
-  <data name="LiteDefaultBlock" xml:space="preserve"><value>{0} is missing: the lite gate runs the default dotnet lines (build and test over changed projects).</value></data>
+  <data name="LiteDefaultBlock" xml:space="preserve"><value>{0} is missing: the lite gate runs the default lines (dotnet over changed projects; npm, pytest, go and cargo in the folder that owns a changed file).</value></data>
   <data name="MSBuildMissing" xml:space="preserve"><value>MSBuild.exe was not found. The lite gate needs it: install Visual Studio or the Build Tools.</value></data>
   <data name="VerifyAfterUpdateStepName" xml:space="preserve"><value>verify after update</value></data>
   <data name="VerifyNothingApplied" xml:space="preserve"><value>No package was applied, so there is nothing to verify.</value></data>
