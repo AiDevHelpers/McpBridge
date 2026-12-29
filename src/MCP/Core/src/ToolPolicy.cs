@@ -49,6 +49,9 @@ public sealed class ToolPolicy
     // A plugin id is dotted, so it never collides with a category. Its entry is kept even before the plugin registers: the parsed policy is cached.
     private static readonly Regex PluginId = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$", RegexOptions.CultureInvariant);
 
+    // A plugin's own policy row.
+    private static readonly Regex PluginItem = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+/[^/=;\s]+$", RegexOptions.CultureInvariant);
+
     private readonly IReadOnlyDictionary<string, ToolMode> _modes;
     private readonly bool _strict;
 
@@ -96,7 +99,7 @@ public sealed class ToolPolicy
 
                 foreach (var entry in categories.EnumerateObject())
                 {
-                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal) && !PluginId.IsMatch(entry.Name) && !registry.IsPluginId(entry.Name))
+                    if (!ToolCatalog.Categories.Contains(entry.Name, StringComparer.Ordinal) && !PluginId.IsMatch(entry.Name) && !PluginItem.IsMatch(entry.Name) && !registry.IsPluginId(entry.Name))
                     {
                         ignored.Add(entry.Name);
                         continue;
@@ -137,6 +140,18 @@ public sealed class ToolPolicy
     public ToolMode ModeOf(string category) =>
         category == ToolCatalog.NotDeniable ? ToolMode.Allow : _modes.GetValueOrDefault(category, ToolMode.Allow);
 
+    /// <summary>The stricter of a mode and every row's mode, so a row can only tighten.</summary>
+    public ToolMode Tighten(ToolMode mode, IEnumerable<PolicyGate> gates)
+    {
+        foreach (var gate in gates)
+        {
+            var row = _modes.GetValueOrDefault(gate.Key, gate.Default);
+            mode = row > mode ? row : mode;
+        }
+
+        return mode;
+    }
+
     /// <summary>What to do with a call to this tool. An unknown or null name asks.</summary>
     public PolicyDecision Decide(string? toolName) => Decide(toolName, ToolRegistry.Default);
 
@@ -150,7 +165,7 @@ public sealed class ToolPolicy
         }
 
         // A plugin tool runs only on an explicit entry: no entry, no file or an unreadable file is deny.
-        var mode = found!.IsPlugin ? _modes.GetValueOrDefault(category, ToolMode.Deny) : ModeOf(category);
+        var mode = Tighten(found!.IsPlugin ? _modes.GetValueOrDefault(category, ToolMode.Deny) : ModeOf(category), found.Gates);
         return mode switch
         {
             ToolMode.Deny => PolicyDecision.Refuse,

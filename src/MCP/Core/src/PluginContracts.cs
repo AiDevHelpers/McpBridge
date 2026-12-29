@@ -51,7 +51,8 @@ public sealed class CallDeadline
 /// request, either from a dev folder, or a strict policy asks; High and Critical always ask. The person is asked through the channel of
 /// the tool call that is running; outside one nobody can be asked, so such a call is refused.
 /// </summary>
-public sealed class PluginContractGate(Func<string, ToolMode?> modeOf, Func<string, bool> isDev, Func<bool> isStrict)
+public sealed class PluginContractGate(
+    Func<string, ToolMode?> modeOf, Func<string, bool> isDev, Func<bool> isStrict, Func<string, string, ToolMode>? rowMode = null)
 {
     private static readonly AsyncLocal<Scope?> Current = new();
 
@@ -94,6 +95,12 @@ public sealed class PluginContractGate(Func<string, ToolMode?> modeOf, Func<stri
         var strict = isStrict();
         var caller = modeOf(request.Caller);
         var provider = modeOf(request.Provider);
+        // The provider's own rows can only tighten.
+        if (provider is { } mode && rowMode?.Invoke(request.Provider, request.Operation) is { } row && row > mode)
+        {
+            provider = row;
+        }
+
         ask = strict || caller == ToolMode.Request || provider == ToolMode.Request || isDev(request.Caller) || isDev(request.Provider);
         return !strict && (caller is null or ToolMode.Deny || provider is null or ToolMode.Deny);
     }

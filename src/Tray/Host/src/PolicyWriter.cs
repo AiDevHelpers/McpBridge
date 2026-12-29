@@ -22,8 +22,8 @@ public static class PolicyWriter
         "build-test", "process-exec", "containers-wsl", "install-setup", "config", "models", "diagnostics", "localization-lint", "timers", "other",
     ];
 
-    // A plugin id is dotted. A plugin with no entry is denied, so its "allow" is stored rather than removed.
-    private static readonly Regex PluginId = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$", RegexOptions.CultureInvariant);
+    // A plugin id is dotted, and its own rows are "id/item". A missing entry means deny or the row's default, so "allow" is stored.
+    private static readonly Regex PluginId = new(@"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+(/[^/=;\s]+)?$", RegexOptions.CultureInvariant);
 
     private static readonly string[] Modes = ["allow", "request", "deny"];
 

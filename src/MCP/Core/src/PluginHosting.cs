@@ -8,6 +8,7 @@ using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Updates;
 using AiDevHelpers.Plugins.Loader;
 using AiDevHelpers.Plugins.Manifest;
+using AiDevHelpers.Plugins.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -257,7 +258,15 @@ public static class PluginHosting
         PluginLoadReport? report = null;
         var trust = new DevRecordingTrust(options.Trust);
         var policy = new ToolPolicyPluginPolicy(options.Policy, options.PolicyIsProtected);
-        var contracts = new PluginContractGate(policy.ModeFor, trust.DevIds.Contains, () => options.Policy.Current().IsStrict);
+        var contracts = new PluginContractGate(
+            policy.ModeFor,
+            trust.DevIds.Contains,
+            () => options.Policy.Current().IsStrict,
+            (provider, operation) => options.Policy.Current().Tighten(
+                ToolMode.Allow,
+                trust.Manifests.TryGetValue(provider, out var declared)
+                    ? Gates(provider, declared.PolicyItems.Where(i => i.Contracts.Any(c => operation.StartsWith(c + ".", StringComparison.Ordinal))))
+                    : []));
         try
         {
             var roots = new List<PluginRoot> { new(options.PluginsFolder, PluginSource.BuiltIn) };
@@ -408,7 +417,10 @@ public static class PluginHosting
                 // The plugin describes its own tools, so the stricter of that and the method's [DangerousTool] counts.
                 var marked = tools.First(t => t.ProtocolTool.Name == declared.Name).Metadata.OfType<DangerousToolAttribute>()
                     .Select(a => a.Level).DefaultIfEmpty(DangerLevel.None).Max();
-                return new ToolDescriptor(declared.Name, plugin.Info.Id, marked > declared.Level ? marked : declared.Level, declared.DefaultMode, ForceAsk: devMode);
+                return new ToolDescriptor(declared.Name, plugin.Info.Id, marked > declared.Level ? marked : declared.Level, declared.DefaultMode, ForceAsk: devMode)
+                {
+                    Gates = [.. Gates(plugin.Info.Id, plugin.PolicyItems.Where(i => i.Tools.Contains(declared.Name, StringComparer.Ordinal)))],
+                };
             }).ToList();
 
             var result = registry.Register(plugin.Info.Id, descriptors);
@@ -431,6 +443,9 @@ public static class PluginHosting
             return new PluginStatus(name, Skipped, nameof(SkipReason.SetupFailed), ex.Message, false, []);
         }
     }
+
+    private static IEnumerable<PolicyGate> Gates(string pluginId, IEnumerable<PolicyItemDescriptor> items) =>
+        items.Select(i => new PolicyGate($"{pluginId}/{i.Id}", i.DefaultMode));
 
     private static void MarkBlocked(ToolRegistry registry, string name) =>
         Change(registry, name, p => p with { State = "denied", Reason = "RepeatedErrors" });
