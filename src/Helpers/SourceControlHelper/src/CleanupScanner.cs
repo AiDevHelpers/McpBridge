@@ -1,7 +1,7 @@
 namespace AiDevHelpers.Helpers.SourceControlHelper;
 
 /// <summary>One submodule of a worktree. Depth counts path segments, so nested submodules have a larger depth.</summary>
-public sealed record SubmoduleState(string Path, int Depth, bool Dirty, string? Branch = null, int Unpushed = 0, bool PointerMismatch = false, bool OnWorktreeBranch = false);
+public sealed record SubmoduleState(string Path, int Depth, bool Dirty, string? Branch = null, int Unpushed = 0, bool PointerMismatch = false, bool OnWorktreeBranch = false, bool NotCheckedOut = false, bool MovesBackwards = false);
 
 /// <summary>State of one linked worktree: its branch, whether it is locked, detached, dirty, merged into the base branch, and its submodules.</summary>
 public sealed record WorktreeScan(
@@ -29,7 +29,7 @@ public static class WorktreeFingerprint
 {
     public static string Of(WorktreeScan w) =>
         string.Join('|', w.Branch ?? "", w.Detached, w.Locked, w.Dirty, w.TopLevelDirty, w.MergedIntoWip, w.Head ?? "", w.Prunable,
-            string.Join(';', w.Submodules.OrderBy(s => s.Path, StringComparer.Ordinal).Select(s => $"{s.Path}:{s.Dirty}:{s.Branch ?? ""}:{s.Unpushed}:{s.PointerMismatch}:{s.OnWorktreeBranch}")));
+            string.Join(';', w.Submodules.OrderBy(s => s.Path, StringComparer.Ordinal).Select(s => $"{s.Path}:{s.Dirty}:{s.Branch ?? ""}:{s.Unpushed}:{s.PointerMismatch}:{s.OnWorktreeBranch}:{s.NotCheckedOut}:{s.MovesBackwards}")));
 }
 
 /// <summary>Reads worktree, branch and submodule state for the branch cleanup. Runs git read-only commands only.</summary>
@@ -89,11 +89,51 @@ public static class CleanupScanner
             var branch = head.Ok && head.Output.Trim() is { Length: > 0 } name && !name.Contains('\n') ? name : null;
             var unpushedRun = await git.RunAsync(Path.Combine(worktreePath, path), ["rev-list", "--count", "HEAD", "--not", "--remotes"], ct);
             var unpushed = unpushedRun.Ok && int.TryParse(unpushedRun.Output.Trim(), out var count) ? count : 0;
-            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0, branch, unpushed, mismatch, worktreeBranch is not null && branch == worktreeBranch));
+            var notCheckedOut = await NotCheckedOutAsync(git, Path.Combine(worktreePath, path), status.Output, ct);
+            found.Add(new SubmoduleState(path, path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length, status.Output.Trim().Length > 0, branch, unpushed, mismatch, worktreeBranch is not null && branch == worktreeBranch, notCheckedOut));
+        }
+
+        for (var i = 0; i < found.Count; i++)
+        {
+            var sub = found[i];
+            var parent = found.Where(p => p.Dirty && sub.Path.StartsWith(p.Path + "/", StringComparison.Ordinal)).MaxBy(p => p.Path.Length);
+            if (parent is not null && await MovesBackwardsAsync(git, worktreePath, parent.Path, sub.Path, ct))
+            {
+                found[i] = sub with { MovesBackwards = true };
+            }
         }
 
         // Deepest first, so a submodule's own work is handled before the one that contains it.
         return found.OrderByDescending(s => s.Depth).ThenBy(s => s.Path, StringComparer.Ordinal).ToList();
+    }
+
+    // True when the commit the parent records is not an ancestor of the one checked out, so publishing would move the pointer back or sideways.
+    private static async Task<bool> MovesBackwardsAsync(IGitRunner git, string worktreePath, string parentPath, string path, CancellationToken ct)
+    {
+        var folder = Path.Combine(worktreePath, path);
+        var recorded = await git.RunAsync(Path.Combine(worktreePath, parentPath), ["rev-parse", "HEAD:" + path[(parentPath.Length + 1)..]], ct);
+        var current = await git.RunAsync(folder, ["rev-parse", "HEAD"], ct);
+        if (!recorded.Ok || !current.Ok || recorded.Output.Trim().Length == 0)
+        {
+            return false;
+        }
+
+        return !(await git.RunAsync(folder, ["merge-base", "--is-ancestor", recorded.Output.Trim(), current.Output.Trim()], ct)).Ok;
+    }
+
+    // True when every change is a deletion and no tracked file is left on disk, so committing would only delete the submodule.
+    private static async Task<bool> NotCheckedOutAsync(IGitRunner git, string folder, string status, CancellationToken ct)
+    {
+        var changes = status.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (changes.Length == 0 || !changes.All(c => c.StartsWith('D')))
+        {
+            return false;
+        }
+
+        var tracked = await git.RunAsync(folder, ["ls-files"], ct);
+        var deleted = await git.RunAsync(folder, ["ls-files", "--deleted"], ct);
+        var gone = deleted.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+        return tracked.Ok && deleted.Ok && tracked.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(gone.Contains);
     }
 
     private sealed record WorktreeBlock(string Path, string? Branch, bool Detached, bool Locked, bool Prunable);
