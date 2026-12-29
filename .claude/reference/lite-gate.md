@@ -7,11 +7,11 @@ machine block below is what `gate_plan` and `gate_run` read in `lite` mode; the 
 
 ## Steps
 
-1. **Find the instance.** Call `mcp__aidevtools__ide_list_instances`. If no instance has `AiDevHelpers.slnx` open, call
-   `mcp__aidevtools__ide_open_solution` with the full path of `AiDevHelpers.slnx`, then list again. Stop only if the solution is still not open after that open call; if it is not open, open it rather than asking.
-2. **Changed files and affected tests.** Call `mcp__aidevtools__git_status` with the repo folder, then
-   `mcp__aidevtools__test_affected` with the repo root (it reads the changed files from git). Note the test projects it lists.
-3. **Lint and resources.** Call `mcp__aidevtools__lint_check` with the repo root. Stop on any `error` finding; duplicate resx keys
+1. **Find the instance.** Call `mcp__AiDevHelpers__ide_list_instances`. If no instance has `AiDevHelpers.slnx` open, call
+   `mcp__AiDevHelpers__ide_open_solution` with the full path of `AiDevHelpers.slnx`, then list again. Stop only if the solution is still not open after that open call; if it is not open, open it rather than asking.
+2. **Changed files and affected tests.** Call `mcp__AiDevHelpers__git_status` with the repo folder, then
+   `mcp__AiDevHelpers__test_affected` with the repo root (it reads the changed files from git). Note the test projects it lists.
+3. **Lint and resources.** Call `mcp__AiDevHelpers__lint_check` with the repo root. Stop on any `error` finding; duplicate resx keys
    are among them. Run each resource check only when its condition holds, all in parallel:
    - `resx_check`: a `Strings.resx` changed, or a changed `.cs` file adds a `Strings.Get` or `Strings.Format` call. Call it once
      with the repo root, so keys used from another project count as used. Stop on `missing`; report an `unused` key only if this change caused it.
@@ -19,7 +19,7 @@ machine block below is what `gate_plan` and `gate_run` read in `lite` mode; the 
      lines. Move new user-facing text to a `Strings.resx`.
    - `localization_sync_check`: a changed project has a `Strings.<culture>.resx`. Call it with that project's folder. Stop on `missing`
      or `placeholder-mismatch`; report `untranslated` without blocking. The repo has no culture files today, so this is skipped.
-   Then call `mcp__aidevtools__project_audit` with `root` set to the repo root. Stop on any finding with `severity` `error`
+   Then call `mcp__AiDevHelpers__project_audit` with `root` set to the repo root. Stop on any finding with `severity` `error`
    (framework, property, analyzer, test SDK); `info` and `warning` findings are reported, not blocking.
 4. **Build only the changed and affected projects.** Build each project with a changed file and each test project step 2 listed,
    one at a time: `dotnet build <project.csproj> -m:1`. If no project changed, skip this step. Stop if a build fails.

@@ -135,6 +135,31 @@ public sealed class GitChangedFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task ANonAsciiNameIsListedAsItIs()
+    {
+        File.WriteAllText(Path.Combine(_root, "é.cs"), "x");
+
+        var changed = await GitChangedFiles.OfAsync(_root, CancellationToken.None);
+
+        Assert.Contains("é.cs", changed);
+    }
+
+    [Theory]
+    [InlineData("{ \"gateCommands\": [\"dotnet list App.sln package --outdated\", \"pip list --outdated\"] }")]
+    [InlineData("{ \"packageUpdates\": false, \"gateCommands\": [\"dotnet list App.sln package --outdated\", \"pip list --outdated\"] }")]
+    public async Task OnlyTheDotnetOutdatedCommandIsMetByTheUpdateStep(string rules)
+    {
+        File.WriteAllText(Path.Combine(_root, "App.sln"), string.Empty);
+        Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
+        File.WriteAllText(Path.Combine(_root, ".aidevhelpers", "repo-rules.json"), rules);
+
+        using var reply = System.Text.Json.JsonDocument.Parse(await GateTools.GatePlan(_root));
+
+        var missing = reply.RootElement.GetProperty("missingRequiredCommands").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Equal(["pip list --outdated"], missing);
+    }
+
+    [Fact]
     public async Task CleanTreeComparesWithThePreviousCommit()
     {
         // With a clean tree and a previous commit, the base is HEAD~1, so only the last commit's files are listed.

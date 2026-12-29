@@ -56,11 +56,9 @@ internal sealed class GateTools
             // The gate commands this repo's rules name that no planned step runs. They describe the full gate only.
             var repo = gateMode == GateMode.Full ? AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(root) : null;
             var required = repo is null ? [] : AiDevHelpers.Common.RepoRulesFile.Read(repo).GateCommands;
-            if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
-            {
-                // The update step replaces the old "list outdated" command, so a rule naming it is met.
-                required = required.Where(c => !c.Contains("--outdated", StringComparison.Ordinal)).ToList();
-            }
+            // The update step replaces the old dotnet "list outdated" command, and an opted-out repo drops it, so a rule naming it
+            // asks for nothing. Other outdated commands (pip, npm) are still required.
+            required = required.Where(c => !(c.Contains("dotnet", StringComparison.Ordinal) && c.Contains("--outdated", StringComparison.Ordinal))).ToList();
             return Json(new
             {
                 ok = true,
@@ -242,7 +240,8 @@ internal static class GitChangedFiles
 
     private static async Task<IReadOnlyList<string>> LinesAsync(string root, CancellationToken ct, params string[] args)
     {
-        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = args.ToList(), WorkingDirectory = root }, ct);
+        // core.quotepath off: git would otherwise quote and escape a non-ASCII name, which then matches no project.
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = ["-c", "core.quotepath=false", .. args], WorkingDirectory = root }, ct);
         if (!result.Launched || result.ExitCode != 0)
         {
             throw new InvalidOperationException(Strings.Format("GitChangedFilesFailed", string.Join(" ", args), result.StdErr.Trim()));

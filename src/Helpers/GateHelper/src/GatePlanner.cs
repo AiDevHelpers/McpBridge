@@ -115,7 +115,7 @@ public enum GateMode
 /// <summary>
 /// Full gate (D6). Steps come from <c>.claude/reference/full-gate.md</c> when it exists: each line of its
 /// <c>gate</c> code block is one command, split on spaces. Otherwise the stack is detected from root files
-/// (dotnet, npm, pip, go, cargo), following the full-gate skill. Lite gate is not defined yet (plan Q1 note).
+/// (dotnet, npm, pip, go, cargo), following the full-gate skill. The lite gate is <see cref="LitePlanner"/>.
 /// </summary>
 public static class GatePlanner
 {
