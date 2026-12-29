@@ -31,6 +31,8 @@ Worktree: F:\source\McpBridge-wt\format-fix
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, solutions, opt-out, seams (plan-level only)
 Status: pending
+Review: model=sonnet prompt=52db5cd16c3f
+[high] Unit 1 requires the root PackageUpdate to exclude submodule projects, but unit 2 applies through package_update_plan and package_update_confirm, which take no exclude argument (PackageTools.cs: root, packages, noNewMajor, ide). The root solution includes external/ projects, so a root update can write submodule files, bypassing the protected, opted-out and excluded submodule rules. -- In unit 2, add excluded folders to the package service's plan and apply so projects and props files under them are never listed or written. Test with a real root plus submodule sharing a package id: the root apply leaves every submodule file byte-identical.
 
 - [ ] GateStep gains Kind (Command, PackageUpdate, Tool, VerifyAfterUpdate) and WorkingDirectory. One command-text property feeds GateRunner, gate_plan and the result. Tests: runner result, gate_plan and property give the same exact quoted string for an argument with a space; GateRunner passes WorkingDirectory to the runner (a submodule step's runner receives the submodule folder, including via GateStepRouter -Root).
 - [ ] Mode: lite or full, case-insensitive; empty or omitted is full; unknown returns ok false and runs nothing. gate_plan and gate_run take mode and return warnings. Tests: lite and full blocks each writing its own marker; unknown mode; empty is full; mixed case.
