@@ -67,6 +67,18 @@ public sealed class GateVerifyTests
         Assert.Equal(["sub"], toolRunner.Folders);
     }
 
+    [Fact]
+    public async Task OneQuotedCommandTextFeedsThePropertyAndTheResult()
+    {
+        var step = new GateStep("build", @"C:\Program Files\MSBuild.exe", ["-m:1", @"a b\App.csproj"]);
+
+        var results = await GateRunner.RunAsync([step], ".", new CountingRunner());
+
+        const string Expected = "\"C:\\Program Files\\MSBuild.exe\" -m:1 \"a b\\App.csproj\"";
+        Assert.Equal(Expected, step.CommandText);
+        Assert.Equal(Expected, results[0].Command);
+    }
+
     private static GateStep Update() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
 
     private static GateStep Verify() => new("verify", "verify", [], Kind: GateStepKind.VerifyAfterUpdate);

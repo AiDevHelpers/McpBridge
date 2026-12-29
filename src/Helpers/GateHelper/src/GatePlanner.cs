@@ -19,7 +19,13 @@ public sealed record GateStep(
     bool AllowFailure = false,
     GateStepKind Kind = GateStepKind.Command,
     string? WorkingDirectory = null,
-    string? Covers = null);
+    string? Covers = null)
+{
+    /// <summary>The one text the plan and the result show: an empty or spaced part is quoted.</summary>
+    public string CommandText => string.Join(
+        " ",
+        new[] { Tool }.Concat(Arguments).Select(p => p.Length == 0 || p.Any(char.IsWhiteSpace) ? "\"" + p + "\"" : p));
+}
 
 /// <summary>Runs one gate command. Injected so tests don't start tools.</summary>
 public interface IGateRunner
@@ -743,7 +749,7 @@ public static class GateRunner
         for (var i = 0; i < queue.Count; i++)
         {
             var step = queue[i];
-            var command = step.Tool + " " + string.Join(" ", step.Arguments);
+            var command = step.CommandText;
             if (stopped)
             {
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: true, ExitCode: -1, Output: string.Empty));

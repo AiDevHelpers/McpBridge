@@ -53,14 +53,19 @@ internal sealed class GateTools
                 : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
-            // The gate commands this repo's rules name that no planned step runs.
-            var repo = AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(root);
+            // The gate commands this repo's rules name that no planned step runs. They describe the full gate only.
+            var repo = gateMode == GateMode.Full ? AiDevHelpers.Common.RepoSettingsFile.FindRepoRootFromFolder(root) : null;
             var required = repo is null ? [] : AiDevHelpers.Common.RepoRulesFile.Read(repo).GateCommands;
+            if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
+            {
+                // The update step replaces the old "list outdated" command, so a rule naming it is met.
+                required = required.Where(c => !c.Contains("--outdated", StringComparison.Ordinal)).ToList();
+            }
             return Json(new
             {
                 ok = true,
                 mode = gateMode.ToString().ToLowerInvariant(),
-                steps = steps.Select(s => new { name = s.Name, command = s.Tool + " " + string.Join(" ", s.Arguments), kind = s.Kind.ToString(), allowFailure = s.AllowFailure }),
+                steps = steps.Select(s => new { name = s.Name, command = s.CommandText, kind = s.Kind.ToString(), allowFailure = s.AllowFailure }),
                 warnings,
                 missingRequiredCommands = AiDevHelpers.Helpers.SourceControlHelper.RuleGuard.MissingGateCommands(required, commands),
             });
@@ -234,11 +239,13 @@ internal sealed class GateProcessRunner : IGateRunner
 {
     public async Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
     {
-        var arguments = new List<string> { "/d", "/c", step.Tool };
+        // A full path to an exe (MSBuild) starts directly, so cmd never reinterprets %, & or ^ in its arguments.
+        var direct = Path.IsPathRooted(step.Tool) && step.Tool.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+        var arguments = direct ? new List<string>() : new List<string> { "/d", "/c", step.Tool };
         arguments.AddRange(step.Arguments);
 
         var result = await CommandRunner.RunAsync(
-            new CommandRequest { FileName = "cmd.exe", Arguments = arguments, WorkingDirectory = workingDirectory },
+            new CommandRequest { FileName = direct ? step.Tool : "cmd.exe", Arguments = arguments, WorkingDirectory = workingDirectory },
             ct);
         if (!result.Launched)
         {
