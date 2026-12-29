@@ -164,6 +164,8 @@ Lite gate per unit, full gate before any PR.
 
 ### Unit 11: Plugins release, Sample CI and cookbook
 Status: pending
+Review: model=sonnet prompt=789c0a07e7ae
+The revised body folds in every finding of the unit 11 review and the person's four answers; no open finding.
 
 Decisions 2026-12-29: 1.1-alpha stays a prerelease; Sample is promoted to dev and main too; Sample CI alone proves the reusable workflow (no throwaway repo); McpBridge keeps building sample zips from submodule packs.
 
