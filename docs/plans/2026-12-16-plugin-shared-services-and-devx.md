@@ -64,6 +64,8 @@ Review: model=sonnet prompt=41db8fa587fd
 
 ### Unit 8: Unit 8: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Review: model=sonnet prompt=0c36ee5748b2
+[high] Test host has no approval gate -- deny [DangerousTool] by default with explicit allow; assert body never ran. [high] dev --host hides elevated persistent steps -- only report status and print the dev add/remove commands. [high] Skill evals depend on a namespace that does not exist, excluded from v1 -- remove. [medium] Running plugin code on the dev machine -- state it, add timeouts and hang tests. [medium] In-memory load misses load errors -- go through Discovery/Verifier/Activator. [medium] Zero smoke tests passes -- fail with a code; specify JSON summary. QUESTION: may smoke tests run dangerous tools against a temp folder?
 
 plugins dev <csproj>: build, generate the manifest, validate, load the plugin into the in-memory test host, list its tools, run the plugin's smoke tests (tests marked [PluginSmokeTest], which call tools through the test host with a recording approval gate that denies dangerous calls), and print one structured JSON summary with pass/fail and error codes; exit non-zero on any failure. No tray, no approvals, no trust record, seconds not minutes. A second mode, plugins dev --host, also loads the plugin from a dev folder into the real Host (plan A unit 7) and reports its status. TDD: failing build, invalid manifest, missing contract, throwing Setup, tool throws, dangerous call denied, all-green run. The dev loop runs the skill evals (plan A item 28h) for the plugin's SKILL files against the local model and reports pass rate per variant.
 
