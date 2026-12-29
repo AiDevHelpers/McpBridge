@@ -23,6 +23,14 @@ Date 2026-12-25. Source of detail: docs/plans/2026-12-16-plugin-system.md items 
 - Precedence: a repo can only tighten; the effective mode is the most restrictive of the plugin-id item and the category mode; the descriptor `DefaultMode` applies when neither is set.
 - An unknown tool name at call time is refused and audited as an integrity fault; it is never prompted and never level None.
 
+## Settings
+
+- A plugin declares settings in `plugin.xml`; the host stores them as `plugins.<id>.<key>`. Other and inactive sections are kept as they are, and a file that cannot be read is never written over.
+- Global values are in `%ProgramData%\AiDevHelpers\plugins\settings.json` and count only while administrators alone can write it. Repo values are in the repo's `.aidevhelpers\config.json` and count only for a setting that allows them; which repo follows the folder of each request.
+- Secrets are never written to or read from these files.
+- `plugins config get|set|reset` changes them. A global change needs an elevated terminal, a repo change does not. Each change is logged without its value: global ones in `%ProgramData%\AiDevHelpers\logs\settings-audit.log`, unelevated repo ones under `%LocalAppData%`.
+- A loaded plugin's status lists ignored values and failed hosted services by code and key or class name.
+
 ## Contracts and tickets
 
 - Provides and requires (id, version range, optional). Providers load first. Any trusted plugin may provide; a contract binds to the first provider enabled for it (`plugins bind` switches it). A consumer gets a proxy, never the implementation.
