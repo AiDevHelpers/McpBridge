@@ -111,6 +111,8 @@ Skill, SELF-TEST, translated README and extension points are plan F.
 
 ### Unit 7: Unit 7: Authoring kit 2: validator, error codes and analyzers (repo: AiDevHelpers.Plugins)
 Status: pending
+Review: model=sonnet prompt=8a5b9e37e95a
+[high] PLG300, 301, 310 each mean two things -- renumber the unreleased SDK codes; test uniqueness. [high] One catalog (code, severity, cause, fix, anchor) matching every emitted literal and SkipReason, incl. McpBridge PLG301; errors.md anchors; helpLinkUri. [high] Validator must run Setup and checks without starting hosted services. [high] Non-optional Requires -- repeatable --provider; without it report not-verified, never a pass or SetupFailed. [high] Setup out of process: result through a file, capture child output, kill the tree on timeout, codes for timeout and crash. [medium] Validate per SupportedIde; accept zip, folder and csproj; host-only codes are not emitted. [medium] Drop missing category and missing reason; defer file-write, undeclared contract calls and ticket reflection; flag new ApprovalTicket instead. [medium] Analyzers live in the Sdk project (submodule and nupkg tested), are hints not enforcement; secret rule is Info; pinned JSON shape and exit codes 0/1/2. [medium] Rules PLG5xx: 500 stdout, 501 tool description, 502 parameter description, 503 Process, 504 Network, 505 new ApprovalTicket, 506 secret prefixes, 520 description over 1024, 521 token estimate, 522 slow Setup, 523 timeout 10 s, 524 crash, 525 provider missing, 526 README/CHANGELOG, 527 build failed.
 
 - [ ] List the v1 rules with code, severity and limit; keep existing PLG numbers, catalog pinned by tests; defer rules with nothing to check
 - [ ] Every code has a cause, a fix hint and an anchor in docs/errors.md
