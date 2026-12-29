@@ -774,8 +774,8 @@ public interface IPackageUpdater
     /// <summary>Applies one package and nothing else.</summary>
     Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default);
 
-    /// <summary>Puts that package's files back and unstages them.</summary>
-    Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default);
+    /// <summary>Puts that package's files back and unstages them. Returns the files it restored.</summary>
+    Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default);
 }
 
 /// <summary>One apply: what happened, why, the version change, the files written and the projects that reference the package.</summary>
@@ -790,8 +790,8 @@ public sealed record PackageApply(
 /// <summary>A package that is committed, with the step (and so the repo and solution) it came from.</summary>
 public sealed record AppliedPackage(GateStep Step, string Id, PackageApply Change, string Sha);
 
-/// <summary>The lite commit's outcome in one repo.</summary>
-public sealed record CommitResult(string Repo, bool Ok, string? Message = null);
+/// <summary>The lite commit's outcome in one repo: the commit made, if any, and anything the person should know.</summary>
+public sealed record CommitResult(string Repo, bool Ok, string? Message = null, string? Sha = null, IReadOnlyList<string>? Notes = null);
 
 /// <summary>The gate's git writes, all local. The real one is plan unit 3.</summary>
 public interface ICommitter
@@ -809,6 +809,9 @@ public interface ICommitter
 
     /// <summary>Reverts a commit. False when the revert was aborted.</summary>
     Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default);
+
+    /// <summary>Why nothing may be committed in the repo (a merge, rebase, cherry-pick or revert in progress, unmerged files), or null.</summary>
+    Task<string?> BlockedAsync(string repo, CancellationToken ct = default);
 }
 
 /// <summary>Runs the steps in order and stops at the first failure. Later steps are reported as skipped.</summary>
@@ -839,7 +842,12 @@ public static class GateRunner
         {
             try
             {
-                await updater.RestoreAsync(step, id, CancellationToken.None);
+                var restored = await updater.RestoreAsync(step, id, CancellationToken.None);
+                if (restored.Count > 0)
+                {
+                    lines.Add(Strings.Format("PackageRestored", id, string.Join(", ", restored)));
+                }
+
                 return true;
             }
             catch (Exception ex)
@@ -853,6 +861,17 @@ public static class GateRunner
         {
             applied.Add(new AppliedPackage(step, id, change, sha));
             lines.Add(Strings.Format("PackageApplied", id, sha));
+            if (step.WorkingDirectory is not null)
+            {
+                // A package commit never moves the superproject pointer; say which move is left to the person.
+                lines.Add(Strings.Format("PinMoveNeeded", Path.GetRelativePath(root, repo).Replace('\\', '/')));
+            }
+        }
+
+        if (await committer.BlockedAsync(repo, CancellationToken.None) is { } blocked)
+        {
+            lines.Add(blocked);
+            return Done(false, true);
         }
 
         IReadOnlyList<string> ids;
@@ -907,7 +926,18 @@ public static class GateRunner
                 continue;
             }
 
-            var head = await committer.HeadAsync(repo, CancellationToken.None);
+            string head;
+            try
+            {
+                head = await committer.HeadAsync(repo, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                // Nothing is committed yet, so the files can be put back.
+                lines.Add(Strings.Format("PackageFailed", id) + " " + ex.Message);
+                return Done(false, !await RestoreAsync(id));
+            }
+
             try
             {
                 Committed(id, change, await committer.CommitPackageAsync(step, id, change, ct));
@@ -915,7 +945,18 @@ public static class GateRunner
             catch (Exception ex)
             {
                 var cancelled = ex is OperationCanceledException;
-                var now = await committer.HeadAsync(repo, CancellationToken.None);
+                string now;
+                try
+                {
+                    now = await committer.HeadAsync(repo, CancellationToken.None);
+                }
+                catch (Exception unreadable)
+                {
+                    // The commit may or may not exist, so the files are left as they are.
+                    lines.Add(Strings.Format("HeadUnreadable", id, unreadable.Message));
+                    return Done(false, true);
+                }
+
                 passed = false;
                 if (now != head)
                 {
@@ -1103,9 +1144,10 @@ public static class Gate
         }
 
         var options = GateRepoOptions.Read(root);
+        GateStepResult? committed = null;
         if (mode == GateMode.Lite && !GitHead.IsProtected(root, options) && await committer.IsPendingAsync(root, ct))
         {
-            var guarded = GateSubmodules.Discover(root)
+            var guarded = GateSubmodules.AllPaths(root)
                 .Where(s => GitHead.IsProtected(Path.Combine(root, s.Replace('/', Path.DirectorySeparatorChar)), options))
                 .ToList();
             foreach (var submodule in guarded)
@@ -1117,31 +1159,57 @@ public static class Gate
             }
 
             var skip = options.ExcludedSubmodules.Concat(guarded).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            string? refusal;
+            var name = Strings.Get("LiteCommitStepName");
+            GateStepResult Report(bool ok, IEnumerable<string> lines) =>
+                new(name, name, ok, Skipped: false, ExitCode: ok ? 0 : 1, Output: string.Join(Environment.NewLine, lines));
+            IReadOnlyList<CommitResult> commits;
             try
             {
-                var commits = await committer.CommitLiteAsync(root, skip, ct);
-                refusal = commits.FirstOrDefault(c => !c.Ok) is { } failed ? failed.Repo + ": " + failed.Message : null;
+                commits = await committer.CommitLiteAsync(root, skip, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return [Report(false, [Strings.Get("GateCancelled")])];
             }
             catch (Exception ex)
             {
-                refusal = ex.Message;
+                return [Report(false, [ex.Message])];
             }
 
-            if (refusal is not null)
+            var report = new List<string>();
+            foreach (var commit in commits)
             {
-                var name = Strings.Get("LiteCommitStepName");
-                return [new GateStepResult(name, name, Passed: false, Skipped: false, ExitCode: 1, Output: refusal)];
+                if (commit.Sha is not null)
+                {
+                    report.Add(Strings.Format("LiteCommitted", commit.Repo, commit.Sha));
+                }
+
+                if (!commit.Ok)
+                {
+                    report.Add(commit.Repo + ": " + commit.Message);
+                }
+
+                report.AddRange(commit.Notes ?? []);
             }
+
+            var ok = commits.All(c => c.Ok);
+            if (!ok)
+            {
+                return [Report(false, report)];
+            }
+
+            committed = report.Count > 0 ? Report(true, report) : null;
         }
 
         if (steps.Count == 0)
         {
             var nothing = Strings.Get("NothingToRunStepName");
-            return [new GateStepResult(nothing, nothing, Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Get("NothingToRun"))];
+            var none = new GateStepResult(nothing, nothing, Passed: true, Skipped: false, ExitCode: 0, Output: Strings.Get("NothingToRun"));
+            return committed is null ? [none] : [committed, none];
         }
 
-        return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, applied => LitePlanner.VerifySteps(root, applied, msbuild), toolRunner);
+        var results = await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, applied => LitePlanner.VerifySteps(root, applied, msbuild), toolRunner);
+        return committed is null ? results : [committed, .. results];
     }
 
     /// <summary>Full mode only: a repo with uncommitted changes is not updated, so a package commit never mixes with them.</summary>

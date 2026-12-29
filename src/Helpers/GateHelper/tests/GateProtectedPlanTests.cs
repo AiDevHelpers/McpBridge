@@ -102,12 +102,23 @@ public sealed class GateProtectedPlanTests : IDisposable
 
     private sealed class LiteCommitter(List<string> log, bool pending, bool refuse) : ICommitter
     {
+        public IReadOnlyList<CommitResult>? Commits { get; init; }
+
+        public bool CancelsLite { get; init; }
+
+        public Task<string?> BlockedAsync(string repo, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
         public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(pending);
 
         public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default)
         {
             log.Add("commit-lite skip=" + string.Join(",", skipPaths));
-            return Task.FromResult<IReadOnlyList<CommitResult>>([new CommitResult(root, !refuse, refuse ? "merge in progress" : null)]);
+            if (CancelsLite)
+            {
+                throw new OperationCanceledException();
+            }
+
+            return Task.FromResult<IReadOnlyList<CommitResult>>(Commits ?? [new CommitResult(root, !refuse, refuse ? "merge in progress" : null)]);
         }
 
         public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default) => Task.FromResult("sha");
@@ -261,7 +272,7 @@ public sealed class GateProtectedPlanTests : IDisposable
             return Task.FromResult(new PackageApply(PackageApplyResult.Applied));
         }
 
-        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     [Theory]
@@ -389,6 +400,50 @@ public sealed class GateProtectedPlanTests : IDisposable
         await Gate.RunAsync(_root, mode, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, dirty, refuse: false), new OnePackage(log), warnings: warnings);
 
         return (log, warnings);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheLiteCommitIsReportedWithItsUndoCommandsEvenWhenALaterRepoFails(bool ok)
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".claude/reference/lite-gate.md", "```lite\necho lite\n```\n");
+        var committer = new LiteCommitter([], pending: true, refuse: false)
+        {
+            Commits = [new CommitResult("external/Plugins", true, Sha: "abc", Notes: ["a note"]), new CommitResult(".", ok, ok ? null : "hook", Sha: ok ? "def" : null)],
+        };
+
+        var results = await Gate.RunAsync(_root, GateMode.Lite, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner([]), committer, new OnePackage([]));
+
+        Assert.Equal(ok, results[0].Passed);
+        Assert.Contains("git revert --no-edit abc", results[0].Output, StringComparison.Ordinal);
+        Assert.Contains("a note", results[0].Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACancelDuringTheLiteCommitIsReportedAsCancelled()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".claude/reference/lite-gate.md", "```lite\necho lite\n```\n");
+        var log = new List<string>();
+
+        var results = await Gate.RunAsync(_root, GateMode.Lite, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false) { CancelsLite = true });
+
+        Assert.Contains("Cancelled", Assert.Single(results).Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASecondSubmodulePathWithTheSameUrlIsGuardedToo()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".gitmodules", "[submodule \"a\"]\n\tpath = external/Plugins\n\turl = https://example.test/p\n[submodule \"b\"]\n\tpath = external/Copy\n\turl = https://example.test/p\n");
+        Write("external/Copy/.git/HEAD", "ref: refs/heads/dev\n");
+        var log = new List<string>();
+
+        await Gate.RunAsync(_root, GateMode.Lite, _ => Task.FromResult<IReadOnlyList<string>>([]), new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false));
+
+        Assert.Contains("commit-lite skip=external/Copy", log);
     }
 
     [Fact]

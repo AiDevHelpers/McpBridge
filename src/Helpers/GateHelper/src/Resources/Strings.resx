@@ -51,4 +51,8 @@
   <data name="VerifyExpanded" xml:space="preserve"><value>Verify steps for the applied packages: {0}.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
   <data name="DirtyTreeUpdateSkipped" xml:space="preserve"><value>{0}: package update skipped: the repo has uncommitted changes.</value></data>
+  <data name="PackageRestored" xml:space="preserve"><value>Restored after {0}: {1}</value></data>
+  <data name="PinMoveNeeded" xml:space="preserve"><value>The superproject pointer was not moved; to move it: git add {0}</value></data>
+  <data name="HeadUnreadable" xml:space="preserve"><value>Failed {0}: HEAD could not be read ({1}), so its files were left as they are. Nothing more was run.</value></data>
+  <data name="LiteCommitted" xml:space="preserve"><value>{0}: committed {1}; undo with: git revert --no-edit {1}</value></data>
 </root>

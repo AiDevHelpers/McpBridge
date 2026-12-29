@@ -22,7 +22,7 @@ public sealed class GateVerifyTests
 
         public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult(new PackageApply(result));
 
-        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     private sealed class NoopCommitter : ICommitter
@@ -37,6 +37,8 @@ public sealed class GateVerifyTests
         public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
 
         public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+
+        public Task<string?> BlockedAsync(string repo, CancellationToken ct = default) => Task.FromResult<string?>(null);
     }
 
     private sealed class FixedToolRunner(string reply) : IGateToolRunner
@@ -118,10 +120,10 @@ public sealed class GateVerifyTests
             return Task.FromResult(new PackageApply(packageId == Fails ? PackageApplyResult.Failed : PackageApplyResult.Applied));
         }
 
-        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
         {
             log.Add("restore " + packageId);
-            return RestoreThrows ? throw new IOException("locked") : Task.CompletedTask;
+            return RestoreThrows ? throw new IOException("locked") : Task.FromResult<IReadOnlyList<string>>(["src/App.csproj"]);
         }
     }
 
@@ -134,6 +136,14 @@ public sealed class GateVerifyTests
         public bool HeadMovesBeforeThrow { get; init; }
 
         public string? Cancels { get; init; }
+
+        public string? Blocked { get; init; }
+
+        public bool HeadUnreadableAfterThrow { get; init; }
+
+        private bool _unreadable;
+
+        public Task<string?> BlockedAsync(string repo, CancellationToken ct = default) => Task.FromResult(Blocked);
 
         public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(false);
 
@@ -151,6 +161,7 @@ public sealed class GateVerifyTests
             if (packageId == Throws)
             {
                 _head += HeadMovesBeforeThrow ? 1 : 0;
+                _unreadable = HeadUnreadableAfterThrow;
                 throw new IOException("hook");
             }
 
@@ -158,7 +169,8 @@ public sealed class GateVerifyTests
             return Task.FromResult("sha" + _head);
         }
 
-        public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha" + _head);
+        public Task<string> HeadAsync(string repo, CancellationToken ct = default) =>
+            _unreadable ? throw new IOException("no head") : Task.FromResult("sha" + _head);
 
         public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
     }
@@ -197,6 +209,46 @@ public sealed class GateVerifyTests
         Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify A"], log);
         Assert.False(results[1].Passed);
         Assert.Contains("git revert --no-edit sha1", results[1].Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARepoInTheMiddleOfAGitOperationAppliesNothing()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A"]), l => new ScriptedCommitter(l) { Blocked = "merge in progress" });
+
+        Assert.Equal(["run pre"], log);
+        Assert.False(results[1].Passed);
+        Assert.Contains("merge in progress", results[1].Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AHeadThatCannotBeReadAfterAFailedCommitIsNotRestored()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B"]), l => new ScriptedCommitter(l) { Throws = "B", HeadUnreadableAfterThrow = true });
+
+        Assert.DoesNotContain("restore B", log);
+        Assert.Contains("git revert --no-edit sha1", results[1].Output, StringComparison.Ordinal);
+        Assert.False(results[1].Passed);
+    }
+
+    [Fact]
+    public async Task TheRestoredFilesAreListed()
+    {
+        var (results, _) = await Lite(l => new ScriptedUpdater(l, ["A"]) { Fails = "A" });
+
+        Assert.Contains("src/App.csproj", results[1].Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASubmodulePackageCommitNamesThePinMove()
+    {
+        var log = new List<string>();
+        var root = Path.GetFullPath(".");
+        var step = Update() with { WorkingDirectory = Path.Combine(root, "external", "Plugins") };
+
+        var results = await GateRunner.RunAsync([step], root, new LoggingRunner(log), updater: new ScriptedUpdater(log, ["A"]), committer: new ScriptedCommitter(log));
+
+        Assert.Contains("git add external/Plugins", results[0].Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -287,7 +339,7 @@ public sealed class GateVerifyTests
 
         public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default) => throw new InvalidOperationException();
 
-        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     private sealed class CancellingRunner : IGateRunner

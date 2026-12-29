@@ -75,9 +75,11 @@ internal sealed class GateTools
 
     [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.High)]
-    [Description("Run the gate for a repo, step by step, and stop at the first failure. mode full (default) runs the full gate. " +
-                 "mode lite runs the lite-gate.md steps for the changed files, tool steps included. " +
-                 "Package updates are not applied by gate_run yet; they are listed as warnings.")]
+    [Description("Run the gate for a repo, step by step, and stop at the first failure. Both modes commit locally and push nothing. " +
+                 "mode full (default) updates NuGet packages one at a time, one commit each, then runs the full gate; a repo with " +
+                 "uncommitted changes is not updated. mode lite first commits the pending changes ('Lite gate: pending changes'), then " +
+                 "runs the lite-gate.md steps for the changed files and updates packages the same way. A protected branch gets no commit " +
+                 "and no update.")]
     public static async Task<string> GateRun(
         [Description("Repo root")] string root,
         [Description("full (default) or lite")] string? mode = null,
@@ -87,14 +89,19 @@ internal sealed class GateTools
         {
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
-            var steps = gateMode == GateMode.Lite ? await LiteStepsAsync(root, warnings, ct) : GatePlanner.Plan(root, warnings);
-            if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
-            {
-                warnings.Add(Strings.Get("PackageUpdatesSkipped"));
-                steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
-            }
-
-            var results = await GateRunner.RunAsync(steps, root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()), ct, toolRunner: new GateToolRunner());
+            var folder = Path.GetFullPath(root);
+            var results = await Gate.RunAsync(
+                folder,
+                gateMode,
+                token => GitChangedFiles.OfAsync(folder, token, warnings),
+                new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()),
+                new GateCommitter(folder),
+                new GatePackageUpdater(folder, new ProcessPackageRunner(), new NuGetPackageSupport(PackageTools.SharedHttp)),
+                new GateToolRunner(),
+                warnings,
+                gateMode == GateMode.Lite ? await MsBuildLocator.FindAsync(ct) : null,
+                ct,
+                (changed, _) => GateAffectedTests.OfAsync(folder, changed));
             var passed = results.All(r => r.Passed);
             return Json(new
             {
@@ -202,12 +209,12 @@ internal sealed class GatePackageUpdater(string root, IPackageRunner runner, IPa
         return new PackageApply(PackageApplyResult.Applied, null, plan.Changes[0].Current, plan.Changes[0].Version, written, projects);
     }
 
-    public async Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
     {
         var repo = step.WorkingDirectory ?? root;
         if (!_snapshots.TryGetValue(Key(repo, packageId), out var before))
         {
-            return;
+            return [];
         }
 
         var after = await SnapshotAsync(step, repo, ct);
@@ -256,6 +263,8 @@ internal sealed class GatePackageUpdater(string root, IPackageRunner runner, IPa
         {
             throw new IOException(string.Join("; ", failed));
         }
+
+        return changed;
     }
 
     private static string Key(string repo, string packageId) => repo + "|" + packageId;
@@ -293,6 +302,208 @@ internal sealed class GatePackageUpdater(string root, IPackageRunner runner, IPa
         }
 
         return files;
+    }
+}
+
+/// <summary>The gate's git writes. All are local: nothing is pushed and no branch is made or changed.</summary>
+internal sealed class GateCommitter(string root) : ICommitter
+{
+    private const string Gitlink = "160000";
+    private const string Absent = "000000";
+
+    private sealed record StagedLink(string Path, string OldMode, string NewMode);
+
+    public async Task<bool> IsPendingAsync(string repo, CancellationToken ct = default)
+    {
+        var excluded = GateRepoOptions.Read(repo).ExcludedSubmodules.Select(f => f.TrimEnd('/')).ToList();
+        var status = await RequireAsync(repo, ct, "status", "--porcelain", "-z", "--ignore-submodules=none");
+        return status.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Any(entry => entry.Length < 4 || !excluded.Contains(entry[3..], StringComparer.OrdinalIgnoreCase));
+    }
+
+    public async Task<string?> BlockedAsync(string repo, CancellationToken ct = default)
+    {
+        var gitDir = await RequireAsync(repo, ct, "rev-parse", "--absolute-git-dir");
+        var name = Name(repo);
+        var operation = new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply" }
+            .FirstOrDefault(marker => Path.Exists(Path.Combine(gitDir, marker)));
+        if (operation is not null)
+        {
+            return Strings.Format("GateOperationInProgress", name, operation);
+        }
+
+        return (await RequireAsync(repo, ct, "ls-files", "-u")).Length > 0 ? Strings.Format("GateUnmergedFiles", name) : null;
+    }
+
+    public async Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string repoRoot, IReadOnlyList<string> skipPaths, CancellationToken ct = default)
+    {
+        var excluded = GateRepoOptions.Read(repoRoot).ExcludedSubmodules.Select(f => f.TrimEnd('/')).ToList();
+        var skip = skipPaths.Select(p => p.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Skipped(string path) =>
+            skip.Contains(path) || excluded.Any(e => (path + "/").StartsWith(e + "/", StringComparison.OrdinalIgnoreCase));
+
+        string Folder(string path) => Path.Combine(repoRoot, path.Replace('/', Path.DirectorySeparatorChar));
+        var submodules = GateSubmodules.AllPaths(repoRoot).Where(p => Path.Exists(Path.Combine(Folder(p), ".git"))).ToList();
+
+        // Innermost first, the superproject (the empty path) last.
+        var repos = submodules.OrderByDescending(p => p.Length).Append(string.Empty).ToList();
+
+        // Every refusal is found before the first commit, so a refusal leaves no half-committed tree.
+        foreach (var path in repos)
+        {
+            var blocked = await BlockedAsync(Folder(path), ct);
+            if (blocked is null)
+            {
+                var link = (await StagedLinksAsync(Folder(path), ct))
+                    .FirstOrDefault(l => (l.OldMode == Absent || l.NewMode == Absent) && Skipped(Join(path, l.Path)));
+                blocked = link is null ? null : Strings.Format("GateStagedSubmodule", Label(path), Join(path, link.Path));
+            }
+
+            if (blocked is not null)
+            {
+                return [new CommitResult(Label(path), false, blocked)];
+            }
+        }
+
+        var results = new List<CommitResult>();
+        var committed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in repos.Where(p => p.Length == 0 || !Skipped(p)))
+        {
+            if (ct.IsCancellationRequested)
+            {
+                results.Add(new CommitResult(Label(path), false, Strings.Get("GateCommitCancelled")));
+                break;
+            }
+
+            var folder = Folder(path);
+            var notes = new List<string>();
+
+            // Only the gate's own child commits may move a pointer, so a pointer someone else staged is taken out again.
+            foreach (var link in await StagedLinksAsync(folder, CancellationToken.None))
+            {
+                if (link.OldMode == Gitlink && link.NewMode == Gitlink)
+                {
+                    await RequireAsync(folder, CancellationToken.None, "reset", "-q", "--", link.Path);
+                    notes.Add(Strings.Format("GateUnstagedPointer", Label(path), Join(path, link.Path)));
+                }
+            }
+
+            var links = (await RequireAsync(folder, CancellationToken.None, "ls-files", "-s", "-z"))
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                .Where(line => line.StartsWith(Gitlink, StringComparison.Ordinal))
+                .Select(line => line[(line.IndexOf('\t') + 1)..])
+                .ToList();
+            var add = await RunAsync(folder, CancellationToken.None, ["add", "-A", "--", ".", .. links.Select(l => ":(exclude,literal)" + l)]);
+            if (add.Ok)
+            {
+                foreach (var child in links.Where(l => committed.Contains(Join(path, l))))
+                {
+                    await RequireAsync(folder, CancellationToken.None, "add", "-f", "--", child);
+                }
+            }
+
+            string? sha = null;
+            var failure = add.Ok ? null : add.Error;
+            if (failure is null && !(await RunAsync(folder, CancellationToken.None, ["diff", "--cached", "--quiet", "--ignore-submodules=none"])).Ok)
+            {
+                // Not cancellable: a killed commit leaves index.lock behind.
+                var commit = await RunAsync(folder, CancellationToken.None, ["commit", "-q", "-m", Strings.Get("GateLiteCommitMessage")]);
+                if (commit.Ok)
+                {
+                    sha = await HeadAsync(folder, CancellationToken.None);
+                    committed.Add(path);
+                }
+                else
+                {
+                    failure = commit.Error;
+                }
+            }
+
+            if (sha is not null || failure is not null || notes.Count > 0)
+            {
+                results.Add(new CommitResult(Label(path), failure is null, failure, sha, notes));
+            }
+
+            if (failure is not null)
+            {
+                break;
+            }
+        }
+
+        // A commit under a skipped parent has no pointer to it.
+        foreach (var child in committed.Where(c => c.Length > 0))
+        {
+            var parent = submodules.Where(p => child.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)).MaxBy(p => p.Length);
+            if (parent is not null && Skipped(parent))
+            {
+                results.Add(new CommitResult(child, true, Notes: [Strings.Format("GateUnpinnedCommit", child, parent)]));
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default)
+    {
+        var repo = step.WorkingDirectory ?? root;
+        var files = change.Files ?? [];
+        await RequireAsync(repo, ct, ["add", "-A", "--", .. files]);
+        var message = Strings.Format("GatePackageCommit", packageId, change.OldVersion, change.NewVersion);
+        ct.ThrowIfCancellationRequested();
+
+        // Path-limited, so anything else already staged stays out of this commit.
+        await RequireAsync(repo, CancellationToken.None, ["commit", "-q", "-m", message, "--", .. files]);
+        return await HeadAsync(repo, CancellationToken.None);
+    }
+
+    public Task<string> HeadAsync(string repo, CancellationToken ct = default) => RequireAsync(repo, ct, "rev-parse", "HEAD");
+
+    public async Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default)
+    {
+        if ((await RunAsync(repo, ct, ["revert", "--no-edit", sha])).Ok)
+        {
+            return true;
+        }
+
+        await RunAsync(repo, CancellationToken.None, ["revert", "--abort"]);
+        return false;
+    }
+
+    private static string Label(string path) => path.Length == 0 ? "." : path;
+
+    private static string Join(string parent, string child) => parent.Length == 0 ? child : parent + "/" + child;
+
+    private string Name(string repo) => Label(Path.GetRelativePath(root, repo).Replace('\\', '/') is var p && p == "." ? string.Empty : p);
+
+    private static async Task<IReadOnlyList<StagedLink>> StagedLinksAsync(string repo, CancellationToken ct)
+    {
+        // -z alternates ":old new sha sha status" and the path.
+        var parts = (await RequireAsync(repo, ct, "diff", "--cached", "--raw", "-z", "--no-renames", "--ignore-submodules=none"))
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        var links = new List<StagedLink>();
+        for (var i = 0; i + 1 < parts.Length; i += 2)
+        {
+            var fields = parts[i].TrimStart(':').Split(' ');
+            if (fields[0] == Gitlink || fields[1] == Gitlink)
+            {
+                links.Add(new StagedLink(parts[i + 1], fields[0], fields[1]));
+            }
+        }
+
+        return links;
+    }
+
+    private static async Task<(bool Ok, string Output, string Error)> RunAsync(string repo, CancellationToken ct, IReadOnlyList<string> args)
+    {
+        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = args.ToList(), WorkingDirectory = repo }, ct);
+        var error = string.IsNullOrWhiteSpace(result.StdErr) ? result.StdOut : result.StdErr;
+        return (result.Launched && result.ExitCode == 0, result.StdOut.Trim(), error.Trim());
+    }
+
+    private static async Task<string> RequireAsync(string repo, CancellationToken ct, params string[] args)
+    {
+        var result = await RunAsync(repo, ct, args);
+        return result.Ok ? result.Output : throw new InvalidOperationException(Strings.Format("GitChangedFilesFailed", string.Join(" ", args), result.Error));
     }
 }
 

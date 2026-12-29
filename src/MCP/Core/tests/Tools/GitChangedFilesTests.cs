@@ -249,6 +249,215 @@ public sealed class GatePackageUpdaterTests : IDisposable
     }
 }
 
+public sealed class GateCommitterTests : IDisposable
+{
+    private readonly string _base = Directory.CreateTempSubdirectory("gate-commit").FullName;
+    private readonly string _root;
+
+    public GateCommitterTests()
+    {
+        _root = NewRepo("root");
+    }
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(_base, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_base, recursive: true);
+    }
+
+    private static string Git(string folder, params string[] args)
+    {
+        using var process = Process.Start(new ProcessStartInfo("git", args) { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, string.Join(' ', args) + ": " + error.Result);
+        return output.Trim();
+    }
+
+    private static void Configure(string folder)
+    {
+        Git(folder, "config", "user.email", "test@example.test");
+        Git(folder, "config", "user.name", "Test");
+        Git(folder, "config", "core.autocrlf", "false");
+    }
+
+    private string NewRepo(string name)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_base, name)).FullName;
+        Git(folder, "init", "-q", "-b", "wip");
+        Configure(folder);
+        Write(folder, "a.txt", "one");
+        Git(folder, "add", ".");
+        Git(folder, "commit", "-q", "-m", "start");
+        return folder;
+    }
+
+    private static void Write(string folder, string path, string text) => File.WriteAllText(Path.Combine(folder, path), text);
+
+    private string AddSubmodule(string parent, string source, string path)
+    {
+        Git(parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", source, path);
+        Git(parent, "commit", "-q", "-m", "add " + path);
+        var folder = Path.Combine(parent, path);
+        Configure(folder);
+        Git(folder, "checkout", "-q", "-B", "wip");
+        return folder;
+    }
+
+    private static string Head(string folder) => Git(folder, "rev-parse", "HEAD");
+
+    private static string Pin(string parent, string path) => Git(parent, "ls-tree", "HEAD", "--", path).Split(' ', '\t')[2];
+
+    private Task<IReadOnlyList<CommitResult>> Commit(params string[] skip) => new GateCommitter(_root).CommitLiteAsync(_root, skip);
+
+    [Fact]
+    public async Task UntrackedAndChangedFilesAreCommittedAndACleanTreeIsNot()
+    {
+        Write(_root, "a.txt", "two");
+        Write(_root, "new.txt", "new");
+
+        var results = await Commit();
+
+        Assert.Equal(Head(_root), Assert.Single(results).Sha);
+        Assert.Equal("Lite gate: pending changes", Git(_root, "log", "-1", "--format=%s"));
+        Assert.Equal(string.Empty, Git(_root, "status", "--porcelain"));
+        Assert.Empty(await Commit());
+    }
+
+    [Fact]
+    public async Task ANestedDirtySubmoduleCommitsFirstAndEachParentPinsTheNewCommit()
+    {
+        var inner = NewRepo("inner");
+        var outer = NewRepo("outer");
+        AddSubmodule(outer, inner, "in");
+        var sub = AddSubmodule(_root, outer, "sub");
+        Git(sub, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init");
+        var deep = Path.Combine(sub, "in");
+        Configure(deep);
+        Git(deep, "checkout", "-q", "-B", "wip");
+        Write(deep, "a.txt", "deep change");
+
+        var results = await Commit();
+
+        Assert.All(results, r => Assert.True(r.Ok, r.Message));
+        Assert.Equal(["sub/in", "sub", "."], results.Where(r => r.Sha is not null).Select(r => r.Repo));
+        Assert.Equal(Head(deep), Pin(sub, "in"));
+        Assert.Equal(Head(sub), Pin(_root, "sub"));
+    }
+
+    [Fact]
+    public async Task ASkippedSubmoduleIsNotTouchedAndAStagedPointerIsUnstaged()
+    {
+        var sub = AddSubmodule(_root, NewRepo("source"), "sub");
+        var pin = Pin(_root, "sub");
+        Write(sub, "a.txt", "moved");
+        Git(sub, "commit", "-q", "-am", "moved");
+        Write(sub, "a.txt", "dirty");
+        Git(_root, "add", "sub");
+        Write(_root, "a.txt", "two");
+        var head = Head(sub);
+
+        var results = await Commit("sub");
+
+        Assert.Equal(head, Head(sub));
+        Assert.Equal(pin, Pin(_root, "sub"));
+        Assert.Contains("sub", string.Join(" ", results.SelectMany(r => r.Notes ?? [])), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task APointerTheGateDidNotCommitAloneMakesNoCommit()
+    {
+        var sub = AddSubmodule(_root, NewRepo("source"), "sub");
+        Write(sub, "a.txt", "moved");
+        Git(sub, "commit", "-q", "-am", "moved");
+        var head = Head(_root);
+
+        await Commit();
+
+        Assert.Equal(head, Head(_root));
+    }
+
+    [Theory]
+    [InlineData("MERGE_HEAD")]
+    [InlineData("CHERRY_PICK_HEAD")]
+    [InlineData("REVERT_HEAD")]
+    [InlineData("rebase-merge")]
+    [InlineData("rebase-apply")]
+    public async Task AnOperationInProgressInASubmoduleRefusesBeforeAnyCommit(string marker)
+    {
+        var sub = AddSubmodule(_root, NewRepo("source"), "sub");
+        var gitDir = Git(sub, "rev-parse", "--absolute-git-dir");
+        if (marker.StartsWith("rebase", StringComparison.Ordinal))
+        {
+            Directory.CreateDirectory(Path.Combine(gitDir, marker));
+        }
+        else
+        {
+            File.WriteAllText(Path.Combine(gitDir, marker), Head(sub) + "\n");
+        }
+
+        Write(_root, "a.txt", "two");
+        var head = Head(_root);
+
+        var results = await Commit();
+
+        Assert.False(Assert.Single(results).Ok);
+        Assert.Equal(head, Head(_root));
+    }
+
+    [Fact]
+    public async Task AStagedRemovalOfASkippedSubmoduleRefuses()
+    {
+        AddSubmodule(_root, NewRepo("source"), "sub");
+        Git(_root, "rm", "-q", "--cached", "sub");
+        var head = Head(_root);
+
+        var results = await Commit("sub");
+
+        Assert.False(Assert.Single(results).Ok);
+        Assert.Equal(head, Head(_root));
+    }
+
+    [Fact]
+    public async Task APackageCommitHoldsOnlyTheFilesThePackageWrote()
+    {
+        Write(_root, "staged.txt", "staged");
+        Git(_root, "add", "staged.txt");
+        Write(_root, "a.txt", "other change");
+        Write(_root, "App.csproj", "<Project />");
+        Write(_root, "packages.lock.json", "{}");
+        var change = new PackageApply(PackageApplyResult.Applied, null, "1.0.0", "2.0.0", ["App.csproj", "packages.lock.json"]);
+        var step = new GateStep("update", "dotnet", ["App.slnx"], Kind: GateStepKind.PackageUpdate);
+
+        var sha = await new GateCommitter(_root).CommitPackageAsync(step, "Lib", change);
+
+        Assert.Equal(Head(_root), sha);
+        Assert.Equal("Update Lib from 1.0.0 to 2.0.0", Git(_root, "log", "-1", "--format=%s"));
+        Assert.Equal("App.csproj\npackages.lock.json", Git(_root, "show", "--name-only", "--format=", "HEAD"));
+        Assert.Contains("staged.txt", Git(_root, "diff", "--cached", "--name-only"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARevertThatConflictsIsAborted()
+    {
+        Write(_root, "a.txt", "two");
+        Git(_root, "commit", "-q", "-am", "two");
+        var two = Head(_root);
+        Write(_root, "a.txt", "three");
+        Git(_root, "commit", "-q", "-am", "three");
+        var committer = new GateCommitter(_root);
+
+        Assert.False(await committer.RevertAsync(_root, two));
+        Assert.Null(await committer.BlockedAsync(_root));
+        Assert.True(await committer.RevertAsync(_root, Head(_root)));
+    }
+}
+
 public sealed class GitChangedFilesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "gate-changed-files-tests", Guid.NewGuid().ToString("N"));

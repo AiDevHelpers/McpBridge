@@ -156,7 +156,14 @@ Does the response correctly and completely address the task? Reply YES or NO onl
   <data name="ExtensionNotFound" xml:space="preserve"><value>Extension '{0}' was not found.</value></data>
   <data name="UnknownIde" xml:space="preserve"><value>Unknown ide '{0}'. Use VsCode or VisualStudio.</value></data>
   <data name="CouldNotStart" xml:space="preserve"><value>Could not start {0}.</value></data>
-  <data name="PackageUpdatesSkipped" xml:space="preserve"><value>Package updates were not run: gate_run has no updater yet.</value></data>
+  <data name="GateLiteCommitMessage" xml:space="preserve"><value>Lite gate: pending changes</value></data>
+  <data name="GatePackageCommit" xml:space="preserve"><value>Update {0} from {1} to {2}</value></data>
+  <data name="GateOperationInProgress" xml:space="preserve"><value>{0}: a git operation is in progress ({1}); nothing was committed.</value></data>
+  <data name="GateUnmergedFiles" xml:space="preserve"><value>{0}: there are unmerged files; nothing was committed.</value></data>
+  <data name="GateStagedSubmodule" xml:space="preserve"><value>{0}: adding or removing the skipped submodule {1} is staged; nothing was committed.</value></data>
+  <data name="GateUnstagedPointer" xml:space="preserve"><value>{0}: unstaged the pointer of submodule {1}; the gate moves only pointers to commits it made.</value></data>
+  <data name="GateUnpinnedCommit" xml:space="preserve"><value>{0} was committed, but its skipped parent {1} does not point at the commit.</value></data>
+  <data name="GateCommitCancelled" xml:space="preserve"><value>Cancelled before this repo was committed.</value></data>
   <data name="GateSubmoduleUninitialised" xml:space="preserve"><value>Submodule {0} is not initialised; its files are not checked.</value></data>
   <data name="GateSubmoduleCommitMissing" xml:space="preserve"><value>Submodule {0} does not have commit {1}, which its parent pins. Fetch it first.</value></data>
   <data name="GitChangedFilesFailed" xml:space="preserve"><value>git {0} failed: {1}</value></data>

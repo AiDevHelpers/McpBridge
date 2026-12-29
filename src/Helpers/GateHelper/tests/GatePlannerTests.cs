@@ -310,7 +310,7 @@ public sealed class GatePlannerTests : IDisposable
             return Task.FromResult(new PackageApply(results.GetValueOrDefault(packageId, PackageApplyResult.Applied)));
         }
 
-        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     private sealed class FakeCommitter(List<string> log) : ICommitter
@@ -329,6 +329,8 @@ public sealed class GatePlannerTests : IDisposable
         public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
 
         public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+
+        public Task<string?> BlockedAsync(string repo, CancellationToken ct = default) => Task.FromResult<string?>(null);
     }
 
     private static GateStep UpdateStep() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
