@@ -22,7 +22,10 @@ public sealed class PluginsCliTests : IDisposable
     }
 
     private int Run(string[] args, bool admin = true, string input = "") => PluginsCli.Run(args, new PluginsCliContext(
-        Store, Policy, Path.Combine(temp, "builtin"), () => admin, f => Directory.CreateDirectory(f), new StringReader(input), output, error));
+        Store, Policy, Path.Combine(temp, "builtin"), () => admin, f => Directory.CreateDirectory(f), new StringReader(input), output, error)
+    {
+        SettingsAudit = Path.Combine(temp, "audit.log"),
+    });
 
     private void AddPlugin(string root, string name, string id)
     {
@@ -37,6 +40,48 @@ public sealed class PluginsCliTests : IDisposable
               <DataEntries />
             </Plugin>
             """);
+    }
+
+    private void AddConfigurable()
+    {
+        AddPlugin("builtin", "One", "acme.one");
+        var file = Path.Combine(temp, "builtin", "One", "plugin.xml");
+        File.WriteAllText(file, File.ReadAllText(file)
+            .Replace("SchemaVersion=\"1\"", "SchemaVersion=\"3\"")
+            .Replace("<DataEntries />", "<DataEntries /><Settings><Setting Key=\"name\" Kind=\"Text\" Title=\"Name\" Description=\"A name.\" Scope=\"GlobalAndRepo\" />"
+                + "<Setting Key=\"count\" Kind=\"Number\" Title=\"Count\" Description=\"How many.\" /><Setting Key=\"token\" Kind=\"Secret\" Title=\"Token\" Description=\"A token.\" /></Settings>"));
+    }
+
+    [Fact]
+    public void ASettingIsSetShownAndResetAndOnlyTheGlobalLevelNeedsElevation()
+    {
+        AddConfigurable();
+        var repo = Path.Combine(temp, "repo");
+        Directory.CreateDirectory(Path.Combine(repo, ".git"));
+
+        Assert.Equal(1, Run(["config", "set", "acme.one", "name", "g"], admin: false));
+        Assert.Equal(0, Run(["config", "set", "acme.one", "name", "g"]));
+        Assert.Equal(0, Run(["config", "set", "acme.one", "name", "r", "--repo", repo], admin: false));
+        Assert.Equal(0, Run(["config", "get", "acme.one", "--repo", repo], admin: false));
+        Assert.Contains("name global=g repo=r default=-", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("token (secret)", output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(0, Run(["config", "reset", "acme.one", "name", "--scope", "repo", "--repo", repo], admin: false));
+        Assert.Equal(0, Run(["config", "reset", "acme.one", "name"]));
+        Assert.Equal(3 + 1, File.ReadAllLines(Path.Combine(temp, "audit.log")).Length);
+    }
+
+    [Theory]
+    [InlineData("token", "hunter2")]
+    [InlineData("count", "hunter2")]
+    [InlineData("nothing", "hunter2")]
+    public void ARefusedValueIsNotWrittenOrEchoed(string key, string value)
+    {
+        AddConfigurable();
+
+        Assert.Equal(1, Run(["config", "set", "acme.one", key, value]));
+
+        Assert.False(File.Exists(Path.Combine(Store, "settings.json")));
+        Assert.DoesNotContain("hunter2", output.ToString() + error, StringComparison.Ordinal);
     }
 
     private void AddProvider(string name, string id)

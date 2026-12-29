@@ -18,6 +18,11 @@ public sealed record PluginsCliContext(
     TextWriter Output,
     TextWriter Error)
 {
+    /// <summary>Where setting changes are recorded. Without elevation the machine log cannot be appended to, so the user's is used.</summary>
+    public string SettingsAudit { get; init; } = Path.Combine(
+        Environment.GetFolderPath(IsAdmin() ? Environment.SpecialFolder.CommonApplicationData : Environment.SpecialFolder.LocalApplicationData),
+        "AiDevHelpers", "logs", "settings-audit.log");
+
     public static PluginsCliContext Installed() => new(
         PluginStore.DefaultFolder,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "mcp-http", "policy"),
@@ -35,7 +40,7 @@ public sealed record PluginsCliContext(
 
 /// <summary>
 /// <c>AiDevHelpers.Host plugins …</c>: list, enable, disable, trust, remove and the dev folders. It reads manifests only and never loads a
-/// plugin's code. Every change needs an elevated terminal.
+/// plugin's code. Every change needs an elevated terminal, except a repo's plugin settings.
 /// </summary>
 public static class PluginsCli
 {
@@ -66,6 +71,7 @@ public static class PluginsCli
                 ["dev", "list"] => DevList(context),
                 ["dev", "add", var folder] => DevAdd(context, folder),
                 ["dev", "remove", var folder] => DevRemove(context, folder),
+                ["config", .. var rest] => PluginsConfigCli.Run(rest, context, id => Find(context, id)),
                 _ => Fail(context, Strings.Get("Usage"), BadUsage),
             };
         }

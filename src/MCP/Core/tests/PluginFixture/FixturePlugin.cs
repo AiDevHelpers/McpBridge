@@ -4,16 +4,21 @@ using ModelContextProtocol.Server;
 
 namespace PluginFixture;
 
-/// <summary>One plugin whose behavior the tests pick through its configuration.</summary>
+/// <summary>One plugin whose behavior the tests pick through its settings.</summary>
 public sealed class FixturePlugin : IMcpPlugin, IToolProvider
 {
     public PluginInfo Info { get; } = new("acme.fixture", "Fixture", new Version(1, 0, 0), "Test fixture.", PluginApiVersion.Current);
 
     public void Setup(IPluginContext context)
     {
-        if (context.Configuration["behavior"] == "throw")
+        if (context.Settings.Get<string>("behavior") == "throw")
         {
             throw new InvalidOperationException("boom");
+        }
+
+        if (context.Settings.Get<string>("behavior") == "hosted-throw")
+        {
+            context.AddHostedService<ThrowingWorker>();
         }
 
         context.AddSingleton<IGreeter, Greeter>();
@@ -27,6 +32,13 @@ public sealed class FixturePlugin : IMcpPlugin, IToolProvider
         new("fixture_danger", Info.Id, DangerLevel.None, ToolMode.Allow),
         new("fixture_greet", Info.Id, DangerLevel.None, ToolMode.Allow),
     ];
+}
+
+public sealed class ThrowingWorker : Microsoft.Extensions.Hosting.IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("no start");
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public interface IGreeter

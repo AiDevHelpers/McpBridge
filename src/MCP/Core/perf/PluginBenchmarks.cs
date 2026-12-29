@@ -59,7 +59,7 @@ public class PluginBenchmarks
     {
         using var set = PluginHosting.Add(new ServiceCollection(), new PluginHostingOptions(
             Path.Combine(temp, "Plugins"), Path.Combine(temp, "data"), store, new Trusted(), new ToolRegistry([]),
-            NullLoggerFactory.Instance, _ => new ConfigurationBuilder().Build()));
+            NullLoggerFactory.Instance));
         return set.Plugins.Count;
     }
 

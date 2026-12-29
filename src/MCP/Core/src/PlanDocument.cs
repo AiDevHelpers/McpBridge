@@ -84,7 +84,7 @@ internal static class PlanDocument
     /// Counts one re-review pass for a stage ("plan" or "implementation") in the plan header, up to the limit. Past the limit it allows nothing and asks the person
     /// whether to keep looping. The counts are kept on a Rechecks header line.
     /// </summary>
-    internal static string Recheck(string root, string name, string? stage, int limit)
+    internal static string Recheck(string root, string name, string? stage, int limit, bool resetLoop = false)
     {
         if (stage is not ("plan" or "implementation"))
         {
@@ -97,6 +97,29 @@ internal static class PlanDocument
         }
 
         var counts = RecheckCounts(text);
+        var lines = File.ReadAllLines(path).ToList();
+        var resetMark = ResetMark(text);
+        if (resetLoop)
+        {
+            // A reset only follows the ask at the limit: the stage must have used all its passes.
+            if (counts[stage] < limit)
+            {
+                return Fail(Strings.Get("PlanRecheckResetNeedsLimit"));
+            }
+
+            // Looping past the limit needs a problem entry added since the last reset: the flagged areas come first.
+            var problems = ProblemCount(root, name);
+            if (problems <= resetMark)
+            {
+                return Fail(Strings.Get("PlanRecheckNeedsProblem"));
+            }
+
+            // The person said yes to looping again past the limit: restart this stage's count and record it.
+            counts[stage] = 0;
+            resetMark = problems;
+            lines.Add($"Rechecks reset: {stage} (loop count restarted)");
+        }
+
         var used = counts[stage];
         if (used >= limit)
         {
@@ -104,10 +127,59 @@ internal static class PlanDocument
         }
 
         counts[stage] = used + 1;
-        var lines = File.ReadAllLines(path).ToList();
-        UpsertHeader(lines, RecheckPrefix, $"plan={counts["plan"]} implementation={counts["implementation"]}");
+        UpsertHeader(lines, RecheckPrefix, $"plan={counts["plan"]} implementation={counts["implementation"]} reset={resetMark}");
         Save(path, string.Join("\n", lines) + "\n");
         return PlanTools.Json(new { ok = true, stage, allowed = true, ask = false, passesUsed = used + 1, limit });
+    }
+
+    /// <summary>The plan's context file: goal and problem entries, kept beside the plan.</summary>
+    internal static string ContextPath(string root, string name) => Path.Combine(root, "docs", "plans", "context-" + name + ".md");
+
+    /// <summary>Appends a dated goal or problem entry to the plan's context file. Goal frames the plan; problem names the flagged areas before a new loop set.</summary>
+    internal static string AddContext(string root, string name, string? stage, string? text)
+    {
+        if (stage is not ("goal" or "problem"))
+        {
+            return Fail(Strings.Get("PlanContextStage"));
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Fail(Strings.Get("PlanContextEmpty"));
+        }
+
+        if (!TryLoad(root, name, out _, out _, out var error))
+        {
+            return Fail(error);
+        }
+
+        File.AppendAllText(ContextPath(root, name), $"## {stage} {DateTime.UtcNow:yyyy-MM-dd HH:mm}\n{text.Trim()}\n\n");
+        return PlanTools.Json(new { ok = true, stage, problems = ProblemCount(root, name) });
+    }
+
+    /// <summary>True when the plan has a goal context entry.</summary>
+    internal static bool HasGoal(string root, string name) =>
+        File.Exists(ContextPath(root, name)) && File.ReadAllText(ContextPath(root, name)).Contains("## goal ", StringComparison.Ordinal);
+
+    /// <summary>How many problem entries the plan's context file holds.</summary>
+    internal static int ProblemCount(string root, string name)
+    {
+        var path = ContextPath(root, name);
+        return File.Exists(path) ? Regex.Matches(File.ReadAllText(path), "^## problem ", RegexOptions.Multiline).Count : 0;
+    }
+
+    /// <summary>The plan's context text, appended to each review request so the reviewer sees the goal and the flagged areas. Empty when there is none.</summary>
+    internal static string ContextBrief(string root, string name)
+    {
+        var path = ContextPath(root, name);
+        return File.Exists(path) ? "\n\nPlan context (goal, then flagged areas):\n" + File.ReadAllText(path).Trim() : string.Empty;
+    }
+
+    /// <summary>The problem-entry count at the last loop reset, read from the Rechecks header's reset= key. Zero when absent.</summary>
+    private static int ResetMark(string text)
+    {
+        var match = Regex.Match(text.Replace("\r\n", "\n"), "^Rechecks: .*reset=(\\d+)", RegexOptions.Multiline);
+        return match.Success ? int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
     }
 
     private const string RecheckPrefix = "Rechecks: ";

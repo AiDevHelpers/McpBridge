@@ -85,9 +85,15 @@ public sealed class PlanToolsTests : IDisposable
         Git("config", "user.name", "Plan Test");
     }
 
-    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null)
+    private JsonElement Call(string action, string name = "repo-management", string? title = null, string? units = null, int unit = 0, string? status = null, string? findings = null, string? reason = null, string? worktree = null, string? branch = null, string? commit = null, bool? questions = null, string? question = null, string? stage = null, bool? resetLoop = null, string? context = null)
     {
-        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage).GetAwaiter().GetResult();
+        // Reviews need a goal context first; tests that are not about that gate record a goal here.
+        if (action == "review" && !File.Exists(Path.Combine(_root, "docs", "plans", "context-" + name + ".md")))
+        {
+            Call("context", name, stage: "goal", context: "Test goal for " + name);
+        }
+
+        var json = _tools.Plan(_root, action, name, title, units, unit, status, findings, reason, worktree, branch, commit, questions, question, stage, resetLoop, context).GetAwaiter().GetResult();
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
@@ -432,11 +438,150 @@ public sealed class PlanToolsTests : IDisposable
     }
 
     [Fact]
+    public void Recheck_with_resetLoop_at_the_limit_restarts_that_stage_count()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var limit = RecheckLimit(_root);
+        for (var pass = 1; pass <= limit; pass++)
+        {
+            Call("recheck", stage: "plan");
+        }
+
+        Call("context", stage: "problem", context: "Flagged: the planner section");
+        var reset = Call("recheck", stage: "plan", resetLoop: true);
+
+        Assert.True(reset.GetProperty("allowed").GetBoolean());
+        Assert.Equal(1, reset.GetProperty("passesUsed").GetInt32());
+        Assert.Contains("Rechecks reset", File.ReadAllText(PlanPath()));
+    }
+
+    [Fact]
+    public void Recheck_reset_needs_a_problem_entry_since_the_last_reset()
+    {
+        Call("create", title: "Repo management", units: Units);
+        var limit = RecheckLimit(_root);
+        for (var pass = 1; pass <= limit; pass++)
+        {
+            Call("recheck", stage: "plan");
+        }
+
+        Assert.False(Call("recheck", stage: "plan", resetLoop: true).GetProperty("ok").GetBoolean());
+
+        Call("context", stage: "problem", context: "Flagged: coverage rules");
+        Assert.True(Call("recheck", stage: "plan", resetLoop: true).GetProperty("allowed").GetBoolean());
+
+        for (var pass = 2; pass <= limit; pass++)
+        {
+            Call("recheck", stage: "plan");
+        }
+
+        Assert.False(Call("recheck", stage: "plan", resetLoop: true).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Context_refuses_an_unknown_stage()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("context", stage: "other", context: "x").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Context_refuses_empty_text()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Assert.False(Call("context", stage: "goal", context: "   ").GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Review_refuses_until_a_goal_context_exists()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        var reply = _tools.Plan(_root, "review", "repo-management", unit: 1).GetAwaiter().GetResult();
+
+        Assert.False(JsonDocument.Parse(reply).RootElement.GetProperty("ok").GetBoolean());
+        Assert.False(File.Exists(Path.Combine(_root, "docs", "plans", "context-repo-management.md")));
+    }
+
+    [Fact]
+    public void Context_entries_are_kept_in_the_context_file_and_counted()
+    {
+        Call("create", title: "Repo management", units: Units);
+
+        Call("context", stage: "goal", context: "Goal: gate runs package updates");
+        var problem = Call("context", stage: "problem", context: "Flagged: Installer override");
+
+        var text = File.ReadAllText(Path.Combine(_root, "docs", "plans", "context-repo-management.md"));
+        Assert.Contains("## goal ", text);
+        Assert.Contains("Goal: gate runs package updates", text);
+        Assert.Equal(1, problem.GetProperty("problems").GetInt32());
+    }
+
+    [Fact]
+    public void Review_request_carries_the_goal_and_the_flagged_areas()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("context", stage: "goal", context: "GOAL-TEXT");
+        Call("context", stage: "problem", context: "PROBLEM-TEXT");
+
+        var reply = Call("review", unit: 1);
+        var prompt = reply.GetProperty("prompt").GetString() ?? string.Empty;
+
+        Assert.Contains("GOAL-TEXT", prompt);
+        Assert.Contains("PROBLEM-TEXT", prompt);
+    }
+
+    [Fact]
+    public void Recheck_reset_is_refused_before_the_limit_even_with_a_problem_entry()
+    {
+        Call("create", title: "Repo management", units: Units);
+        Call("recheck", stage: "plan");
+        Call("context", stage: "problem", context: "Flagged: early");
+
+        var reply = Call("recheck", stage: "plan", resetLoop: true);
+
+        Assert.False(reply.GetProperty("ok").GetBoolean());
+        Assert.Equal(1, Call("recheck", stage: "plan").GetProperty("passesUsed").GetInt32() - 1);
+    }
+
+    [Fact]
     public void Recheck_refuses_an_unknown_stage()
     {
         Call("create", title: "Repo management", units: Units);
 
         Assert.False(Call("recheck", stage: "other").GetProperty("ok").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("skills/make-plan.md", "make-plan")]
+    [InlineData("skills/implement-plan.md", "implement-plan")]
+    public void Embedded_skill_carries_its_frontmatter_name(string resource, string name)
+    {
+        using var stream = typeof(PlanTools).Assembly.GetManifestResourceStream(resource);
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream!);
+        Assert.Contains($"name: {name}\n", reader.ReadToEnd().ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("make-plan")]
+    [InlineData("implement-plan")]
+    public void The_repo_keeps_no_loaded_skill_folder_for_a_plan_skill(string name)
+    {
+        Assert.False(Directory.Exists(Path.Combine(RepoRoot(), ".claude", "skills", name)));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, ".claude", "skills")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("No repo root with .claude/skills above the test binaries.");
     }
 
     private const string ConvertedReply = "## Units\n\n### Unit 1: Settings\nStatus: pending\n\n- [ ] Add the key.\n\n### Unit 2: Registry\nStatus: pending\n\n- [ ] Add the store.\n";

@@ -17,6 +17,9 @@ public sealed record ModelTypeSettingValue(string Target, string Model);
 /// <summary>Parses one settings file. Bad content is reported as a problem and ignored; it never throws.</summary>
 public static class SettingsFile
 {
+    /// <summary>The key that holds every plugin's section, by plugin id.</summary>
+    public const string PluginsKey = "plugins";
+
     public static SettingsLayer Load(string path)
     {
         var values = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -39,9 +42,9 @@ public static class SettingsFile
 
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (SettingKeys.ValueKeys.Contains(property.Name))
+                if (SettingKeys.ValueKeys.Contains(property.Name) || property.Name == PluginsKey)
                 {
-                    // Read by LoadEndpoints or LoadText.
+                    // Read by LoadEndpoints or LoadText, or by the plugin settings store.
                 }
                 else if (!SettingKeys.Defaults.ContainsKey(property.Name))
                 {

@@ -9,6 +9,7 @@ const path = require('path');
 
 const HOOKS = [
   { name: 'worktree-check', event: 'UserPromptSubmit', file: 'worktree-check.js' },
+  { name: 'plan-intercept', event: 'UserPromptSubmit', file: 'plan-intercept.js' },
 ];
 
 // The shared copy holds the hooks plus this installer.

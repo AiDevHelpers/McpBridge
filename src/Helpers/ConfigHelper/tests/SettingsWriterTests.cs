@@ -83,15 +83,46 @@ public sealed class SettingsWriterTests : IDisposable
     }
 
     [Fact]
-    public void A_corrupt_file_is_replaced_with_valid_json()
+    public void A_corrupt_file_is_never_written_over()
     {
         var path = Path.Combine(_root, "config.json");
-        File.WriteAllText(path, "{ not json");
+        foreach (var content in new[] { "{ not json", "{ // mine\n }", "{ \"context.clean\": true, }", "[1]" })
+        {
+            File.WriteAllText(path, content);
+
+            Assert.Throws<IOException>(() => SettingsWriter.Set(path, SettingKeys.ContextClean, false));
+            Assert.Throws<IOException>(() => SettingsWriter.Clear(path, SettingKeys.ContextClean));
+
+            Assert.Equal(content, File.ReadAllText(path));
+        }
+    }
+
+    [Fact]
+    public void A_locked_file_is_not_written_over()
+    {
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, "{}");
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Throws<IOException>(() => SettingsWriter.Set(path, SettingKeys.ContextClean, false));
+        }
+
+        Assert.Equal("{}", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void A_plugins_section_is_not_a_problem_and_survives_a_write()
+    {
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, """{ "plugins": { "acme.files": { "b": "2", "a": [ 1 ] } } }""");
+        Assert.Empty(SettingsFile.Load(path).Problems);
 
         SettingsWriter.Set(path, SettingKeys.ContextClean, false);
 
-        Assert.Empty(SettingsFile.Load(path).Problems);
-        Assert.False(SettingsFile.Load(path).Values[SettingKeys.ContextClean]);
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var section = document.RootElement.GetProperty("plugins").GetProperty("acme.files");
+        Assert.Equal(["b", "a"], section.EnumerateObject().Select(p => p.Name));
     }
 
     [Fact]
@@ -125,6 +156,23 @@ public sealed class SettingsWriterTests : IDisposable
 
         Assert.Null(SettingsFile.LoadText(path, SettingKeys.ModelsBackend));
         Assert.Equal("explicit", SettingsFile.LoadStrategy(path));
+    }
+
+    [Fact]
+    public async Task Concurrent_writers_lose_no_key()
+    {
+        var path = Path.Combine(_root, "config.json");
+        var keys = SettingKeys.Defaults.Keys.ToArray();
+
+        for (var round = 0; round < 10; round++)
+        {
+            File.Delete(path);
+            await Task.WhenAll(keys.Select(key => Task.Run(() => SettingsWriter.Set(path, key, false))));
+
+            Assert.Equal(keys.Length, SettingsFile.Load(path).Values.Count);
+        }
+
+        Assert.Equal([path], Directory.GetFiles(_root));
     }
 
     [Fact]

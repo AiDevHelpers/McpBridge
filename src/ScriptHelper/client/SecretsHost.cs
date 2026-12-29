@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.ScriptHelper.Core;
 
 namespace AiDevHelpers.ScriptHelper.Client;

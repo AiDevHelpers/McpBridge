@@ -7,6 +7,12 @@
 ProjectHelper|Template options:
 # The exact dotnet command shown in a template source plan; developer-facing command text.
 ProjectHelper|dotnet new install {value}
+# Plan-file markers and the context brief header written into docs/plans; read back by the planner, not shown to the user.
+MCP.Core|Rechecks reset: {stage} (loop count restarted)
+MCP.Core|## {stage} {DateTime.UtcNow:yyyy-MM-dd HH:mm}\n{text.Trim()}\n\n
+MCP.Core|\n\nPlan context (goal, then flagged areas):\n
+# MCP tool parameter description read by clients, not UI text.
+MCP.Core|Skill name: make-plan or implement-plan
 MCP.Core|run_id returned by self_test_run_all
 RoslynHelper|Unknown or incomplete argument: {args[i]}
 RoslynHelper|Action already registered: {action}.
@@ -433,3 +439,5 @@ MCP.Core|test run cleanup
 SourceControlHelper|branch refs/heads/
 # The git command submodule foreach runs; not UI text.
 SourceControlHelper|git status --porcelain
+# An audit log line: read by administrators in a log file, not UI text.
+ConfigHelper|{action} plugin={pluginId} key={key} scope={scope} actor={actor}
