@@ -66,9 +66,10 @@ Contracts only, in Abstractions (PublicApi baseline, SettingsModelVersion); buil
 Checks that need the validator, analyzers or generator belong to units 6 and 7.
 
 ### Unit 4: Unit 4: Host side of the unit 3 contracts (repo: McpBridge)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=cc29d42788b6
 [high] SettingAction has no danger level or default mode -- decide a rule or add them to the contract and manifest. [high] ApprovalGate refuses a call without a reason -- the host supplies one and a subject naming plugin and action; test the prompt appears. [high] No action IPC -- per-SID pipe like ClientAdmin, client image checked, size cap, cancel, server-not-running and blocked plugin. [high] Actions would bypass PluginTool's limits -- one shared invoker for both. [high] Policy items have no storage or enforcement -- key format, writer, combination with plugin mode (deny wins), contracts, missing entry; repo TightenOnly layer deferred explicitly. [high] Tray is not elevated, global plugin values are admin-only -- write through elevated plugins config set|reset. [high] Resolver must share the plugin's effective-value rules and report ignored values. [medium] InvokeAsync needs the repo of the click; define Customize with no value or corrupt file, and TightenOnly in Set. [medium] List which core ValueKeys are exposed, with kind, scope and validator. [medium] settings-schema.json location, ACL, atomic write; include skipped and denied plugins; readers treat it as untrusted. [medium] Name who resolves title keys; generalize the bool-only SettingValue; cover Reloadable=false. [medium] Slice: 4a resolver, core descriptors and tab model; 4b schema file; 4c policy items; 4d action contract and channel. [medium] Tests: resolver parity, Customize then change global, Reset leaves key absent, core keys pinned as literals, refused actions never run the handler and are audited, timeout, breaker, unknown id, foreign pipe client, item deny enforced. [low] Audit fields and a file the server user can write. QUESTION: does a click count as approval; may an action run when the plugin is denied; is tray UI in this unit?
+Commit: d1441b59
 
 Builds on unit 2's PluginSettingsStore (global file in the admin-only plugin store folder, repo file for repo values, no elevation for repo scope).
 
