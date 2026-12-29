@@ -175,6 +175,67 @@ public sealed class GitChangedFilesTests : IDisposable
         Assert.Equal(expected, command);
     }
 
+    [Theory]
+    [InlineData("lint_check")]
+    [InlineData("resx_check")]
+    [InlineData("localization_sync_check")]
+    [InlineData("project_audit")]
+    [InlineData("test_affected")]
+    [InlineData("string_scan")]
+    public async Task TheRealToolRunnerRunsEachTool(string tool)
+    {
+        var argument = tool == "string_scan" ? "path=" + _root : "root=" + _root;
+        var step = new AiDevHelpers.Helpers.GateHelper.GateStep(tool, tool, [argument], Kind: AiDevHelpers.Helpers.GateHelper.GateStepKind.Tool);
+        WriteRepoSetup();
+
+        var reply = await new GateToolRunner().RunAsync(step, _root);
+
+        Assert.True(AiDevHelpers.Helpers.GateHelper.ToolStepVerdict.Passed(tool, reply), reply);
+    }
+
+    [Fact]
+    public async Task RunTestsFailsForAProjectThatCannotBeTested()
+    {
+        var step = new AiDevHelpers.Helpers.GateHelper.GateStep("run_tests", "run_tests", ["project=missing.csproj"], Kind: AiDevHelpers.Helpers.GateHelper.GateStepKind.Tool);
+
+        var reply = await new GateToolRunner().RunAsync(step, _root);
+
+        Assert.False(AiDevHelpers.Helpers.GateHelper.ToolStepVerdict.Passed("run_tests", reply), reply);
+    }
+
+    [Fact]
+    public async Task GateRunRunsLiteToolStepsAndTheAffectedTestsProvider()
+    {
+        var reference = Path.Combine(_root, ".claude", "reference");
+        Directory.CreateDirectory(reference);
+        File.WriteAllText(Path.Combine(reference, "lite-gate.md"), "```lite\ntool: lint_check root={root}\nforeach test-project echo {project}\n```\n");
+        WriteRepoSetup();
+        WriteProject("lib/Lib.csproj", string.Empty);
+        WriteProject("t/T.Tests.csproj", "<ProjectReference Include=\"..\\lib\\Lib.csproj\" />");
+        File.WriteAllText(Path.Combine(_root, "lib", "A.cs"), "class A { }");
+
+        using var reply = System.Text.Json.JsonDocument.Parse(await GateTools.GateRun(_root, "lite"));
+
+        Assert.True(reply.RootElement.GetProperty("ok").GetBoolean(), reply.RootElement.ToString());
+        var commands = reply.RootElement.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("command").GetString()!).ToList();
+        Assert.Contains(commands, c => c.StartsWith("lint_check", StringComparison.Ordinal));
+        Assert.Contains("echo t/T.Tests.csproj", commands);
+    }
+
+    private void WriteRepoSetup()
+    {
+        File.WriteAllText(Path.Combine(_root, ".editorconfig"), "root = true\n");
+        Directory.CreateDirectory(Path.Combine(_root, ".aidevhelpers"));
+        File.WriteAllText(Path.Combine(_root, ".aidevhelpers", "project-standards.json"), "{\"baseFramework\":\"net10.0\"}");
+    }
+
+    private void WriteProject(string path, string items)
+    {
+        var full = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>" + items + "</ItemGroup></Project>");
+    }
+
     [Fact]
     public async Task CleanTreeComparesWithThePreviousCommit()
     {

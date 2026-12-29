@@ -48,9 +48,7 @@ internal sealed class GateTools
         {
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
-            var steps = gateMode == GateMode.Lite
-                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct, warnings), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct))
-                : GatePlanner.Plan(root, warnings);
+            var steps = gateMode == GateMode.Lite ? await LiteStepsAsync(root, warnings, ct) : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
             // The gate commands this repo's rules name that no planned step runs. They describe the full gate only.
@@ -77,7 +75,7 @@ internal sealed class GateTools
     [McpServerTool(ReadOnly = false, Destructive = true)]
     [DangerousTool(DangerLevel.High)]
     [Description("Run the gate for a repo, step by step, and stop at the first failure. mode full (default) runs the full gate. " +
-                 "mode lite runs the lite-gate.md steps for the changed files; lite tool steps are refused until the tool runner is wired. " +
+                 "mode lite runs the lite-gate.md steps for the changed files, tool steps included. " +
                  "Package updates are not applied by gate_run yet; they are listed as warnings.")]
     public static async Task<string> GateRun(
         [Description("Repo root")] string root,
@@ -88,32 +86,14 @@ internal sealed class GateTools
         {
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
-            IReadOnlyList<GateStep> steps;
-            if (gateMode == GateMode.Lite)
+            var steps = gateMode == GateMode.Lite ? await LiteStepsAsync(root, warnings, ct) : GatePlanner.Plan(root, warnings);
+            if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
             {
-                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct, warnings), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct));
-                if (steps.Any(s => s.Kind == GateStepKind.Tool))
-                {
-                    return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
-                }
-
-                if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
-                {
-                    warnings.Add(Strings.Get("PackageUpdatesSkipped"));
-                    steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
-                }
-            }
-            else
-            {
-                steps = GatePlanner.Plan(root, warnings);
-                if (steps.Any(s => s.Kind == GateStepKind.PackageUpdate))
-                {
-                    warnings.Add(Strings.Get("PackageUpdatesSkipped"));
-                    steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
-                }
+                warnings.Add(Strings.Get("PackageUpdatesSkipped"));
+                steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
             }
 
-            var results = await GateRunner.RunAsync(steps, root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()), ct);
+            var results = await GateRunner.RunAsync(steps, root, new GateStepRouter(new GateProcessRunner(), new ProcessElevRunner()), ct, toolRunner: new GateToolRunner());
             var passed = results.All(r => r.Passed);
             return Json(new
             {
@@ -129,9 +109,77 @@ internal sealed class GateTools
         }
     }
 
+    private static async Task<IReadOnlyList<GateStep>> LiteStepsAsync(string root, List<string> warnings, CancellationToken ct)
+    {
+        var changed = await GitChangedFiles.OfAsync(root, ct, warnings);
+        var affected = await GateAffectedTests.OfAsync(root, changed);
+        return LitePlanner.Plan(root, changed, affected, warnings, await MsBuildLocator.FindAsync(ct));
+    }
+
     private static string Tail(string text) => TextLimit.Tail(text, 4000);
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
+}
+
+/// <summary>The affected test projects, from test_affected, as root-relative paths with forward slashes.</summary>
+internal static class GateAffectedTests
+{
+    public static async Task<IReadOnlyList<string>> OfAsync(string root, IReadOnlyList<string> changed)
+    {
+        using var reply = JsonDocument.Parse(await TestingTools.TestAffected(root, [.. changed]));
+        if (!reply.RootElement.GetProperty("ok").GetBoolean())
+        {
+            throw new InvalidOperationException(reply.RootElement.GetProperty("error").GetString());
+        }
+
+        var full = Path.GetFullPath(root);
+        return reply.RootElement.GetProperty("projects").EnumerateArray()
+            .Select(p => Path.GetRelativePath(full, Path.GetFullPath(p.GetProperty("project").GetString()!, full)).Replace('\\', '/'))
+            .ToList();
+    }
+}
+
+/// <summary>Runs a lite tool step with the MCP tool of the same name. Its arguments are key=value pairs.</summary>
+internal sealed class GateToolRunner : IGateToolRunner
+{
+    public async Task<string> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+    {
+        var arguments = step.Arguments
+            .Select(a => a.Split('=', 2))
+            .Where(a => a.Length == 2)
+            .ToDictionary(a => a[0], a => a[1], StringComparer.OrdinalIgnoreCase);
+        var root = arguments.GetValueOrDefault("root", workingDirectory);
+
+        return step.Tool switch
+        {
+            "lint_check" => await LintTools.LintCheck(root),
+            "resx_check" => LocalizationTools.ResxCheck(root),
+            "localization_sync_check" => LocalizationTools.LocalizationSyncCheck(root),
+            "string_scan" => LocalizationTools.StringScan(arguments.GetValueOrDefault("path", root)),
+            "project_audit" => ProjectTools.ProjectAudit(root),
+            "test_affected" => await TestingTools.TestAffected(root),
+            "run_tests" => await RunTestsAsync(arguments.GetValueOrDefault("project"), root, ct),
+            _ => JsonSerializer.Serialize(new { ok = false, error = Strings.Format("GateUnknownTool", step.Tool) }),
+        };
+    }
+
+    // The run_tests tool needs an IDE and its Test Explorer; a gate step tests with dotnet instead.
+    private static async Task<string> RunTestsAsync(string? project, string root, CancellationToken ct)
+    {
+        List<string> arguments = ["test", "-c", "Debug", "--filter", "Category!=Tpm"];
+        if (project is not null)
+        {
+            arguments.Add(project);
+        }
+
+        var run = await CommandRunner.RunAsync(new CommandRequest { FileName = "dotnet", Arguments = arguments, WorkingDirectory = root }, ct);
+        return JsonSerializer.Serialize(new
+        {
+            ok = run.Launched,
+            passed = run.Launched && run.ExitCode == 0,
+            output = TextLimit.Tail(run.StdOut + run.StdErr, 4000),
+        });
+    }
 }
 
 /// <summary>
