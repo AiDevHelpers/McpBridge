@@ -247,6 +247,46 @@ public sealed class GateProtectedPlanTests : IDisposable
         Assert.Null(steps[1].WorkingDirectory);
     }
 
+    private sealed class OnePackage(List<string> log) : IPackageUpdater
+    {
+        public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default)
+        {
+            log.Add("plan");
+            return Task.FromResult<IReadOnlyList<string>>(["Pkg"]);
+        }
+
+        public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
+        {
+            log.Add("apply");
+            return Task.FromResult(new PackageApply(PackageApplyResult.Applied));
+        }
+
+        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("feature/x", "commit-lite skip=|run echo pre|plan|apply|plan|apply")]
+    [InlineData("main", "run echo pre")]
+    public async Task OnlyAWorkBranchReachesTheUpdaterAndTheCommitter(string branch, string expected)
+    {
+        Repo(On(branch), On("wip"));
+        Write(".claude/reference/lite-gate.md", "```lite\necho pre\n```\n");
+        var log = new List<string>();
+
+        await Gate.RunAsync(_root, GateMode.Lite, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false), new OnePackage(log));
+
+        Assert.Equal(expected.Split('|'), log.Where(l => !l.StartsWith("commit-lite skip=external", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void AProtectedPatternInTheSubmodulesOwnFileDoesNotProtectIt()
+    {
+        Repo(On("feature/x"), On("release/1"));
+        Write("external/S/.aidevhelpers/repo-rules.json", "{ \"protectedBranches\": [\"release/*\"] }");
+
+        Assert.Equal(2, LitePlanner.Plan(_root, ["a.cs"]).Count(s => s.Kind == GateStepKind.PackageUpdate));
+    }
+
     [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {

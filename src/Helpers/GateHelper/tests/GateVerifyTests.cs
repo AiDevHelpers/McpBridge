@@ -133,6 +133,8 @@ public sealed class GateVerifyTests
 
         public bool HeadMovesBeforeThrow { get; init; }
 
+        public string? Cancels { get; init; }
+
         public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(false);
 
         public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default) =>
@@ -141,6 +143,11 @@ public sealed class GateVerifyTests
         public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default)
         {
             log.Add("commit " + packageId);
+            if (packageId == Cancels)
+            {
+                throw new OperationCanceledException();
+            }
+
             if (packageId == Throws)
             {
                 _head += HeadMovesBeforeThrow ? 1 : 0;
@@ -224,6 +231,52 @@ public sealed class GateVerifyTests
         var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B"]) { Fails = "B", RestoreThrows = true });
 
         Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B"], log);
+        Assert.False(results[1].Passed);
+        Assert.True(results[2].Skipped);
+    }
+
+    private static GateStep SubUpdate() => Update() with { Name = "sub update", WorkingDirectory = "sub" };
+
+    [Fact]
+    public async Task AFailureInOneRepoStopsEveryLaterRepoAndTheResultStaysFailed()
+    {
+        var log = new List<string>();
+
+        var results = await GateRunner.RunAsync(
+            [new GateStep("pre", "dotnet", ["build"]), Update(), SubUpdate(), Verify()],
+            ".",
+            new LoggingRunner(log),
+            updater: new ScriptedUpdater(log, ["A", "B"]) { Fails = "B" },
+            committer: new ScriptedCommitter(log),
+            expandVerify: _ => [new GateStep("verify", "dotnet", ["test"])]);
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify"], log);
+        Assert.False(results[1].Passed);
+        Assert.True(results[2].Skipped);
+    }
+
+    [Fact]
+    public async Task InFullModeAFailureWithNothingAppliedRunsNoPlannedStep()
+    {
+        var log = new List<string>();
+
+        var results = await GateRunner.RunAsync(
+            [Update(), new GateStep("build", "dotnet", ["build"])],
+            ".",
+            new LoggingRunner(log),
+            updater: new ScriptedUpdater(log, ["A"]) { Fails = "A" },
+            committer: new ScriptedCommitter(log));
+
+        Assert.Equal(["apply A", "restore A"], log);
+        Assert.True(results[1].Skipped);
+    }
+
+    [Fact]
+    public async Task ACancelDuringTheCommitRestoresOnceAndStops()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B"]), l => new ScriptedCommitter(l) { Cancels = "A" });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "restore A"], log);
         Assert.False(results[1].Passed);
         Assert.True(results[2].Skipped);
     }
