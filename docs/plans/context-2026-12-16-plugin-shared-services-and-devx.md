@@ -4,3 +4,6 @@ Give plugins what plan B (migrating Container and WSL helpers) and AI authors ne
 ## problem 2026-12-29 01:09
 User decisions 2026-12-28, unit 1: plugin capabilities are a fixed XSD enum (Process, Network, FilesOutsideData; Model added in schema 4). PluginApiVersion stays 1 despite removing IPluginContext.Configuration (alpha only).
 
+## problem 2026-12-29 01:39
+User decisions 2026-12-28, unit 2: (1) global plugin values live in an admin-only file in the plugin store folder; set/reset need elevation. (2) repo scope needs no elevation. (3) the "Also here" items (repositories, resolver, settings-schema.json, core-key contribution, tray action channel) move to a new unit after unit 3. Slices from the review: Plugins scope default GlobalOnly + public validator; writer safety; cross-process lock; plugin settings store; audit; value source and host wiring; hosted-service outcomes; status errors; CLI; docs.
+
