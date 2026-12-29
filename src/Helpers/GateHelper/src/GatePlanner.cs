@@ -138,7 +138,36 @@ public static class GatePlanner
             steps = steps.Where(s => s.Kind != GateStepKind.PackageUpdate).ToList();
         }
 
-        return DropExcluded(root, steps, options.ExcludedSubmodules, warnings);
+        return DropProtected(root, DropExcluded(root, steps, options.ExcludedSubmodules, warnings), options, warnings);
+    }
+
+    /// <summary>
+    /// A protected superproject branch gets no package update or verify step anywhere; a protected submodule gets no update of its own.
+    /// Both use the superproject's protected branches, and the checks still run.
+    /// </summary>
+    private static IReadOnlyList<GateStep> DropProtected(string root, IReadOnlyList<GateStep> steps, GateRepoOptions options, List<string>? warnings)
+    {
+        if (!steps.Any(s => s.Kind is GateStepKind.PackageUpdate or GateStepKind.VerifyAfterUpdate))
+        {
+            return steps;
+        }
+
+        if (GitHead.IsProtected(root, options))
+        {
+            warnings?.Add(Strings.Get("ProtectedSuperproject"));
+            return steps.Where(s => s.Kind is not (GateStepKind.PackageUpdate or GateStepKind.VerifyAfterUpdate)).ToList();
+        }
+
+        return steps.Where(s =>
+        {
+            if (s.Kind != GateStepKind.PackageUpdate || s.WorkingDirectory is null || !GitHead.IsProtected(s.WorkingDirectory, options))
+            {
+                return true;
+            }
+
+            warnings?.Add(Strings.Format("ProtectedSubmodule", Path.GetRelativePath(root, s.WorkingDirectory).Replace('\\', '/')));
+            return false;
+        }).ToList();
     }
 
     /// <summary>Drops steps that run inside an excluded submodule. Root-level steps are kept.</summary>
@@ -1340,8 +1369,15 @@ public static class LitePlanner
     private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, List<string>? warnings)
     {
         var solution = GatePlanner.SelectSolution(root);
-        if (solution is null || !GateRepoOptions.Read(root, warnings).PackageUpdates)
+        var options = GateRepoOptions.Read(root, warnings);
+        if (solution is null || !options.PackageUpdates)
         {
+            return lines;
+        }
+
+        if (GitHead.IsProtected(root, options))
+        {
+            warnings?.Add(Strings.Get("ProtectedSuperproject"));
             return lines;
         }
 
@@ -1401,6 +1437,34 @@ public static class LitePlanner
     {
         var slash = path.LastIndexOf('/');
         return slash < 0 ? string.Empty : path[..slash];
+    }
+}
+
+/// <summary>Reads a folder's checked-out branch from its git files, without running git.</summary>
+internal static class GitHead
+{
+    private const string Ref = "ref: refs/heads/";
+
+    /// <summary>
+    /// True when the folder is a checkout on a protected branch or a detached HEAD. A folder with no git HEAD is not protected.
+    /// </summary>
+    public static bool IsProtected(string folder, GateRepoOptions options)
+    {
+        var dotGit = Path.Combine(folder, ".git");
+        // A submodule or linked worktree has a .git file that points at its git folder.
+        if (File.Exists(dotGit) && File.ReadAllText(dotGit).Trim() is var link && link.StartsWith("gitdir:", StringComparison.Ordinal))
+        {
+            dotGit = Path.GetFullPath(link["gitdir:".Length..].Trim(), folder);
+        }
+
+        var head = Path.Combine(dotGit, "HEAD");
+        if (!File.Exists(head))
+        {
+            return false;
+        }
+
+        var text = File.ReadAllText(head).Trim();
+        return !text.StartsWith(Ref, StringComparison.Ordinal) || options.IsProtected(text[Ref.Length..]);
     }
 }
 
