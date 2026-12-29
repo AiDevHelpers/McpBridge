@@ -2,6 +2,14 @@
 
 Read-only Sonnet reviews, verbatim. Not yet folded into the plans; the plans are still drafts.
 
+## Decisions (user, 2026-12-29)
+These override the plan texts.
+
+- Host features no unit builds (longer tool timeouts and progress, a shared-process library, model and elevation access, a per-call audit log, shipping built-ins in the installer) get a new host readiness plan before B.
+- First-party plugins live in one AiDevHelpers.Plugins.BuiltIn repo, a folder per helper.
+- A helper moved to a plugin is deleted from core at once; no switch or fallback, roll back by reverting.
+- Third-party plugins are deferred; distribution and routing stay first-party only.
+
 ## Plans B and H
 
 ### B Unit 1
