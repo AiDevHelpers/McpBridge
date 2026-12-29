@@ -97,7 +97,10 @@ public static class RepoRulesFile
         JsonObject root;
         try
         {
-            root = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient) as JsonObject ?? new JsonObject() : new JsonObject();
+            root = File.Exists(file)
+                ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient) as JsonObject
+                    ?? throw new IOException($"{file} is not a JSON object; fix or remove it first.")
+                : new JsonObject();
         }
         catch (JsonException ex)
         {

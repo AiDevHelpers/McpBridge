@@ -8,7 +8,7 @@ Close running `AiDevHelpers.MCP` processes yourself first: they lock the server'
 The `gate-tpm.ps1` step runs the `Category=Tpm` tests elevated and shows a UAC prompt; someone must be at the machine to approve it.
 
 ```gate
-! dotnet list AiDevHelpers.slnx package --outdated
+# covers: build AiDevHelpers.slnx
 pwsh -NoProfile -File scripts/gate-build.ps1
 pwsh -NoProfile -File scripts/gate-plugins.ps1
 pwsh -NoProfile -File scripts/normalize-eol.ps1
