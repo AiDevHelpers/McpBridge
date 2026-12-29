@@ -72,6 +72,7 @@ public static class PluginsCli
                 ["dev", "add", var folder] => DevAdd(context, folder),
                 ["dev", "remove", var folder] => DevRemove(context, folder),
                 ["config", .. var rest] => PluginsConfigCli.Run(rest, context, id => Find(context, id)),
+                ["log-level", var id, var level] => PluginsConfigCli.LogLevel(context, id, level, Find(context, id)),
                 _ => Fail(context, Strings.Get("Usage"), BadUsage),
             };
         }

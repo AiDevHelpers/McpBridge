@@ -8,7 +8,7 @@ public sealed record ChannelId(string? Host, string Scheme, string Name)
 {
     private static readonly HashSet<string> KnownSchemes = new(StringComparer.Ordinal)
     {
-        "file", "vscode", "vsout", "debug", "eventlog", "syslog",
+        "file", "vscode", "vsout", "debug", "eventlog", "syslog", "plugin",
     };
 
     public static bool TryParse(string? text, out ChannelId? id)

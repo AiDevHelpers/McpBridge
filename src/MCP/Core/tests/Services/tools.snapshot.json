@@ -1648,6 +1648,14 @@
     "SchemaHash": "2F53A98D3E896C1E"
   },
   {
+    "Name": "plugin_log",
+    "Category": "diagnostics",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "B9F6186C189B8523",
+    "SchemaHash": "2B69690D7D20B800"
+  },
+  {
     "Name": "pr_checks",
     "Category": "git",
     "Level": "None",

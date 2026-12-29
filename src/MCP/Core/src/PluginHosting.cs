@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text.Json;
 using AiDevHelpers.Common;
 using AiDevHelpers.Helpers.ConfigHelper.Settings;
+using AiDevHelpers.Helpers.LogSink;
 using AiDevHelpers.Updates;
 using AiDevHelpers.Plugins.Loader;
 using AiDevHelpers.Plugins.Manifest;
@@ -34,6 +35,12 @@ public sealed record PluginHostingOptions(
 
     /// <summary>Where button clicks are recorded; null records none.</summary>
     public string? ActionAuditPath { get; init; }
+
+    /// <summary>Where plugins log; without one they log to <see cref="LoggerFactory"/>.</summary>
+    public ILoggerFactory? PluginLoggers { get; init; }
+
+    /// <summary>Resolves plugins' secret keys, or null while the host has no secrets provider.</summary>
+    public ISecretResolver? Secrets { get; init; }
 
     /// <summary>Loads no plugin at all.</summary>
     public bool SafeMode { get; init; }
@@ -227,6 +234,13 @@ public static class PluginHosting
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AiDevHelpers", "Plugins");
         var storeFolder = PluginStore.DefaultFolder;
         var store = PluginFolderGuard.IsAdminOnlyFile(PluginStore.FileIn(storeFolder)) ? PluginStore.Load(storeFolder) : PluginStoreData.Empty;
+        var values = new StoredPluginValues(
+            new PluginSettingsStore(Path.Combine(storeFolder, PluginSettingsStore.GlobalFileName), SettingsAuditPath),
+            PluginFolderGuard.IsAdminOnlyFile,
+            TimeSpan.FromSeconds(2));
+        // Lives as long as the server, as the values it watches do.
+        var levels = new PluginLogLevels(values);
+        var mask = new SecretMask();
         return Add(services, new PluginHostingOptions(
             Path.Combine(AppContext.BaseDirectory, "Plugins"),
             data,
@@ -235,10 +249,8 @@ public static class PluginHosting
             ToolRegistry.Default,
             loggerFactory)
         {
-            Values = new StoredPluginValues(
-                new PluginSettingsStore(Path.Combine(storeFolder, PluginSettingsStore.GlobalFileName), SettingsAuditPath),
-                PluginFolderGuard.IsAdminOnlyFile,
-                TimeSpan.FromSeconds(2)),
+            Values = values,
+            PluginLoggers = new PluginLogFactory(Path.Combine(LogFolders.Default, "plugins"), levels.For, mask.Apply),
             SchemaPath = SettingsSchema.DefaultPath,
             ActionAuditPath = SettingsAuditPath,
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
@@ -293,9 +305,10 @@ public static class PluginHosting
                 options.SafeMode,
                 trust,
                 policy,
-                new PluginLoadOptions(options.DataRoot, options.LoggerFactory)
+                new PluginLoadOptions(options.DataRoot, options.PluginLoggers ?? options.LoggerFactory)
                 {
                     Values = options.Values,
+                    Secrets = options.Secrets,
                     CurrentRepository = CurrentRepository,
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
                     ContractBindings = options.ContractBindings,

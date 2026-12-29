@@ -207,6 +207,7 @@ These actions are called by the MCP server's own services, not by a single tool 
 | `self_test_list`, `self_test_read` | each helper | Lists helpers with their versions and the server version, and reads a helper's embedded self-test markdown. |
 | `self_test_run_all` | (server) | Starts the automated test suite for the AiDevHelpers solution (`dotnet test`) in the background and returns a `run_id` at once. This does not run manual IDE or live integration checks. Dangerous: executes the solution's tests. |
 | `self_test_status` | (server) | Returns `running`, or `done` with the suite's result for a `run_id` from `self_test_run_all`. A finished run is returned once. |
+| `plugin_log` | LogHelper | Lists the plugins that have a log and reads one. A plugin's lines are only in its own log under %ProgramData%\AiDevHelpers\logs\plugins. |
 | `config_resolve`, `config_read` | ConfigHelper | Real paths for remote debugger, launchSettings, appsettings, user and solution settings. Reads are limited to allowed roots and redact secrets. Also the instruction and intercept toggles (`settings`), see docs/Host-MCP/settings-store-contract.md. |
 | `build_adaptive_context` | Context | Plans which context segments to load for a prompt. Ported without the segment index: until the index is ported it reports that it is unavailable. |
 | `list_instructions`, `get_instruction` | Instructions | Lists and reads the instruction store skills. Registered only when `skills.instructionStore` is on, read at startup. |
