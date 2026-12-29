@@ -697,13 +697,43 @@ public interface IPackageUpdater
     Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default);
 
     /// <summary>Applies one package and nothing else.</summary>
-    Task<PackageApplyResult> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default);
+    Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default);
+
+    /// <summary>Puts that package's files back and unstages them.</summary>
+    Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default);
 }
 
-/// <summary>Commits one applied package in the repo that owns the solution. The real one is plan unit 3.</summary>
+/// <summary>One apply: what happened, why, the version change, the files written and the projects that reference the package.</summary>
+public sealed record PackageApply(
+    PackageApplyResult Result,
+    string? Reason = null,
+    string OldVersion = "",
+    string NewVersion = "",
+    IReadOnlyList<string>? Files = null,
+    IReadOnlyList<string>? Projects = null);
+
+/// <summary>A package that is committed, with the step (and so the repo and solution) it came from.</summary>
+public sealed record AppliedPackage(GateStep Step, string Id, PackageApply Change, string Sha);
+
+/// <summary>The lite commit's outcome in one repo.</summary>
+public sealed record CommitResult(string Repo, bool Ok, string? Message = null);
+
+/// <summary>The gate's git writes, all local. The real one is plan unit 3.</summary>
 public interface ICommitter
 {
-    Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default);
+    /// <summary>True when the repo has uncommitted changes outside excluded submodules.</summary>
+    Task<bool> IsPendingAsync(string repo, CancellationToken ct = default);
+
+    /// <summary>Commits the pending changes, submodules first. One result per repo.</summary>
+    Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default);
+
+    /// <summary>Commits one applied package in the repo that owns the solution and returns the new SHA.</summary>
+    Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default);
+
+    Task<string> HeadAsync(string repo, CancellationToken ct = default);
+
+    /// <summary>Reverts a commit. False when the revert was aborted.</summary>
+    Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default);
 }
 
 /// <summary>Runs the steps in order and stops at the first failure. Later steps are reported as skipped.</summary>
@@ -711,37 +741,120 @@ public static class GateRunner
 {
     private static bool IsBuild(GateStep step) => step.Arguments.Contains("build", StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The package step's outcome. Abort means nothing more may run: a cancel, a failed restore or no updater.</summary>
+    private sealed record UpdateOutcome(bool Passed, bool Abort, string Output);
+
     /// <summary>
-    /// Applies each planned package in order. Applied packages are committed before the next one is applied. A skipped package is
-    /// reported and the loop goes on; a failed one stops the loop. Without an updater or committer the step fails and changes nothing.
+    /// Applies each planned package in order and commits it before the next. A skipped package is reported and the loop goes on. A
+    /// failed or throwing apply is restored and ends the loop. A commit that threw after moving HEAD counts as applied.
     /// </summary>
-    private static async Task<(bool Passed, string Output)> UpdatePackagesAsync(GateStep step, IPackageUpdater? updater, ICommitter? committer, List<string> applied, CancellationToken ct)
+    private static async Task<UpdateOutcome> UpdatePackagesAsync(GateStep step, string root, IPackageUpdater? updater, ICommitter? committer, List<AppliedPackage> applied, CancellationToken ct)
     {
         if (updater is null || committer is null)
         {
-            return (false, Strings.Get("UpdaterMissing"));
+            return new UpdateOutcome(false, true, Strings.Get("UpdaterMissing"));
         }
 
+        var repo = step.WorkingDirectory ?? root;
         var lines = new List<string>();
-        foreach (var id in await updater.PlanAsync(step, ct))
+        var passed = true;
+        UpdateOutcome Done(bool ok, bool abort) => new(ok, abort, string.Join(Environment.NewLine, lines));
+
+        async Task<bool> RestoreAsync(string id)
         {
-            switch (await updater.ApplyAsync(step, id, ct))
+            try
             {
-                case PackageApplyResult.Failed:
-                    lines.Add(Strings.Format("PackageFailed", id));
-                    return (false, string.Join(Environment.NewLine, lines));
-                case PackageApplyResult.Skipped:
-                    lines.Add(Strings.Format("PackageSkipped", id));
-                    break;
-                default:
-                    await committer.CommitPackageAsync(step, id, ct);
-                    applied.Add(id);
-                    lines.Add(Strings.Format("PackageApplied", id));
-                    break;
+                await updater.RestoreAsync(step, id, CancellationToken.None);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                lines.Add(Strings.Format("RestoreFailed", id, ex.Message));
+                return false;
             }
         }
 
-        return (true, string.Join(Environment.NewLine, lines));
+        void Committed(string id, PackageApply change, string sha)
+        {
+            applied.Add(new AppliedPackage(step, id, change, sha));
+            lines.Add(Strings.Format("PackageApplied", id, sha));
+        }
+
+        IReadOnlyList<string> ids;
+        try
+        {
+            ids = await updater.PlanAsync(step, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            lines.Add(Strings.Format("PackagePlanFailed", ex.Message));
+            return Done(false, false);
+        }
+
+        foreach (var id in ids)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                lines.Add(Strings.Get("GateCancelled"));
+                return Done(false, true);
+            }
+
+            PackageApply change;
+            try
+            {
+                change = await updater.ApplyAsync(step, id, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                await RestoreAsync(id);
+                lines.Add(Strings.Get("GateCancelled"));
+                return Done(false, true);
+            }
+            catch (Exception ex)
+            {
+                change = new PackageApply(PackageApplyResult.Failed, ex.Message);
+            }
+
+            if (change.Result == PackageApplyResult.Failed)
+            {
+                lines.Add(Strings.Format("PackageFailed", id));
+                return Done(false, !await RestoreAsync(id));
+            }
+
+            if (change.Result == PackageApplyResult.Skipped)
+            {
+                lines.Add(Strings.Format("PackageSkipped", id));
+                continue;
+            }
+
+            var head = await committer.HeadAsync(repo, CancellationToken.None);
+            try
+            {
+                Committed(id, change, await committer.CommitPackageAsync(step, id, change, ct));
+            }
+            catch (Exception ex)
+            {
+                var cancelled = ex is OperationCanceledException;
+                var now = await committer.HeadAsync(repo, CancellationToken.None);
+                passed = false;
+                if (now != head)
+                {
+                    Committed(id, change, now);
+                    if (cancelled)
+                    {
+                        return Done(false, true);
+                    }
+
+                    continue;
+                }
+
+                lines.Add(Strings.Format("PackageFailed", id));
+                var restored = await RestoreAsync(id);
+                return Done(false, cancelled || !restored);
+            }
+        }
+
+        return Done(passed, false);
     }
 
     /// <summary>
@@ -755,30 +868,49 @@ public static class GateRunner
         CancellationToken ct = default,
         IPackageUpdater? updater = null,
         ICommitter? committer = null,
-        Func<IReadOnlyList<string>, IReadOnlyList<GateStep>>? expandVerify = null,
+        Func<IReadOnlyList<AppliedPackage>, IReadOnlyList<GateStep>>? expandVerify = null,
         IGateToolRunner? toolRunner = null)
     {
         var results = new List<GateStepResult>();
         var queue = steps.ToList();
-        var applied = new List<string>();
+        var applied = new List<AppliedPackage>();
         var stopped = false;
+        var updateFailed = false;
         for (var i = 0; i < queue.Count; i++)
         {
             var step = queue[i];
             var command = step.CommandText;
-            if (stopped)
+            // After a failed update no later package is applied, but the packages already committed are still checked.
+            if (stopped || (updateFailed && step.Kind == GateStepKind.PackageUpdate))
             {
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: true, ExitCode: -1, Output: string.Empty));
                 continue;
             }
 
+            if (ct.IsCancellationRequested)
+            {
+                results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("GateCancelled")));
+                stopped = true;
+                continue;
+            }
+
             if (step.Kind == GateStepKind.PackageUpdate)
             {
-                var (updated, updateOutput) = await UpdatePackagesAsync(step, updater, committer, applied, ct);
-                results.Add(new GateStepResult(step.Name, command.Trim(), updated, Skipped: false, ExitCode: updated ? 0 : 1, Output: updateOutput));
-                if (!updated)
+                var update = await UpdatePackagesAsync(step, root, updater, committer, applied, ct);
+                results.Add(new GateStepResult(step.Name, command.Trim(), update.Passed, Skipped: false, ExitCode: update.Passed ? 0 : 1, Output: update.Output));
+                if (!update.Passed)
                 {
-                    stopped = true;
+                    updateFailed = true;
+                    stopped = update.Abort || applied.Count == 0;
+
+                    // Lite: the checks that ran before the update run again, ahead of the verify step.
+                    var verify = queue.FindIndex(i + 1, s => s.Kind == GateStepKind.VerifyAfterUpdate);
+                    if (!stopped && verify >= 0)
+                    {
+                        queue.InsertRange(verify, steps
+                            .TakeWhile(s => s.Kind != GateStepKind.PackageUpdate)
+                            .Where(s => s.Kind is GateStepKind.Command or GateStepKind.Tool));
+                    }
                 }
 
                 continue;

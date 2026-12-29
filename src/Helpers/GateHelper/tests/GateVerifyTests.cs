@@ -20,12 +20,23 @@ public sealed class GateVerifyTests
     {
         public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(ids);
 
-        public Task<PackageApplyResult> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult(result);
+        public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.FromResult(new PackageApply(result));
+
+        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class NoopCommitter : ICommitter
     {
-        public Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<CommitResult>>([]);
+
+        public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default) => Task.FromResult("sha");
+
+        public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
+
+        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
     }
 
     private sealed class FixedToolRunner(string reply) : IGateToolRunner
@@ -79,6 +90,154 @@ public sealed class GateVerifyTests
         Assert.Equal(Expected, results[0].Command);
     }
 
+    private sealed class ScriptedUpdater(List<string> log, string[] ids) : IPackageUpdater
+    {
+        public string? Fails { get; init; }
+
+        public string? Throws { get; init; }
+
+        public string? Cancels { get; init; }
+
+        public bool RestoreThrows { get; init; }
+
+        public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(ids);
+
+        public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
+        {
+            log.Add("apply " + packageId);
+            if (packageId == Cancels)
+            {
+                throw new OperationCanceledException();
+            }
+
+            if (packageId == Throws)
+            {
+                throw new IOException("boom");
+            }
+
+            return Task.FromResult(new PackageApply(packageId == Fails ? PackageApplyResult.Failed : PackageApplyResult.Applied));
+        }
+
+        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default)
+        {
+            log.Add("restore " + packageId);
+            return RestoreThrows ? throw new IOException("locked") : Task.CompletedTask;
+        }
+    }
+
+    private sealed class ScriptedCommitter(List<string> log) : ICommitter
+    {
+        private int _head;
+
+        public string? Throws { get; init; }
+
+        public bool HeadMovesBeforeThrow { get; init; }
+
+        public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<CommitResult>>([]);
+
+        public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default)
+        {
+            log.Add("commit " + packageId);
+            if (packageId == Throws)
+            {
+                _head += HeadMovesBeforeThrow ? 1 : 0;
+                throw new IOException("hook");
+            }
+
+            _head++;
+            return Task.FromResult("sha" + _head);
+        }
+
+        public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha" + _head);
+
+        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+    }
+
+    private sealed class LoggingRunner(List<string> log) : IGateRunner
+    {
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            log.Add("run " + step.Name);
+            return Task.FromResult((0, string.Empty));
+        }
+    }
+
+    private static async Task<(IReadOnlyList<GateStepResult> Results, List<string> Log)> Lite(
+        Func<List<string>, IPackageUpdater> updater,
+        Func<List<string>, ICommitter>? committer = null)
+    {
+        var log = new List<string>();
+        var results = await GateRunner.RunAsync(
+            [new GateStep("pre", "dotnet", ["build"]), Update(), Verify()],
+            ".",
+            new LoggingRunner(log),
+            updater: updater(log),
+            committer: committer?.Invoke(log) ?? new ScriptedCommitter(log),
+            expandVerify: applied => [new GateStep("verify " + string.Join("+", applied.Select(a => a.Id)), "dotnet", ["test"])]);
+        return (results, log);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedOrThrowingApplyIsRestoredAndTheCommittedPackagesAreCheckedAgain(bool throws)
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B", "C"]) { Fails = throws ? null : "B", Throws = throws ? "B" : null });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B", "run pre", "run verify A"], log);
+        Assert.False(results[1].Passed);
+        Assert.Contains("git revert --no-edit sha1", results[1].Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFailureWithNothingAppliedChecksNothingAgain()
+    {
+        var (_, log) = await Lite(l => new ScriptedUpdater(l, ["A"]) { Fails = "A" });
+
+        Assert.Equal(["run pre", "apply A", "restore A"], log);
+    }
+
+    [Fact]
+    public async Task ACommitFailureThatLeftHeadAloneRestoresAndStops()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B", "C"]), l => new ScriptedCommitter(l) { Throws = "B" });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "commit B", "restore B", "run pre", "run verify A"], log);
+        Assert.False(results[1].Passed);
+    }
+
+    [Fact]
+    public async Task ACommitFailureThatMovedHeadCountsAsAppliedAndGoesOn()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B"]), l => new ScriptedCommitter(l) { Throws = "A", HeadMovesBeforeThrow = true });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "commit B", "run pre", "run verify A+B"], log);
+        Assert.False(results[1].Passed);
+    }
+
+    [Fact]
+    public async Task AFailedRestoreRunsNothingAgain()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B"]) { Fails = "B", RestoreThrows = true });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B"], log);
+        Assert.False(results[1].Passed);
+        Assert.True(results[2].Skipped);
+    }
+
+    [Fact]
+    public async Task ACancelDuringApplyRestoresAndStops()
+    {
+        var (results, log) = await Lite(l => new ScriptedUpdater(l, ["A", "B", "C"]) { Cancels = "B" });
+
+        Assert.Equal(["run pre", "apply A", "commit A", "apply B", "restore B"], log);
+        Assert.False(results[1].Passed);
+        Assert.True(results[2].Skipped);
+    }
+
     private static GateStep Update() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
 
     private static GateStep Verify() => new("verify", "verify", [], Kind: GateStepKind.VerifyAfterUpdate);
@@ -108,7 +267,7 @@ public sealed class GateVerifyTests
             committer: new NoopCommitter(),
             expandVerify: applied =>
             {
-                seen.AddRange(applied);
+                seen.AddRange(applied.Select(a => a.Id));
                 return [new GateStep("expanded build", "dotnet", ["build"])];
             });
 

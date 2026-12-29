@@ -281,20 +281,31 @@ public sealed class GatePlannerTests : IDisposable
     {
         public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default) => Task.FromResult(packages);
 
-        public Task<PackageApplyResult> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
+        public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default)
         {
             log.Add("apply " + packageId);
-            return Task.FromResult(results.GetValueOrDefault(packageId, PackageApplyResult.Applied));
+            return Task.FromResult(new PackageApply(results.GetValueOrDefault(packageId, PackageApplyResult.Applied)));
         }
+
+        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class FakeCommitter(List<string> log) : ICommitter
     {
-        public Task CommitPackageAsync(GateStep step, string packageId, CancellationToken ct = default)
+        public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<CommitResult>>([]);
+
+        public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default)
         {
             log.Add("commit " + packageId);
-            return Task.CompletedTask;
+            return Task.FromResult("sha");
         }
+
+        public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
+
+        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
     }
 
     private static GateStep UpdateStep() => new("dotnet package update", "dotnet", ["App.sln"], Kind: GateStepKind.PackageUpdate);
