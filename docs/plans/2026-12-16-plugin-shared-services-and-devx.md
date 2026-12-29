@@ -123,9 +123,10 @@ Commit: 2a60da64
 - [ ] Analyzers in a netstandard2.0 project (stdout writes, missing description or category, Process/HttpClient/file writes without Capability, ApprovalTicket reflection, undeclared contract calls, secret-looking literals); test that a consumer gets them. No missing-reason analyzer unless plugin tools are excluded from reason injection
 
 ### Unit 8: Authoring kit 3: scaffold and AI-facing docs (repos: AiDevHelpers.Plugins, AiDevHelpers.Plugins.Sample)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=a36404b25a88
 The revised body folds in the read-only Sonnet review of this unit and the user's three decisions (release later as unit 11, GitHub release assets only, third-party author). No further findings.
+Commit: 2feff229
 
 - [ ] Failing tests first: scaffold outside any repo with NUGET_PACKAGES set and sources cleared to a locally packed feed plus nuget.org, compiles, validates, passes tests and resolves the expected package versions; removing all tests fails
 - [ ] Negative tests for plugins new: non-empty target, invalid or reserved names, path with spaces, unavailable version, nothing left half-written; both --source submodule (local repo as submodule source) and nupkg, IDE project on and off
