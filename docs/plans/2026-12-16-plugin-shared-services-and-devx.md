@@ -8,9 +8,10 @@ Worktree: F:\source\McpBridge-wt\plugin-shared-services
 ## Units
 
 ### Unit 1: Unit 1: Config and logging contracts (repo: AiDevHelpers.Plugins)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=2af0754970b7
 [high] Removing IPluginContext.Configuration and changing PluginLoadOptions breaks McpBridge (PluginHosting, tests, benchmarks, fixture) and tools/PluginCheck -- change them in this unit with the submodule bump. [high] Loader implements IPluginSettings from manifest defaults; PluginLoadOptions gets value source, change event, CurrentRepository and secret resolver, copied by WithTakenNames; secrets use async time-bounded GetSecretAsync. [high] Add Object and Unknown=0 to SettingKind; do not add SettingSource/SettingValue (exist in ConfigHelper). [high] Async-disposable-only services throw on Dispose -- bounded StartAsync/StopAsync/DisposeAsync, started off-thread. [medium] Hosting.Abstractions: add version, update CLAUDE.md dependency rule, host-provided list in both pack-plugin.ps1. [medium] Schema 3: separate tool-danger type and manifest property, keep Tools; move newer-version test to 4; refuse 3-only content declared as 2 with a PLG11x code. [medium] Include the PLG catalog and SkipReason mapping here. [medium] Apply id/version scope around each Log call, capture it, register ILogger<>.
+Commit: 5c3f5e25
 
 Depends on plan A (docs/plans/2026-12-16-plugin-system.md). Assume plugins are written mostly by AI agents: every unit below favors machine-checkable rules, stable error codes and short, copyable examples over prose. Adds to Abstractions and the manifest, each with a failing test first, PublicAPI baseline updated, new package released:
 1) Logging is an interface: plugins get Microsoft.Extensions.Logging ILogger<T> / ILoggerFactory from IPluginContext, nothing host-specific; the host fixes the category to the plugin id and adds plugin id and version as scope.
