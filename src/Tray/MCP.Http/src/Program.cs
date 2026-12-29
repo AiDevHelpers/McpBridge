@@ -210,6 +210,8 @@ try
 {
     // The tray's client list and revoke. Fire-and-forget: if the pipe cannot be served, the tray shows the list as unavailable.
     _ = new ClientAdmin(clientRegistry, tokenStore).RunAsync(ClientAdminWire.PipeNameForCurrentUser(), app.Lifetime.ApplicationStopping);
+    _ = new PluginActionPipe(plugins.Actions, app.Services.GetService<IApprovalChannel>(), PluginActionPipe.IsInstalledTray)
+        .RunAsync(PluginActionWire.PipeNameForCurrentUser(), app.Lifetime.ApplicationStopping);
     await app.RunAsync();
 }
 catch (IOException ex)

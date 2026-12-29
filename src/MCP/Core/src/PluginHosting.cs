@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -32,6 +31,9 @@ public sealed record PluginHostingOptions(
 
     /// <summary>Where the settings declarations are written for the tray and IDEs; null writes none.</summary>
     public string? SchemaPath { get; init; }
+
+    /// <summary>Where button clicks are recorded; null records none.</summary>
+    public string? ActionAuditPath { get; init; }
 
     /// <summary>Loads no plugin at all.</summary>
     public bool SafeMode { get; init; }
@@ -85,12 +87,16 @@ public sealed class PluginSet : IDisposable
 
     private readonly List<IDisposable> listeners;
 
-    internal PluginSet(PluginLoadReport? report, ToolRegistry registry, List<IDisposable> listeners)
+    internal PluginSet(PluginLoadReport? report, ToolRegistry registry, List<IDisposable> listeners, PluginActions actions)
     {
         this.report = report;
         this.registry = registry;
         this.listeners = listeners;
+        Actions = actions;
     }
+
+    /// <summary>The loaded plugins' buttons.</summary>
+    public PluginActions Actions { get; }
 
     /// <summary>The current state of each plugin folder; a plugin blocked for repeated errors changes here.</summary>
     public IReadOnlyList<PluginStatus> Plugins => registry.Plugins;
@@ -234,6 +240,7 @@ public static class PluginHosting
                 PluginFolderGuard.IsAdminOnlyFile,
                 TimeSpan.FromSeconds(2)),
             SchemaPath = SettingsSchema.DefaultPath,
+            ActionAuditPath = SettingsAuditPath,
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
             UserFolder = PluginStore.UserPluginsIn(storeFolder),
             DevFolders = store.DevFolders,
@@ -307,10 +314,21 @@ public static class PluginHosting
             statuses.Add(new PluginStatus(Path.GetFileName(skipped.Folder), Skipped, skipped.Reason.ToString(), skipped.Message, false, []));
         }
 
+        var actions = new PluginActions(policy.ModeFor, () => options.Policy.Current().IsStrict, options.ActionAuditPath);
         foreach (var plugin in report?.Loaded ?? [])
         {
-            var status = AddTools(services, options, plugin, trust.DevIds.Contains(plugin.Info.Id));
+            var devMode = trust.DevIds.Contains(plugin.Info.Id);
+            var guard = new PluginCallGuard(
+                plugin.Info.Id, options.CallTimeout, options.MaxResultCharacters, options.MaxConcurrentCalls,
+                () => MarkBlocked(options.Registry, plugin.Info.Name));
+            var status = AddTools(services, options, plugin, guard, devMode);
             var manifest = trust.Manifests.GetValueOrDefault(plugin.Info.Id);
+            if (status.State == Loaded && plugin.ActionHandler is { } handler)
+            {
+                actions.Add(new PluginActionTarget(
+                    plugin.Info.Id, [.. manifest?.Settings.SelectMany(s => s.Actions) ?? []], handler, guard, devMode));
+            }
+
             statuses.Add(status with
             {
                 Provides = [.. manifest?.Provides.Select(p => p.Id) ?? []],
@@ -331,7 +349,7 @@ public static class PluginHosting
             WatchErrors(options, plugin, trust.Manifests.GetValueOrDefault(plugin.Info.Id), listeners);
         }
 
-        return new PluginSet(report, options.Registry, listeners);
+        return new PluginSet(report, options.Registry, listeners, actions);
     }
 
     // A plugin that did not load is listed too, with why, so its settings do not vanish from the screens.
@@ -405,7 +423,8 @@ public static class PluginHosting
         }
     }
 
-    private static PluginStatus AddTools(IServiceCollection services, PluginHostingOptions options, LoadedPlugin plugin, bool devMode)
+    private static PluginStatus AddTools(
+        IServiceCollection services, PluginHostingOptions options, LoadedPlugin plugin, PluginCallGuard guard, bool devMode)
     {
         var registry = options.Registry;
         var name = plugin.Info.Name;
@@ -429,11 +448,9 @@ public static class PluginHosting
                 return new PluginStatus(name, Skipped, nameof(SkipReason.ToolNameTaken), result.ToString(), false, []);
             }
 
-            var breaker = new PluginBreaker(plugin.Info.Id, () => MarkBlocked(registry, name));
-            var limits = new PluginLimits(options.CallTimeout, options.MaxResultCharacters, new SemaphoreSlim(options.MaxConcurrentCalls));
             foreach (var tool in tools)
             {
-                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services, breaker, limits));
+                services.AddSingleton<McpServerTool>(new PluginTool(tool, plugin.Services, guard));
             }
 
             return new PluginStatus(name, Loaded, null, null, plugin.IsSlow, [.. descriptors.Select(d => d.Name)]) { DevMode = devMode };
@@ -449,41 +466,6 @@ public static class PluginHosting
 
     private static void MarkBlocked(ToolRegistry registry, string name) =>
         Change(registry, name, p => p with { State = "denied", Reason = "RepeatedErrors" });
-
-    /// <summary>
-    /// Three unexpected errors from one plugin within ten minutes block it until the server restarts. The server cannot write the
-    /// administrators' policy file, so the block is not stored.
-    /// </summary>
-    private sealed class PluginBreaker(string pluginId, Action blocked)
-    {
-        private const int Limit = 3;
-        private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
-        private readonly Lock gate = new();
-        private readonly Queue<DateTime> errors = new();
-
-        public string PluginId { get; } = pluginId;
-
-        public bool IsOpen { get; private set; }
-
-        public void RecordError()
-        {
-            lock (gate)
-            {
-                var now = DateTime.UtcNow;
-                errors.Enqueue(now);
-                while (now - errors.Peek() > Window)
-                {
-                    errors.Dequeue();
-                }
-
-                if (!IsOpen && errors.Count >= Limit)
-                {
-                    IsOpen = true;
-                    blocked();
-                }
-            }
-        }
-    }
 
     private sealed class DevRecordingTrust(IPluginTrustStore inner) : IPluginTrustStore
     {
@@ -508,70 +490,30 @@ public static class PluginHosting
         }
     }
 
-    /// <summary>What one plugin's calls are held to. The slots are shared by all its tools.</summary>
-    private sealed record PluginLimits(TimeSpan Timeout, int MaxResultCharacters, SemaphoreSlim Slots);
-
     /// <summary>A plugin's tool sees the plugin's own services for the call, not the host's.</summary>
-    private sealed class PluginTool(McpServerTool inner, IServiceProvider services, PluginBreaker breaker, PluginLimits limits) : DelegatingMcpServerTool(inner)
+    private sealed class PluginTool(McpServerTool inner, IServiceProvider services, PluginCallGuard guard) : DelegatingMcpServerTool(inner)
     {
         public override async ValueTask<CallToolResult> InvokeAsync(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken = default)
         {
-            if (breaker.IsOpen)
-            {
-                return Refused("PluginBlocked");
-            }
-
             // The server's channel, read before the plugin's own services replace them.
             var channel = request.Services?.GetService<IApprovalChannel>();
-            var clock = Stopwatch.StartNew();
-            if (!await limits.Slots.WaitAsync(limits.Timeout, cancellationToken).ConfigureAwait(false))
-            {
-                return Refused("PluginBusy");
-            }
-
-            var left = limits.Timeout - clock.Elapsed;
-            left = left > TimeSpan.Zero ? left : TimeSpan.Zero;
-            var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var deadline = new CallDeadline(stop, left);
-            request.Services = services;
-
-            // On its own thread, so a tool that blocks cannot hold the caller past the timeout.
-            Task<CallToolResult> call;
-            using (PluginContractGate.Enter(channel, deadline, stop.Token))
-            {
-                call = Task.Run(async () => await InvokeInnerAsync(request, stop.Token).ConfigureAwait(false), CancellationToken.None);
-            }
-
-
-            // A call that is given up on keeps its slot until it really ends.
-            _ = call.ContinueWith(
-                done =>
-                {
-                    _ = done.Exception;
-                    limits.Slots.Release();
-                    stop.Dispose();
-                },
-                TaskScheduler.Default);
             try
             {
-                var result = await call.WaitAsync(stop.Token).ConfigureAwait(false);
-                return Length(result) > limits.MaxResultCharacters ? Refused("PluginResultTooLarge") : result;
+                var (result, refused) = await guard.RunAsync(
+                    channel,
+                    token =>
+                    {
+                        request.Services = services;
+                        return InvokeInnerAsync(request, token).AsTask();
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                return refused is not null ? Refused(refused)
+                    : Length(result!) > guard.MaxResultCharacters ? Refused("PluginResultTooLarge")
+                    : result!;
             }
             catch (Exception ex) when (ex is ApprovalDeniedException or ContractUnavailableException)
             {
-                // A refusal is the host's answer, not the plugin crashing.
-                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = Strings.Format("PluginCallRefused", breaker.PluginId, ex.Message) }] };
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                breaker.RecordError();
-                return Refused("PluginTimedOut");
-            }
-            catch (Exception ex) when (ex is not (McpException or OperationCanceledException or ArgumentException or JsonException))
-            {
-                // An error the tool reports on purpose, a cancel and a call with wrong arguments are not the plugin crashing.
-                breaker.RecordError();
-                throw;
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = Strings.Format("PluginCallRefused", guard.PluginId, ex.Message) }] };
             }
         }
 
@@ -583,6 +525,6 @@ public static class PluginHosting
             + (result.StructuredContent?.ToString()?.Length ?? 0);
 
         private CallToolResult Refused(string message) =>
-            new() { IsError = true, Content = [new TextContentBlock { Text = Strings.Format(message, breaker.PluginId) }] };
+            new() { IsError = true, Content = [new TextContentBlock { Text = Strings.Format(message, guard.PluginId) }] };
     }
 }
