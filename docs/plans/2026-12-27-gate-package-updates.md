@@ -33,7 +33,7 @@ Worktree: F:\source\McpBridge-wt\format-fix
 ## Units
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, solutions, opt-out, seams (plan-level only)
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=d8c7259a09ba
 NO FINDINGS (read-only Sonnet pass over units 1 to 4 after revision 8590dc05 and the unit 2 finding 59a30a44).
 Depends: none
