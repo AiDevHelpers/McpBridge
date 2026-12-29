@@ -97,6 +97,8 @@ Status: pending
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, restore, dirty-tree and protected-branch skips
 Status: pending
+Review: model=sonnet prompt=800afd26ebbc
+[medium] A PackageReference declared in an imported .props or .targets without central management (e.g. Nerdbank.GitVersioning in the Directory.Build.props of AgentHelpers, IdeHelpers, ProcessHelpers) is planned as a per-csproj change, and dotnet add package cannot update an imported reference (reviewer's claim, not run). -- Add to the package service changes: plan such an id as Skipped with that reason (no confirm, no edit). Test with a real project.
 
 - [ ] GateRunner calls the updater for PackageUpdate steps; the router sends Tool steps to an injected tool runner. Neither reaches the command runner. Test it.
 - [ ] Real tool runner: lint_check, resx_check, localization_sync_check, project_audit, test_affected, run_tests and string_scan run in MCP Core behind the seam, with the unit 1 fail rules (test_affected runs no tests; it fails only on ok:false). Real affected-tests provider uses test_affected. Both wired into gate_plan and gate_run. A GateTools test runs them.
