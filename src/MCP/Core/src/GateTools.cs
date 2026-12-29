@@ -49,7 +49,7 @@ internal sealed class GateTools
             var gateMode = GatePlanner.ParseMode(mode);
             var warnings = new List<string>();
             var steps = gateMode == GateMode.Lite
-                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct))
+                ? LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct, warnings), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct))
                 : GatePlanner.Plan(root, warnings);
             var commands = steps.Select(s => s.Tool + " " + string.Join(" ", s.Arguments)).ToList();
 
@@ -93,7 +93,7 @@ internal sealed class GateTools
             IReadOnlyList<GateStep> steps;
             if (gateMode == GateMode.Lite)
             {
-                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct));
+                steps = LitePlanner.Plan(root, await GitChangedFiles.OfAsync(root, ct, warnings), warnings: warnings, msbuild: await MsBuildLocator.FindAsync(ct));
                 if (steps.Any(s => s.Kind == GateStepKind.Tool))
                 {
                     return Json(new { ok = false, error = Strings.Get("ToolStepsNotWired") });
@@ -160,7 +160,7 @@ internal static class MsBuildLocator
 
 internal static class GitChangedFiles
 {
-    public static async Task<IReadOnlyList<string>> OfAsync(string root, CancellationToken ct)
+    public static async Task<IReadOnlyList<string>> OfAsync(string root, CancellationToken ct, List<string>? warnings = null)
     {
         var hasHead = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "HEAD")).Ok;
         var hasParent = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "HEAD~1")).Ok;
@@ -172,48 +172,66 @@ internal static class GitChangedFiles
         var isProtected = GateRepoOptions.Read(root).IsProtected(branch);
         var rule = ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead, hasParent, isProtected);
         // --no-renames lists a renamed file under both its old and new path, so the old path's deletion counts.
-        var tracked = rule switch
+        var baseRef = rule switch
         {
-            ChangedBase.MergeBaseWithWip => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", (await GitAsync(root, ct, "merge-base", "HEAD", "wip")).Text ?? "HEAD"),
-            ChangedBase.Head => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", "HEAD"),
-            ChangedBase.PreviousCommit => await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", "HEAD~1"),
-            _ => await LinesAsync(root, ct, "ls-files"),
+            ChangedBase.MergeBaseWithWip => (await GitAsync(root, ct, "merge-base", "HEAD", "wip")).Text ?? "HEAD",
+            ChangedBase.Head => "HEAD",
+            ChangedBase.PreviousCommit => "HEAD~1",
+            _ => EmptyTree,
         };
-        var untracked = await LinesAsync(root, ct, "ls-files", "--others", "--exclude-standard");
-
-        // A submodule's own working changes are reported under the submodule's path, root-relative.
-        var nested = new List<string>();
-        foreach (var sub in GateSubmodules.Discover(root))
-        {
-            nested.AddRange(await StatusPathsAsync(Path.Combine(root, sub.Replace('/', Path.DirectorySeparatorChar)), sub, ct));
-        }
-
-        return tracked.Concat(untracked).Concat(nested).Distinct(StringComparer.Ordinal).ToList();
+        var changed = new List<string>(baseRef == EmptyTree
+            ? await LinesAsync(root, ct, "ls-files")
+            : await LinesAsync(root, ct, "diff", "--name-only", "--no-renames", baseRef));
+        changed.AddRange(await LinesAsync(root, ct, "ls-files", "--others", "--exclude-standard"));
+        await AddSubmoduleFilesAsync(root, baseRef, changed, warnings, ct);
+        return changed.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The paths a folder's git status reports, prefixed with the folder. Reads the raw lines: a status code starts with a space.</summary>
-    private static async Task<IReadOnlyList<string>> StatusPathsAsync(string folder, string prefix, CancellationToken ct)
-    {
-        var result = await CommandRunner.RunAsync(new CommandRequest { FileName = "git", Arguments = ["status", "--porcelain"], WorkingDirectory = folder }, ct);
-        if (!result.Launched || result.ExitCode != 0)
-        {
-            return [];
-        }
+    private const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-        var paths = new List<string>();
-        foreach (var raw in result.StdOut.Split('\n'))
+    /// <summary>
+    /// Each submodule is compared with the gitlink in its parent's base commit, parents first. Its files replace its folder path in
+    /// the list; a pin that moved with no file change keeps the folder path.
+    /// </summary>
+    private static async Task AddSubmoduleFilesAsync(string root, string rootBase, List<string> changed, List<string>? warnings, CancellationToken ct)
+    {
+        var excluded = GateRepoOptions.Read(root).ExcludedSubmodules;
+        var bases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [string.Empty] = rootBase };
+        foreach (var sub in GateSubmodules.Discover(root).OrderBy(s => s.Length))
         {
-            var line = raw.TrimEnd('\r');
-            if (line.Length < 4)
+            var parent = bases.Keys.Where(k => k.Length > 0 && sub.StartsWith(k + "/", StringComparison.OrdinalIgnoreCase)).MaxBy(k => k.Length) ?? string.Empty;
+            if (excluded.Contains(sub, StringComparer.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var path = line[3..].Split("->")[^1].Trim().Trim('"').Replace('\\', '/');
-            paths.Add(prefix + "/" + path);
-        }
+            var folder = Path.Combine(root, sub.Replace('/', Path.DirectorySeparatorChar));
+            if (!Path.Exists(Path.Combine(folder, ".git")))
+            {
+                warnings?.Add(Strings.Format("GateSubmoduleUninitialised", sub));
+                continue;
+            }
 
-        return paths;
+            var parentFolder = Path.Combine(root, parent.Replace('/', Path.DirectorySeparatorChar));
+            var relative = parent.Length == 0 ? sub : sub[(parent.Length + 1)..];
+            var entry = bases[parent] == EmptyTree ? null : (await LinesAsync(parentFolder, ct, "ls-tree", bases[parent], "--", relative)).FirstOrDefault();
+            var pin = entry is not null && entry.StartsWith("160000 ", StringComparison.Ordinal) ? entry.Split(' ', '\t')[2] : EmptyTree;
+            if (pin != EmptyTree && !(await GitAsync(folder, ct, "cat-file", "-e", pin + "^{commit}")).Ok)
+            {
+                throw new InvalidOperationException(Strings.Format("GateSubmoduleCommitMissing", sub, pin));
+            }
+
+            bases[sub] = pin;
+            var files = (await LinesAsync(folder, ct, "diff", "--name-only", "--no-renames", pin))
+                .Concat(await LinesAsync(folder, ct, "ls-files", "--others", "--exclude-standard"))
+                .Select(f => sub + "/" + f)
+                .ToList();
+            if (files.Count > 0)
+            {
+                changed.Remove(sub);
+                changed.AddRange(files);
+            }
+        }
     }
 
     private static async Task<(bool Ok, string? Text)> GitAsync(string root, CancellationToken ct, params string[] args)

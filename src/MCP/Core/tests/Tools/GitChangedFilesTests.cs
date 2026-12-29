@@ -22,25 +22,102 @@ public sealed class GitChangedFilesTests : IDisposable
 
     public void Dispose()
     {
-        if (!Directory.Exists(_root))
+        foreach (var folder in new[] { _root, _root + "-source" }.Where(Directory.Exists))
         {
-            return;
-        }
+            // Git marks its object files read-only on Windows; clear that before deleting.
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
 
-        // Git marks its object files read-only on Windows; clear that before deleting.
-        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(folder, recursive: true);
         }
-
-        Directory.Delete(_root, recursive: true);
     }
 
-    private void Git(params string[] args)
+    private void Git(params string[] args) => GitIn(_root, args);
+
+    private static void GitIn(string folder, params string[] args)
     {
-        using var process = Process.Start(new ProcessStartInfo("git", args) { WorkingDirectory = _root, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        using var process = Process.Start(new ProcessStartInfo("git", args) { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
+    }
+
+    /// <summary>A second repo added as the submodule "sub" and committed in the superproject.</summary>
+    private string AddSubmodule()
+    {
+        var source = _root + "-source";
+        Directory.CreateDirectory(source);
+        GitIn(source, "init", "-q");
+        GitIn(source, "config", "user.email", "test@example.test");
+        GitIn(source, "config", "user.name", "Test");
+        File.WriteAllText(Path.Combine(source, "s.txt"), "one");
+        GitIn(source, "add", ".");
+        GitIn(source, "commit", "-q", "-m", "start");
+        Git("-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "sub");
+        Git("commit", "-q", "-m", "add sub");
+        var sub = Path.Combine(_root, "sub");
+        GitIn(sub, "config", "user.email", "test@example.test");
+        GitIn(sub, "config", "user.name", "Test");
+        return sub;
+    }
+
+    [Fact]
+    public async Task ASubmoduleCommitThatIsNotPinnedYetIsListedByFile()
+    {
+        var sub = AddSubmodule();
+        File.WriteAllText(Path.Combine(sub, "t.txt"), "new");
+        GitIn(sub, "add", ".");
+        GitIn(sub, "commit", "-q", "-m", "inside");
+        File.WriteAllText(Path.Combine(sub, "u.txt"), "untracked");
+
+        var changed = await GitChangedFiles.OfAsync(_root, CancellationToken.None);
+
+        Assert.Equal(["sub/t.txt", "sub/u.txt"], changed.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task APinOnlyMoveListsTheSubmodulePath()
+    {
+        var sub = AddSubmodule();
+        GitIn(sub, "commit", "-q", "--allow-empty", "-m", "moved");
+
+        var changed = await GitChangedFiles.OfAsync(_root, CancellationToken.None);
+
+        Assert.Equal(["sub"], changed);
+    }
+
+    [Fact]
+    public async Task ASubmoduleAddedInTheLastCommitIsComparedWithTheEmptyTree()
+    {
+        AddSubmodule();
+
+        var changed = await GitChangedFiles.OfAsync(_root, CancellationToken.None);
+
+        Assert.Contains("sub/s.txt", changed);
+    }
+
+    [Fact]
+    public async Task AGitlinkWhoseCommitIsMissingIsAnError()
+    {
+        AddSubmodule();
+        Git("update-index", "--cacheinfo", "160000," + new string('1', 40) + ",sub");
+        Git("commit", "-q", "-m", "bad pin");
+        File.WriteAllText(Path.Combine(_root, "a.txt"), "dirty");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => GitChangedFiles.OfAsync(_root, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AnUninitialisedSubmoduleIsSkippedWithAWarning()
+    {
+        AddSubmodule();
+        Git("submodule", "deinit", "-f", "sub");
+        var warnings = new List<string>();
+
+        await GitChangedFiles.OfAsync(_root, CancellationToken.None, warnings);
+
+        Assert.Contains("sub", Assert.Single(warnings), StringComparison.Ordinal);
     }
 
     [Fact]

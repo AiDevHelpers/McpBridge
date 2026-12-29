@@ -157,6 +157,8 @@ Does the response correctly and completely address the task? Reply YES or NO onl
   <data name="UnknownIde" xml:space="preserve"><value>Unknown ide '{0}'. Use VsCode or VisualStudio.</value></data>
   <data name="CouldNotStart" xml:space="preserve"><value>Could not start {0}.</value></data>
   <data name="PackageUpdatesSkipped" xml:space="preserve"><value>Package updates were not run: gate_run has no updater yet.</value></data>
+  <data name="GateSubmoduleUninitialised" xml:space="preserve"><value>Submodule {0} is not initialised; its files are not checked.</value></data>
+  <data name="GateSubmoduleCommitMissing" xml:space="preserve"><value>Submodule {0} does not have commit {1}, which its parent pins. Fetch it first.</value></data>
   <data name="GitChangedFilesFailed" xml:space="preserve"><value>git {0} failed: {1}</value></data>
   <data name="ToolStepsNotWired" xml:space="preserve"><value>Lite tool steps cannot run yet: the tool runner is not wired. Nothing was run.</value></data>
   <data name="SolutionFileNotFound" xml:space="preserve"><value>Solution file not found: {0}</value></data>
