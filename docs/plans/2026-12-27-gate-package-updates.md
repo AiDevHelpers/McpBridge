@@ -18,6 +18,7 @@ Change: One-package-at-a-time rule: the updater applies one package, the gate co
 Change: Fold the unit 1 review findings (6b027850) and the user's answers: protected branches use the superproject branch (submodules on a detached HEAD get a same-named branch); a failed package reverts newest first until green; ICommitter seam in unit 1; lite verify runs after the lite commit and before the first package; full mode adds no VerifyAfterUpdate; unit 2 first check uses one package id per plan and confirm.
 Change: Fold the review hand-back on units 1 to 4 (agent ab18e285): exact lite order (Plan expansion, commit, pre-update verify, package loop, VerifyAfterUpdate); full verify set is the planned steps minus PackageUpdate and the updater runs once; a failed apply restores its package, skips later packages and still runs verify and revert; skip versus failure defined; IPackageUpdater per-package contract with commit callback; .NET major cap test; passing control and updater-not-called tests; unit 4 revert rules (abort on failed git revert, all-reverted-still-red leaves packages reverted per the user's answer, same-run baseline not added); full mode keeps per-folder submodule build and test (decision of 08:20), skipping only the update when a submodule has two solutions.
 Change: Fold the unit 1 review (c0628d9e, 22 findings) into units 1 to 3, and the user's answers: a Core change runs only Core lines (no Installer lines); full-mode submodules get build, test, lint and a no-write format check. Units 4 to 6 unchanged.
+Concurrency: 45dcab7a93a3
 Rechecks: plan=1 implementation=0 reset=5
 Branch: feature/package-update-plan
 Worktree: F:\source\McpBridge-wt\format-fix
@@ -26,6 +27,7 @@ Worktree: F:\source\McpBridge-wt\format-fix
 
 ### Unit 1: Planner: step kinds, lite block, grammar, modes, solutions, opt-out, seams (plan-level only)
 Status: pending
+Depends: none
 
 - [ ] GateStep gains Kind (Command, PackageUpdate, Tool, VerifyAfterUpdate) and WorkingDirectory. One command-text property feeds GateRunner, gate_plan and the result. GatePlannerTests GateStepKind references compile against it.
 - [ ] Mode: lite or full, case-insensitive; empty or omitted is full; unknown returns ok false and runs nothing. gate_plan and gate_run take mode and return warnings. Tests: lite and full blocks, each writing its own marker; unknown mode.
@@ -68,6 +70,7 @@ Status: pending
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, restore, dirty-tree and protected-branch skips
 Status: pending
+Depends: 1
 
 - [ ] GateRunner calls the updater for PackageUpdate steps; the router sends Tool steps to an injected tool runner. Neither reaches the command runner. Test it.
 - [ ] Real tool runner: lint_check, resx_check, localization_sync_check, project_audit, test_affected, run_tests and string_scan run in MCP Core behind the seam. Real affected-tests provider uses test_affected. Both are wired into gate_plan and gate_run. A GateTools test runs them.
@@ -81,6 +84,7 @@ Status: pending
 
 ### Unit 3: One commit per updated package, lite commit, per repo
 Status: pending
+Depends: 1, 2
 
 - [ ] One package at a time (unit 2 applies in this order): each applied package is committed before the next is applied. A commit touches only the files that package changed (project files, and Directory.Packages.props when the package is central). Test: two packages in one Directory.Packages.props each get their own commit, and the second commit's diff contains only the second package's change.
 - [ ] The gate commits in the repo that owns the solution (superproject or submodule). Message names the package and the old and new versions.
@@ -92,6 +96,7 @@ Status: pending
 
 ### Unit 4: Gate reverts a package whose checks fail
 Status: pending
+Depends: 2, 3
 
 - [ ] Failing test: when the verify set fails after package commits, the newest package commit still in place is reverted and the gate reports it.
 - [ ] Verify set after a failure: the pre-update lite steps (unit 1 step 3) plus VerifyAfterUpdate with its original expansion for the applied packages (the expansion is not re-run after a revert); in full mode, the planned full steps minus PackageUpdate. The updater is never called again during a revert or re-check. Test: the updater is called once per package across all reverts.
@@ -102,12 +107,14 @@ Status: pending
 
 ### Unit 5: Docs and tool snapshot
 Status: pending
+Depends: 4
 
 - [ ] Update features.md and ide-bridge.md for mode, kind, grammar, opt-out and skip rules.
 - [ ] Regenerate tools.snapshot.json only if a tool schema changed after unit 1; DocsMatchCodeTests green.
 
 ### Unit 6: Live check through the bridge
 Status: pending
+Depends: 5
 
 - [ ] Run the gate on this repo through the bridge.
 - [ ] Confirm one commit per package and no net10.0 project moved to an 11.x package.
