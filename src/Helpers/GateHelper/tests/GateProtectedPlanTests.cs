@@ -288,6 +288,67 @@ public sealed class GateProtectedPlanTests : IDisposable
     }
 
     [Fact]
+    public async Task TheChangedFilesAreReadOnceBeforeTheCommit()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".claude/reference/lite-gate.md", "```lite\nif changed *.cs: echo cs\nif changed *.md: echo md\n```\n");
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false }");
+        var log = new List<string>();
+        var reads = 0;
+        // A commit would change the set, so the provider reports what the committer's log says.
+        Task<IReadOnlyList<string>> Changed(CancellationToken ct)
+        {
+            reads++;
+            return Task.FromResult<IReadOnlyList<string>>([log.Count == 0 ? "a.cs" : "a.md"]);
+        }
+
+        await Gate.RunAsync(_root, GateMode.Lite, Changed, new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false));
+
+        Assert.Equal(1, reads);
+        Assert.Equal(["commit-lite skip=", "run echo cs"], log);
+    }
+
+    [Fact]
+    public async Task AReferenceWithOnlyAnOutdatedLineHasNothingToRunWhenOptedOut()
+    {
+        Write(".claude/reference/full-gate.md", "```gate\ndotnet list package --outdated\n```\n");
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false }");
+        var log = new List<string>();
+
+        var results = await Gate.RunAsync(_root, GateMode.Full, _ => throw new InvalidOperationException(), new LiteRunner(log), new LiteCommitter(log, pending: true, refuse: false));
+
+        Assert.Contains("Nothing to run", Assert.Single(results).Output, StringComparison.Ordinal);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void TheSamePackageInTwoReposIsCheckedPerRepoWithMsBuildBeforeTheTest()
+    {
+        Write(".gitmodules", "[submodule \"s\"]\n\tpath = external/S\n\turl = https://example.test/s\n");
+        Write(".claude/reference/lite-gate.md", "```lite\nforeach test-project {msbuild} -restore {project}\nforeach test-project dotnet test --no-build {project}\n```\n");
+        Project("T/T.Tests.csproj");
+        Project("external/S/U/U.Tests.csproj");
+
+        var steps = LitePlanner.VerifySteps(_root, [Applied(null, "T/T.Tests.csproj"), Applied("external/S", "U/U.Tests.csproj")], "M.exe");
+
+        Assert.Equal(
+            ["M.exe -restore T/T.Tests.csproj", "dotnet test --no-build T/T.Tests.csproj", "dotnet test -c Debug --filter Category!=Tpm U/U.Tests.csproj"],
+            steps.Select(s => s.CommandText));
+    }
+
+    [Fact]
+    public void ASubmodulesOwnLiteBlockIsUsedForItsLines()
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write("external/Plugins/.claude/reference/lite-gate.md", "```lite\necho plugins\n```\n");
+
+        var step = Assert.Single(LitePlanner.Plan(_root, ["external/Plugins/x.cs"]), s => s.Kind == GateStepKind.Command);
+
+        Assert.Equal("echo plugins", step.CommandText);
+        Assert.Equal(Path.Combine(_root, "external", "Plugins"), step.WorkingDirectory);
+    }
+
+    [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {
         Repo(On("main"), On("feature/x"));

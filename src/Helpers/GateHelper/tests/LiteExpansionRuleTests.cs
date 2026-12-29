@@ -58,6 +58,20 @@ public sealed class LiteExpansionRuleTests
             Committed([Installer + "A.cs", "src/A/x.cs"], [Installer + "P.csproj", "src/A/A.csproj"], ["tests/T.Tests.csproj"]));
 
     [Fact]
+    public void ATsconfigOnlyChangeInCoreRunsTheCoreBuildLine() =>
+        Assert.Contains($"npm --prefix {Core} run build", Committed([Core + "/tsconfig.json"], [], []));
+
+    [Fact]
+    public void AnInstallerTestProjectGetsOnlyThePathLines() =>
+        Assert.Equal(
+            [
+                "resx_check", "lint_check", "project_audit",
+                $"MSBuild.exe -restore -m:1 -p:Configuration=Debug {Installer}P.Tests.csproj",
+                $"dotnet test -c Debug --no-build --filter Category!=Tpm {Installer}P.Tests.csproj",
+            ],
+            Committed([Installer + "Strings.resx"], [Installer + "P.Tests.csproj"], []).Where(s => s != "localization_sync_check"));
+
+    [Fact]
     public void TheCommittedBlockRunsThePluginGateForAPinMove() =>
         Assert.Equal(
             ["lint_check", "project_audit", "pwsh -NoProfile -File scripts/gate-plugins.ps1"],

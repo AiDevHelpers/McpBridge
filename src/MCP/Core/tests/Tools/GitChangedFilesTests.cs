@@ -159,6 +159,22 @@ public sealed class GitChangedFilesTests : IDisposable
         Assert.Equal(["pip list --outdated"], missing);
     }
 
+    [Theory]
+    [InlineData("full", "echo \"full marker\"")]
+    [InlineData("lite", "echo \"lite marker\"")]
+    public async Task EachModeReadsItsOwnBlockAndShowsTheQuotedCommand(string mode, string expected)
+    {
+        var reference = Path.Combine(_root, ".claude", "reference");
+        Directory.CreateDirectory(reference);
+        File.WriteAllText(Path.Combine(reference, "full-gate.md"), "```gate\necho \"full marker\"\n```\n");
+        File.WriteAllText(Path.Combine(reference, "lite-gate.md"), "```lite\necho \"lite marker\"\n```\n");
+
+        using var reply = System.Text.Json.JsonDocument.Parse(await GateTools.GatePlan(_root, mode));
+
+        var command = Assert.Single(reply.RootElement.GetProperty("steps").EnumerateArray()).GetProperty("command").GetString();
+        Assert.Equal(expected, command);
+    }
+
     [Fact]
     public async Task CleanTreeComparesWithThePreviousCommit()
     {
