@@ -100,6 +100,77 @@ public sealed class GateProtectedPlanTests : IDisposable
         Assert.Contains(names, n => n.StartsWith("lint_check", StringComparison.Ordinal));
     }
 
+    private sealed class LiteCommitter(List<string> log, bool pending, bool refuse) : ICommitter
+    {
+        public Task<bool> IsPendingAsync(string repo, CancellationToken ct = default) => Task.FromResult(pending);
+
+        public Task<IReadOnlyList<CommitResult>> CommitLiteAsync(string root, IReadOnlyList<string> skipPaths, CancellationToken ct = default)
+        {
+            log.Add("commit-lite skip=" + string.Join(",", skipPaths));
+            return Task.FromResult<IReadOnlyList<CommitResult>>([new CommitResult(root, !refuse, refuse ? "merge in progress" : null)]);
+        }
+
+        public Task<string> CommitPackageAsync(GateStep step, string packageId, PackageApply change, CancellationToken ct = default) => Task.FromResult("sha");
+
+        public Task<string> HeadAsync(string repo, CancellationToken ct = default) => Task.FromResult("sha");
+
+        public Task<bool> RevertAsync(string repo, string sha, CancellationToken ct = default) => Task.FromResult(true);
+    }
+
+    private sealed class LiteRunner(List<string> log) : IGateRunner
+    {
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default)
+        {
+            log.Add("run " + step.Name);
+            return Task.FromResult((0, string.Empty));
+        }
+    }
+
+    private async Task<(IReadOnlyList<GateStepResult> Results, List<string> Log)> Gated(GateMode mode, bool pending = true, bool refuse = false)
+    {
+        Write(".claude/reference/lite-gate.md", "```lite\necho pre\n```\n");
+        Write(".claude/reference/full-gate.md", "```gate\necho full\n```\n");
+        Write(".aidevhelpers/repo-rules.json", "{ \"packageUpdates\": false, \"gateExcludeSubmodules\": [\"external/Other\"] }");
+        var log = new List<string>();
+        var results = await Gate.RunAsync(_root, mode, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, pending, refuse));
+        return (results, log);
+    }
+
+    [Fact]
+    public async Task ALiteRunCommitsPendingChangesBeforeTheFirstStep()
+    {
+        Repo(On("feature/x"), On("wip"));
+
+        var (_, log) = await Gated(GateMode.Lite);
+
+        Assert.Equal(["commit-lite skip=external/Other", "run echo pre"], log);
+    }
+
+    [Theory]
+    [InlineData(GateMode.Full, "feature/x", true)]
+    [InlineData(GateMode.Lite, "main", true)]
+    [InlineData(GateMode.Lite, "feature/x", false)]
+    public async Task NoLiteCommitInFullModeOnAProtectedBranchOrWithACleanTree(GateMode mode, string branch, bool pending)
+    {
+        Repo(On(branch), On("wip"));
+
+        var (_, log) = await Gated(mode, pending);
+
+        Assert.DoesNotContain(log, l => l.StartsWith("commit-lite", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.StartsWith("run ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARefusedLiteCommitStopsTheGate()
+    {
+        Repo(On("feature/x"), On("wip"));
+
+        var (results, log) = await Gated(GateMode.Lite, refuse: true);
+
+        Assert.False(Assert.Single(results).Passed);
+        Assert.Single(log);
+    }
+
     [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {

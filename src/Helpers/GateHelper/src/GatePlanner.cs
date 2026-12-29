@@ -969,6 +969,55 @@ public static class GateRunner
     }
 }
 
+/// <summary>One gate run: plan, then the lite commit of pending changes, then the steps.</summary>
+public static class Gate
+{
+    public static async Task<IReadOnlyList<GateStepResult>> RunAsync(
+        string root,
+        GateMode mode,
+        Func<CancellationToken, Task<IReadOnlyList<string>>> changedFiles,
+        IGateRunner runner,
+        ICommitter committer,
+        IPackageUpdater? updater = null,
+        IGateToolRunner? toolRunner = null,
+        List<string>? warnings = null,
+        string? msbuild = null,
+        CancellationToken ct = default)
+    {
+        // Planned first, from the working tree as it is: the changed files are read before the commit moves HEAD.
+        var steps = mode == GateMode.Lite
+            ? LitePlanner.Plan(root, await changedFiles(ct), warnings: warnings, msbuild: msbuild)
+            : GatePlanner.Plan(root, warnings);
+
+        var options = GateRepoOptions.Read(root);
+        if (mode == GateMode.Lite && !GitHead.IsProtected(root, options) && await committer.IsPendingAsync(root, ct))
+        {
+            var skip = options.ExcludedSubmodules
+                .Concat(GateSubmodules.Discover(root).Where(s => GitHead.IsProtected(Path.Combine(root, s.Replace('/', Path.DirectorySeparatorChar)), options)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            string? refusal;
+            try
+            {
+                var commits = await committer.CommitLiteAsync(root, skip, ct);
+                refusal = commits.FirstOrDefault(c => !c.Ok) is { } failed ? failed.Repo + ": " + failed.Message : null;
+            }
+            catch (Exception ex)
+            {
+                refusal = ex.Message;
+            }
+
+            if (refusal is not null)
+            {
+                var name = Strings.Get("LiteCommitStepName");
+                return [new GateStepResult(name, name, Passed: false, Skipped: false, ExitCode: 1, Output: refusal)];
+            }
+        }
+
+        return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, toolRunner: toolRunner);
+    }
+}
+
 /// <summary>The kind of one lite line.</summary>
 public enum LiteLineKind
 {
