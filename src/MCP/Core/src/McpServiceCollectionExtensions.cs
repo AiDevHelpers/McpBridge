@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
 using AiDevHelpers.AgentHelpers.Anthropic;
+using AiDevHelpers.AgentHelpers.Clients;
 using AiDevHelpers.AgentHelpers.Core.Extensions;
 using AiDevHelpers.AgentHelpers.Core.Services;
 using AiDevHelpers.AgentHelpers.DeepSeek;
