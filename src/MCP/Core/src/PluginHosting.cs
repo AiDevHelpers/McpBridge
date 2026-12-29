@@ -29,6 +29,9 @@ public sealed record PluginHostingOptions(
     /// <summary>Where plugin setting values come from; without one every setting has its default.</summary>
     public IPluginValueSource? Values { get; init; }
 
+    /// <summary>Where the settings declarations are written for the tray and IDEs; null writes none.</summary>
+    public string? SchemaPath { get; init; }
+
     /// <summary>Loads no plugin at all.</summary>
     public bool SafeMode { get; init; }
 
@@ -229,6 +232,7 @@ public static class PluginHosting
                 new PluginSettingsStore(Path.Combine(storeFolder, PluginSettingsStore.GlobalFileName), SettingsAuditPath),
                 PluginFolderGuard.IsAdminOnlyFile,
                 TimeSpan.FromSeconds(2)),
+            SchemaPath = SettingsSchema.DefaultPath,
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
             UserFolder = PluginStore.UserPluginsIn(storeFolder),
             DevFolders = store.DevFolders,
@@ -311,6 +315,7 @@ public static class PluginHosting
         }
 
         options.Registry.Plugins = statuses;
+        WriteSchema(options, report, trust, log);
         var listeners = new List<IDisposable>();
         foreach (var plugin in report?.Loaded ?? [])
         {
@@ -318,6 +323,45 @@ public static class PluginHosting
         }
 
         return new PluginSet(report, options.Registry, listeners);
+    }
+
+    // A plugin that did not load is listed too, with why, so its settings do not vanish from the screens.
+    private static void WriteSchema(PluginHostingOptions options, PluginLoadReport? report, DevRecordingTrust trust, ILogger log)
+    {
+        if (options.SchemaPath is not { } path)
+        {
+            return;
+        }
+
+        var loaded = (report?.Loaded ?? []).Select(p => p.Info.Id).ToHashSet(StringComparer.Ordinal);
+        var owners = loaded.Where(trust.Manifests.ContainsKey).Select(id => Owner(trust.Manifests[id], Loaded))
+            .Concat((report?.Skipped ?? []).Select(s => ReadManifest(s.Folder) is { } manifest ? Owner(manifest, s.Reason.ToString()) : null).OfType<SettingsOwner>())
+            .DistinctBy(o => o.Id);
+        try
+        {
+            SettingsSchema.Create(owners.OrderBy(o => o.Id, StringComparer.Ordinal)).Write(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(ex, "The settings schema could not be written to {Path}", path);
+        }
+    }
+
+    private static SettingsOwner Owner(PluginManifest manifest, string state) =>
+        new(manifest.Id, manifest.Name, state, manifest.Settings, manifest.Pages, manifest.PolicyItems);
+
+    private static PluginManifest? ReadManifest(string folder)
+    {
+        try
+        {
+            using var stream = File.OpenRead(Path.Combine(folder, "plugin.xml"));
+            var result = PluginManifestReader.Read(stream);
+            return result.IsValid ? result.Manifest : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // Read again whenever a service fails or the global settings change.
