@@ -2,11 +2,11 @@ using AiDevHelpers.MCP.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using AiDevHelpers.AgentHelpers.Anthropic;
+using AiDevHelpers.AgentHelpers.Clients;
 using AiDevHelpers.AgentHelpers.Core.Contracts;
 using AiDevHelpers.AgentHelpers.Core.Extensions;
 using AiDevHelpers.AgentHelpers.Core.Models;
 using AiDevHelpers.AgentHelpers.Core.Services;
-using AiDevHelpers.AgentHelpers.OpenSource;
 using Xunit;
 
 namespace AiDevHelpers.MCP.Core.Tests.Services;

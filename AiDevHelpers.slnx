@@ -208,6 +208,7 @@
   <Folder Name="/External/AgentHelpers/">
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Core/AiDevHelpers.AgentHelpers.Core.csproj" />
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Anthropic/AiDevHelpers.AgentHelpers.Anthropic.csproj" />
+    <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Clients/AiDevHelpers.AgentHelpers.Clients.csproj" />
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.DeepSeek/AiDevHelpers.AgentHelpers.DeepSeek.csproj" />
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.OpenSource/AiDevHelpers.AgentHelpers.OpenSource.csproj" />
     <Project Path="external/AgentHelpers/src/AiDevHelpers.AgentHelpers.Qwen/AiDevHelpers.AgentHelpers.Qwen.csproj" />
