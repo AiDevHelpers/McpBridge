@@ -314,7 +314,7 @@
   {
     "Name": "gate_run",
     "Category": "build-test",
-    "Level": "None",
+    "Level": "High",
     "StandaloneOnly": false,
     "DescriptionHash": "7583A745727AE2E3",
     "SchemaHash": "66E862CD3E5E4B13"

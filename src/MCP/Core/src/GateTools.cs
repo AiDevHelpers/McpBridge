@@ -77,7 +77,7 @@ internal sealed class GateTools
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true)]
-    [SafeTool]
+    [DangerousTool(DangerLevel.High)]
     [Description("Run the gate for a repo, step by step, and stop at the first failure. mode full (default) runs the full gate. " +
                  "mode lite runs the lite-gate.md steps for the changed files; lite tool steps are refused until the tool runner is wired. " +
                  "Package updates are not applied by gate_run yet; they are listed as warnings.")]
