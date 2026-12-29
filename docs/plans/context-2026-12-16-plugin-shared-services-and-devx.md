@@ -10,3 +10,6 @@ User decisions 2026-12-28, unit 2: (1) global plugin values live in an admin-onl
 ## problem 2026-12-29 04:31
 User decisions 2026-12-28, unit 4: (1) a button click is the approval; only High or Critical actions prompt, so SettingAction gets a danger level. (2) no action runs when the plugin is Deny or unset. (3) the tray screens are part of this unit. Slices from the review: A Plugins: SettingAction danger in contract, XSD and reader, and one public effective-value function shared by the loader and the host. B resolver over the store for plugin and core settings (sources, Inherited/Custom, Customize, Reset, TightenOnly on write, ignored values reported). C settings-schema.json. D policy items: storage, writer, enforcement. E action channel: per-user pipe with client image check, shared invoker with tool calls, reason and subject, audit. F tray screens; global plugin values are written through the elevated plugins config command.
 
+## problem 2026-12-29 04:59
+User decisions 2026-12-28, unit 5: (1) add a small read-only MCP tool that lists log sources and reads one, so AI authors see their plugin's errors. (2) plugin lines go only to logs\plugins\<id>\, not the shared log. Slices: guarded logger; sink clock, prune, scopes, folder check; per-plugin factory with live level; secret masking; CLI log-level; LogHelper source and MCP tool; tray list.
+
