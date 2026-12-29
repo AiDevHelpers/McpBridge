@@ -50,4 +50,5 @@
   <data name="VerifyNeedsExpander" xml:space="preserve"><value>Packages were applied but no verify expander is wired.</value></data>
   <data name="VerifyExpanded" xml:space="preserve"><value>Verify steps for the applied packages: {0}.</value></data>
   <data name="TwoSolutions" xml:space="preserve"><value>{0} has two solutions of the same kind. Keep one, or opt out of package updates.</value></data>
+  <data name="DirtyTreeUpdateSkipped" xml:space="preserve"><value>{0}: package update skipped: the repo has uncommitted changes.</value></data>
 </root>

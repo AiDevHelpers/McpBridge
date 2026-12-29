@@ -1099,7 +1099,7 @@ public static class Gate
         }
         else
         {
-            steps = GatePlanner.Plan(root, warnings);
+            steps = await SkipDirtyUpdatesAsync(root, GatePlanner.Plan(root, warnings), committer, warnings, ct);
         }
 
         var options = GateRepoOptions.Read(root);
@@ -1142,6 +1142,25 @@ public static class Gate
         }
 
         return await GateRunner.RunAsync(steps, root, runner, ct, updater, committer, applied => LitePlanner.VerifySteps(root, applied, msbuild), toolRunner);
+    }
+
+    /// <summary>Full mode only: a repo with uncommitted changes is not updated, so a package commit never mixes with them.</summary>
+    private static async Task<IReadOnlyList<GateStep>> SkipDirtyUpdatesAsync(string root, IReadOnlyList<GateStep> steps, ICommitter committer, List<string>? warnings, CancellationToken ct)
+    {
+        var kept = new List<GateStep>();
+        foreach (var step in steps)
+        {
+            var repo = step.WorkingDirectory ?? root;
+            if (step.Kind == GateStepKind.PackageUpdate && await committer.IsPendingAsync(repo, ct))
+            {
+                warnings?.Add(Strings.Format("DirtyTreeUpdateSkipped", Path.GetRelativePath(root, repo).Replace('\\', '/')));
+                continue;
+            }
+
+            kept.Add(step);
+        }
+
+        return kept;
     }
 }
 

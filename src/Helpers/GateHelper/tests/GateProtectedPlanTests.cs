@@ -348,6 +348,49 @@ public sealed class GateProtectedPlanTests : IDisposable
         Assert.Equal(Path.Combine(_root, "external", "Plugins"), step.WorkingDirectory);
     }
 
+    [Theory]
+    [InlineData(true, "plan|apply|plan|apply", 0)]
+    [InlineData(false, "plan|apply|plan|apply", 0)]
+    public async Task LiteNeverSkipsTheUpdateForADirtyTree(bool dirty, string tail, int skips)
+    {
+        var (log, warnings) = await UpdateRun(GateMode.Lite, dirty);
+
+        Assert.EndsWith(tail, string.Join("|", log), StringComparison.Ordinal);
+        Assert.Equal(skips, warnings.Count(w => w.Contains("uncommitted", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task FullModeSkipsTheUpdateOfADirtyRepoAndReportsIt()
+    {
+        var (log, warnings) = await UpdateRun(GateMode.Full, dirty: true);
+
+        Assert.DoesNotContain("plan", log);
+        Assert.Contains("run echo full", log);
+        Assert.Equal(2, warnings.Count(w => w.Contains("uncommitted", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task FullModeUpdatesACleanRepo()
+    {
+        var (log, warnings) = await UpdateRun(GateMode.Full, dirty: false);
+
+        Assert.Contains("plan", log);
+        Assert.DoesNotContain(warnings, w => w.Contains("uncommitted", StringComparison.Ordinal));
+    }
+
+    private async Task<(List<string> Log, List<string> Warnings)> UpdateRun(GateMode mode, bool dirty)
+    {
+        Repo(On("feature/x"), On("wip"));
+        Write(".claude/reference/full-gate.md", "```gate\necho full\n```\n");
+        Write(".claude/reference/lite-gate.md", "```lite\necho lite\n```\n");
+        var log = new List<string>();
+        var warnings = new List<string>();
+
+        await Gate.RunAsync(_root, mode, _ => Task.FromResult<IReadOnlyList<string>>(["a.cs"]), new LiteRunner(log), new LiteCommitter(log, dirty, refuse: false), new OnePackage(log), warnings: warnings);
+
+        return (log, warnings);
+    }
+
     [Fact]
     public void TheLitePlanSkipsTheUpdateOnAProtectedBranch()
     {
