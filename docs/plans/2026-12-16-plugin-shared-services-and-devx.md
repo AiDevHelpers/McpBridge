@@ -163,7 +163,7 @@ Commit: 996a05bb
 Lite gate per unit, full gate before any PR.
 
 ### Unit 11: Plugins release, Sample CI and cookbook
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=789c0a07e7ae
 The revised body folds in every finding of the unit 11 review and the person's four answers; no open finding.
 
