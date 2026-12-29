@@ -3,14 +3,21 @@ using System.Xml.Linq;
 
 namespace AiDevHelpers.Helpers.PackageHelper;
 
-/// <summary>One version change for one project (full path).</summary>
-public sealed record PackageChange(string Project, string Package, string Current, string Version, string Note);
+/// <summary>One version change for one project (full path). <see cref="Projects"/> is every project that lists the package and takes it.</summary>
+public sealed record PackageChange(string Project, string Package, string Current, string Version, string Note, IReadOnlyList<string>? Projects = null);
 
 /// <summary>A package the plan leaves alone, and why.</summary>
 public sealed record PackageSkip(string Project, string Package, string Current, string Note);
 
-/// <summary>What to move. <see cref="Packages"/> limits the plan to these ids.</summary>
-public sealed record PackagePlanOptions(IReadOnlyList<string>? Packages = null, bool NoNewMajor = false);
+/// <summary>
+/// What to move. <see cref="Packages"/> limits the plan to these ids. Nothing under <see cref="ExcludedFolders"/> (root-relative) is
+/// planned. <see cref="Solution"/> is the file to list; with none, the first one in the folder.
+/// </summary>
+public sealed record PackagePlanOptions(
+    IReadOnlyList<string>? Packages = null,
+    bool NoNewMajor = false,
+    IReadOnlyList<string>? ExcludedFolders = null,
+    string? Solution = null);
 
 public sealed record PackagePlan(string Token, string Root, IReadOnlyList<PackageChange> Changes, IReadOnlyList<PackageSkip> Skipped);
 
@@ -84,7 +91,13 @@ public sealed class PackageApplyService(IPackageRunner runner, IPackageSupport s
 
     private async Task<(IReadOnlyList<PackageChange> Changes, IReadOnlyList<PackageSkip> Skipped)> BuildAsync(string root, PackagePlanOptions options, CancellationToken ct)
     {
-        var updates = await OutdatedAsync(root, ct);
+        var updates = await OutdatedAsync(root, options.Solution, ct);
+        if (options.ExcludedFolders is { Count: > 0 } excluded)
+        {
+            var folders = excluded.Select(f => Path.GetFullPath(Path.Combine(root, f)) + Path.DirectorySeparatorChar).ToList();
+            updates = updates.Where(u => !folders.Any(f => Path.GetFullPath(u.Project, root).StartsWith(f, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+
         if (options.Packages is { Count: > 0 } wanted)
         {
             updates = updates.Where(u => wanted.Contains(u.Package, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -105,7 +118,12 @@ public sealed class PackageApplyService(IPackageRunner runner, IPackageSupport s
             }
 
             var chosen = Lowest(group);
-            if (chosen.Chosen is null)
+            if (IsImported(root, chosen.Project, chosen.Package))
+            {
+                // dotnet add package cannot change a reference that another file declares.
+                skipped.Add(new PackageSkip(chosen.Project, chosen.Package, chosen.Current, Strings.Get("PackageImportedReference")));
+            }
+            else if (chosen.Chosen is null)
             {
                 skipped.Add(new PackageSkip(chosen.Project, chosen.Package, chosen.Current, chosen.Note));
             }
@@ -125,7 +143,7 @@ public sealed class PackageApplyService(IPackageRunner runner, IPackageSupport s
             var lowest = Lowest(group);
             var others = group.Select(u => u.Chosen!).Where(v => v != lowest.Chosen).Distinct().ToList();
             var note = others.Count == 0 ? lowest.Note : Strings.Format("PackageCentralConflict", string.Join(", ", others), lowest.Chosen);
-            changes.Add(new PackageChange(lowest.Project, lowest.Package, lowest.Current, lowest.Chosen!, note));
+            changes.Add(new PackageChange(lowest.Project, lowest.Package, lowest.Current, lowest.Chosen!, note, group.Select(u => u.Project).Distinct(StringComparer.OrdinalIgnoreCase).ToList()));
         }
 
         return (changes, skipped);
@@ -135,9 +153,25 @@ public sealed class PackageApplyService(IPackageRunner runner, IPackageSupport s
     private static PackageUpdate Lowest(IEnumerable<PackageUpdate> group) =>
         group.OrderBy(u => u.Chosen is null ? null : PackageUpdateRule.Parse(u.Chosen)).First();
 
-    private async Task<IReadOnlyList<PackageUpdate>> OutdatedAsync(string root, CancellationToken ct)
+    // Not central, not declared by the project itself, and declared by a .props or .targets file under the root.
+    private static bool IsImported(string root, string project, string package)
     {
-        var solution = Directory.EnumerateFiles(root, "*.slnx").Concat(Directory.EnumerateFiles(root, "*.sln")).FirstOrDefault()
+        var path = Path.GetFullPath(project, root);
+        if (!File.Exists(path) || CentralPropsFor(path) is not null || Declares(path, package))
+        {
+            return false;
+        }
+
+        return PackageChecks.Enumerate(root, "*.props").Concat(PackageChecks.Enumerate(root, "*.targets")).Any(f => Declares(f, package));
+    }
+
+    private static bool Declares(string file, string package) => XDocument.Load(file).Descendants()
+        .Any(e => e.Name.LocalName == "PackageReference"
+            && string.Equals((string?)e.Attribute("Include") ?? (string?)e.Attribute("Update"), package, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<IReadOnlyList<PackageUpdate>> OutdatedAsync(string root, string? named, CancellationToken ct)
+    {
+        var solution = named ?? Directory.EnumerateFiles(root, "*.slnx").Concat(Directory.EnumerateFiles(root, "*.sln")).FirstOrDefault()
             ?? throw new InvalidOperationException(Strings.Format("PackageNoSolution", root));
         var planner = new OutdatedPlanner(runner, support);
         try

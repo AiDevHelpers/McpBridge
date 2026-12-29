@@ -19,6 +19,7 @@ public sealed class PackageApplyServiceTests : IDisposable
         public List<string> Adds { get; } = [];
         public string? FailingPackage { get; set; }
         public bool SolutionListFails { get; set; }
+        public string? Listed { get; private set; }
 
         public Task<(int ExitCode, string Output)> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
@@ -34,6 +35,7 @@ public sealed class PackageApplyServiceTests : IDisposable
             }
 
             var target = arguments[1];
+            Listed = target;
             if (SolutionListFails && target.EndsWith(".slnx", StringComparison.Ordinal))
             {
                 return Task.FromResult((1, "not a PackageReference project"));
@@ -186,6 +188,48 @@ public sealed class PackageApplyServiceTests : IDisposable
         Assert.False(result.Ok);
         Assert.Equal([true, false], result.Results.Select(r => r.Ok));
         Assert.Empty(_runner.Adds);
+    }
+
+    [Fact]
+    public async Task Projects_under_an_excluded_folder_are_left_out()
+    {
+        var a = Project("A");
+        var b = Project("B");
+        _runner.References = [new(a, "net10.0", "Lib", "1.0.0", "2.0.0"), new(b, "net10.0", "Lib", "1.0.0", "2.0.0")];
+        var plan = await Service().PlanAsync(_root, new PackagePlanOptions(ExcludedFolders: ["plain/B"]));
+        Assert.Equal(a, Assert.Single(plan.Changes).Project);
+        Assert.Empty(plan.Skipped);
+    }
+
+    [Fact]
+    public async Task A_central_change_names_every_project_that_lists_the_package()
+    {
+        var a = Project("A", central: true);
+        var b = Project("B", central: true);
+        _runner.References = [new(a, "net10.0", "Lib", "1.0.0", "2.0.0"), new(b, "net10.0", "Lib", "1.0.0", "2.0.0")];
+        var plan = await Service().PlanAsync(_root, new PackagePlanOptions());
+        Assert.Equal([a, b], Assert.Single(plan.Changes).Projects);
+    }
+
+    [Fact]
+    public async Task A_reference_from_an_imported_props_file_is_skipped()
+    {
+        var a = Project("A");
+        File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project><ItemGroup><PackageReference Include=\"Lib\" Version=\"1.0.0\" /></ItemGroup></Project>");
+        _runner.References = [new(a, "net10.0", "Lib", "1.0.0", "2.0.0")];
+        var plan = await Service().PlanAsync(_root, new PackagePlanOptions());
+        Assert.Empty(plan.Changes);
+        Assert.Contains("imported", Assert.Single(plan.Skipped).Note);
+    }
+
+    [Fact]
+    public async Task The_named_solution_is_the_one_listed()
+    {
+        File.WriteAllText(Path.Combine(_root, "Other.sln"), string.Empty);
+        var a = Project("A");
+        _runner.References = [new(a, "net10.0", "Lib", "1.0.0", "2.0.0")];
+        await Service().PlanAsync(_root, new PackagePlanOptions(Solution: "Other.sln"));
+        Assert.Equal("Other.sln", _runner.Listed);
     }
 
     [Fact]
