@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 using AiDevHelpers.Common;
+using AiDevHelpers.Helpers.ConfigHelper.Settings;
 using AiDevHelpers.Updates;
 using AiDevHelpers.Plugins.Loader;
 using Microsoft.Extensions.Configuration;
@@ -214,6 +215,10 @@ public static class PluginHosting
             ToolRegistry.Default,
             loggerFactory)
         {
+            Values = new StoredPluginValues(
+                new PluginSettingsStore(Path.Combine(storeFolder, PluginSettingsStore.GlobalFileName), SettingsAuditPath),
+                PluginFolderGuard.IsAdminOnlyFile,
+                TimeSpan.FromSeconds(2)),
             SafeMode = configuration.GetValue("Plugins:SafeMode", false),
             UserFolder = PluginStore.UserPluginsIn(storeFolder),
             DevFolders = store.DevFolders,
@@ -221,6 +226,13 @@ public static class PluginHosting
             PolicyIsProtected = () => PluginFolderGuard.IsAdminOnlyFile(ToolPolicyStore.DefaultPath),
         });
     }
+
+    /// <summary>Where changes to plugin settings are recorded, without their values.</summary>
+    public static string SettingsAuditPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AiDevHelpers", "logs", "settings-audit.log");
+
+    /// <summary>The repository of the folder the current request names, or null.</summary>
+    public static string? CurrentRepository() => RepoSettingsFile.FindRepoRootFromFolder(ChatRequest.CurrentFolder);
 
     public static PluginSet Add(IServiceCollection services, PluginHostingOptions options)
     {
@@ -254,6 +266,7 @@ public static class PluginHosting
                 new PluginLoadOptions(options.DataRoot, options.LoggerFactory)
                 {
                     Values = options.Values,
+                    CurrentRepository = CurrentRepository,
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
                     ContractBindings = options.ContractBindings,
                     AllowContractCall = contracts.Allow,
