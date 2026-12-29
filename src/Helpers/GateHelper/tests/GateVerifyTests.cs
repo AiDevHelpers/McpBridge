@@ -228,6 +228,32 @@ public sealed class GateVerifyTests
         Assert.True(results[2].Skipped);
     }
 
+    private sealed class CancellingPlanner : IPackageUpdater
+    {
+        public Task<IReadOnlyList<string>> PlanAsync(GateStep step, CancellationToken ct = default) => throw new OperationCanceledException();
+
+        public Task<PackageApply> ApplyAsync(GateStep step, string packageId, CancellationToken ct = default) => throw new InvalidOperationException();
+
+        public Task RestoreAsync(GateStep step, string packageId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class CancellingRunner : IGateRunner
+    {
+        public Task<(int ExitCode, string Output)> RunAsync(GateStep step, string workingDirectory, CancellationToken ct = default) =>
+            throw new OperationCanceledException();
+    }
+
+    [Fact]
+    public async Task ACancelInPlanningOrAStepStillReturnsResults()
+    {
+        var (planned, _) = await Lite(_ => new CancellingPlanner());
+        var ran = await GateRunner.RunAsync([new GateStep("pre", "dotnet", ["build"]), Verify()], ".", new CancellingRunner());
+
+        Assert.False(planned[1].Passed);
+        Assert.False(ran[0].Passed);
+        Assert.True(ran[1].Skipped);
+    }
+
     [Fact]
     public async Task ACancelDuringApplyRestoresAndStops()
     {

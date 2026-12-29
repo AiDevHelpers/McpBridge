@@ -208,6 +208,87 @@ public sealed class GateSubmodulesTests : IDisposable
         Assert.Null(update.WorkingDirectory);
     }
 
+    private void Write(string relative, string text = "")
+    {
+        var path = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    private static string Line(GateStep s) => s.Kind == GateStepKind.PackageUpdate ? "update " + string.Join(" ", s.Arguments) : s.CommandText;
+
+    [Fact]
+    public void FullModeUpdatesEveryRepoFirstThenAddsOnlyUncoveredRootAndSubmoduleSteps()
+    {
+        RootAndPlugins();
+        Write(".claude/reference/full-gate.md", "```gate\ndotnet test external/Plugins/Plugins.sln\n# covers: build Root.sln\npwsh b.ps1\n```\n");
+
+        var lines = GatePlanner.Plan(_root).Select(Line);
+
+        Assert.Equal(
+            [
+                "update Root.sln --exclude external/Plugins",
+                "update Plugins.sln",
+                "dotnet test external/Plugins/Plugins.sln",
+                "pwsh b.ps1",
+                "dotnet test -c Release --filter Category!=Tpm Root.sln",
+                "dotnet build -c Release -warnaserror --no-incremental Plugins.sln",
+                "dotnet format analyzers Plugins.sln --verify-no-changes",
+                "dotnet format Plugins.sln --verify-no-changes",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public void ASubmoduleGetsOnlyTheListedVerbsAndItsUpdateExcludesNestedSubmodules()
+    {
+        Gitmodules("", ("libs/outer", "https://example.test/outer.git"), ("libs/copy", "https://example.test/outer.git"));
+        Gitmodules("libs/outer", ("inner", "https://example.test/inner.git"));
+        Folder("libs/outer/inner");
+        Folder("libs/copy");
+        Write("Root.sln");
+        Write("libs/outer/Outer.sln");
+        Write("libs/outer/package.json", "{ \"scripts\": { \"check\": \"a\", \"test\": \"b\" } }");
+        Write("libs/outer/go.mod");
+
+        var steps = GatePlanner.Plan(_root);
+
+        Assert.Equal(["Root.sln", "--exclude", "libs/outer", "--exclude", "libs/outer/inner", "--exclude", "libs/copy"], steps[0].Arguments);
+        Assert.Equal(["Outer.sln", "--exclude", "inner"], steps[1].Arguments);
+        Assert.Equal(
+            ["npm run test", "go build ./...", "go test ./..."],
+            steps.Where(s => s.Name.StartsWith("libs/outer:", StringComparison.Ordinal) && s.Tool != "dotnet").Select(s => s.CommandText));
+    }
+
+    [Fact]
+    public void ALiteRunPlansEachSubmodulesOwnLinesAndUpdate()
+    {
+        RootAndPlugins();
+        Write("external/Plugins/P/P.csproj", "<Project />");
+
+        var steps = LitePlanner.Plan(_root, ["external/Plugins/P/x.cs"]);
+
+        Assert.Equal(
+            ["dotnet build -c Debug -m:1 P/P.csproj", "update Root.sln --exclude external/Plugins", "update Plugins.sln", "verify after update"],
+            steps.Select(s => s.Kind == GateStepKind.VerifyAfterUpdate ? s.Name : Line(s)));
+        Assert.Equal(Path.Combine(_root, "external", "Plugins"), steps[0].WorkingDirectory);
+    }
+
+    [Fact]
+    public void AProseOnlyLiteFileUsesTheDefaultLines()
+    {
+        Write("A/A.csproj", "<Project />");
+        Write(".claude/reference/lite-gate.md", "# Lite gate\n\n```gate\ndotnet build x\n```\n");
+
+        var step = Assert.Single(LitePlanner.Plan(_root, ["A/x.cs"]));
+
+        Assert.Equal("dotnet build -c Debug -m:1 A/A.csproj", step.CommandText);
+    }
+
+    [Fact]
+    public void AnIfChangedLineWithNoGlobsIsAnError() =>
+        Assert.Throws<InvalidOperationException>(() => LiteGate.Parse("```lite\nif changed: echo x\n```\n"));
+
     [Fact]
     public void TwoSolutionSubmoduleGetsBuildAndTestButNoUpdate()
     {

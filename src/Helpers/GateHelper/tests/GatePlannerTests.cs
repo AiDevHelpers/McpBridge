@@ -50,7 +50,8 @@ public sealed class GatePlannerTests : IDisposable
 
         var steps = GatePlanner.Plan(_root);
 
-        Assert.Equal([GateStepKind.PackageUpdate], steps.Select(s => s.Kind).ToList());
+        Assert.Equal([GateStepKind.PackageUpdate, GateStepKind.Command, GateStepKind.Command], steps.Select(s => s.Kind).ToList());
+        Assert.DoesNotContain(steps.Skip(1), s => s.Arguments.Contains("--outdated"));
     }
 
     [Theory]
@@ -70,7 +71,8 @@ public sealed class GatePlannerTests : IDisposable
 
         var steps = GatePlanner.Plan(_root);
 
-        Assert.Equal(kept ? 2 : 1, steps.Count);
+        // The update, plus the added root build and test.
+        Assert.Equal(kept ? 4 : 3, steps.Count);
         Assert.Equal(GateStepKind.PackageUpdate, steps[0].Kind);
     }
 
@@ -83,10 +85,10 @@ public sealed class GatePlannerTests : IDisposable
         var steps = GatePlanner.Plan(_root);
 
         Assert.Equal(GateStepKind.PackageUpdate, steps[0].Kind);
-        Assert.Equal(["list", "App.sln", "package", "--vulnerable"], steps[1].Arguments);
-        Assert.Equal(["list", "App.sln", "package"], steps[2].Arguments);
-        Assert.Equal(["list", "--outdated"], steps[3].Arguments);
-        Assert.Equal(4, steps.Count);
+        Assert.Equal(["list", "App.sln", "package", "--vulnerable"], steps[2].Arguments);
+        Assert.Equal(["list", "App.sln", "package"], steps[3].Arguments);
+        Assert.Equal(["list", "--outdated"], steps[4].Arguments);
+        Assert.Equal(6, steps.Count);
     }
 
     [Fact]

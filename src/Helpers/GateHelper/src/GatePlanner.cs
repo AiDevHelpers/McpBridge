@@ -205,67 +205,134 @@ public static class GatePlanner
             throw new DirectoryNotFoundException(Strings.Format("FolderNotFound", root));
         }
 
-        var steps = new List<GateStep>();
+        // Every package update comes first (root, then submodules), so the checks after it see the new versions.
+        var steps = UpdateSteps(root, warnings).ToList();
+        var covered = new List<GateStep>();
         var reference = Path.Combine(root, ReferencePath.Replace('/', Path.DirectorySeparatorChar));
         if (File.Exists(reference))
         {
-            // The reference is explicit: its dotnet outdated line becomes the PackageUpdate step, placed first.
-            // With two solutions the explicit reference still runs; only the update has nothing to select.
-            if (!HasTwoSolutions(root))
+            // With two solutions the explicit reference still runs; nothing is selected, so nothing is updated or added.
+            covered = FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)).ToList();
+            if (HasTwoSolutions(root))
             {
-                if (SelectSolution(root) is { } solution)
+                if (GateRepoOptions.Read(root).PackageUpdates)
                 {
-                    steps.Add(PackageUpdateStep(solution, GateSubmodules.Discover(root)));
+                    warnings?.Add(Strings.Format("RootTwoSolutions", root));
                 }
-            }
-            else if (GateRepoOptions.Read(root).PackageUpdates)
-            {
-                warnings?.Add(Strings.Format("RootTwoSolutions", root));
-            }
 
-            steps.AddRange(FromReference(File.ReadAllText(reference)).Where(s => !IsDotnetOutdatedLine(s)));
+                steps.AddRange(covered);
+            }
+            else if (SelectSolution(root) is { } solution)
+            {
+                var verbs = SubmoduleDotnetVerbs(solution);
+                steps.AddRange(verbs.Where(v => v.Arguments[0] == "build" && !IsCovered(covered, "build", solution)));
+                steps.AddRange(covered);
+                steps.AddRange(verbs.Where(v => v.Arguments[0] == "test" && !IsCovered(covered, "test", solution)));
+            }
+            else
+            {
+                steps.AddRange(covered);
+            }
         }
         else
         {
-            steps.AddRange(DetectStack(root, GateSubmodules.Discover(root)));
+            steps.AddRange(DetectStack(root, GateSubmodules.Discover(root)).Where(s => s.Kind != GateStepKind.PackageUpdate));
         }
 
         // Each submodule adds its own stack steps, run in its own folder.
         foreach (var folder in GateSubmodules.Discover(root))
         {
             var directory = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
-            if (SolutionsOfKind(directory, ".slnx").Count + SolutionsOfKind(directory, ".sln").Count > 1)
+            var own = new List<GateStep>();
+            if (IsAmbiguous(directory))
             {
                 // Two solutions: no package update (the submodule's solution is ambiguous), but each solution is built and tested.
                 warnings?.Add(Strings.Format("SubmoduleTwoSolutions", folder));
-                steps.AddRange(PerSolutionSteps(directory).Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
-                continue;
+                own.AddRange(PerSolutionSteps(directory));
             }
-
-            var own = new List<GateStep>();
-            if (SelectSolution(directory) is { } solution)
+            else
             {
-                // A submodule's opt-out, or a parent submodule's, turns off its update; the root's is applied by Plan.
-                var optedOut = GateSubmodules.Discover(root)
-                    .Where(p => folder.Equals(p, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))
-                    .Any(p => !GateRepoOptions.Read(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar)), warnings).PackageUpdates);
-                if (!optedOut)
+                if (SelectSolution(directory) is { } solution)
                 {
-                    own.Add(PackageUpdateStep(solution, []));
+                    var path = folder + "/" + solution;
+                    own.AddRange(SubmoduleDotnetVerbs(solution).Where(v => v.Arguments[0] is not ("build" or "test") || !IsCovered(covered, v.Arguments[0], path)));
                 }
 
-                own.AddRange(SubmoduleDotnetVerbs(solution));
+                own.AddRange(StackSteps(directory).Where(IsSubmoduleStackVerb));
             }
 
-            own.AddRange(StackSteps(directory).Where(s => s.Tool != "dotnet"));
             steps.AddRange(own.Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
         }
 
         return steps;
     }
 
+    private static bool IsAmbiguous(string directory) =>
+        SolutionsOfKind(directory, ".slnx").Count + SolutionsOfKind(directory, ".sln").Count > 1;
+
+    /// <summary>True when a reference command, or its covers line, already builds or tests that solution.</summary>
+    private static bool IsCovered(IReadOnlyList<GateStep> reference, string verb, string solution)
+    {
+        static string Clean(string p) => p.Replace('\\', '/').TrimStart('.', '/');
+        return reference.Any(s =>
+            (s.Covers?.Split(' ', 2) is [var covers, var target] && covers == verb && Clean(target).Equals(solution, StringComparison.OrdinalIgnoreCase))
+            || (s.Tool == "dotnet" && s.Arguments.Count > 0 && s.Arguments[0] == verb
+                && s.Arguments.Any(a => Clean(a).Equals(solution, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    /// <summary>The non-dotnet verbs a submodule gets: npm build, test and lint, pytest, go and cargo build and test.</summary>
+    private static bool IsSubmoduleStackVerb(GateStep step) => step.Tool switch
+    {
+        "npm" => step.Arguments is ["run", "build" or "test" or "lint"],
+        "pytest" or "cargo" => true,
+        "go" => step.Arguments[0] is "build" or "test",
+        _ => false,
+    };
+
+    /// <summary>
+    /// One update per repo with a selected solution: root first, then submodules. A repo is left out when it or a parent opted out
+    /// or when it has two solutions. Each excludes the submodules under it.
+    /// </summary>
+    internal static IReadOnlyList<GateStep> UpdateSteps(string root, List<string>? warnings)
+    {
+        var steps = new List<GateStep>();
+        if (!GateRepoOptions.Read(root).PackageUpdates)
+        {
+            return steps;
+        }
+
+        var all = GateSubmodules.AllPaths(root);
+        if (!HasTwoSolutions(root) && SelectSolution(root) is { } rootSolution)
+        {
+            steps.Add(PackageUpdateStep(rootSolution, all));
+        }
+
+        var submodules = GateSubmodules.Discover(root);
+        foreach (var folder in submodules)
+        {
+            var directory = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
+            if (IsAmbiguous(directory) || SelectSolution(directory) is not { } solution)
+            {
+                continue;
+            }
+
+            var optedOut = submodules
+                .Where(p => folder.Equals(p, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))
+                .Any(p => !GateRepoOptions.Read(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar)), warnings).PackageUpdates);
+            if (optedOut)
+            {
+                continue;
+            }
+
+            var nested = all.Where(p => p.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase)).Select(p => p[(folder.Length + 1)..]).ToList();
+            steps.Add(PackageUpdateStep(solution, nested) with { Name = folder + ": " + Strings.Get("PackageUpdateStepName"), WorkingDirectory = directory });
+        }
+
+        return steps;
+    }
+
     /// <summary>The submodule verbs for each solution in a folder, with no package update.</summary>
-    private static IReadOnlyList<GateStep> PerSolutionSteps(string directory) =>
+    internal static IReadOnlyList<GateStep> PerSolutionSteps(string directory) =>
         SolutionsOfKind(directory, ".slnx").Concat(SolutionsOfKind(directory, ".sln"))
             .SelectMany(SubmoduleDotnetVerbs)
             .ToList();
@@ -510,7 +577,15 @@ public static class GateSubmodules
         return found;
     }
 
-    private static void Walk(string root, string prefix, List<string> found, HashSet<string> urls, int depth)
+    /// <summary>Every listed submodule folder on disk, two paths with one URL included. These are what a parent excludes.</summary>
+    public static IReadOnlyList<string> AllPaths(string root)
+    {
+        var found = new List<string>();
+        Walk(root, string.Empty, found, null, 0);
+        return found;
+    }
+
+    private static void Walk(string root, string prefix, List<string> found, HashSet<string>? urls, int depth)
     {
         var file = Path.Combine(root, prefix.Replace('/', Path.DirectorySeparatorChar), ".gitmodules");
         if (depth >= MaxDepth || !File.Exists(file))
@@ -521,7 +596,7 @@ public static class GateSubmodules
         foreach (var (path, url) in Entries(File.ReadAllLines(file)))
         {
             var relative = Normalize(prefix.Length == 0 ? path : prefix + "/" + path);
-            if (relative.Length == 0 || !Directory.Exists(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))) || !urls.Add(url.Trim().TrimEnd('/')))
+            if (relative.Length == 0 || !Directory.Exists(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))) || (urls is not null && !urls.Add(url.Trim().TrimEnd('/'))))
             {
                 continue;
             }
@@ -785,7 +860,12 @@ public static class GateRunner
         {
             ids = await updater.PlanAsync(step, ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            lines.Add(Strings.Get("GateCancelled"));
+            return Done(false, true);
+        }
+        catch (Exception ex)
         {
             lines.Add(Strings.Format("PackagePlanFailed", ex.Message));
             return Done(false, false);
@@ -817,13 +897,13 @@ public static class GateRunner
 
             if (change.Result == PackageApplyResult.Failed)
             {
-                lines.Add(Strings.Format("PackageFailed", id));
+                lines.Add((Strings.Format("PackageFailed", id) + " " + change.Reason).TrimEnd());
                 return Done(false, !await RestoreAsync(id));
             }
 
             if (change.Result == PackageApplyResult.Skipped)
             {
-                lines.Add(Strings.Format("PackageSkipped", id));
+                lines.Add((Strings.Format("PackageSkipped", id) + " " + change.Reason).TrimEnd());
                 continue;
             }
 
@@ -939,7 +1019,18 @@ public static class GateRunner
 
             if (step.Kind == GateStepKind.Tool && toolRunner is not null)
             {
-                var reply = await toolRunner.RunAsync(step, step.WorkingDirectory ?? root, ct);
+                string reply;
+                try
+                {
+                    reply = await toolRunner.RunAsync(step, step.WorkingDirectory ?? root, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("GateCancelled")));
+                    stopped = true;
+                    continue;
+                }
+
                 var verdict = ToolStepVerdict.Passed(step.Tool, reply);
                 results.Add(new GateStepResult(step.Name, command.Trim(), verdict, Skipped: false, ExitCode: verdict ? 0 : 1, Output: reply));
                 if (!verdict)
@@ -955,7 +1046,19 @@ public static class GateRunner
                 throw new InvalidOperationException(Strings.Format("StepKindNotRunnable", step.Kind));
             }
 
-            var (code, rawOutput) = await runner.RunAsync(step, step.WorkingDirectory ?? root, ct);
+            int code;
+            string rawOutput;
+            try
+            {
+                (code, rawOutput) = await runner.RunAsync(step, step.WorkingDirectory ?? root, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: false, ExitCode: 1, Output: Strings.Get("GateCancelled")));
+                stopped = true;
+                continue;
+            }
+
             var output = IsBuild(step) ? BuildSummary.Of(rawOutput) + rawOutput : rawOutput;
             var passed = code == 0 || step.AllowFailure;
             results.Add(new GateStepResult(step.Name, command.Trim(), passed, Skipped: false, code, output));
@@ -1002,10 +1105,18 @@ public static class Gate
         var options = GateRepoOptions.Read(root);
         if (mode == GateMode.Lite && !GitHead.IsProtected(root, options) && await committer.IsPendingAsync(root, ct))
         {
-            var skip = options.ExcludedSubmodules
-                .Concat(GateSubmodules.Discover(root).Where(s => GitHead.IsProtected(Path.Combine(root, s.Replace('/', Path.DirectorySeparatorChar)), options)))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+            var guarded = GateSubmodules.Discover(root)
+                .Where(s => GitHead.IsProtected(Path.Combine(root, s.Replace('/', Path.DirectorySeparatorChar)), options))
                 .ToList();
+            foreach (var submodule in guarded)
+            {
+                if (await committer.IsPendingAsync(Path.Combine(root, submodule.Replace('/', Path.DirectorySeparatorChar)), ct))
+                {
+                    warnings?.Add(Strings.Format("SubmoduleNotCommitted", submodule));
+                }
+            }
+
+            var skip = options.ExcludedSubmodules.Concat(guarded).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             string? refusal;
             try
             {
@@ -1124,6 +1235,11 @@ public static class LiteGate
     {
         IReadOnlyList<string>? globs = null;
         var text = line;
+        if (text.StartsWith(IfChanged + ":", StringComparison.Ordinal))
+        {
+            throw Invalid(line, Strings.Get("LiteIfChangedInvalid"));
+        }
+
         if (text.StartsWith(IfChanged + " ", StringComparison.Ordinal))
         {
             // The globs are one comma list with no spaces, followed by a colon, so the first colon ends them.
@@ -1590,55 +1706,98 @@ public static class LitePlanner
             throw new DirectoryNotFoundException(Strings.Format("FolderNotFound", root));
         }
 
-        var file = Path.Combine(root, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
-        string markdown;
-        var defaults = !File.Exists(file);
-        if (!defaults)
-        {
-            markdown = File.ReadAllText(file);
-        }
-        else
-        {
-            // No lite block: dotnet builds and tests the changed projects; the other stacks run in their owning folders.
-            warnings?.Add(Strings.Format("LiteDefaultBlock", LiteGate.ReferencePath));
-            markdown = "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
-        }
-
-        var all = FilesUnder(root);
-        var projects = all.Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase)).ToList();
-        var normalized = changed.Select(c => c.Replace('\\', '/')).ToList();
+        var options = GateRepoOptions.Read(root, warnings);
+        var excluded = options.ExcludedSubmodules.Select(f => f.TrimEnd('/') + "/").ToList();
 
         // An excluded submodule is not built, tested or updated, so nothing under it is a changed file or a project.
-        foreach (var folder in GateRepoOptions.Read(root).ExcludedSubmodules)
+        bool Excluded(string path) => excluded.Any(p => (path + "/").StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        foreach (var folder in options.ExcludedSubmodules)
         {
-            var prefix = folder.TrimEnd('/') + "/";
-            bool Inside(string path) => (path + "/").StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-            all.RemoveAll(Inside);
-            projects.RemoveAll(Inside);
-            normalized.RemoveAll(Inside);
             warnings?.Add(Strings.Format("SubmoduleExcluded", folder));
         }
-        foreach (var unowned in LiteExpansion.Unowned(normalized, projects))
+
+        var all = FilesUnder(root).Where(f => !Excluded(f)).ToList();
+        var normalized = changed.Select(c => c.Replace('\\', '/')).Where(c => !Excluded(c)).ToList();
+        foreach (var unowned in LiteExpansion.Unowned(normalized, all.Where(IsProject).ToList()))
         {
             warnings?.Add(Strings.Format("UnownedChangedFile", unowned));
         }
 
-        var lines = Expand(
-            RequireMsBuild(LiteGate.Parse(markdown), msbuild),
-            root,
-            normalized,
-            projects,
-            p => File.ReadAllText(Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar))),
-            affectedTests ?? [],
-            all,
-            msbuild,
-            GateSubmodules.Discover(root));
-        if (defaults)
+        var submodules = GateSubmodules.AllPaths(root);
+        var steps = LinesFor(root, normalized, all, affectedTests ?? [], submodules, warnings, msbuild).ToList();
+
+        // Each submodule with changed files runs its own block or default lines, in its own folder.
+        foreach (var folder in GateSubmodules.Discover(root).Where(f => !Excluded(f)))
         {
-            lines = [.. lines, .. DefaultStackSteps(root, normalized, all)];
+            var prefix = folder + "/";
+            List<string> Under(IEnumerable<string> paths) =>
+                paths.Where(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(p => p[prefix.Length..]).ToList();
+            var ownChanged = Under(normalized);
+            if (ownChanged.Count == 0)
+            {
+                continue;
+            }
+
+            var directory = Absolute(root, folder);
+            var own = SolutionCount(directory) > 1
+                ? GatePlanner.PerSolutionSteps(directory)
+                : LinesFor(directory, ownChanged, Under(all), Under(affectedTests ?? []), Under(submodules), null, msbuild);
+            steps.AddRange(own.Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = s.WorkingDirectory ?? directory }));
         }
 
-        return WithPackageUpdate(root, lines, warnings);
+        return WithPackageUpdate(root, steps, options, warnings);
+    }
+
+    private static bool IsProject(string path) =>
+        path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".esproj", StringComparison.OrdinalIgnoreCase);
+
+    private static int SolutionCount(string directory) =>
+        Directory.EnumerateFiles(directory).Count(f => Path.GetExtension(f).ToLowerInvariant() is ".sln" or ".slnx");
+
+    /// <summary>One repo's lite lines: its lite block, or with none the default lines.</summary>
+    private static IReadOnlyList<GateStep> LinesFor(
+        string root,
+        IReadOnlyList<string> changed,
+        IReadOnlyList<string> files,
+        IReadOnlyList<string> affectedTests,
+        IReadOnlyList<string> submodules,
+        List<string>? warnings,
+        string? msbuild)
+    {
+        var block = LiteBlockOf(root);
+        if (block is null)
+        {
+            // No lite block: dotnet builds and tests the changed projects; the other stacks run in their owning folders.
+            warnings?.Add(Strings.Format("LiteDefaultBlock", LiteGate.ReferencePath));
+        }
+
+        var lines = Expand(
+            RequireMsBuild(LiteGate.Parse(block ?? DefaultBlock), msbuild),
+            root,
+            changed,
+            files.Where(IsProject).ToList(),
+            p => File.ReadAllText(Absolute(root, p)),
+            affectedTests,
+            files,
+            msbuild,
+            submodules);
+        if (block is null)
+        {
+            var own = changed.Where(c => !submodules.Any(s => c.StartsWith(s + "/", StringComparison.OrdinalIgnoreCase))).ToList();
+            lines = [.. lines, .. DefaultStackSteps(root, own, files)];
+        }
+
+        return lines;
+    }
+
+    private static string DefaultBlock => "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
+
+    /// <summary>The repo's lite-gate.md when it has a lite fence; a missing or prose-only file gives null.</summary>
+    private static string? LiteBlockOf(string root)
+    {
+        var file = Absolute(root, LiteGate.ReferencePath);
+        var markdown = File.Exists(file) ? File.ReadAllText(file) : null;
+        return markdown is not null && markdown.Split('\n').Any(l => l.Trim() == "```lite") ? markdown : null;
     }
 
     /// <summary>
@@ -1736,9 +1895,7 @@ public static class LitePlanner
             return [];
         }
 
-        var file = Path.Combine(folder, LiteGate.ReferencePath.Replace('/', Path.DirectorySeparatorChar));
-        var markdown = File.Exists(file) ? File.ReadAllText(file) : "```lite\n" + string.Join("\n", DefaultLiteLines) + "\n```\n";
-        var lines = LiteGate.Parse(markdown)
+        var lines = LiteGate.Parse(LiteBlockOf(folder) ?? DefaultBlock)
             .Where(l => l.ForEachKind is "project" or "test-project" && l.Kind == LiteLineKind.Command)
             .Where(l => l.Tool == "{msbuild}" || (l.Tool == "dotnet" && l.Arguments.Count > 0 && l.Arguments[0] is "build" or "test"))
             .Select(l => l with { Globs = null })
@@ -1774,11 +1931,20 @@ public static class LitePlanner
             .FirstOrDefault(l => l.Length > 0 && l.EndsWith("MSBuild.exe", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The package update runs after the pre-update checks, when a solution is selected and the repo has not opted out.</summary>
-    private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, List<string>? warnings)
+    private static IReadOnlyList<GateStep> WithPackageUpdate(string root, IReadOnlyList<GateStep> lines, GateRepoOptions options, List<string>? warnings)
     {
         // The opt-out wins over the selector, so an opted-out repo with two solutions is not an error.
-        var options = GateRepoOptions.Read(root, warnings);
-        if (!options.PackageUpdates || GatePlanner.SelectSolution(root) is not { } solution)
+        if (!options.PackageUpdates)
+        {
+            return lines;
+        }
+
+        _ = GatePlanner.SelectSolution(root);
+        var updates = GatePlanner.UpdateSteps(root, warnings)
+            .Where(s => s.WorkingDirectory is null
+                || !options.ExcludedSubmodules.Any(e => Path.GetFullPath(s.WorkingDirectory).Equals(Path.GetFullPath(Absolute(root, e.TrimEnd('/'))), StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (updates.Count == 0)
         {
             return lines;
         }
@@ -1789,8 +1955,23 @@ public static class LitePlanner
             return lines;
         }
 
+        var allowed = updates.Where(s =>
+        {
+            if (s.WorkingDirectory is null || !GitHead.IsProtected(s.WorkingDirectory, options))
+            {
+                return true;
+            }
+
+            warnings?.Add(Strings.Format("ProtectedSubmodule", Path.GetRelativePath(root, s.WorkingDirectory).Replace('\\', '/')));
+            return false;
+        }).ToList();
+        if (allowed.Count == 0)
+        {
+            return lines;
+        }
+
         var verifyName = Strings.Get("VerifyAfterUpdateStepName");
-        return [.. lines, GatePlanner.PackageUpdateFor(solution, GateSubmodules.Discover(root)), new GateStep(verifyName, verifyName, [], Kind: GateStepKind.VerifyAfterUpdate)];
+        return [.. lines, .. allowed, new GateStep(verifyName, verifyName, [], Kind: GateStepKind.VerifyAfterUpdate)];
     }
 
     private static List<string> FilesUnder(string root) =>
