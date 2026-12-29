@@ -46,6 +46,50 @@ public sealed class PackageUpdateRuleTests
         Assert.Equal(expected, PackageUpdateRule.VersionsWithDotNet(package));
 }
 
+public sealed class CachedListingRunnerTests
+{
+    private sealed class CountingPackages(int exit) : IPackageRunner
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task<(int ExitCode, string Output)> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
+        {
+            Calls.Add(workingDirectory + ": " + string.Join(' ', arguments));
+            return Task.FromResult((exit, "out " + Calls.Count));
+        }
+    }
+
+    private static readonly string[] List = ["list", "A.slnx", "package", "--outdated", "--format", "json"];
+
+    [Fact]
+    public async Task TheSameListingRunsOncePerFolder()
+    {
+        var inner = new CountingPackages(0);
+        var cached = new CachedListingRunner(inner);
+
+        var first = await cached.RunAsync("one", List);
+        var second = await cached.RunAsync("one", List);
+        await cached.RunAsync("two", List);
+        await cached.RunAsync("one", ["add", "A.csproj", "package", "X"]);
+        await cached.RunAsync("one", ["add", "A.csproj", "package", "X"]);
+
+        Assert.Equal(first, second);
+        Assert.Equal(4, inner.Calls.Count);
+    }
+
+    [Fact]
+    public async Task AFailedListingIsNotKept()
+    {
+        var inner = new CountingPackages(1);
+        var cached = new CachedListingRunner(inner);
+
+        await cached.RunAsync("one", List);
+        await cached.RunAsync("one", List);
+
+        Assert.Equal(2, inner.Calls.Count);
+    }
+}
+
 public sealed class OutdatedPlannerTests
 {
     private static string ListJson(string project, string framework, params (string Id, string Current, string Latest)[] packages) =>

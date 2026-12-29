@@ -154,7 +154,8 @@ internal static class GateAffectedTests
 /// </summary>
 internal sealed class GatePackageUpdater(string root, IPackageRunner runner, IPackageSupport support) : IPackageUpdater
 {
-    private readonly PackageApplyService _service = new(runner, support);
+    // One updater serves one gate run, so the slow outdated listing is read once per repo.
+    private readonly PackageApplyService _service = new(new CachedListingRunner(runner), support);
 
     // The files as they were before an apply, keyed by repo and package. A null value is a file that did not exist.
     private readonly Dictionary<string, Dictionary<string, byte[]>> _snapshots = new(StringComparer.OrdinalIgnoreCase);

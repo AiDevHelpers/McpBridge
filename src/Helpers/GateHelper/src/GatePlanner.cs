@@ -819,24 +819,29 @@ public static class GateRunner
 {
     private static bool IsBuild(GateStep step) => step.Arguments.Contains("build", StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The package step's outcome. Abort means nothing more may run: a cancel, a failed restore or no updater.</summary>
-    private sealed record UpdateOutcome(bool Passed, bool Abort, string Output);
+    /// <summary>
+    /// The package step's outcome. Abort means nothing more may run: a cancel, a failed restore or no updater. Halt means no later
+    /// repo is updated: the package list or a commit failed, which the next repo would likely hit too.
+    /// </summary>
+    private sealed record UpdateOutcome(bool Passed, bool Abort, bool Halt, string Output);
 
     /// <summary>
     /// Applies each planned package in order and commits it before the next. A skipped package is reported and the loop goes on. A
-    /// failed or throwing apply is restored and ends the loop. A commit that threw after moving HEAD counts as applied.
+    /// failed or throwing apply is restored and the loop goes on, with the step failed. A commit that threw after moving HEAD counts
+    /// as applied.
     /// </summary>
     private static async Task<UpdateOutcome> UpdatePackagesAsync(GateStep step, string root, IPackageUpdater? updater, ICommitter? committer, List<AppliedPackage> applied, CancellationToken ct)
     {
         if (updater is null || committer is null)
         {
-            return new UpdateOutcome(false, true, Strings.Get("UpdaterMissing"));
+            return new UpdateOutcome(false, true, true, Strings.Get("UpdaterMissing"));
         }
 
         var repo = step.WorkingDirectory ?? root;
         var lines = new List<string>();
         var passed = true;
-        UpdateOutcome Done(bool ok, bool abort) => new(ok, abort, string.Join(Environment.NewLine, lines));
+        var halt = false;
+        UpdateOutcome Done(bool ok, bool abort) => new(ok, abort, abort || halt, string.Join(Environment.NewLine, lines));
 
         async Task<bool> RestoreAsync(string id)
         {
@@ -887,6 +892,7 @@ public static class GateRunner
         catch (Exception ex)
         {
             lines.Add(Strings.Format("PackagePlanFailed", ex.Message));
+            halt = true;
             return Done(false, false);
         }
 
@@ -917,7 +923,13 @@ public static class GateRunner
             if (change.Result == PackageApplyResult.Failed)
             {
                 lines.Add((Strings.Format("PackageFailed", id) + " " + change.Reason).TrimEnd());
-                return Done(false, !await RestoreAsync(id));
+                passed = false;
+                if (!await RestoreAsync(id))
+                {
+                    return Done(false, true);
+                }
+
+                continue;
             }
 
             if (change.Result == PackageApplyResult.Skipped)
@@ -958,6 +970,7 @@ public static class GateRunner
                 }
 
                 passed = false;
+                halt = true;
                 if (now != head)
                 {
                     Committed(id, change, now);
@@ -997,14 +1010,15 @@ public static class GateRunner
         var applied = new List<AppliedPackage>();
         var stopped = false;
         var updateFailed = false;
+        var updatesHalted = false;
         var checksFailed = false;
         var noRevert = false;
         for (var i = 0; i < queue.Count; i++)
         {
             var step = queue[i];
             var command = step.CommandText;
-            // After a failed update no later package is applied, but the packages already committed are still checked.
-            if (stopped || (updateFailed && step.Kind == GateStepKind.PackageUpdate))
+            // After a halted update no later package is applied, but the packages already committed are still checked.
+            if (stopped || (updatesHalted && step.Kind == GateStepKind.PackageUpdate))
             {
                 results.Add(new GateStepResult(step.Name, command.Trim(), Passed: false, Skipped: true, ExitCode: -1, Output: string.Empty));
                 continue;
@@ -1021,20 +1035,21 @@ public static class GateRunner
             {
                 var update = await UpdatePackagesAsync(step, root, updater, committer, applied, ct);
                 results.Add(new GateStepResult(step.Name, command.Trim(), update.Passed, Skipped: false, ExitCode: update.Passed ? 0 : 1, Output: update.Output));
-                if (!update.Passed)
-                {
-                    updateFailed = true;
-                    noRevert |= update.Abort;
-                    stopped = update.Abort || applied.Count == 0;
+                updateFailed |= !update.Passed;
+                updatesHalted |= update.Halt;
+                noRevert |= update.Abort;
 
-                    // Lite: the checks that ran before the update run again, ahead of the verify step.
-                    var verify = queue.FindIndex(i + 1, s => s.Kind == GateStepKind.VerifyAfterUpdate);
-                    if (!stopped && verify >= 0)
-                    {
-                        queue.InsertRange(verify, steps
-                            .TakeWhile(s => s.Kind != GateStepKind.PackageUpdate)
-                            .Where(s => s.Kind is GateStepKind.Command or GateStepKind.Tool));
-                    }
+                // Once no more packages can be applied, a failed update with nothing applied ends the run.
+                var last = updatesHalted || queue.FindIndex(i + 1, s => s.Kind == GateStepKind.PackageUpdate) < 0;
+                stopped = update.Abort || (updateFailed && last && applied.Count == 0);
+
+                // Lite: the checks that ran before the update run again, ahead of the verify step.
+                var verify = queue.FindIndex(i + 1, s => s.Kind == GateStepKind.VerifyAfterUpdate);
+                if (updateFailed && last && !stopped && verify >= 0)
+                {
+                    queue.InsertRange(verify, steps
+                        .TakeWhile(s => s.Kind != GateStepKind.PackageUpdate)
+                        .Where(s => s.Kind is GateStepKind.Command or GateStepKind.Tool));
                 }
 
                 continue;
@@ -1072,7 +1087,7 @@ public static class GateRunner
                 continue;
             }
 
-            var run = await RunStepAsync(step, root, runner, toolRunner, applied.Count > 0, ct);
+            var run = await RunCheckAsync(step, root, runner, toolRunner, applied.Count > 0, ct);
             results.Add(run.Result);
             if (!run.Result.Passed)
             {
@@ -1160,7 +1175,7 @@ public static class GateRunner
                         return;
                     }
 
-                    var run = await RunStepAsync(check, root, runner, toolRunner, true, ct);
+                    var run = await RunCheckAsync(check, root, runner, toolRunner, true, ct);
                     results.Add(run.Result with { Name = Strings.Format("AfterRevert", run.Result.Name, package.Sha) });
                     if (run.Broke)
                     {
@@ -1183,6 +1198,54 @@ public static class GateRunner
 
             results.Add(Note(false, [Strings.Get("StillFailingAfterReverts")]));
         }
+    }
+
+    /// <summary>
+    /// Runs a check, and runs it a second time when it fails with packages committed, so one flaky failure reverts nothing. A dotnet
+    /// build or test is rebuilt first: an incremental build keeps a half-written output and would fail the same way.
+    /// </summary>
+    private static async Task<(GateStepResult Result, bool Broke)> RunCheckAsync(
+        GateStep step, string root, IGateRunner runner, IGateToolRunner? toolRunner, bool committed, CancellationToken ct)
+    {
+        var run = await RunStepAsync(step, root, runner, toolRunner, committed, ct);
+        if (run.Result.Passed || run.Broke || !committed)
+        {
+            return run;
+        }
+
+        if (Rebuild(step) is { } rebuild)
+        {
+            // Its verdict does not matter: the check below gives it.
+            var built = await RunStepAsync(rebuild, root, runner, toolRunner, true, ct);
+            if (built.Broke)
+            {
+                return run;
+            }
+        }
+
+        return await RunStepAsync(step, root, runner, toolRunner, true, ct);
+    }
+
+    private static GateStep? Rebuild(GateStep step)
+    {
+        var args = step.Arguments.ToList();
+        if (step.Kind != GateStepKind.Command || step.Tool != "dotnet" || args.Count == 0 || args[0] is not ("build" or "test"))
+        {
+            return null;
+        }
+
+        var project = args.Find(a => a.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+            || a.EndsWith(".sln", StringComparison.OrdinalIgnoreCase)
+            || a.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase));
+        if (project is null)
+        {
+            return null;
+        }
+
+        var configuration = args.IndexOf("-c");
+        string[] config = configuration >= 0 && configuration + 1 < args.Count ? ["-c", args[configuration + 1]] : [];
+        var properties = args.Where(a => a.StartsWith("-p:", StringComparison.OrdinalIgnoreCase) || a.StartsWith("/p:", StringComparison.OrdinalIgnoreCase));
+        return step with { Arguments = ["build", .. config, "--no-incremental", "-m:1", .. properties, project] };
     }
 
     /// <summary>
