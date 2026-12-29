@@ -1,3 +1,4 @@
+using AiDevHelpers.Common;
 using AiDevHelpers.ScriptHelper.Core;
 
 // The elevated broker. Start it once with one UAC prompt, hidden:
