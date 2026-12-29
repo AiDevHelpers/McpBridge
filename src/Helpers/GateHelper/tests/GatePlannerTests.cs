@@ -245,18 +245,30 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Fact]
-    public void WipDevAndMainAreAlwaysProtectedAndTheKeyAddsEntries()
+    public void DevAndMainAreAlwaysProtectedWipIsNotAndTheKeyAddsEntries()
     {
         Write(".aidevhelpers/repo-rules.json", "{ \"protectedBranches\": [\"release/*\"] }");
 
         var options = GateRepoOptions.Read(_root);
 
-        Assert.True(options.IsProtected("wip"));
+        Assert.False(options.IsProtected("wip"));
         Assert.True(options.IsProtected("dev"));
         Assert.True(options.IsProtected("main"));
         Assert.True(options.IsProtected("release/1.2"));
         Assert.False(options.IsProtected("release"));
+        Assert.False(options.IsProtected("release/1/x"));
         Assert.False(options.IsProtected("feature/x"));
+    }
+
+    [Fact]
+    public void AnEmptyProtectedBranchesListStillProtectsDevAndMain()
+    {
+        Write(".aidevhelpers/repo-rules.json", "{ \"protectedBranches\": [] }");
+
+        var options = GateRepoOptions.Read(_root);
+
+        Assert.True(options.IsProtected("dev"));
+        Assert.True(options.IsProtected("main"));
     }
 
     [Fact]
@@ -414,7 +426,8 @@ public sealed class GatePlannerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("wip", true, false, ChangedBase.Head)]
+    [InlineData("wip", true, false, ChangedBase.PreviousCommit)]
+    [InlineData("wip", true, true, ChangedBase.Head)]
     [InlineData("dev", false, true, ChangedBase.Head)]
     [InlineData("main", false, false, ChangedBase.Head)]
     [InlineData(null, false, false, ChangedBase.Head)]
@@ -425,6 +438,12 @@ public sealed class GatePlannerTests : IDisposable
     public void BaseFollowsTheBranchRule(string? branch, bool wipExists, bool dirty, ChangedBase expected)
     {
         Assert.Equal(expected, ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead: true, hasParent: true));
+    }
+
+    [Fact]
+    public void AProtectedWorkBranchIsMeasuredAgainstHeadNotWip()
+    {
+        Assert.Equal(ChangedBase.Head, ChangedFilesBase.Choose("release/1.2", wipExists: true, dirty: false, hasHead: true, hasParent: true, isProtected: true));
     }
 
     [Fact]

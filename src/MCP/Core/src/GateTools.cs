@@ -164,7 +164,8 @@ internal static class GitChangedFiles
         var wipExists = (await GitAsync(root, ct, "rev-parse", "--verify", "--quiet", "wip")).Ok;
         var dirty = !string.IsNullOrWhiteSpace((await GitAsync(root, ct, "status", "--porcelain")).Text);
 
-        var rule = ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead, hasParent);
+        var isProtected = GateRepoOptions.Read(root).IsProtected(branch);
+        var rule = ChangedFilesBase.Choose(branch, wipExists, dirty, hasHead, hasParent, isProtected);
         // --no-renames lists a renamed file under both its old and new path, so the old path's deletion counts.
         var tracked = rule switch
         {

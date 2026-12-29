@@ -444,12 +444,12 @@ public static class GateSubmodules
 
 /// <summary>
 /// The gate keys read from <c>.aidevhelpers/repo-rules.json</c>: <c>packageUpdates</c> (default on) and <c>protectedBranches</c>
-/// (wip, dev and main are always protected; the key adds entries). Unparsable JSON, a non-array protectedBranches and a non-string entry throw.
+/// (dev and main are always protected, wip is not; the key adds entries). Unparsable JSON, a non-array protectedBranches and a non-string entry throw.
 /// A non-boolean packageUpdates is treated as on and reported as a warning.
 /// </summary>
 public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> ProtectedBranches, IReadOnlyList<string> ExcludedSubmodules)
 {
-    public static readonly IReadOnlyList<string> AlwaysProtected = ["wip", "dev", "main"];
+    public static readonly IReadOnlyList<string> AlwaysProtected = ["dev", "main"];
 
     public static GateRepoOptions Read(string root, List<string>? warnings = null)
     {
@@ -525,11 +525,11 @@ public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> 
         return new GateRepoOptions(packageUpdates, protectedBranches, excluded);
     }
 
-    /// <summary>True for a detached HEAD (null) or a branch matching a protected entry (wildcard '*' within a name).</summary>
+    /// <summary>True for a detached HEAD (null) or a branch matching a protected entry. '*' matches within one path segment only.</summary>
     public bool IsProtected(string? branch) =>
         branch is null || ProtectedBranches.Any(pattern => BranchMatches(pattern, branch));
 
-    // Same rule as AiDevHelpers.Common's RepoRulesFile.BranchMatches; copied because GateHelper does not reference Common.
+    // Segment-bound, unlike AiDevHelpers.Common's RepoRulesFile.BranchMatches: release/* must not match release/1/x.
     private static bool BranchMatches(string pattern, string branch)
     {
         if (string.IsNullOrWhiteSpace(pattern) || string.IsNullOrWhiteSpace(branch))
@@ -537,7 +537,7 @@ public sealed record GateRepoOptions(bool PackageUpdates, IReadOnlyList<string> 
             return false;
         }
 
-        var regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern.Trim()).Replace("\\*", ".*") + "$";
+        var regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern.Trim()).Replace("\\*", "[^/]*") + "$";
         return System.Text.RegularExpressions.Regex.IsMatch(branch.Trim(), regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
 }
@@ -869,22 +869,23 @@ public enum ChangedBase
 public static class ChangedFilesBase
 {
     /// <summary>
-    /// The base rule. wip, dev, main and a detached HEAD use HEAD (b). A work branch with wip uses merge-base with wip (a). A work
-    /// branch without wip uses HEAD when dirty and HEAD~1 when clean (c). With no commits or no parent the base is the empty tree (d).
+    /// The base rule. dev, main, a protected branch and a detached HEAD use HEAD. A work branch with wip uses merge-base with wip.
+    /// wip itself, and a work branch without wip, use HEAD when dirty and HEAD~1 when clean. With no commits or no parent the base
+    /// is the empty tree.
     /// </summary>
-    public static ChangedBase Choose(string? branch, bool wipExists, bool dirty, bool hasHead, bool hasParent)
+    public static ChangedBase Choose(string? branch, bool wipExists, bool dirty, bool hasHead, bool hasParent, bool isProtected = false)
     {
         if (!hasHead)
         {
             return ChangedBase.EmptyTree;
         }
 
-        if (branch is null or "wip" or "dev" or "main")
+        if (isProtected || branch is null or "dev" or "main")
         {
             return ChangedBase.Head;
         }
 
-        if (wipExists)
+        if (wipExists && branch != "wip")
         {
             return ChangedBase.MergeBaseWithWip;
         }
