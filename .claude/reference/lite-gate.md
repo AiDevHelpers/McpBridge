@@ -52,12 +52,12 @@ foreach test-project path=src/Installers/Vs2026/Installer {msbuild} -restore -m:
 foreach test-project path=src/Installers/Vs2026/Installer dotnet test -c Debug --no-build --filter Category!=Tpm {project}
 foreach project dotnet build -c Debug -m:1 -p:SkipNpm=true {project}
 foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
-if changed *.ts,*.js,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run build
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run lint
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Core/AiDevTools.VsCode.Core run test
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run build
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run lint
+if changed *.ts,*.js,*.mjs,tsconfig*.json,package.json: npm --prefix src/Installers/VsCode/Installer/AiDevTools.VsCode run test
 if changed external/Plugins,external/Plugins/**,external/Plugins.*,external/Plugins.*/**,scripts/gate-plugins.ps1: pwsh -NoProfile -File scripts/gate-plugins.ps1
 ```
 

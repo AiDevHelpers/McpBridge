@@ -67,6 +67,28 @@ public sealed class LiteExpansionRuleTests
         Assert.Equal(["echo fired"], Lines(steps));
     }
 
+    private const string NpmBlock =
+        "if changed *.ts,package.json: npm --prefix web/core run lint\n" +
+        "if changed *.ts,package.json: npm --prefix web/core run test\n" +
+        "if changed *.ts,package.json: npm --prefix web/app run test";
+
+    private static IReadOnlyList<GateStep> ExpandNpm(params string[] changed) =>
+        LitePlanner.Expand(
+            LiteGate.Parse("```lite\n" + NpmBlock + "\n```\n"),
+            Root,
+            changed,
+            [],
+            p => p == "web/core/package.json" ? "{\"scripts\":{\"test\":\"x\"}}" : "{\"scripts\":{\"test\":\"y\",\"lint\":\"z\"}}",
+            [],
+            ["web/core/package.json", "web/app/package.json", "web/core/a.ts", "tools/b.ts"]);
+
+    [Fact]
+    public void AnNpmLineRunsOnlyForTheOwningPackageAndOnlyForScriptsItHas() =>
+        Assert.Equal(["npm --prefix web/core run test"], Lines(ExpandNpm("web/core/a.ts")));
+
+    [Fact]
+    public void AScriptFileOutsideEveryPackageRunsNoNpmLine() => Assert.Empty(ExpandNpm("tools/b.ts"));
+
     [Fact]
     public void APathLineClaimsItsProjectsFromTheUnfilteredDotnetLines()
     {

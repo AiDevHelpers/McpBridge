@@ -1173,6 +1173,11 @@ public static class LitePlanner
 
             if (line.ForEachKind is null)
             {
+                if (IsNpmPrefixLine(line) && !NpmLineApplies(line, changed, existing, contentOf))
+                {
+                    continue;
+                }
+
                 steps.Add(Make(line, values));
                 continue;
             }
@@ -1207,6 +1212,47 @@ public static class LitePlanner
     }
 
     private static readonly string[] SkippedFolders = [".git", "bin", "obj", "node_modules", "TestResults"];
+
+    private static bool IsNpmPrefixLine(LiteLine line) =>
+        line.Kind == LiteLineKind.Command && line.Tool == "npm" && line.Arguments.Count > 1 && line.Arguments[0] == "--prefix";
+
+    /// <summary>
+    /// An 'npm --prefix' line runs when a changed file's nearest package.json is in that folder, and, for 'run', the script is in it.
+    /// </summary>
+    private static bool NpmLineApplies(LiteLine line, IReadOnlyList<string> changed, HashSet<string> files, Func<string, string> contentOf)
+    {
+        var prefix = line.Arguments[1].TrimEnd('/');
+        var owned = changed.Any(file =>
+        {
+            for (var folder = FolderOf(file); ; folder = FolderOf(folder))
+            {
+                if (files.Contains(folder.Length == 0 ? "package.json" : folder + "/package.json"))
+                {
+                    return folder.Equals(prefix, StringComparison.OrdinalIgnoreCase);
+                }
+
+                if (folder.Length == 0)
+                {
+                    return false;
+                }
+            }
+        });
+        if (!owned || line.Arguments.Count < 4 || line.Arguments[2] != "run")
+        {
+            return owned;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(contentOf(prefix + "/package.json"));
+            return doc.RootElement.TryGetProperty("scripts", out var scripts) && scripts.TryGetProperty(line.Arguments[3], out _);
+        }
+        catch (JsonException)
+        {
+            // An unreadable package.json is left for npm to report.
+            return true;
+        }
+    }
 
     private static bool IsUnfilteredDotnetLine(LiteLine line) =>
         line.Kind == LiteLineKind.Command && !line.Filters.ContainsKey("path") && line.Tool == "dotnet"
