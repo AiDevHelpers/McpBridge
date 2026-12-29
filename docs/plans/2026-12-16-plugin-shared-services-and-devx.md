@@ -94,9 +94,10 @@ Commit: cd75113f
 - [ ] No plugin stderr sink
 
 ### Unit 6: Unit 6: Authoring kit 1: manifest generated from code (repo: AiDevHelpers.Plugins)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=3cacbb2b3b01
 [high] No attribute for pages, policy items, actions, data entries -- add attributes for each and every SettingDescriptor field; generate GetPages/GetPolicyItems. [high] MSBuild task cannot load net10 assemblies under VS MSBuild -- out-of-process net10 tool invoked by the target. [high] Sample consumes Plugins nupkgs and the release is unit 8 -- migrate Sample against a local prerelease feed; record CI red until the release. [high] Host-provided and required-contract DLLs must be excluded; Common/Library/Contract classification by explicit MSBuild metadata, one host-provided list. [high] PluginVerifier is weak -- require Discover, Verify and Activator.Load on the generated folder with a plugin using every attribute. [medium] Category is always the plugin id (a different one is a build error); SafeTool=None/Allow, DangerousTool=level/Request, neither or both is an error. [medium] Generate only for partial [McpPlugin] classes; tool discovery by [McpServerToolType]; duplicate hand members are diagnosed; other classes stay as they are. [medium] One Version property, suffix stripped, feeds Info and XML. [medium] Opt-in by [McpPlugin]; a non-plugin consumer emits nothing; submodule import uses OutputItemType=Analyzer; stage to obj, clean only that, Inputs/Outputs, skip design-time builds. [medium] Pack becomes zip of the staged folder; remove PluginTestHost blank-hash hack; hand-written ban only in projects with generation on; keep inline test XML and compat zip; parity test before deleting each file. [medium] Repos: Plugins, Sample, McpBridge pointers and build. Tests must compare tool names against McpServerTool.Create, assert every XML field, deterministic output, exclusions, invalid attribute values.
+Commit: af68d1e3
 
 Attributes are the source of truth. plugin.xml is XSD-checked XML (no JSON Schema).
 
@@ -109,7 +110,9 @@ Attributes are the source of truth. plugin.xml is XSD-checked XML (no JSON Schem
 Skill, SELF-TEST, translated README and extension points are plan F.
 
 ### Unit 7: Unit 7: Authoring kit 2: validator, error codes and analyzers (repo: AiDevHelpers.Plugins)
-Status: pending
+Status: in progress
+Review: model=sonnet prompt=8a5b9e37e95a
+[high] PLG300, 301, 310 each mean two things -- renumber the unreleased SDK codes; test uniqueness. [high] One catalog (code, severity, cause, fix, anchor) matching every emitted literal and SkipReason, incl. McpBridge PLG301; errors.md anchors; helpLinkUri. [high] Validator must run Setup and checks without starting hosted services. [high] Non-optional Requires -- repeatable --provider; without it report not-verified, never a pass or SetupFailed. [high] Setup out of process: result through a file, capture child output, kill the tree on timeout, codes for timeout and crash. [medium] Validate per SupportedIde; accept zip, folder and csproj; host-only codes are not emitted. [medium] Drop missing category and missing reason; defer file-write, undeclared contract calls and ticket reflection; flag new ApprovalTicket instead. [medium] Analyzers live in the Sdk project (submodule and nupkg tested), are hints not enforcement; secret rule is Info; pinned JSON shape and exit codes 0/1/2. [medium] Rules PLG5xx: 500 stdout, 501 tool description, 502 parameter description, 503 Process, 504 Network, 505 new ApprovalTicket, 506 secret prefixes, 520 description over 1024, 521 token estimate, 522 slow Setup, 523 timeout 10 s, 524 crash, 525 provider missing, 526 README/CHANGELOG, 527 build failed.
 
 - [ ] List the v1 rules with code, severity and limit; keep existing PLG numbers, catalog pinned by tests; defer rules with nothing to check
 - [ ] Every code has a cause, a fix hint and an anchor in docs/errors.md
