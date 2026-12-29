@@ -153,6 +153,9 @@ public sealed class PluginSettingsStore(string globalPath, string auditPath)
 
     private string PathFor(string? repository) => repository is null ? globalPath : RepoPathIn(repository);
 
-    private void Log(string action, string pluginId, string key, string? repository, string actor) =>
-        AuditLog.Append(auditPath, DateTime.UtcNow, $"{action} plugin={pluginId} key={key} scope={(repository is null ? "global" : "repo:" + repository)} actor={actor}");
+    private void Log(string action, string pluginId, string key, string? repository, string actor)
+    {
+        var scope = repository is null ? "global" : "repo:" + repository;
+        AuditLog.Append(auditPath, DateTime.UtcNow, $"{action} plugin={pluginId} key={key} scope={scope} actor={actor}");
+    }
 }

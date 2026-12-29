@@ -433,3 +433,5 @@ MCP.Core|test run cleanup
 SourceControlHelper|branch refs/heads/
 # The git command submodule foreach runs; not UI text.
 SourceControlHelper|git status --porcelain
+# An audit log line: read by administrators in a log file, not UI text.
+ConfigHelper|{action} plugin={pluginId} key={key} scope={scope} actor={actor}
