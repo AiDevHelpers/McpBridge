@@ -123,9 +123,10 @@ Commit: 2a60da64
 - [ ] Analyzers in a netstandard2.0 project (stdout writes, missing description or category, Process/HttpClient/file writes without Capability, ApprovalTicket reflection, undeclared contract calls, secret-looking literals); test that a consumer gets them. No missing-reason analyzer unless plugin tools are excluded from reason injection
 
 ### Unit 8: Authoring kit 3: scaffold and AI-facing docs (repos: AiDevHelpers.Plugins, AiDevHelpers.Plugins.Sample)
-Status: in progress
+Status: done
 Review: model=sonnet prompt=a36404b25a88
 The revised body folds in the read-only Sonnet review of this unit and the user's three decisions (release later as unit 11, GitHub release assets only, third-party author). No further findings.
+Commit: 2feff229
 
 - [ ] Failing tests first: scaffold outside any repo with NUGET_PACKAGES set and sources cleared to a locally packed feed plus nuget.org, compiles, validates, passes tests and resolves the expected package versions; removing all tests fails
 - [ ] Negative tests for plugins new: non-empty target, invalid or reserved names, path with spaces, unavailable version, nothing left half-written; both --source submodule (local repo as submodule source) and nupkg, IDE project on and off
@@ -137,6 +138,8 @@ No --extends, keygen or signing.
 
 ### Unit 9: Authoring kit 4: one-shot dev loop (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Review: model=sonnet prompt=9d977cf65ea0
+[high] Smoke tests live in tests/<Name>.Smoke referencing only Testing (IsTestProject=false, never Core; --smoke overrides); [PluginSmokeTest(Allow, TimeoutSeconds)] static methods taking ISmokeContext; missing or bad signature is coded. [high] Gate: wrap CreateTools results, deny dangerous unless in Allow, ApproveOperation stays false; it is a safety net, not a sandbox. [high] IsError and gate denial fail the test; ExpectErrorAsync for expected errors. [high] Load and smoke in a child process with overall deadline, tree kill, result file, drained output; bound builds. [high] Check ServiceFailures after start and after tests. [medium] Use PluginHost.LoadAll with providers; build once, validate and smoke the same stage; fresh data per test. [medium] New PLG5xx codes; pinned JSON and exit codes 0/1/2. [medium] --host: status and printed full AiDevHelpers.Host.exe plugins dev add/remove with a persistent stage root; runs only dev list. [low] Tests: hanging Setup/call/service, failing background service, allowed dangerous call runs, smoke referencing Core, zip holds no smoke assembly. McpBridge needs only the submodule pointer.
 
 - [ ] Failing tests first: failing build, invalid manifest, missing contract or dependency, throwing Setup, tool throws, dangerous call denied and body never ran, zero smoke tests is a coded failure, all green
 - [ ] plugins dev <csproj>: build, generate, validate, load through PluginDiscovery, Verifier and Activator from the staged folder, run [PluginSmokeTest] tests with a gate that denies DangerousTool unless a test allows it, JSON summary, non-zero on failure; bound Setup, calls and hosted services with timeouts
