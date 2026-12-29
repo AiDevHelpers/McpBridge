@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace AiDevHelpers.Helpers.ConfigHelper.Settings;
 
 /// <summary>
-/// Writes one toggle in a settings file. Only the tray calls this; MCP clients never write settings.
+/// Writes one toggle in a settings file. The tray and the elevated command line call this; MCP clients never write settings.
 /// Writes go to a temp file first and then replace the target, so a crash never leaves a half-written file.
 /// </summary>
 public static class SettingsWriter
@@ -13,9 +13,7 @@ public static class SettingsWriter
     public static void Set(string path, string key, bool value)
     {
         RequireKnown(key);
-        var root = Existing(path);
-        root[key] = value;
-        Save(path, root);
+        Change(path, root => root[key] = value);
     }
 
     /// <summary>Sets a text key (ollama.strategy, models.backend). Every other key in the file is kept.</summary>
@@ -26,9 +24,7 @@ public static class SettingsWriter
             throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
         }
 
-        var root = Existing(path);
-        root[key] = value;
-        Save(path, root);
+        Change(path, root => root[key] = value);
     }
 
     /// <summary>Removes a key, so the file no longer overrides it and the layer below applies.</summary>
@@ -39,9 +35,7 @@ public static class SettingsWriter
             throw new ArgumentException(Strings.Format("SettingUnknown", key), nameof(key));
         }
 
-        var root = Existing(path);
-        root.Remove(key);
-        Save(path, root);
+        Change(path, root => root.Remove(key));
     }
 
     private static void RequireKnown(string key)
@@ -53,20 +47,34 @@ public static class SettingsWriter
     }
 
     // Keeps every property already in the file, so writing one key never drops another.
-    // A file that is missing or not a JSON object starts empty.
-    private static JsonObject Existing(string path) => AiDevHelpers.Common.JsonObjectFile.TryReadObject(path) ?? new JsonObject();
+    // A missing file starts empty. One that cannot be read or parsed is the person's to fix, never ours to replace.
+    private static JsonObject Existing(string path) => !File.Exists(path)
+        ? new JsonObject()
+        : AiDevHelpers.Common.JsonObjectFile.TryReadObject(path) ?? throw new IOException(Strings.Format("SettingsNotRewritten", path));
 
-    // Windows refuses the rename while another process holds the file (a scanner, a viewer). Retry briefly, then fail.
-    private static void MoveWithRetry(string source, string destination)
+    /// <summary>
+    /// Reads the object in a settings file, applies the change and replaces the file, under a lock other processes honor. A file that
+    /// cannot be read or parsed throws <see cref="IOException"/> and stays as it is.
+    /// </summary>
+    public static void Change(string path, Action<JsonObject> change)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var held = Lock(path + ".lock");
+        var root = Existing(path);
+        change(root);
+        Save(path, root);
+    }
+
+    // A lock file works across users and processes, and goes away with the last handle.
+    private static FileStream Lock(string path)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                File.Move(source, destination, overwrite: true);
-                return;
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException && attempt < 20)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 200)
             {
                 Thread.Sleep(25);
             }
@@ -76,7 +84,6 @@ public static class SettingsWriter
     private static void Save(string path, JsonObject root)
     {
         var directory = Path.GetDirectoryName(path)!;
-        Directory.CreateDirectory(directory);
 
         var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
 
@@ -84,7 +91,7 @@ public static class SettingsWriter
         try
         {
             File.WriteAllText(temp, json);
-            MoveWithRetry(temp, path);
+            AiDevHelpers.Common.HeldFile.Replace(temp, path);
         }
         finally
         {
