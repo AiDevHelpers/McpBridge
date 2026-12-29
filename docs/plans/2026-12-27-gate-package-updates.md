@@ -101,9 +101,10 @@ Depends: none
 - [ ] Tests green. Unit stays unmerged until unit 4 is green.
 
 ### Unit 2: Router, tool-kind steps, real tool runner and affected-tests provider, updater, restore, dirty-tree and protected-branch skips
-Status: in progress
+Status: done
 Review: model=sonnet prompt=800afd26ebbc
 [medium] A PackageReference declared in an imported .props or .targets without central management (e.g. Nerdbank.GitVersioning in the Directory.Build.props of AgentHelpers, IdeHelpers, ProcessHelpers) is planned as a per-csproj change, and dotnet add package cannot update an imported reference (reviewer's claim, not run). -- Add to the package service changes: plan such an id as Skipped with that reason (no confirm, no edit). Test with a real project.
+Commit: 90405460
 Depends: 1
 
 - [ ] GateRunner calls the updater for PackageUpdate steps; the router sends Tool steps to an injected tool runner. Neither reaches the command runner. Test it.
