@@ -119,6 +119,11 @@ public sealed partial class SourceControlService
                 return Strings.Format("PublishNestedRefused", sub.Path);
             }
 
+            if (sub.NotCheckedOut)
+            {
+                return Strings.Format("PublishNotCheckedOutRefused", sub.Path);
+            }
+
             if (sub.Branch is null or "HEAD")
             {
                 return Strings.Format("PublishDetachedRefused", sub.Path);

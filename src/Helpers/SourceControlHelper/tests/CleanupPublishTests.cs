@@ -68,6 +68,40 @@ public sealed class CleanupPublishTests
         Assert.Contains(outcome.Refusals, r => r.Reason.Contains("detached"));
     }
 
+    [Theory]
+    [InlineData("D  README.md\nD  src/a.cs\n", "", "")]
+    [InlineData(" D README.md\n D src/a.cs\n", "README.md\nsrc/a.cs\n", "README.md\nsrc/a.cs\n")]
+    public async Task SubmoduleWithNoCheckedOutFilesIsRefused(string status, string tracked, string deleted)
+    {
+        // Publishing it would commit the deletion of every file and push that to wip.
+        var answers = Base(" 1111 external/A (heads/wip)\n", subBranch: "wip");
+        var sub = Path.Combine(Wt, "external/A");
+        answers[sub + "|status --porcelain"] = new(true, 0, status);
+        answers[sub + "|ls-files"] = new(true, 0, tracked);
+        answers[sub + "|ls-files --deleted"] = new(true, 0, deleted);
+        var service = new SourceControlService(new Git(answers));
+
+        var outcome = await service.PlanCleanupAsync(Repo, [Wt]);
+
+        Assert.Null(outcome.Sequence);
+        Assert.Contains(outcome.Refusals, r => r.Reason.Contains("checked out"));
+    }
+
+    [Fact]
+    public async Task SubmoduleThatDeletesOnlySomeFilesIsStillPublished()
+    {
+        var answers = Base(" 1111 external/A (heads/feat/s)\n");
+        var sub = Path.Combine(Wt, "external/A");
+        answers[sub + "|status --porcelain"] = new(true, 0, "D  old.cs\n");
+        answers[sub + "|ls-files"] = new(true, 0, "README.md\n");
+        var service = new SourceControlService(new Git(answers));
+
+        var outcome = await service.PlanCleanupAsync(Repo, [Wt]);
+
+        Assert.NotNull(outcome.Sequence);
+        Assert.Empty(outcome.Refusals);
+    }
+
     [Fact]
     public async Task CleanupRemovalPlansNoPointerSyncBecausePublishRecordsThePointers()
     {

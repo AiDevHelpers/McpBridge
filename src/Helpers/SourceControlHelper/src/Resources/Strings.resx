@@ -129,6 +129,7 @@ Conflicted paths (resolve them, then commit, or run merge_abort):
   <data name="CleanupLeftoverRemotes" xml:space="preserve"><value> | leftover submodule remote branches (delete separately): {0}</value></data>
   <data name="PublishNestedRefused" xml:space="preserve"><value>nested submodule '{0}' has uncommitted work; publishing nested submodules is not supported yet</value></data>
   <data name="PublishDetachedRefused" xml:space="preserve"><value>submodule '{0}' is detached and cannot be published</value></data>
+  <data name="PublishNotCheckedOutRefused" xml:space="preserve"><value>submodule '{0}' has no files checked out; publishing it would delete them all</value></data>
   <data name="PublishProtectedRefused" xml:space="preserve"><value>submodule '{0}' is on '{1}', which the helper never publishes</value></data>
   <data name="PublishCommitMessage" xml:space="preserve"><value>Publish {0} for branch cleanup</value></data>
   <data name="PublishUnknownStep" xml:space="preserve"><value>Unknown publish step '{0}'.</value></data>
