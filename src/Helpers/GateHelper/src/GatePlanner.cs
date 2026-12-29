@@ -125,8 +125,9 @@ public static class GatePlanner
             var directory = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
             if (SolutionsOfKind(directory, ".slnx").Count + SolutionsOfKind(directory, ".sln").Count > 1)
             {
-                // Two solutions: the submodule's steps are not planned yet (its per-folder build and test need project planning).
+                // Two solutions: no package update (the submodule's solution is ambiguous), but each solution is built and tested.
                 warnings?.Add(Strings.Format("SubmoduleTwoSolutions", folder));
+                steps.AddRange(PerSolutionSteps(directory).Select(s => s with { Name = folder + ": " + s.Name, WorkingDirectory = directory }));
                 continue;
             }
 
@@ -135,6 +136,16 @@ public static class GatePlanner
 
         return steps;
     }
+
+    /// <summary>Build and test for each solution in a folder, with no package update.</summary>
+    private static IReadOnlyList<GateStep> PerSolutionSteps(string directory) =>
+        SolutionsOfKind(directory, ".slnx").Concat(SolutionsOfKind(directory, ".sln"))
+            .SelectMany(sln => new[]
+            {
+                new GateStep("dotnet build", "dotnet", ["build", sln, "-c", "Release", "--no-incremental", "-warnaserror"]),
+                new GateStep("dotnet test", "dotnet", ["test", sln, "-c", "Release"]),
+            })
+            .ToList();
 
     /// <summary>The PackageUpdate step for a solution at the root. Used by the full and lite plans.</summary>
     public static GateStep PackageUpdateFor(string solution, IReadOnlyList<string> submodules) => PackageUpdateStep(solution, submodules);

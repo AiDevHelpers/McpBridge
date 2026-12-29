@@ -29,7 +29,7 @@
   <data name="LiteEmptyCommand" xml:space="preserve"><value>empty command</value></data>
   <data name="GateExcludeInvalid" xml:space="preserve"><value>gateExcludeSubmodules in {0} must be an array of folder paths.</value></data>
   <data name="SubmoduleExcluded" xml:space="preserve"><value>Submodule {0} is excluded in repo-rules: it is not built, tested or updated.</value></data>
-  <data name="SubmoduleTwoSolutions" xml:space="preserve"><value>Submodule {0} has two solutions: its steps are not planned yet.</value></data>
+  <data name="SubmoduleTwoSolutions" xml:space="preserve"><value>Submodule {0} has two solutions: no package update; each solution is built and tested.</value></data>
   <data name="UnownedChangedFile" xml:space="preserve"><value>Changed file {0} is not owned by any project and is ignored.</value></data>
   <data name="DefaultLiteLineBuild" xml:space="preserve"><value>foreach project dotnet build -c Debug -m:1 {project}</value></data>
   <data name="DefaultLiteLineTest" xml:space="preserve"><value>foreach test-project dotnet test -c Debug --filter Category!=Tpm {project}</value></data>

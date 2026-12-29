@@ -142,7 +142,7 @@ public sealed class GateSubmodulesTests : IDisposable
     }
 
     [Fact]
-    public void SubmoduleWithTwoSolutionsIsSkippedWithAWarning()
+    public void TwoSolutionSubmoduleGetsBuildAndTestButNoUpdate()
     {
         RootAndPlugins();
         File.WriteAllText(Path.Combine(_root, "external", "Plugins", "Second.sln"), string.Empty);
@@ -150,7 +150,10 @@ public sealed class GateSubmodulesTests : IDisposable
 
         var steps = GatePlanner.Plan(_root, warnings);
 
-        Assert.DoesNotContain(steps, s => s.Name.StartsWith("external/Plugins:", StringComparison.Ordinal));
+        var submodule = steps.Where(s => s.Name.StartsWith("external/Plugins:", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(submodule, s => s.Kind == GateStepKind.PackageUpdate);
+        Assert.Contains(submodule, s => s.Name == "external/Plugins: dotnet build" && s.Arguments.Contains("Plugins.sln"));
+        Assert.Contains(submodule, s => s.Name == "external/Plugins: dotnet test" && s.Arguments.Contains("Second.sln"));
         Assert.Contains(warnings, w => w.Contains("two solutions", StringComparison.OrdinalIgnoreCase));
     }
 }
