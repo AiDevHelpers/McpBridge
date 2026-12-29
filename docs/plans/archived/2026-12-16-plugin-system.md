@@ -139,8 +139,8 @@ Built 2026-12-26 (branch feat/plugin-unit9): call timeout, result cap and concur
 Closed 2026-12-28 (in wip: c59f9321, 042ca47d; units 7 to 9 built and verified on it). Not built as written:
 - Signed list for built-in plugins: replaced by folder-only trust (user decision 2026-12-25).
 - IPolicyContributor (plans E and F), installer payload and tray rows (plans E, F and C), revocation (plan C): left to those plans.
-- Open: plugins cannot register IHostedService, and no later plan covers it.
-- Open: no audit entry names the plugin (the approval window does); check that a later plan covers it.
+- Plugin hosted services: moved to plan E, units 1 and 2.
+- No audit entry names the plugin (the approval window does): covered by plan I's per-call audit record.
 
 ### Unit 10: Unit 7: Dev loop and a minimal plugins CLI (repo: McpBridge)
 Status: done
