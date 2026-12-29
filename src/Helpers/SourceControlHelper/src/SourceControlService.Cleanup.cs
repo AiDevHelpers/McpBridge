@@ -112,6 +112,11 @@ public sealed partial class SourceControlService
     // Why a worktree's dirty submodules cannot be published, or null when they can.
     private static string? PublishRefusal(WorktreeScan entry)
     {
+        if (entry.Submodules.FirstOrDefault(s => s.MovesBackwards) is { } back)
+        {
+            return Strings.Format("PublishBackwardsRefused", back.Path);
+        }
+
         foreach (var sub in entry.Submodules.Where(s => s.Dirty))
         {
             if (IsNested(entry, sub))

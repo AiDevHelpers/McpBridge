@@ -102,6 +102,27 @@ public sealed class CleanupPublishTests
         Assert.Empty(outcome.Refusals);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task NestedPointerIsPublishedOnlyWhenItMovesForward(bool forward, bool published)
+    {
+        // Publishing the parent commits whatever the nested submodule has checked out, and pushes it to wip.
+        var answers = Base(" 1111 external/A (heads/wip)\n+2222 external/A/inner (heads/wip)\n", subBranch: "wip");
+        var sub = Path.Combine(Wt, "external/A");
+        var inner = Path.Combine(Wt, "external/A/inner");
+        answers[sub + "|status --porcelain"] = new(true, 0, " M inner\n");
+        answers[sub + "|rev-parse HEAD:inner"] = new(true, 0, "recorded\n");
+        answers[inner + "|rev-parse HEAD"] = new(true, 0, "checkedout\n");
+        answers[inner + "|merge-base --is-ancestor recorded checkedout"] = new(forward, forward ? 0 : 1, string.Empty);
+        var service = new SourceControlService(new Git(answers));
+
+        var outcome = await service.PlanCleanupAsync(Repo, [Wt]);
+
+        Assert.Equal(published, outcome.Sequence is not null);
+        Assert.Equal(!published, outcome.Refusals.Any(r => r.Reason.Contains("backwards")));
+    }
+
     [Fact]
     public async Task CleanupRemovalPlansNoPointerSyncBecausePublishRecordsThePointers()
     {
