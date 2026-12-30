@@ -16,7 +16,7 @@ public sealed class UnusedFinderTests
     [Fact]
     public async Task APrivateMemberWithNoReferenceIsListed()
     {
-        var found = await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false);
+        var found = (await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false)).Unused;
 
         var names = found.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
         Assert.Contains(names, n => n.Contains("C.Unused()", StringComparison.Ordinal));
@@ -25,7 +25,7 @@ public sealed class UnusedFinderTests
     [Fact]
     public async Task AUsedPrivateMemberIsNotListed()
     {
-        var found = await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false);
+        var found = (await UnusedFinder.FindAsync(TestSolutions.Single([(@"C:\u.cs", Code)]), null, includePublic: false)).Unused;
 
         var names = found.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
         Assert.DoesNotContain(names, n => n.Contains("C.Used()", StringComparison.Ordinal));
@@ -36,8 +36,8 @@ public sealed class UnusedFinderTests
     {
         var solution = TestSolutions.Single([(@"C:\u.cs", Code)]);
 
-        var without = await UnusedFinder.FindAsync(solution, null, includePublic: false);
-        var with = await UnusedFinder.FindAsync(solution, null, includePublic: true);
+        var without = (await UnusedFinder.FindAsync(solution, null, includePublic: false)).Unused;
+        var with = (await UnusedFinder.FindAsync(solution, null, includePublic: true)).Unused;
 
         var withNames = with.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)).ToList();
         Assert.DoesNotContain(without.Select(f => Newtonsoft.Json.JsonConvert.SerializeObject(f)), n => n.Contains("C.Api()", StringComparison.Ordinal));

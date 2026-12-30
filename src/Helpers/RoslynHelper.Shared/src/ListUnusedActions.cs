@@ -18,7 +18,7 @@ public static class ListUnusedActions
         var solution = current() ?? throw new InvalidOperationException(Strings.Get("NoSolutionLoaded"));
         var project = ArgumentParsers.OptionalString(args, "project");
         var includePublic = ArgumentParsers.OptionalBool(args, "includePublic") == true;
-        var unused = await UnusedFinder.FindAsync(solution, project, includePublic).ConfigureAwait(false);
-        return new { count = unused.Count, unused };
+        var (unused, truncated) = await UnusedFinder.FindAsync(solution, project, includePublic).ConfigureAwait(false);
+        return new { count = unused.Count, unused, truncated };
     }
 }
