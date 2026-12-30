@@ -1,5 +1,5 @@
 # Plugin system 2 of 9 (E): config sections, logging and the authoring kit
-State: implementing
+State: archived
 Change: Whole-plan review: E keeps only what plan B needs (config sections, logging, secret keys via the secrets contract); filters, instruction injection, dogfood, diagnostics and tray move to plan F
 Change: Developer experience for AI-authored plugins: manifest generated from code, validator with stable error codes, analyzers, scaffolder, AI-facing docs, one-shot dev loop and an AI author trial
 Change: The user chose a new unit after unit 3 for the McpBridge side of unit 3; remaining units restated with their review changes folded in.
@@ -163,9 +163,10 @@ Commit: 996a05bb
 Lite gate per unit, full gate before any PR.
 
 ### Unit 11: Plugins release, Sample CI and cookbook
-Status: in progress
+Status: done
 Review: model=sonnet prompt=789c0a07e7ae
 The revised body folds in every finding of the unit 11 review and the person's four answers; no open finding.
+Commit: ca77e10a
 
 Decisions 2026-12-29: 1.1-alpha stays a prerelease; Sample is promoted to dev and main too; Sample CI alone proves the reusable workflow (no throwaway repo); McpBridge keeps building sample zips from submodule packs.
 
