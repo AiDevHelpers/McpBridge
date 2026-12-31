@@ -590,6 +590,10 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="IdeEditSkipped" xml:space="preserve"><value>The IDE refused the edit: {0}</value></data>
   <data name="IdeEditFailed" xml:space="preserve"><value>The IDE could not write the file: {0}</value></data>
   <data name="IdeEditRegexUnsupported" xml:space="preserve"><value>A regex delete on a .NET file is not routed to the IDE yet.</value></data>
+  <data name="CreateProjectRefused" xml:space="preserve"><value>A project file is not created by file_edit: use project_add_plan, which runs dotnet new and adds it to a solution.</value></data>
+  <data name="CreateSolutionContent" xml:space="preserve"><value>A solution is created empty by the IDE: create it with no content, then add projects with project_add_plan.</value></data>
+  <data name="CreateNoProject" xml:space="preserve"><value>No project owns {0}: add it to a folder with a .csproj, .vbproj or .fsproj first.</value></data>
+  <data name="CreateRemoved" xml:space="preserve"><value>The IDE did not add the new file, so it was removed from disk. The IDE said: {0}</value></data>
   <data name="IdeCompileNotRun" xml:space="preserve"><value>Build: the compile check did not run (the IDE did not finish the build in time or did not answer).</value></data>
   <data name="IdeCompileClean" xml:space="preserve"><value>Build: no errors.</value></data>
   <data name="IdeCompileErrors" xml:space="preserve"><value>Build: {0} error(s). First: {1}</value></data>

@@ -22,6 +22,8 @@ internal sealed class FileEditTools(FileEditService service)
         "  delete   - remove pattern (isRegex=true for a regex).\n" +
         "  rename   - replace identifier oldName with newName (wholeWordOnly, replaceInComments).\n" +
         "  rollback - copy a backup (backupPath, from an earlier edit) over targetFilePath.\n" +
+        "  create   - make a new file with content (never overwrites). A .NET file is added to its owning project through the preferred IDE " +
+        "(.cs and similar); .sln/.slnx are made through the IDE; a project file (.csproj etc.) is refused, use project_add_plan.\n" +
         "root defaults to the git repo of the server's current folder.")]
     public async Task<string> FileEdit(
         [Description("'apply', 'insert', 'delete', 'rename' or 'rollback'")] string? editAction = null,
@@ -30,7 +32,7 @@ internal sealed class FileEditTools(FileEditService service)
         [Description("apply: replacement text")] string? newText = null,
         [Description("apply: 0 = all matches (default), N = the Nth")] int occurrence = 0,
         [Description("insert: anchor text")] string? anchor = null,
-        [Description("insert: text to insert")] string? content = null,
+        [Description("insert: text to insert; create: the new file's full text")] string? content = null,
         [Description("insert: 'before' or 'after' (default 'after')")] string? position = null,
         [Description("delete: text or regex to remove")] string? pattern = null,
         [Description("delete: treat pattern as a regex")] bool isRegex = false,

@@ -54,6 +54,13 @@ public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? route
             case "rename":
                 return await Run(r, action, ("filePath", r.FilePath), ("oldName", r.OldName), ("newName", r.NewName),
                     () => new RenameOperation(r.FilePath!, r.OldName!, r.NewName!, r.WholeWordOnly, r.ReplaceInComments, r.Description, r.DryRun), root, ct);
+            case "create":
+                if (string.IsNullOrWhiteSpace(r.FilePath))
+                    return Missing("filePath", action, r.FilePath);
+                if (r.Content is null)
+                    return Missing("content", action, r.FilePath);
+
+                return await _planner.CreateAsync(r.FilePath, r.Content, root, r.DryRun, ct);
             case "rollback":
                 if (string.IsNullOrWhiteSpace(r.BackupPath))
                     return Missing("backupPath", action, r.TargetFilePath);
