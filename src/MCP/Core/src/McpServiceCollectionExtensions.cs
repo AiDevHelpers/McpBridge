@@ -387,7 +387,18 @@ public static class McpServiceCollectionExtensions
                         context.Params?.Name,
                         context.Params?.Arguments,
                         new AiDevHelpers.MCP.Core.ContextClean.ContextCleanerPromptCleaner(cleaner),
-                        taskType => repoRoot is null ? null : optimizer?.TryInjectRelevantDoc(repoRoot, taskType),
+                        taskType => string.Join("\n\n", new[]
+                        {
+                            repoRoot is null ? null : optimizer?.TryInjectRelevantDoc(repoRoot, taskType),
+                            AiDevHelpers.MCP.Core.Instructions.InstructionStoreService.InjectionEnabled
+                                && context.Params?.Arguments is { } promptArgs
+                                && promptArgs.TryGetValue("prompt", out System.Text.Json.JsonElement promptNode)
+                                && promptNode.ValueKind == System.Text.Json.JsonValueKind.String
+                                ? new AiDevHelpers.MCP.Core.Instructions.InstructionStoreService(
+                                    AiDevHelpers.MCP.Core.Instructions.InstructionStoreService.DefaultRoot)
+                                    .SelectRelevantSections(promptNode.GetString() ?? string.Empty, taskType)
+                                : null,
+                        }.Where(part => !string.IsNullOrWhiteSpace(part))) is { Length: > 0 } injected ? injected : null,
                         ct).ConfigureAwait(false);
                 }
 

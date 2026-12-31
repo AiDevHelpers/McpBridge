@@ -82,7 +82,7 @@ internal sealed class InstructionStoreService
     ///     per distinct prompt term in its body and two more per term in its heading, and is kept only
     ///     at <see cref="MinSectionScore" /> or above. Returns an empty string when nothing matches.
     /// </summary>
-    public string SelectRelevantSections(string prompt, int maxChars = 4000)
+    public string SelectRelevantSections(string prompt, TaskType? taskType = null, int maxChars = 4000)
     {
         HashSet<string> terms = PromptTerms(prompt);
         if (terms.Count == 0)
@@ -95,6 +95,12 @@ internal sealed class InstructionStoreService
         {
             string? full = Get(info.Name);
             if (full is null)
+            {
+                continue;
+            }
+
+            // Task-type gate: when a task type is given, only skills tagged with it are candidates.
+            if (taskType is { } wanted && !ParseTaskTypes(full).Contains(wanted))
             {
                 continue;
             }
@@ -264,6 +270,47 @@ internal sealed class InstructionStoreService
         }
 
         return (name, description);
+    }
+
+    /// <summary>
+    ///     The <c>taskTypes</c> frontmatter list, e.g. <c>taskTypes: [Debug, Test]</c> or <c>taskTypes: Debug, Test</c>.
+    ///     Unknown values are ignored; a missing key returns an empty list.
+    /// </summary>
+    internal static IReadOnlyList<TaskType> ParseTaskTypes(string text)
+    {
+        string normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        if (!normalized.StartsWith("---\n", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        int end = normalized.IndexOf("\n---", 4, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            return [];
+        }
+
+        foreach (string line in normalized[4..end].Split('\n'))
+        {
+            int colon = line.IndexOf(':', StringComparison.Ordinal);
+            if (colon <= 0 || line[..colon].Trim() != "taskTypes")
+            {
+                continue;
+            }
+
+            List<TaskType> types = [];
+            foreach (string raw in line[(colon + 1)..].Trim().Trim('[', ']').Split(','))
+            {
+                if (Enum.TryParse(raw.Trim().Trim('"', '\''), ignoreCase: true, out TaskType parsed))
+                {
+                    types.Add(parsed);
+                }
+            }
+
+            return types;
+        }
+
+        return [];
     }
 }
 

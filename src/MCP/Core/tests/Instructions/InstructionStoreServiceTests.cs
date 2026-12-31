@@ -146,4 +146,51 @@ public sealed class InstructionStoreServiceTests : IDisposable
 
         Assert.Equal("", result);
     }
+
+    [Fact]
+    public void ParseTaskTypes_BracketList_ReturnsEachType()
+    {
+        IReadOnlyList<TaskType> types = InstructionStoreService.ParseTaskTypes("---\nname: x\ntaskTypes: [Debug, Test]\n---\nBody");
+
+        Assert.Equal([TaskType.Debug, TaskType.Test], types);
+    }
+
+    [Fact]
+    public void ParseTaskTypes_MissingKey_ReturnsEmpty()
+    {
+        Assert.Empty(InstructionStoreService.ParseTaskTypes("---\nname: x\n---\nBody"));
+    }
+
+    [Fact]
+    public void ParseTaskTypes_UnknownValue_IsIgnored()
+    {
+        IReadOnlyList<TaskType> types = InstructionStoreService.ParseTaskTypes("---\ntaskTypes: [Bogus, Review]\n---\nBody");
+
+        Assert.Equal([TaskType.Review], types);
+    }
+
+    [Fact]
+    public void SelectRelevantSections_TaskTypeGate_KeepsOnlyTaggedSkillsForThatType()
+    {
+        WriteSkill("tagged", "---\nname: tagged\ndescription: Tagged.\ntaskTypes: [Debug]\n---\n## Debugging\n\nReproduce the failing test first.");
+        WriteSkill("untagged", "---\nname: untagged\ndescription: Untagged.\n---\n## Debugging\n\nReproduce the failing test first.");
+        InstructionStoreService store = new(_root);
+
+        string debug = store.SelectRelevantSections("debugging a failing test", TaskType.Debug);
+        string planning = store.SelectRelevantSections("debugging a failing test", TaskType.Planning);
+
+        Assert.Contains("<!-- instruction: tagged > Debugging -->", debug, StringComparison.Ordinal);
+        Assert.DoesNotContain("untagged", debug, StringComparison.Ordinal);
+        Assert.Equal("", planning);
+    }
+
+    [Fact]
+    public void SelectRelevantSections_NoTaskType_DoesNotGate()
+    {
+        WriteSkill("untagged", "---\nname: untagged\ndescription: Untagged.\n---\n## Debugging\n\nReproduce the failing test first.");
+
+        string result = new InstructionStoreService(_root).SelectRelevantSections("debugging a failing test");
+
+        Assert.Contains("<!-- instruction: untagged > Debugging -->", result, StringComparison.Ordinal);
+    }
 }
