@@ -33,4 +33,7 @@
   <data name="BatchNested" xml:space="preserve"><value>A batch cannot contain another batch.</value></data>
   <data name="ParamRequired" xml:space="preserve"><value>{0} is required for action '{1}'.</value></data>
   <data name="BadPosition" xml:space="preserve"><value>position must be 'before' or 'after', not '{0}'.</value></data>
+  <data name="PlanNoIdeCreate" xml:space="preserve"><value>No IDE is available to create this .NET file.</value></data>
+  <data name="CreateExists" xml:space="preserve"><value>File already exists: {0}. create only makes a new file; use apply to change it.</value></data>
+  <data name="CreateNoRoute" xml:space="preserve"><value>A new .NET file needs an IDE that has the solution open; open it and create the file again.</value></data>
 </root>

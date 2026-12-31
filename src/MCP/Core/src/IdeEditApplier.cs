@@ -90,6 +90,98 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
         _ => null,
     };
 
+    private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj"];
+    private static readonly string[] SolutionExtensions = [".sln", ".slnx"];
+
+    /// <summary>
+    /// Creates a new file through the IDE. A solution is made by the IDE. A source file is written and added to its owning project as
+    /// an existing file, so the IDE links the file it already has. A project file is refused: the bridge adds items, not projects.
+    /// </summary>
+    public async Task<EditResult> CreateAsync(string filePath, string content, string root, string solutionPath, CancellationToken ct)
+    {
+        var target = AiDevHelpers.Common.WorkspacePathGuard.Resolve(filePath, root);
+        if (!target.Ok)
+        {
+            return new EditResult(false, target.Error, filePath);
+        }
+
+        var extension = Path.GetExtension(target.FullPath);
+        if (ProjectExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            return new EditResult(false, Strings.Get("CreateProjectRefused"), filePath);
+        }
+
+        if (SolutionExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            if (content.Length > 0)
+            {
+                return new EditResult(false, Strings.Get("CreateSolutionContent"), filePath);
+            }
+
+            var solutionReply = await bridge.CallRawAsync("newSolution", new Dictionary<string, object?> { ["solutionPath"] = target.FullPath }, solutionPath, ct, "VisualStudio");
+            return Acknowledged(solutionReply, filePath);
+        }
+
+        var project = OwningProjectName(target.FullPath, root);
+        if (project is null)
+        {
+            return new EditResult(false, Strings.Format("CreateNoProject", filePath), filePath);
+        }
+
+        // Written first, then added to the project as an existing file. A failed add removes the file so none is left unlisted.
+        Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!);
+        await File.WriteAllTextAsync(target.FullPath, content, new System.Text.UTF8Encoding(false), ct);
+        var reply = await bridge.CallRawAsync(
+            "addProjectItem",
+            new Dictionary<string, object?> { ["project"] = project, ["file"] = target.FullPath, ["mode"] = "fromFile", ["confirm"] = true },
+            solutionPath,
+            ct,
+            "VisualStudio");
+        var result = Acknowledged(reply, filePath);
+        if (result.Ok)
+        {
+            return result;
+        }
+
+        File.Delete(target.FullPath);
+        return new EditResult(false, Strings.Format("CreateRemoved", result.Error ?? string.Empty), filePath);
+    }
+
+    /// <summary>The bridge's ok or error for a call that changes the IDE and writes nothing else.</summary>
+    private static EditResult Acknowledged(string reply, string filePath)
+    {
+        using var doc = JsonDocument.Parse(reply);
+        return Flag(doc.RootElement, "ok")
+            ? new EditResult(true, null, filePath)
+            : new EditResult(false, Text(doc.RootElement, "error") ?? Strings.Get("IdeEditNoReply"), filePath);
+    }
+
+    /// <summary>The name of the one project file in the nearest folder above the new file that has one, searched up to the root.</summary>
+    private static string? OwningProjectName(string fullPath, string root)
+    {
+        var rootFull = Path.GetFullPath(root).TrimEnd('\\', '/');
+        for (var dir = Path.GetDirectoryName(fullPath); dir is not null && dir.Length >= rootFull.Length; dir = Path.GetDirectoryName(dir))
+        {
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            var projects = ProjectExtensions.SelectMany(ext => Directory.GetFiles(dir, "*" + ext)).ToArray();
+            if (projects.Length == 1)
+            {
+                return Path.GetFileNameWithoutExtension(projects[0]);
+            }
+
+            if (projects.Length > 1)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Builds the IDE's build and error list after a .cs edit. A build that does not finish is reported, not raised.</summary>
     private async Task<string> CompileReportAsync(string solutionPath, CancellationToken ct)
     {

@@ -69,6 +69,59 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
 
 
     /// <summary>
+    /// Creates a new file. A .NET file is created through the IDE: its source is written and added to the owning project, or a new
+    /// solution is made. A text file is written directly. An existing file is refused, so create never overwrites.
+    /// </summary>
+    public async Task<EditResult> CreateAsync(string filePath, string content, string root, bool dryRun, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(root))
+            return new EditResult(false, Strings.Get("NoWorkspaceRoot"), filePath);
+
+        var target = WorkspacePathGuard.Resolve(filePath, root);
+        if (!target.Ok)
+            return new EditResult(false, target.Error, filePath);
+
+        if (File.Exists(target.FullPath))
+            return new EditResult(false, Strings.Format("CreateExists", filePath), filePath);
+
+        var lines = content.Length == 0 ? 0 : content.Split('\n').Length;
+        if (!RequiresIde(filePath))
+        {
+            if (!dryRun)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!);
+                await File.WriteAllTextAsync(target.FullPath, content, new System.Text.UTF8Encoding(false), ct);
+            }
+
+            return new EditResult(true, null, filePath, lines, dryRun);
+        }
+
+        if (router is null || !RouteAllows(filePath, root, out _))
+            return new EditResult(false, Strings.Get("CreateNoRoute"), filePath);
+
+        if (dryRun)
+            return new EditResult(true, null, filePath, lines, true);
+
+        if (applier is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeApplier"), filePath);
+
+        var route = router.Resolve(root);
+        if (route.Status == IdeRouteStatus.NoInstance && route.SolutionPath is { } solution)
+        {
+            var launchError = await applier.LaunchAsync(solution, ct);
+            if (launchError is not null)
+                return new EditResult(false, launchError, filePath);
+
+            route = router.Resolve(root);
+        }
+
+        if (route.Status != IdeRouteStatus.Ok || route.SolutionPath is null)
+            return new EditResult(false, Strings.Get("PlanNoIdeRoute"), filePath);
+
+        return await applier.CreateAsync(filePath, content, root, route.SolutionPath, ct);
+    }
+
+    /// <summary>
     /// Applies a .NET edit through the IDE, never on the disk. A closed IDE is launched here, only when the edit needs it. Rename and
     /// regex delete are not routed to the IDE yet and are refused before any launch.
     /// </summary>
