@@ -23,6 +23,8 @@ Plugin instruction files from the manifest go through the existing instruction s
 
 ### Unit 3: Unit 3: Call filter pipeline in the host (repo: McpBridge)
 Status: pending
+Review: model=sonnet prompt=3536a91b8825
+[medium] No test that a filter rewriting a denied call's result cannot undo the denial -- add it.
 
 Replace the hard-wired intercepts (ContextCleanFilter registration and the intercepts.* toggles) with an ordered IToolCallFilter registry: core filters stay built in, plugin filters are added by the loader. Order is the filter's hint then name; each filter can be switched off by its config toggle; a throwing filter is skipped, recorded on the plugin's status with an error code and never fails the call; filters are timed and slow ones reported. Policy and approvals run before and independent of filters. TDD: ordering, toggle off, throwing filter isolated, a filter cannot bypass the policy gate, existing context-clean tests pass unchanged.
 
