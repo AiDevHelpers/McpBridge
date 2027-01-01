@@ -13,5 +13,7 @@ Depends on plans G (contracts, injection, local-only, safe mode) and H (file ope
 
 ### Unit 2: Unit 2: Routing verification
 Status: pending
+Review: model=sonnet prompt=9a8b1e5a29fc
+[low] Verification steps are manual -- name the automated checks that close the unit.
 
 Contract tests for the router and the adapter mapping format with a fake external MCP server. End-to-end: route file operations to the fake server in mapped mode (approvals still prompt) and in unsupervised passthrough mode for a read-only family (our tools hidden, guidance injected, banner and 'not observed' audit entries present, refused for a writing family), then route back; confirm the trace and the route doctor explain every call and flag a client-side editing tool that bypasses the route; confirm a third-party plugin routed out of process through the adapter keeps policy, tickets and audit. Lite gate per unit, full gate before any PR; each repo merges into its own local wip.
