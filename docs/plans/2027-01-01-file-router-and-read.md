@@ -1,10 +1,12 @@
 # File-type router, file_read, and newline matching
 State: draft
+Concurrency: 9aeb3a5fecbc
 
 ## Units
 
 ### Unit 1: File-type router with registered providers
 Status: pending
+Depends: none
 
 - [ ] Define IFileTypeHelper in FileEditHelper: Extensions, and CanHandle(action, parameters). A provider claims only the actions it runs; anything else falls back to the current path. Duplicate extension registration throws.
 - [ ] Router at FileEditService.ExecuteAsync. PatchEngine has two entry points that skip it today: PatchEngine.cs:51 builds its own FileEditPlanner, and PatchEngine.ApplyAsync (PatchEngine.cs:56, used by SimpleModelServerInterceptorService) writes directly. Route both through the router, or delete the direct path, and test each through the interceptor.
@@ -18,6 +20,7 @@ Status: pending
 
 ### Unit 2: file_read over HTTP, with a prompt for outside roots
 Status: pending
+Depends: 1
 
 - [ ] Scope: the HTTP transport only. Stdio is removed from the server (the shim relays to HTTP).
 - [ ] FileReadTools (read-only) routed through the router. Register with .WithTools; add [ToolCategory], a reason, and BuiltInAllow. Docs rows in docs/ide-bridge.md and src/Common/src/Resources/mcp-tools.md are added here, so DocsMatchCodeTests passes.
@@ -35,6 +38,7 @@ Status: pending
 
 ### Unit 3: Newline-aware matching and writing
 Status: pending
+Depends: 1, 2
 
 - [ ] Matching: match over newline-normalized text with an offset map back to the file, so an LF oldText matches CRLF and LF regions alike, including occurrence 0 in mixed files.
 - [ ] Occurrence and overlap: pick one rule for overlapping matches and make the engine, the VS bridge and the VS Code bridge use it (today FindNthOccurrence advances by 1 and the bridges advance by the match length). Add an aaaa/aa case.
