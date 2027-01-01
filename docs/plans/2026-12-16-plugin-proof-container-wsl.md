@@ -29,6 +29,8 @@ Create AiDevHelpers/AiDevHelpers.Plugins.Container with scripts/new-plugin-repo.
 
 ### Unit 4: Unit 4: WSL plugin repo (AiDevHelpers.Plugins.Wsl)
 Status: pending
+Review: model=sonnet prompt=0f04502545a1
+[low] Which WSL code core still needs is left to the 0b inventory -- name the kept interface in this unit before starting.
 
 Same as unit 3 for WslTools, WslActionPlanner and WslHelper, repo AiDevHelpers/AiDevHelpers.Plugins.Wsl, submodule external/Plugins.Wsl, also built-in. The skills.wslTools toggle becomes a key in the plugin's config section per the unit 2 answer. Check what core still needs from WSL code (the 0b inventory) and keep that as an interface in core if needed.
 
