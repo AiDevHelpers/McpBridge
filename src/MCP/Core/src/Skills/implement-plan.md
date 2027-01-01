@@ -39,8 +39,9 @@ Work to the end without stopping for routine steps. Stop only when the user must
 - Review findings are not questions. A smell, SOLID, single-responsibility or performance check that finds something: fix it in the unit, or if it is out of the unit's scope, record it as a follow-up in the plan. Never ask whether to fix or defer one, for example "Should I continue with smells 4 next?".
 - The same goes for sub-steps the unit already implies (worktree, branch, review, commit, merge into `wip`, push of the unit's branch): do them, do not ask. A tool that asks for a yes on one of them is a tool setting, not a user decision: use the route the plan or rules already allow (for example a branch in this chat's own worktree) and keep going.
 - A unit too big for one turn is split into steps in the implement file, and the work continues at the next step in the same turn. Only a hard limit (context, a failing tool you cannot route around) ends the turn early, and then say which step is next.
-- Ask only when a unit needs a decision the plan does not answer (section 5). Then ask that one question and keep working the other units.
-- A question arises mid-plan: `set_status` with `questions: true`, ask with AskUserQuestion, and keep working the units that do not depend on the answer.
+- Use common sense. For a small choice the plan does not spell out, pick the sensible option, note it in the unit, and keep going.
+- Ask only when the answer could cause a major change: data loss, a push to `main` or `dev`, a release, reversing a user decision, or a security or cost trade-off the plan does not settle. Ask that one question, then keep working the units that do not depend on the answer.
+- A question that meets that bar arises mid-plan: `set_status` with `questions: true`, ask with AskUserQuestion.
 - The plan proves wrong: `action: revise` with `reason` before going on.
 
 ## 5. Finish
