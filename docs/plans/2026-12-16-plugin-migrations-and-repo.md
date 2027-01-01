@@ -79,6 +79,8 @@ LintHelper uses LocalizationHelper (and the Core tests reference it), so one plu
 
 ### Unit 11: Unit 11: Context and workflow plugins (ContextClean group, Scaffold, process tools)
 Status: pending
+Review: model=sonnet prompt=b1b1dcf897ae
+[medium] Unit names many tools across several categories with no checkable done-state -- split it or add per-tool checks.
 
 1) Extend the ContextClean plugin (unit 3) into a context family with the small context tools that only Core registers today: TokenEconomyTools (token_budget, token_savings_report, worth_keeping), SessionTools (session_snapshot, session_restore with SessionDistiller) and DiffSummarizeTools (diff_summarize, which calls a model through model/1). Instructions, AdaptiveContext and the context segment sources stay in the core because they are the injection host (plan G unit 3); plugins contribute content through that contract, not by moving it. 2) A scaffold plugin for the one-off setup tools: repo_setup (RepoSetupTools), tool_install (ToolInstallTools), extension_add and extension_workspace_setup if they are not in the IDE plugin; they install software, so they stay dangerous, ticketed, with elevation/1 where needed. 3) ManagedProcessTools (process_list, process_kill) and ScriptRunTools move with the Terminal decision in unit 6 because they share ManagedProcessRegistry and the terminal probe. Each keeps tool names and levels (golden snapshot diff). TDD: existing tests pass unchanged in the plugin repos; the injection path still works with the context plugin absent.
 
