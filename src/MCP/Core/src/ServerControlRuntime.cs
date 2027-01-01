@@ -153,7 +153,9 @@ public static class ApprovalGate
 
     /// <summary>The text a client gets when the person did not approve a call: the tool, its danger level and the reason it gave.</summary>
     public static string RefusalText(string toolName, string argumentsJson) =>
-        Strings.Format("ApprovalRefusedFor", toolName, ToolClassification.LevelOf(toolName).ToString(), ReasonOf(argumentsJson) ?? Strings.Get("ApprovalNoReason"));
+        ReasonOf(argumentsJson) is null
+            ? Strings.Format("ApprovalNeedsReason", toolName)
+            : Strings.Format("ApprovalRefusedFor", toolName, ToolClassification.LevelOf(toolName).ToString(), ReasonOf(argumentsJson));
 
     /// <summary>The reason text for a tool that asks only sometimes: a policy of "request", or a path outside the person's folders.</summary>
     public const string OptionalReasonDescription = "Why this call is needed, in a sentence. Needed when the call asks the person for approval: they see it, and without it the call is refused.";

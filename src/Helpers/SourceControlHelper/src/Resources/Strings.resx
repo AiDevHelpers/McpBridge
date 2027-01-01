@@ -50,6 +50,9 @@
   <data name="RuleActionUnmapped" xml:space="preserve"><value>{0} has no rule check, so it is refused until one is added.</value></data>
   <data name="ResetNeedsRef" xml:space="preserve"><value>reset needs a branch, tag or commit to reset to, with no leading dash.</value></data>
   <data name="RemoteDeleteNeedsBranches" xml:space="preserve"><value>delete_remote_branches needs a non-empty list of branches.</value></data>
+  <data name="FfOnlyNeedsMerge" xml:space="preserve"><value>ffOnly applies to merge only.</value></data>
+  <data name="ForceNeedsWorktreeRemove" xml:space="preserve"><value>force applies to worktree_remove only.</value></data>
+  <data name="LocalDeleteNeedsBranches" xml:space="preserve"><value>delete_branches needs a list of branches to delete.</value></data>
   <data name="RemoteDeleteNeedsMergedInto" xml:space="preserve"><value>delete_remote_branches needs mergedInto: each branch must already be merged into it.</value></data>
   <data name="PushRefNeedsPush" xml:space="preserve"><value>pushRef is only for the push action.</value></data>
   <data name="MergeNeedsSource" xml:space="preserve"><value>merge needs the ref to merge in, given as branch.</value></data>

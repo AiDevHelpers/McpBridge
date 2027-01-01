@@ -163,6 +163,12 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         if (project is not null || !string.IsNullOrWhiteSpace(filter))
         {
             var solution = ResolveSolution(solutionPath);
+            if (solution is null && project is not null && File.Exists(Path.GetFullPath(project)))
+            {
+                // No IDE has a solution open: run the one project headless with dotnet test.
+                return Timed(() => IdeTestRunService.RunDotnetTestProjectAsync(project, ct, filter, waitSeconds ?? IdeTestRunService.DefaultWaitSeconds));
+            }
+
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
                 : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project, filter, waitSeconds ?? IdeTestRunService.DefaultWaitSeconds));

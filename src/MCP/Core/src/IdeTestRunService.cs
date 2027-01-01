@@ -85,12 +85,32 @@ internal static class IdeTestRunService
     /// Starts the run and waits up to <paramref name="waitSeconds"/> for it. A run still going after that returns status "running"
     /// with its TRX folder, and keeps going in the background; get_test_results reads it once it finishes.
     /// </summary>
-    public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null, string? filter = null, int waitSeconds = DefaultWaitSeconds)
+    public static Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null, string? filter = null, int waitSeconds = DefaultWaitSeconds)
     {
         var solutionDir = SolutionDirectory(solutionPath);
-        var runDir = Path.Combine(solutionDir, ResultsFolder, $"aidevhelpers-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
         // A project file runs only that project; otherwise the whole solution runs.
         var target = project is null ? solutionPath : Path.GetFullPath(Path.Combine(solutionDir, project));
+        return RunTargetAsync(target, solutionDir, ct, filter, waitSeconds);
+    }
+
+    /// <summary>
+    /// Runs one project file with no solution and no IDE: the project's folder holds the TRX run. Used when no Visual Studio instance
+    /// has a solution open, so run_tests still works in a worktree.
+    /// </summary>
+    public static Task<string> RunDotnetTestProjectAsync(string projectPath, CancellationToken ct, string? filter = null, int waitSeconds = DefaultWaitSeconds)
+    {
+        var full = Path.GetFullPath(projectPath);
+        if (!File.Exists(full))
+        {
+            throw new InvalidOperationException(Strings.Format("ProjectNotFound", projectPath));
+        }
+
+        return RunTargetAsync(full, Path.GetDirectoryName(full)!, ct, filter, waitSeconds);
+    }
+
+    private static async Task<string> RunTargetAsync(string target, string solutionDir, CancellationToken ct, string? filter, int waitSeconds)
+    {
+        var runDir = Path.Combine(solutionDir, ResultsFolder, $"aidevhelpers-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
 
         // Not tied to the call's token: when the call returns early, the run must carry on.
         Task<CommandResult> runTask = CommandRunner.RunAsync(

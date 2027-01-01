@@ -446,3 +446,12 @@ MCP.Core|IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} failed busy
 # Diagnostic text for the bridge-call log line, never returned to a client.
 MCP.Core|the call ended without a reply
 MCP.Core|the reply was not JSON
+# Git command text shown in a plan's description, the same as the other git command lines above.
+SourceControlHelper|git worktree remove --force 
+SourceControlHelper|git worktree add 
+SourceControlHelper|git merge --ff-only 
+# Matched against the IDE's error text to tell that it did not answer; never shown as UI text.
+MCP.Core|Could not reach
+MCP.Core|did not accept
+MCP.Core|no usable reply
+MCP.Core|timed out

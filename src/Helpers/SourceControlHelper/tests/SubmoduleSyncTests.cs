@@ -278,6 +278,10 @@ public sealed class SubmoduleSyncTests : IDisposable
     {
         var repos = Setup();
         Git(repos.Super, "checkout", "-b", "feat/sync");
+        Git(repos.Super, "checkout", "main");
+        File.WriteAllText(Path.Combine(repos.Super, "root.txt"), "main change");
+        Git(repos.Super, "commit", "-am", "main change");
+        Git(repos.Super, "checkout", "feat/sync");
         File.WriteAllText(Path.Combine(repos.Super, "root.txt"), "changed");
         var service = new SourceControlService(new ProcessGitRunner());
 

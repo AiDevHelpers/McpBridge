@@ -59,8 +59,11 @@ public sealed class WorktreePathTests : IDisposable
 
     private sealed class OkRunner : IGitRunner
     {
+        // No local branch exists in these tests, so a new branch is created (-b).
         public Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
-            Task.FromResult(new GitResult(true, 0, string.Empty));
+            Task.FromResult(arguments is ["rev-parse", "--verify", "-q", var ref_] && ref_.StartsWith("refs/heads/", StringComparison.Ordinal)
+                ? new GitResult(false, 1, string.Empty)
+                : new GitResult(true, 0, string.Empty));
     }
 
     private sealed class RulesWithRoot(string repo, string? worktreeRoot) : IRepoRulesSource

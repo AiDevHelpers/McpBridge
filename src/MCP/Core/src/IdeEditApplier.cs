@@ -53,7 +53,7 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
         };
 
         var reply = await bridge.CallRawAsync("replaceInFile", args, solutionPath, ct, "VisualStudio");
-        var result = Interpret(reply, target.FullPath);
+        var result = Unanswered(Interpret(reply, target.FullPath), op.FilePath);
         if (!result.Ok || !target.FullPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
         {
             return result;
@@ -153,7 +153,26 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
         using var doc = JsonDocument.Parse(reply);
         return Flag(doc.RootElement, "ok")
             ? new EditResult(true, null, filePath)
-            : new EditResult(false, Text(doc.RootElement, "error") ?? Strings.Get("IdeEditNoReply"), filePath);
+            : Unanswered(new EditResult(false, Text(doc.RootElement, "error") ?? Strings.Get("IdeEditNoReply"), filePath), filePath);
+    }
+
+    /// <summary>
+    /// When the IDE did not answer, the error says so, that nothing was written, and what to do next. Other errors pass through unchanged.
+    /// </summary>
+    internal static EditResult Unanswered(EditResult result, string filePath)
+    {
+        if (result.Ok || result.Error is null)
+        {
+            return result;
+        }
+
+        var notAnswering = result.Error.Contains("Could not reach", StringComparison.OrdinalIgnoreCase)
+            || result.Error.Contains("did not accept", StringComparison.OrdinalIgnoreCase)
+            || result.Error.Contains("no usable reply", StringComparison.OrdinalIgnoreCase)
+            || result.Error.Contains("timed out", StringComparison.OrdinalIgnoreCase);
+        return notAnswering
+            ? new EditResult(false, Strings.Format("IdeEditNotAnswering", result.Error), filePath)
+            : result;
     }
 
     /// <summary>The name of the one project file in the nearest folder above the new file that has one, searched up to the root.</summary>

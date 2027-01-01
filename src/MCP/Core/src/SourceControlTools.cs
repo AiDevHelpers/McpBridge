@@ -209,7 +209,7 @@ internal sealed class SourceControlTools
 
     [SafeTool]
     [Description("Plan a git write and return its exact command and a token. Nothing runs until git_confirm. " +
-                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval). " +
+                 "action: stage, commit, pull, push, create_branch, delete_branch, switch, stash_push, stash_pop, stash_apply, merge, merge_abort, worktree_add, worktree_remove, reset (branch = ref, reset --keep, High), delete_remote_branches (branches = list, mergedInto required, one High approval), delete_branches (local branches = list, mergedInto required, one approval)." +
                  "sequence: several of those actions under one token, e.g. [stage, commit, push]; they run in order at git_confirm " +
                  "and the first failure stops the rest. A push or merge on a checked-out branch that is behind origin first merges origin's branch (the plan fetches it and shows the step); a conflict is aborted and nothing later runs. action safe_switch changes branch (branch = target) without losing work: it closes the Visual Studio solution, commits changed files, merges the current branch into the main checkout's branch, switches, merges that branch into the target when it lacks it, and reopens the solution. Give action or sequence, not both. paths, message and branch go to each step that needs them. With initialized submodules, commit, push and merge also run in each submodule first, on the same branch name, and the moved pointers are committed; every submodule must be on the superproject's branch. pin_submodules puts each submodule on the superproject's branch.")]
     public static async Task<string> PlanGit(
@@ -227,6 +227,8 @@ internal sealed class SourceControlTools
         [Description("Version tag name vX.Y.Z, for tag and push_tag")] string? tagName = null,
         [Description("Revision to tag, for tag. Default HEAD.")] string? rev = null,
         [Description("Start ref for worktree_add: the new branch starts at this ref. Default: the HEAD of the folder it is planned from.")] string? from = null,
+        [Description("For merge: fast-forward only (git merge --ff-only). Refused when the branch has diverged, so no merge commit is made.")] bool ffOnly = false,
+        [Description("For worktree_remove: force the removal even with uncommitted changes, including submodule edits. Asks at High.")] bool force = false,
         CancellationToken ct = default)
     {
         if (action == "tag")
@@ -243,13 +245,19 @@ internal sealed class SourceControlTools
 
         var hasSequence = sequence is { Length: > 0 };
         var hasAction = !string.IsNullOrWhiteSpace(action);
-        if (action != "delete_remote_branches" && hasSequence == hasAction)
+        if (action is not ("delete_remote_branches" or "delete_branches") && hasSequence == hasAction)
         {
             return Json(new { ok = false, error = Strings.Get("SequenceChoice") });
         }
 
         try
         {
+            if (action == "delete_branches")
+            {
+                var localBatch = await Service.PlanLocalDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
+                return Json(new { ok = true, token = localBatch.Token, sequence = branches, command = localBatch.Description });
+            }
+
             if (action == "delete_remote_branches")
             {
                 var batch = await Service.PlanRemoteDeletesAsync(repoPath, branches ?? [], mergedInto, ct);
@@ -267,6 +275,12 @@ internal sealed class SourceControlTools
             if (!hasSequence && pushRef is null && action is "commit" or "push" or "merge" or "pin_submodules"
                 && (action == "pin_submodules" || await Service.HasSyncedSubmodulesAsync(repoPath, ct)))
             {
+                if (ffOnly && action == "merge")
+                {
+                    // A submodule merge makes merge commits of its own; a fast-forward-only superproject merge cannot move them.
+                    return Json(new { ok = false, error = Strings.Get("FfOnlyWithSubmodules") });
+                }
+
                 var synced = action switch
                 {
                     "commit" => await Service.PlanSyncCommitAsync(repoPath, message ?? string.Empty, ct),
@@ -290,7 +304,7 @@ internal sealed class SourceControlTools
                 return Json(new { ok = true, token = removal.Token, action, command = removal.Description });
             }
 
-            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto, from);
+            var pending = await Service.PlanAsync(repoPath, action!, paths, message, branch, ct, pushRef, path, mergedInto, from, ffOnly, force);
             return PlannedJson(pending.Uncommitted, new() { ["ok"] = true, ["token"] = pending.Token, ["action"] = pending.Action, ["command"] = pending.Description });
         }
         catch (ArgumentException ex)
@@ -357,6 +371,8 @@ internal sealed class SourceControlTools
         [Description("git: branch that must already be merged, for delete_branch (force delete after an ancestor check) and delete_remote_branches")] string? mergedInto = null,
         [Description("git: remote branches to delete on origin, for delete_remote_branches. One approval covers the list.")] string[]? branches = null,
         [Description("git: ref to merge in, for a merge step in a sequence. branch is not used for merge steps.")] string? mergeRef = null,
+        [Description("git: for merge, fast-forward only (git merge --ff-only). Refused when the branch has diverged.")] bool ffOnly = false,
+        [Description("git: for worktree_remove, force the removal even with uncommitted changes, including submodule edits. Asks at High.")] bool force = false,
         [Description("gh: pull request, issue or run number")] int? number = null,
         [Description("gh: title, for create and edit")] string? title = null,
         [Description("gh: body text, for create, edit and comment")] string? body = null,
@@ -391,7 +407,7 @@ internal sealed class SourceControlTools
                 return owned;
             }
 
-            var reply = await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ct);
+            var reply = await PlanGit(repoPath, action, paths, message, branch, sequence, pushRef, path, mergedInto, branches, mergeRef, tagName, rev, from, ffOnly, force, ct);
             BindPlannedToken(reply, context);
             return reply;
         }
