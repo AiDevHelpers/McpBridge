@@ -4,6 +4,7 @@ Change: Unit review findings and user decisions: diagnostic audit log, any confi
 Change: Second review: audit log before elevation and model, release after all Plugins changes, Host to MCP.Http channel, host provider handling in the contract gate, upgrade seeding order.
 Change: User decision: each host service (elevation, model access) for a built-in plugin gets its own policy item, so it can be denied or prompted separately from the calling plugin mode. Unit 1 rewritten to fold in the review findings.
 Change: Unit 1 done. Folded in its decisions: the host handler test (aidevhelpers.elevation called by a built-in through the gate) moved to unit 7; host-service modes are Allow, Request and Deny; host contract ids come from the one registry (aidevhelpers.elevation, aidevhelpers.model).
+Concurrency: 52be812d4756
 Branch: feat/plugin-host-readiness
 Worktree: F:\source\McpBridge-wt\plugin-host-readiness
 
@@ -38,6 +39,7 @@ Tests (write first and record them failing; the expected failure is the missing 
 
 ### Unit 2: The shim relays concurrently (repo: McpBridge)
 Status: pending
+Depends: none
 
 Depends: none
 
@@ -51,6 +53,7 @@ The shim awaits each forward before reading the next line, so during a long call
 
 ### Unit 3: Per-tool time limits for long calls (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Depends: 2
 
 Depends: 1, 2
 
@@ -64,6 +67,7 @@ Plugin calls stop at 2 minutes and three timeouts block the plugin; container ex
 
 ### Unit 4: Updates wait for long calls (repo: McpBridge)
 Status: pending
+Depends: 3
 
 Depends: 3
 
@@ -77,6 +81,7 @@ Depends on unit 3. User decision: an update waits, up to 30 minutes. McpUpdateDr
 
 ### Unit 5: Shared process library for plugins (repos: AiDevHelpers.ProcessHelpers, AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Depends: none
 
 Depends: none
 
@@ -89,6 +94,7 @@ ProcessHelpers already has CommandRunner with output cap, timeout and tree kill;
 
 ### Unit 6: Per-call audit log, diagnostic (repo: McpBridge)
 Status: pending
+Depends: 3
 
 Depends: 1, 3
 
@@ -103,6 +109,7 @@ User decision: a diagnostic log in the user profile, not tamper-evident; say so 
 
 ### Unit 7: Elevation contract offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Depends: 3, 6
 
 Depends: 1, 3, 6
 
@@ -117,6 +124,7 @@ Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. No
 
 ### Unit 8: Model access offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
+Depends: 6, 7
 
 Depends: 1, 6, 7
 
@@ -130,6 +138,7 @@ Depends on units 1 and 6. wsl do needs a model. User decision: any configured ba
 
 ### Unit 9: Release the Plugins packages (repo: AiDevHelpers.Plugins)
 Status: pending
+Depends: 3, 5, 7, 8
 
 Depends: 1, 3, 5, 7, 8
 
@@ -141,6 +150,7 @@ Depends on units 1, 3, 5, 7 and 8, which add public API to that repo.
 
 ### Unit 10: Carry category policy over to plugin ids (repo: McpBridge)
 Status: pending
+Depends: none
 
 Depends: 1
 
@@ -155,6 +165,7 @@ User decision: a moved helper keeps the category's mode. MCP.Http cannot write t
 
 ### Unit 11: BuiltIn plugin repo and packaging (repos: AiDevHelpers.Plugins.BuiltIn, McpBridge)
 Status: pending
+Depends: 9
 
 Depends: 9
 
@@ -168,6 +179,7 @@ One repo, a folder per helper. Creating the public repo is hard to undo: ask the
 
 ### Unit 12: Installer ships and cleans built-ins (repo: McpBridge)
 Status: pending
+Depends: 10, 11
 
 Depends: 10, 11
 
@@ -181,6 +193,7 @@ The staged updater already mirrors files and rolls back, and HostPluginTrust ref
 
 ### Unit 13: Verification on the installed server
 Status: pending
+Depends: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 Depends: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
