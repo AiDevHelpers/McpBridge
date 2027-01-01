@@ -7,11 +7,13 @@ Change: Honor the repo's preferred IDE (.claude/aidevhelpers.json) and support V
 Change: Fold in the Sonnet review and the answers: launch VS Code when it is preferred and not open; save all changed files after a confirmed rename; the generate-and-confirm flow is one shared flow for code_work and file_edit, split into its own unit. Units 2 and 3 merge, the submodule gets its own branch and push steps, the bridges get line-range replace, and the plan-hash and recovery rules are added. Undo is verified per IDE, not assumed.
 Change: Fold in the Sonnet per-unit review and two answers: file_read prompts before reading outside the repo or approval roots; the generate flow runs automatically for a supported extension list (.cs, .fs, .py to start). Also: the preferred IDE is read from RepoConfig (.aidevhelpers\settings.json, with the legacy .claude file as fallback), the code_work confirm bug is fixed, and submodule steps are added where the bridges change.
 Change: Folded in by the person: file_edit and file_read become a router that dispatches by file type to registered type helpers (text, .cs, .md). Markdown gets heading-aware edits. The router is unit 1; the rest renumber and depend on it.
+Concurrency: c661d1a074f4
 
 ## Units
 
 ### Unit 1: File-type router and helper registry
 Status: pending
+Depends: none
 
 - [ ] Define IFileTypeHelper: Extensions, Read (payload), Edit (dry run and apply), with planHash where the type supports confirm. Register helpers in DI (McpServiceCollectionExtensions) by extension.
 - [ ] Router in file_read and file_edit: pick the registered provider by extension. When no provider is registered for the type, fall back to the basic editor (the current text engine), as decided. A provider that is registered but cannot run an operation (for example a .cs file with no IDE route) refuses that operation; it does not fall back to text.
@@ -21,6 +23,7 @@ Status: pending
 
 ### Unit 2: file_read with a prompt for outside roots
 Status: pending
+Depends: 1
 
 - [ ] FileReadTools (read-only) with path, root, optional startLine and endLine, routed through the router. Register with .WithTools; add [ToolCategory], [SafeTool], a reason, and the BuiltInAllow decision. Add the docs/ide-bridge.md entry and the mcp-tools.md row.
 - [ ] Root: the default is the locked repo root (add file_read to FileEditLockedRoot.RootToInject). A root outside the locked repo and approval roots prompts before the read. Change the ApprovalScope gate so an outside root asks; a refused prompt reads nothing.
@@ -32,6 +35,7 @@ Status: pending
 
 ### Unit 3: Newline normalization
 Status: pending
+Depends: 1, 2
 
 - [ ] Single replace, insert and delete normalize LF input to the file's own line endings, in the engine text path, the VS bridge (external/IdeHelpers) and the VS Code bridge. Batch already does this through FileEditEngine.Newlines.
 - [ ] State the rule for mixed files and lone CR.
@@ -41,6 +45,7 @@ Status: pending
 
 ### Unit 4: Lookup contract and tests that parse real source
 Status: pending
+Depends: none
 
 - [ ] Result: declarations[] with file, kind, containing type, name (must equal the requested name), line and column of the identifier, startLine and endLine. Range start is the first doc comment or attribute; end is the declaration's last token.
 - [ ] Rename uses the entry the selector picks. Partial types and partial methods are one symbol with several declarations.
@@ -51,6 +56,7 @@ Status: pending
 
 ### Unit 5: findSymbol in both IDEs
 Status: pending
+Depends: 1, 2, 3, 4
 
 - [ ] Put the lookup in the shared Engines project. Register it in RoslynHelper.Shared and in the VS IdeActions.cs dispatch (external/IdeHelpers), with tests for each.
 - [ ] Add findSymbol to RoslynRouting.Actions, ROSLYN_ACTIONS and conformance/roslyn-actions.json, with its roslynClient test.
@@ -61,6 +67,7 @@ Status: pending
 
 ### Unit 6: Route .NET rename through the preferred IDE
 Status: pending
+Depends: 1, 2, 3, 4, 5
 
 - [ ] Preferred IDE: RepoConfig.PreferredIde (.aidevhelpers\\settings.json), with the legacy .claude\\aidevhelpers.json read only when the new file is absent. Test both files existing and differing.
 - [ ] Precedence: explicit ide or instancePid, then the preferred IDE, then the only open IDE. Change IIdeEditRouter.Resolve and IdeEditRouter.Decide to take ide and pid, and pass them to every CallRawAsync (replaceInFile, newSolution, addProjectItem, build, diagnostics). Helper routing passes ide=VsCode.
@@ -77,6 +84,7 @@ Status: pending
 
 ### Unit 7: Generate-and-confirm flow for code_work and file_edit
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6
 
 - [ ] One shared flow used by code_work and file_edit. Runs automatically for the supported extension list: .cs, .fs and .py to start (confirm the list before coding).
 - [ ] The generated code goes back to the calling AI for confirm. The caller may change it; the change is written without a second confirm.
@@ -89,6 +97,7 @@ Status: pending
 
 ### Unit 8: Method-scoped edit for .cs
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6, 7
 
 - [ ] file_edit editAction method: parameters (file, method, sha256, optional selector, confirm). sha256 is required; a missing one is refused. Accepted names include operators, conversion operators, indexers and destructors. Occurrence is not allowed in this mode.
 - [ ] Use a new bridge action for the ranged replace. Do not add arguments to replaceInFile: an older bridge ignores unknown arguments and would edit the whole file. Send start and end line plus column; refuse if the action is missing.
@@ -101,6 +110,7 @@ Status: pending
 
 ### Unit 9: Markdown helper with heading-aware edits
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6, 7, 8
 
 - [ ] Check the dependency first with the dependency-selection skill: pick a maintained Markdown parser (for example Markdig) or write a small heading scanner; record the choice in this plan.
 - [ ] Register the .md helper. file_read returns the heading outline (level, text, line, endLine) with the same payload shape as text, plus the sha256.
@@ -113,6 +123,7 @@ Status: pending
 
 ### Unit 10: Docs and refusal wording
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6, 7, 8, 9
 
 - [ ] Re-read each file and check its statements by reading it, not by grep alone: src/Common/src/Resources/mcp-tools.md (file_edit and file_read, the router, rename rule for .cs, method edit, markdown heading edits, preferred-IDE rule, confirm and planHash, generate flow, file_read row); docs/Host-MCP/file-edit-contract.md (row 20, lines 13, 25-33, 35, 44, 46-49); docs/Host-MCP/toolset-path-contract.md:33 (still refuses rename); docs/self_test.md:74; docs/ide-bridge.md:122; docs/features.md:18; FileEditTools.cs [Description] (lines 17-42); code_work tool descriptions.
 - [ ] Error strings and their resx files: IdeVsCodeLaunchUnsupported and IdeEditNotAnswering (now wrong) and PlanIdeKindUnsupported (FileEditHelper/src/Resources/Strings.resx).
@@ -121,6 +132,7 @@ Status: pending
 
 ### Unit 11: Gate, install, live check, both IDEs
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
 - [ ] Lite gate green. Commit. Merge into local wip (no PR).
 - [ ] Installers: scripts/update-vs-extension.ps1 (VS extension), scripts/update-vscode-extension.ps1 (VS Code), and the MCP server and bundled Roslyn helpers. Save the previous packages before installing.
