@@ -1,6 +1,6 @@
 # Connecting clients to the HTTP MCP server
 
-The AiDevHelpers MCP server can run over streamable HTTP as well as over stdio. The HTTP server is the one the tray service runs
+The AiDevHelpers MCP server speaks streamable HTTP only. Stdio is supported only through the shim. The HTTP server is the one the tray service runs
 (unit 1a of `docs/plans/2026-11-26-tray-service.md`). Its endpoint is:
 
     http://127.0.0.1:5058/mcp

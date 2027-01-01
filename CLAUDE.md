@@ -1,5 +1,9 @@
 # McpBridge
 
+## Transport
+
+The server speaks streamable HTTP only. Stdio exists only in the shim (`AiDevHelpers.MCP.Shim.exe`), which relays to HTTP. Do not add stdio to the server; a tool that needs an approval channel refuses when none exists.
+
 ## Branches
 
 All new work branches from `wip`. Finished work goes straight to `wip`: merge the branch into local `wip`, with no pull request, unless the user asks for one. Do not branch from or merge into `main` or `dev` unless the user approves that step.
