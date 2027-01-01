@@ -112,7 +112,8 @@ internal static class IdeInstanceLifecycle
             var found = Find(bridge, solutionPath);
 
             // After a relaunch the closed instance's manifest can linger for a moment; only the new instance counts.
-            if (found is not null && found.Pid != closedPid)
+            // A registered manifest is not enough: the instance counts as launched only once its bridge answers a health call.
+            if (found is not null && found.Pid != closedPid && await AnswersHealthAsync(bridge, solutionPath, found.Pid, ct))
             {
                 if (!elevated)
                 {
@@ -138,6 +139,20 @@ internal static class IdeInstanceLifecycle
         }
 
         return Error(Strings.Format("BridgeNotRegistered", solutionPath, LaunchTimeout.TotalSeconds));
+    }
+
+    /// <summary>True when the instance's bridge answers a health call with ok. A reply that is not JSON, or an error, is not an answer.</summary>
+    private static async Task<bool> AnswersHealthAsync(IIdeBridge bridge, string solutionPath, int pid, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await bridge.CallRawAsync("health", new { }, solutionPath, ct, "VisualStudio", pid));
+            return doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
     /// <summary>
     /// Brings the main window of a process to the front. A minimized window is restored first. Returns false when the

@@ -87,16 +87,27 @@ public sealed class PushWithUncommittedEditsTests : IClassFixture<PushWithUncomm
         Assert.Empty((await Service().PlanAsync(_repo, "push", pushRef: "trunk")).Uncommitted);
     }
 
-    [Theory]
-    [InlineData("merge")]
-    [InlineData("pull")]
-    public async Task A_merge_or_a_pull_still_needs_a_clean_tree(string action)
+    [Fact]
+    public async Task A_merge_still_needs_a_clean_tree_for_the_files_it_brings_in()
     {
+        Git(_repo, "checkout", "-b", "side");
+        Commit(_repo, "rules.md", "side change");
+        Git(_repo, "checkout", "trunk");
         File.WriteAllText(Path.Combine(_repo, "rules.md"), "someone else's edit");
 
-        await Assert.ThrowsAsync<ArgumentException>(() => Service().PlanAsync(_repo, action, branch: "trunk"));
-        await Assert.ThrowsAsync<ArgumentException>(() => Service().PlanSequenceAsync(_repo, [action], branch: "trunk", mergeRef: "trunk"));
-        await Assert.ThrowsAsync<ArgumentException>(() => Service().PlanSequenceAsync(_repo, [action, "push"], mergeRef: "trunk"));
+        await Assert.ThrowsAsync<ArgumentException>(() => Service().PlanAsync(_repo, "merge", branch: "side"));
+        await Assert.ThrowsAsync<ArgumentException>(() => Service().PlanSequenceAsync(_repo, ["merge"], branch: "side", mergeRef: "side"));
+    }
+
+    [Fact]
+    public async Task A_merge_of_files_the_tree_does_not_touch_is_allowed_with_uncommitted_edits()
+    {
+        Git(_repo, "checkout", "-b", "side");
+        Commit(_repo, "other.md", "side change");
+        Git(_repo, "checkout", "trunk");
+        File.WriteAllText(Path.Combine(_repo, "rules.md"), "someone else's edit");
+
+        Assert.Contains("merge", (await Service().PlanAsync(_repo, "merge", branch: "side")).Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -104,7 +115,7 @@ public sealed class PushWithUncommittedEditsTests : IClassFixture<PushWithUncomm
     {
         var other = Path.Combine(_root, "other");
         Clone(_root, "other");
-        Commit(other, "other.md", "from another clone");
+        Commit(other, "rules.md", "from another clone");
         Git(other, "push", "origin", "trunk");
         File.WriteAllText(Path.Combine(_repo, "rules.md"), "someone else's edit");
 

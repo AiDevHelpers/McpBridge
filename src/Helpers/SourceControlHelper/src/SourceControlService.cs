@@ -189,8 +189,20 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         string? pushRef = null,
         string? path = null,
         string? mergedInto = null,
-        string? from = null)
+        string? from = null,
+        bool ffOnly = false,
+        bool force = false)
     {
+        if (force && action != "worktree_remove")
+        {
+            throw new ArgumentException(Strings.Get("ForceNeedsWorktreeRemove"), nameof(force));
+        }
+
+        if (ffOnly && action != "merge")
+        {
+            throw new ArgumentException(Strings.Get("FfOnlyNeedsMerge"), nameof(ffOnly));
+        }
+
         if (from is not null && action != "worktree_add")
         {
             throw new ArgumentException(Strings.Get("FromNeedsWorktreeAdd"), nameof(from));
@@ -208,7 +220,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
 
         if (CommitFirstActions.Contains(action))
         {
-            await RequireCleanTreeAsync(repoPath, ct);
+            await RequireCleanTreeAsync(repoPath, ct, action == "merge" ? branch : null);
         }
 
         if (action == "push" && pushRef is null && string.IsNullOrWhiteSpace(branch))
@@ -268,6 +280,26 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             WorktreePath = action == "worktree_add" ? Path.GetFullPath(Path.Combine(repoPath, path!)) : null,
             Uncommitted = action == "push" ? await UncommittedAsync(repoPath, ct) : [],
         };
+        if (force)
+        {
+            // A forced removal also takes a worktree with uncommitted changes, including submodule edits. It asks at High.
+            built = built with { Arguments = ["worktree", "remove", "--force", path!], Description = "git worktree remove --force " + path, RequiresHigh = true };
+        }
+
+        if (action == "worktree_add" && !string.IsNullOrWhiteSpace(branch) && from is null && path is not null
+            && (await git.RunAsync(repoPath, ["rev-parse", "--verify", "-q", $"refs/heads/{branch}"], ct)).Ok)
+        {
+            // The branch already exists: attach it to the new folder instead of creating it (git refuses -b for an existing branch).
+            built = built with { Arguments = ["worktree", "add", "--no-track", path, branch], Description = "git worktree add " + path + " " + branch };
+        }
+
+        if (ffOnly)
+        {
+            // ffOnly moves the branch forward without a merge commit; git refuses when the branch has diverged.
+            RequireText(branch, Strings.Get("MergeNeedsSource"));
+            built = built with { Arguments = ["merge", "--ff-only", branch!], Description = "git merge --ff-only " + branch };
+        }
+
         if (action == "create_branch")
         {
             // The new branch is cut from the checked-out branch; name it, so the approval shows the base.
@@ -291,7 +323,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             && await BehindStepAsync(repoPath, divergence, commitsFirst: false, ct) is { } sync)
         {
             // The merge step needs a clean tree, also when it runs for a push.
-            await RequireCleanTreeAsync(repoPath, ct);
+            await RequireCleanTreeAsync(repoPath, ct, action == "merge" ? branch : "@{u}");
             built = built with { Preceding = [sync], Description = sync.Description + " && " + built.Description };
         }
 
@@ -505,7 +537,7 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             {
                 if (!commitsFirst)
                 {
-                    await RequireCleanTreeAsync(repoPath, ct);
+                    await RequireCleanTreeAsync(repoPath, ct, push ? "@{u}" : null);
                 }
 
                 steps.Insert(first, sync);
@@ -524,6 +556,43 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
         };
         _sequences[sequence.Token] = sequence;
         return sequence;
+    }
+
+    /// <summary>
+    /// Plans a batch delete of local branches under one token. Each branch must already be merged into mergedInto, checked here and
+    /// again at confirm. One delete step per branch; the whole batch is one token, so one approval (High when any step needs it).
+    /// </summary>
+    public async Task<PendingSequence> PlanLocalDeletesAsync(string repoPath, IReadOnlyList<string> branches, string? mergedInto, CancellationToken ct = default)
+    {
+        if (branches.Count == 0)
+        {
+            throw new ArgumentException(Strings.Get("LocalDeleteNeedsBranches"), nameof(branches));
+        }
+
+        if (string.IsNullOrWhiteSpace(mergedInto))
+        {
+            throw new ArgumentException(Strings.Get("RemoteDeleteNeedsMergedInto"), nameof(mergedInto));
+        }
+
+        var steps = new List<PendingWrite>();
+        foreach (var branch in branches)
+        {
+            if (!IsValidRefName(branch))
+            {
+                throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(branches));
+            }
+
+            if (!await IsAncestorAsync(repoPath, branch, mergedInto, ct))
+            {
+                throw new ArgumentException(Strings.Format("BranchNotMerged", branch, mergedInto), nameof(branches));
+            }
+
+            var overridden = await CheckRulesAsync(repoPath, "delete_branch", branch, ct);
+            steps.Add(BuildPending(repoPath, "delete_branch", null, null, branch, overridden, null, null, mergedInto)
+                with { RequiresHigh = await _base.NeedsHighAsync(repoPath, "delete_branch", branch, ct) });
+        }
+
+        return Store(steps);
     }
 
     /// <summary>
@@ -973,9 +1042,34 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
     // Actions that change the working tree. A push only sends commits, so it is not one of them.
     private static readonly HashSet<string> CommitFirstActions = ["merge", "pull"];
 
-    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct)
+    /// <summary>
+    /// Refuses a tree with tracked edits. With againstRef, only the paths the change from HEAD to againstRef would touch count:
+    /// unrelated edits (a submodule pointer, another file) do not block a merge or a pull-in that leaves them alone.
+    /// </summary>
+    private async Task RequireCleanTreeAsync(string repoPath, CancellationToken ct, string? againstRef = null)
     {
-        var status = await git.RunAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct);
+        var scope = new List<string>();
+        if (againstRef is not null)
+        {
+            var touched = await git.RunAsync(repoPath, ["diff", "--name-only", "HEAD..." + againstRef], ct);
+            if (touched.Ok)
+            {
+                scope = touched.Output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+                if (scope.Count == 0)
+                {
+                    return;
+                }
+            }
+        }
+
+        var args = new List<string> { "status", "--porcelain", "--untracked-files=no" };
+        if (scope.Count > 0)
+        {
+            args.Add("--");
+            args.AddRange(scope);
+        }
+
+        var status = await git.RunAsync(repoPath, args, ct);
         if (status.Ok && !string.IsNullOrWhiteSpace(status.Output))
         {
             throw new ArgumentException(Strings.Format("CommitFirst", status.Output.Trim()));
@@ -1002,8 +1096,9 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
             throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
         }
 
-        var source = parts.Length == 2 ? parts[0] : "HEAD";
-        var destination = parts[^1];
+        // "refs/heads/x" is the same branch as "x": accept either form so the destination is never doubled.
+        var source = parts.Length == 2 ? StripHeads(parts[0]) : "HEAD";
+        var destination = StripHeads(parts[^1]);
         if (!IsValidRefName(source) || !IsValidRefName(destination))
         {
             throw new ArgumentException(Strings.Get("PushRefInvalid"), nameof(pushRef));
@@ -1011,6 +1106,9 @@ public sealed partial class SourceControlService(IGitRunner git, IRepoRulesSourc
 
         return source + ":refs/heads/" + destination;
     }
+
+    private static string StripHeads(string name) =>
+        name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
 
     // A conservative branch-name check: no leading dash, no "..", no spaces, only letters, digits, '/', '.', '_' and '-'.
     private static bool IsValidRefName(string name) => RefName.IsValid(name);
