@@ -234,6 +234,15 @@ These actions are called by the MCP server's own services, not by a single tool 
 - **Opt-out:** `"packageUpdates": false` in `.aidevhelpers/repo-rules.json` (root: everything; a submodule: it and its nested submodules). `gateExcludeSubmodules` folders are not built, tested, updated or committed.
 - **Protected branches:** `dev`, `main`, a detached HEAD and the `protectedBranches` patterns. `wip` is not protected unless listed. A protected superproject gets no commit and no update; a protected submodule is skipped. Checks still run. Branching and pushing submodules is the plan `2026-12-29-submodule-protected-branch-commits`, not built yet.
 
+## Logs
+
+All under `%ProgramData%\AiDevHelpers\logs`:
+
+- `ide-diagnostics.log`: which solution and instance the router chose, launch decisions and replies, health checks, each bridge call, each `file_edit` outcome.
+- `vs-bridge-<pid>.log`: one file per Visual Studio process, written by the extension: pipe connections, each request with its caller, action start and elapsed time, UI-thread timeouts and failures, stop requests. It is written to the file even when Visual Studio's UI is hung.
+- `call-timing.log`: elapsed time of git, `file_edit`, `git_confirm` and approval calls.
+- `approvals.log`: every approval decision.
+
 ## Limits
 
 - **VS Code output:** VS Code's API can't read other output channels. `getOutput`, `searchOutput`, and

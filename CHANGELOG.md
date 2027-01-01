@@ -1,5 +1,16 @@
 # Changelog
 
+## Diagnostics logs and installer plugins (unreleased)
+
+- Approval decisions are logged to `%ProgramData%\AiDevHelpers\logs\approvals.log`: approved, denied, refused (no channel or no reason), no reply, timed out, or error. The log holds the tool and reason, not the arguments.
+- IDE routing, launch, health, bridge calls and `file_edit` outcomes are logged to `ide-diagnostics.log` in the same folder.
+- Each Visual Studio instance writes its bridge to `vs-bridge-<pid>.log`: connections, requests with their caller, action start and elapsed time, UI-thread timeouts, failures and stop requests.
+- Git, `file_edit`, `git_confirm` and approval timings are logged to `call-timing.log`.
+- `run_tests` (Visual Studio) waits up to `waitSeconds` (default 20) for the run. A longer run returns `status` `running`; read the outcome with `get_test_results`.
+- `file_edit` has a `create` action: it writes a new file from `content` and refuses a file that exists.
+- The installer bundles the sample plugins Notes 1.1.0, NotesReport 1.0.0 and Cookbook 1.0.0 in `Plugins\<Name>\` beside the program. Setup replaces that folder on every install, so an upgrade leaves no file from the older version.
+- Fixed: a tool reply with `"ok": false` is marked as an error, except for the negative answers named in `CallToolStages`.
+
 ## Plugins (unreleased)
 
 - The HTTP server loads plugins from the `Plugins` folder beside it, from `%ProgramData%\AiDevHelpers\plugins\user` (trusted by manifest hash) and from dev folders. A plugin runs only with a policy entry; `/healthz` lists each one.

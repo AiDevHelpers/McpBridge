@@ -7,7 +7,8 @@ Differences by design: results are JSON (`{ok, error, ...}`), no re-indexing, ba
 - `file_edit(editAction, filePath?, root?, ...)` (Low) validates and applies an edit in one call. It returns `{ok, filePath, linesChanged, backupPath, dryRun, description}`, or `{ok: false, error}` with the reason. There is no token and no confirm tool.
 - Before any write the edit is checked with a dry run: the old text must be found and the occurrence must be valid. A failed check writes nothing and returns its error.
 - `dryRun=true` runs the check only and writes nothing.
-- `editAction` is trimmed and case-insensitive: `apply, insert, delete, rename, rollback`. Unknown action: refused.
+- `editAction` is trimmed and case-insensitive: `apply, insert, delete, rename, rollback, create`. Unknown action: refused.
+- `create` (`filePath`, `content`) writes a new file. It refuses a path that already exists, and a path outside the workspace root. Its reply has `linesChanged` for the new file and no backup, since nothing was overwritten.
 - A `.NET` file (`.cs`, `.csproj`, `.sln`, …) is applied through the open IDE's `replaceInFile` in the same call (see the IDE path section below). The IDE launches only when the apply needs it. It needs one IDE solution open or known for the root; otherwise the call is refused before any write.
 - `code_work` confirm, `fix_code` enable-analysis and the plan executor write through the same one-step path in-process (`ExecuteAsync`/`PlanAndConfirmAsync`).
 
