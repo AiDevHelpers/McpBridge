@@ -5,11 +5,13 @@ Change: Add file_read as unit 1: a read-only tool returning a well-formed JSON p
 Change: Add a body-edit unit: replace text inside one method, scoped by findSymbol's start and end lines and guarded by file_read's sha256. findSymbol now also returns the end line of each declaration. Later units renumber.
 Change: Honor the repo's preferred IDE (.claude/aidevhelpers.json) and support VS Code as well as Visual Studio: findSymbol and the rename and method-edit routes go to whichever IDE is picked, and the VS Code bridge gets findSymbol too. The VS-only refusals are removed.
 Change: Fold in the Sonnet review and the answers: launch VS Code when it is preferred and not open; save all changed files after a confirmed rename; the generate-and-confirm flow is one shared flow for code_work and file_edit, split into its own unit. Units 2 and 3 merge, the submodule gets its own branch and push steps, the bridges get line-range replace, and the plan-hash and recovery rules are added. Undo is verified per IDE, not assumed.
+Concurrency: e2012191d7f3
 
 ## Units
 
 ### Unit 1: file_read tool with a well-formed payload
 Status: pending
+Depends: none
 
 - [ ] Add FileReadTools (read-only) with path, root, optional startLine and endLine. Register it in McpServiceCollectionExtensions (.WithTools), add [ToolCategory], [SafeTool], a reason, and the BuiltInAllow decision. Add the docs/ide-bridge.md entry and the row in src/Common/src/Resources/mcp-tools.md.
 - [ ] Reply JSON: path (full), encoding, bytes, sha256 of the file bytes, lineEndings (LF, CRLF, mixed or none), lineCount (a trailing newline does not add a line; an empty file is 0), range {startLine, endLine}, lines [{n, text}]. Text is returned without line endings.
@@ -21,6 +23,7 @@ Status: pending
 
 ### Unit 2: Lookup contract and tests that parse real source
 Status: pending
+Depends: none
 
 - [ ] Define the findSymbol result: name (must equal the requested name), kind, containing type, line and column of the identifier, startLine and endLine of the declaration. State whether XML doc comments and attributes fall inside the range (they do, from the first attribute to the closing brace).
 - [ ] Add a throwing stub and the IIdeEditApplier method with a refusing default, so the tests fail on assertions, not compile errors.
@@ -32,6 +35,7 @@ Status: pending
 
 ### Unit 3: findSymbol in both IDEs (shared RoslynHelper)
 Status: pending
+Depends: 1, 2
 
 - [ ] Check and record: ideActions.ts already has renameSymbolAt and listCodeElements, and VS Code's renameSymbol routes to RoslynHelper (RoslynRouting.Actions, IdeInstanceRouter.CallAsync).
 - [ ] Implement findSymbol in the shared RoslynHelper (net10 and net48). Add it to RoslynRouting.Actions and ROSLYN_ACTIONS. Group candidates by symbol, not declaration, so partial types and partial methods are one symbol; merge constructors into their type across files.
@@ -44,6 +48,7 @@ Status: pending
 
 ### Unit 4: Route .NET rename through the preferred IDE
 Status: pending
+Depends: 1, 2, 3
 
 - [ ] Precedence: explicit instancePid or ide first, then repo preferredIde in .claude/aidevhelpers.json, then the only open IDE. Ambiguous with no preference is refused. Change the hard-coded VisualStudio in IdeEditApplier and the VS-only LaunchAsync so VS Code is launched when it is preferred and not open (decided).
 - [ ] Add confirm, ide and instancePid to file_edit's tool, FileEditRequest and EditResult. A first call without confirm returns planned true, the symbol, the files, and writes nothing. A call with confirm true applies.
@@ -58,6 +63,7 @@ Status: pending
 
 ### Unit 5: Generate-and-confirm flow shared by code_work and file_edit
 Status: pending
+Depends: 1, 2, 3, 4
 
 - [ ] One shared flow, used by both code_work and file_edit: a local model generates the edit code; the generated code goes back to the calling AI for confirm.
 - [ ] The calling AI may change the code. Altered code is written without a second confirm. Detect alteration by comparing the returned code with what was generated.
@@ -66,6 +72,7 @@ Status: pending
 
 ### Unit 6: Method-scoped edit with line-range bridge replace
 Status: pending
+Depends: 1, 2, 3, 4, 5
 
 - [ ] file_edit mode: method name, sha256 (required; missing is refused), optional selector (line or containing member). Occurrence is not allowed in this mode: zero or several matches are refused with the match lines listed. Accepted kinds: method, constructor, property, operator, local function. Fields and types of the same name are refused.
 - [ ] Add startLine and endLine to replaceInFile in the VS and VS Code bridges (external/IdeHelpers, fileEdit.ts, protocol and fixtures). Each bridge refuses an unknown range argument rather than editing the whole file. ToolsetFileEditMapper refuses or passes it, with a test.
@@ -77,6 +84,7 @@ Status: pending
 
 ### Unit 7: Docs and refusal wording
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6
 
 - [ ] Write the required statements for each file and check each one by reading it, not by grep alone: src/Common/src/Resources/mcp-tools.md (file_edit row, rename rule for .cs, method-scoped edit, preferred-IDE rule, file_read row); docs/Host-MCP/file-edit-contract.md (row 20, lines 25-33, 35, 44, 46-49: no backupPath, no file_edit rollback, other files changed, dryRun and planned reply, method-scoped edit, both IDEs); docs/Host-MCP/toolset-path-contract.md:33 (toolset path still refuses rename); docs/self_test.md:74; docs/ide-bridge.md:122 (findSymbol, file_read); docs/features.md:18; src/MCP/Core/src/FileEditTools.cs [Description] (lines 17-42) and the PlanIdeKindUnsupported message.
 - [ ] Add a CHANGELOG entry.
@@ -85,6 +93,7 @@ Status: pending
 
 ### Unit 8: Gate, install, live check, both IDEs
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6, 7
 
 - [ ] Lite gate green on the branch. Commit. Merge into local wip (no PR).
 - [ ] Install: name the installers (scripts/update-vs-extension.ps1 and the VS Code equivalent) and check the installed versions. Record how to reinstall the previous build if the new one breaks the MCP server in use.
