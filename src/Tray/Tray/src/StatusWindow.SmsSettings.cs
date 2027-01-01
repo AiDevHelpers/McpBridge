@@ -10,6 +10,9 @@ public partial class StatusWindow
 {
     private readonly SmsAdminClient _smsAdminClient = new(new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) });
     private readonly Dictionary<string, Control> _smsBoxes = [];
+    private readonly Dictionary<string, Control> _smsExtraBoxes = [];
+    private readonly List<UIElement> _smsExtraElements = [];
+    private int _smsStaticRowCount;
     private SmsGlobalSettings? _smsLoaded;
 
     private void InitializeSmsSettings()
@@ -35,6 +38,7 @@ public partial class StatusWindow
             _smsBoxes[setting] = box;
         }
 
+        _smsStaticRowCount = SmsSettingsGrid.RowDefinitions.Count;
         SmsSaveButton.Click += async (_, _) => await SaveSmsSettingsAsync();
         SmsRefreshButton.Click += async (_, _) => await RefreshSmsSettingsAsync();
         SmsReloadButton.Click += async (_, _) => await ReloadSmsAsync();
@@ -50,7 +54,7 @@ public partial class StatusWindow
         _smsLoaded = settings;
 
         bool reachable = settings is not null;
-        foreach (Control box in _smsBoxes.Values)
+        foreach (Control box in _smsBoxes.Values.Concat(_smsExtraBoxes.Values))
         {
             box.IsEnabled = reachable;
         }
@@ -68,6 +72,12 @@ public partial class StatusWindow
         foreach (string setting in SmsAdminParser.EditableSettings)
         {
             SetSmsValue(_smsBoxes[setting], SmsAdminParser.ValueOf(settings, setting));
+        }
+
+        BuildSmsExtraRows(settings.Extra);
+        foreach ((string path, string value) in settings.Extra)
+        {
+            SetSmsValue(_smsExtraBoxes[path], value);
         }
 
         ModelsSmsStatusText.Text = Strings.Format("SmsStatusReachable", router.ToString());
@@ -132,19 +142,63 @@ public partial class StatusWindow
         CpuThreads = SmsText(_smsBoxes["cpuThreads"]),
         DraftMode = SmsText(_smsBoxes["draftMode"]),
         DefaultAgentType = SmsText(_smsBoxes["defaultAgentType"]),
+        Extra = _smsExtraBoxes.ToDictionary(pair => pair.Key, pair => SmsText(pair.Value), StringComparer.Ordinal),
     };
 
-    /// <summary>One control per setting: numbers get a NumberBox, fixed choices a ComboBox, the rest a TextBox.</summary>
+    /// <summary>
+    /// One row per extra setting (ollamaPort, trustedNetworks, agent prompts, model fields), rebuilt after each read
+    /// because the model roles come from the router. The fixed rows above them are kept.
+    /// </summary>
+    private void BuildSmsExtraRows(IReadOnlyDictionary<string, string> extra)
+    {
+        foreach (UIElement element in _smsExtraElements)
+        {
+            SmsSettingsGrid.Children.Remove(element);
+        }
+
+        _smsExtraElements.Clear();
+        _smsExtraBoxes.Clear();
+        while (SmsSettingsGrid.RowDefinitions.Count > _smsStaticRowCount)
+        {
+            SmsSettingsGrid.RowDefinitions.RemoveAt(SmsSettingsGrid.RowDefinitions.Count - 1);
+        }
+
+        int row = _smsStaticRowCount;
+        foreach (string path in extra.Keys)
+        {
+            SmsSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = path, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2) };
+            Control box = CreateSmsControl(path);
+            Grid.SetRow(label, row);
+            Grid.SetRow(box, row);
+            Grid.SetColumn(box, 1);
+            SmsSettingsGrid.Children.Add(label);
+            SmsSettingsGrid.Children.Add(box);
+            _smsExtraBoxes[path] = box;
+            _smsExtraElements.Add(label);
+            _smsExtraElements.Add(box);
+            row++;
+        }
+    }
+
+    /// <summary>
+    /// One control per setting path: numbers get a NumberBox, fixed choices a ComboBox, lists and prompts a multi-line
+    /// TextBox, the rest a TextBox.
+    /// </summary>
     private static Control CreateSmsControl(string setting)
     {
         Control control = setting switch
         {
-            "routerPort" => new NumberBox { Minimum = 1, Maximum = 65535 },
+            "routerPort" or "ollamaPort" => new NumberBox { Minimum = 1, Maximum = 65535 },
             "configurationId" => new NumberBox { Minimum = 1 },
             "contextSize" => new NumberBox { Minimum = 1 },
             "gpuLayers" or "cpuThreads" => new ComboBox { IsEditable = true, ItemsSource = new[] { "auto" } },
             "draftMode" => new ComboBox { IsEditable = true, ItemsSource = SmsAdminParser.DraftModes },
             "defaultAgentType" => new ComboBox(),
+            "trustedNetworks" => MultiLine(),
+            _ when setting.EndsWith(".num_ctx", StringComparison.Ordinal) => new NumberBox { Minimum = 1 },
+            _ when setting.EndsWith(".num_gpu", StringComparison.Ordinal) => new NumberBox { Minimum = 0 },
+            _ when setting.EndsWith(".stop", StringComparison.Ordinal) || setting.EndsWith(".systemPrompt", StringComparison.Ordinal) => MultiLine(),
             _ => new TextBox(),
         };
         control.Margin = new Thickness(0, 2, 0, 2);
@@ -152,6 +206,8 @@ public partial class StatusWindow
         control.HorizontalAlignment = HorizontalAlignment.Left;
         return control;
     }
+
+    private static TextBox MultiLine() => new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
 
     /// <summary>Fills the default-agent list with the router's agent types, keeping the current choice selectable.</summary>
     private void SetSmsAgents(IReadOnlyList<string> names)

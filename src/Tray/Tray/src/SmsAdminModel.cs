@@ -25,7 +25,8 @@ public sealed record SmsGlobalSettings(
     string CpuThreads,
     string DraftMode,
     string DefaultAgentType,
-    IReadOnlyList<SmsProfile> Profiles);
+    IReadOnlyList<SmsProfile> Profiles,
+    IReadOnlyDictionary<string, string> Extra);
 
 /// <summary>The result of one POST /admin/config call.</summary>
 public sealed record SmsUpdateResult(bool Ok, bool RequiresRestart, string Message);
@@ -96,7 +97,8 @@ public static class SmsAdminParser
                 CpuThreads: Text(global["cpuThreads"]),
                 DraftMode: Text(global["draftMode"]),
                 DefaultAgentType: Text(global["defaultAgentType"]),
-                Profiles: profiles);
+                Profiles: profiles,
+                Extra: ExtraSettings(root!, global));
         }
         catch (JsonException)
         {
@@ -118,13 +120,25 @@ public static class SmsAdminParser
             }
         }
 
+        foreach (KeyValuePair<string, string> pair in after.Extra)
+        {
+            string old = before.Extra.TryGetValue(pair.Key, out string? previous) ? previous : string.Empty;
+            if (!string.Equals(old, pair.Value, StringComparison.Ordinal))
+            {
+                changes.Add((pair.Key, pair.Value));
+            }
+        }
+
         return changes;
     }
 
     /// <summary>The POST /admin/config body: { "setting": ..., "value": ... }.</summary>
     public static string SettingBody(string setting, string value)
     {
-        var body = new JsonObject { ["setting"] = setting, ["value"] = value };
+        JsonNode valueNode = setting == "trustedNetworks"
+            ? new JsonArray(Lines(value).Select(line => (JsonNode)JsonValue.Create(line)!).ToArray())
+            : JsonValue.Create(value)!;
+        var body = new JsonObject { ["setting"] = setting, ["value"] = valueNode };
         return body.ToJsonString();
     }
 
@@ -152,6 +166,59 @@ public static class SmsAdminParser
             return new SmsUpdateResult(false, false, json);
         }
     }
+
+    /// <summary>The fields shown for each model role, in display order.</summary>
+    public static IReadOnlyList<string> ModelFields { get; } = ["base", "num_ctx", "num_gpu", "keep_alive", "stop", "temperature", "top_p"];
+
+    /// <summary>
+    /// The settings beyond the fixed list, keyed by the setting path the admin POST takes: ollamaPort, trustedNetworks,
+    /// each agent's systemPrompt and temperature, and each model role's fields. A config response with no models
+    /// section (an older server) adds no model rows.
+    /// </summary>
+    private static Dictionary<string, string> ExtraSettings(JsonNode root, JsonObject global)
+    {
+        var extra = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["ollamaPort"] = Text(global["ollamaPort"]),
+            ["trustedNetworks"] = JoinLines(global["trustedNetworks"]),
+        };
+
+        if (root["agents"] is JsonObject agents)
+        {
+            foreach (KeyValuePair<string, JsonNode?> agent in agents)
+            {
+                if (agent.Value is JsonObject fields)
+                {
+                    extra[$"agents.{agent.Key}.systemPrompt"] = Text(fields["systemPrompt"]);
+                    extra[$"agents.{agent.Key}.temperature"] = Text(fields["temperature"]);
+                }
+            }
+        }
+
+        if (root["models"] is JsonObject models)
+        {
+            foreach (KeyValuePair<string, JsonNode?> role in models)
+            {
+                if (role.Value is JsonObject fields)
+                {
+                    foreach (string field in ModelFields)
+                    {
+                        extra[$"models.{role.Key}.{field}"] = field == "stop" ? JoinLines(fields[field]) : Text(fields[field]);
+                    }
+                }
+            }
+        }
+
+        return extra;
+    }
+
+    /// <summary>Stop tokens and trusted networks are lists: one item per line in the text box.</summary>
+    private static string JoinLines(JsonNode? node) =>
+        node is JsonArray array ? string.Join('\n', array.Select(Text)) : Text(node);
+
+    /// <summary>The non-blank lines of a list setting's text.</summary>
+    private static IEnumerable<string> Lines(string text) =>
+        text.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Trim().Length > 0);
 
     /// <summary>The text of one editable setting.</summary>
     public static string ValueOf(SmsGlobalSettings settings, string setting) => Value(settings, setting);
