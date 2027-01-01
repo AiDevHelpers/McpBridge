@@ -340,7 +340,8 @@ Rules:
   <data name="MethodTestsNoResults" xml:space="preserve"><value>The run wrote no test results (dotnet test exit code {0}). The project may not have built.</value></data>
   <data name="TddGreenOnFirstRun" xml:space="preserve"><value>The new test passed before the method was implemented, so it may not test anything. Check what it asserts.</value></data>
   <data name="TddNotRun" xml:space="preserve"><value>The test did not report a result. Check test_run.warnings and the build.</value></data>
-  <data name="RunStillRunningHint" xml:space="preserve"><value>Call ide_get_test_results later for the outcome.</value></data>
+  <data name="RunStillRunningHint" xml:space="preserve"><value>Call get_test_results later for the outcome.</value></data>
+  <data name="DotnetTestRunningHint" xml:space="preserve"><value>The test run is still going. Call get_test_results later for the outcome; the run keeps going in the background.</value></data>
   <data name="UnknownMinSeverity" xml:space="preserve"><value>Unknown minSeverity '{0}'. Use info, warning or error.</value></data>
   <data name="BridgeClosedEventsPipe" xml:space="preserve"><value>The bridge closed the events pipe.</value></data>
   <data name="SubscribeRefused" xml:space="preserve"><value>Subscribe refused.</value></data>
