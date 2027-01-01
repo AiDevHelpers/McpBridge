@@ -1,5 +1,5 @@
 # Plugin system 8 of 9 (C): gallery, publisher trust, install/update, tray gallery, installer
-State: draft
+State: approved
 Change: State which repo each unit lives in: gallery client and signing tools in AiDevHelpers.Plugins; Host service, tray and installer in McpBridge; bundled first-party plugins come from the plugin submodules
 Change: Whole-plan review: depends on A, E, B, F; installer chooses which built-ins to install; CLI extended
 
