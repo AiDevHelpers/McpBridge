@@ -108,9 +108,12 @@ internal static class DevenvLauncher
             return Strings.Get("DevenvNotFound");
         }
 
-        using var started = Process.Start(new ProcessStartInfo(devenv) { UseShellExecute = false });
+        using var started = Process.Start(new ProcessStartInfo(devenv) { UseShellExecute = false, ArgumentList = { ActivityLogSwitch } });
         return null;
     }
+
+    /// <summary>devenv's switch that writes the IDE activity log (ActivityLog.xml), which the UI-delay and bridge health reads need.</summary>
+    public const string ActivityLogSwitch = "/log";
 
     /// <summary>Starts devenv with the solution. Returns an error message, or null when the launch started.</summary>
     public static string? Open(string solutionPath) => Open(solutionPath, out _);
@@ -132,7 +135,7 @@ internal static class DevenvLauncher
         {
             try
             {
-                ElevatedLaunch.StartElevated(devenv, [solutionPath]);
+                ElevatedLaunch.StartElevated(devenv, [solutionPath, ActivityLogSwitch]);
                 return null;
             }
             catch (System.ComponentModel.Win32Exception ex)
@@ -141,7 +144,7 @@ internal static class DevenvLauncher
             }
         }
 
-        using var started = Process.Start(new ProcessStartInfo(devenv) { UseShellExecute = false, ArgumentList = { solutionPath } });
+        using var started = Process.Start(new ProcessStartInfo(devenv) { UseShellExecute = false, ArgumentList = { solutionPath, ActivityLogSwitch } });
         pid = started?.Id;
         return null;
     }
