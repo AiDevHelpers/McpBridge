@@ -1,10 +1,20 @@
 # file_edit renames .NET symbols through Roslyn
 State: draft
 Change: findSymbol replaces the listCodeElements lookup so locals and parameters are covered; units 1 and 2 become one red-then-green commit; the plan, generate, confirm, write pipeline and the reviewer findings are folded in.
+Change: Add file_read as unit 1: a read-only tool returning a well-formed JSON payload (path, encoding, line endings, sha256, numbered lines, optional range) that the calling AI uses to build file_edit and rename calls. The later units renumber.
 
 ## Units
 
-### Unit 1: Red tests and findSymbol contract
+### Unit 1: file_read tool with a well-formed payload
+Status: pending
+
+- [ ] Add a read-only MCP tool file_read (path, optional startLine and endLine). Files: src/MCP/Core/src (new FileReadTools.cs) and the tool list in src/Common/src/Resources/mcp-tools.md.
+- [ ] Reply is JSON: path (full), encoding, lineEndings (LF or CRLF), bytes, sha256 of the file bytes, lineCount, range {startLine, endLine}, lines [{n, text}].
+- [ ] Refuse a path outside root, a binary file, and a file over the size cap, each with a clear message.
+- [ ] Tests: exact payload shape; sha256 matches the bytes on disk; CRLF detected; a range returns only those lines with correct numbers; outside-root and binary refused; the reply parses as JSON.
+- [ ] Done when the tests pass and the lite gate is green. Commit with the plan.
+
+### Unit 2: Red tests and findSymbol contract
 Status: pending
 
 - [ ] Add the findSymbol result type and a throwing stub, so the tests fail on assertions, not compile errors. Files: src/MCP/Core/src/IdeEditApplier.cs, src/Helpers/FileEditHelper/src/IIdeEditApplier.cs (new method with a refusing default).
@@ -14,7 +24,7 @@ Status: pending
 - [ ] Assert a file outside root is refused before any bridge call.
 - [ ] Run the tests: they must fail on assertions. Commit red and green together as one commit after the lookup works (lite gate green).
 
-### Unit 2: findSymbol in the VS bridge
+### Unit 3: findSymbol in the VS bridge
 Status: pending
 
 - [ ] Add action findSymbol {file, name} in external/IdeHelpers (VS): parse the file, return each declaration whose identifier token equals name exactly (ordinal), with kind, line, column and containing type. Locals and parameters included. Constructors merged into their type when the type has the same name.
@@ -22,9 +32,9 @@ Status: pending
 - [ ] VS Code: refuse with a clear message (VS only in this plan).
 - [ ] Apply lookup in MCP Core IdeEditApplier: returns candidates; zero or several is a refusal that lists kind and line of each.
 - [ ] Lookup runs after LaunchAsync on apply. A dry run with no IDE open refuses with a message saying to open the IDE.
-- [ ] Done when the unit 1 tests pass.
+- [ ] Done when the unit 2 tests pass.
 
-### Unit 3: Route .NET rename to renameSymbol
+### Unit 4: Route .NET rename to renameSymbol
 Status: pending
 
 - [ ] FileEditPlanner.IdeRouted allows RenameOperation for .cs only. Other .NET extensions (.vb, .fs, .csproj, .sln, .resx, .xaml, .props) stay refused, no text fallback.
@@ -37,22 +47,22 @@ Status: pending
 - [ ] Failure paths: renameSymbol error or no IDE answer returns the error and changes no file; never falls back to the whole-word text write.
 - [ ] Done when FileEditHelper tests and MCP Core tests pass.
 
-### Unit 4: Docs and refusal wording
+### Unit 5: Docs and refusal wording
 Status: pending
 
-- [ ] src/Common/src/Resources/mcp-tools.md: file_edit row, refusal sentence, rename rule for .cs.
-- [ ] docs/Host-MCP/file-edit-contract.md: row 20, rules at lines 25-33, 35, 44, 46-49. State: no backupPath, no file_edit rollback, changes files beyond filePath, undo via IDE undo group (verified in unit 4), dryRun result and reply shape.
+- [ ] src/Common/src/Resources/mcp-tools.md: file_edit row, refusal sentence, rename rule for .cs; file_read row.
+- [ ] docs/Host-MCP/file-edit-contract.md: row 20, rules at lines 25-33, 35, 44, 46-49. State: no backupPath, no file_edit rollback, changes files beyond filePath, undo via IDE undo group (verified in unit 5), dryRun result and reply shape.
 - [ ] docs/Host-MCP/toolset-path-contract.md:33, docs/self_test.md:74, docs/ide-bridge.md:122 (add findSymbol), docs/features.md:18.
 - [ ] src/MCP/Core/src/FileEditTools.cs [Description] (lines 17-42) and the PlanIdeKindUnsupported message.
 - [ ] Done when grep finds no doc that still says .NET rename is refused, and DocsMatchCodeTests passes.
 
-### Unit 5: Gate, merge, install, live check
+### Unit 6: Gate, merge, install, live check
 Status: pending
 
 - [ ] Lite gate green on the branch. Commit. Merge into local wip (no PR).
 - [ ] Build and install from wip: close running AiDevHelpers.MCP processes; any UAC step needs the person's yes in chat first.
 - [ ] Scratch solution: a new folder under F:\\scratch\\ with its own git repo and two projects. Declaration in one project, reference in the other, the same word in a string literal, and an unrelated same-named identifier.
-- [ ] Live run through the MCP server: file_edit with editAction rename, root set to the scratch folder, on the standalone path. Record the server and toolset path.
+- [ ] Live run through the MCP server: file_read on the declaration file first, then file_edit with editAction rename, root set to the scratch folder, on the standalone path. Record the server and toolset path.
 - [ ] dryRun true first: every file hash unchanged; reply names both files. Then apply: the reference in the other project changed; string and unrelated identifier unchanged; solution builds.
 - [ ] Record the reply in this plan. Correct the docs from it. Close only the IDE instance the check launched.
 - [ ] Done when all of these pass.
