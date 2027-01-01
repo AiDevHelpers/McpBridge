@@ -50,7 +50,7 @@ With file_edit, gate, the IDE tools and the code writer moving to plugins, a bro
 ### Unit 7: Unit 7: Gate plugin repo (AiDevHelpers.Plugins.Gate)
 Status: pending
 Review: model=sonnet prompt=018e3275ef19
-[medium] Gate plugin needs elevation/1 from plan D unit 4, which is not in the Depends line -- add it.
+[high] Header says keep old core code behind a policy item for one release, but this unit says move it out -- write the keep, switch and later-delete steps; test that only one gate provider registers. [medium] elevation/1 from plan D unit 4 is not a listed dependency -- add it. [medium] The elevated gate-tpm script's SHA pin and broker registration are not moved with it -- move both; test that a pin mismatch refuses to run. [medium] The gate runs verification for this very move, so a broken move disables it -- keep the core gate until the plugin passes a real gate run. [low] Missing tests: ide/build and ide/test absent, elevated step denied, identical tool list and descriptions before and after. QUESTION: Seed existing gate config and policy items for the new plugin, or start clean?
 
 New repo via scripts/new-plugin-repo.ps1 (submodule external/Plugins.Gate, built-in). Move GateHelper (GatePlanner), GateTools (gate_plan, gate_run, ...) and tests out of MCP.Core. Gate steps run builds, tests and scripts: it requires terminal and elevation (elevation/1 for gate-tpm through the broker, so each elevated step gets a ticket and shows on the tray), and ide/build and ide/test where it uses them. Tool names and behavior identical. Ask the user before any backwards-compat seeding. TDD: existing gate tests pass unchanged in the new repo using the plugin test host; behavior with elevation absent (elevated steps report a clear error code).
 
