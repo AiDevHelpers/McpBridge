@@ -5,7 +5,7 @@ Change: Second review: audit log before elevation and model, release after all P
 Change: User decision: each host service (elevation, model access) for a built-in plugin gets its own policy item, so it can be denied or prompted separately from the calling plugin mode. Unit 1 rewritten to fold in the review findings.
 Change: Unit 1 done. Folded in its decisions: the host handler test (aidevhelpers.elevation called by a built-in through the gate) moved to unit 7; host-service modes are Allow, Request and Deny; host contract ids come from the one registry (aidevhelpers.elevation, aidevhelpers.model).
 Change: Units 5 and 10 reviewed (commits b081162f and d3664e17). Folded in the user's answers: an unlisted satellite refuses the whole plugin; the host ProcessHelpers is shared with all plugins; several built-ins may replace one category. Unit 1 is done and cannot be revised, so its replacement refusals (non-built-in, unknown category, duplicate, server-control) move into unit 10. Defaults named in the units: the ProcessHelpers fixture and tests live in McpBridge; built-ins are pinned to the host commit, checked in unit 11.
-Concurrency: f3ca0c5ee344
+Change: Unit 5 and unit 10 reviews recorded (commits 2a8d9bc0 and the unit 10 review). Folded in: the user chose "Resolve in Plugins tools too" for ProcessHelpers, and refusal for a plugin's own copy. Units 9 and 3 and 12 dependencies updated from the unit 0 review and the Replaces schema gap. Units 1 and 2 are done and kept.
 Branch: feat/plugin-host-readiness
 Worktree: F:\source\McpBridge-wt\plugin-host-readiness
 
@@ -56,11 +56,10 @@ The shim awaits each forward before reading the next line, so during a long call
 
 ### Unit 3: Per-tool time limits for long calls (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 5
 
-Depends: 1, 2
+Depends: 1, 2, 5
 
-Plugin calls stop at 2 minutes and three timeouts block the plugin; container exec and wsl run allow 600 s, builds and gates run longer. The SDK already binds progress and CancellationToken; add no new interface unless a test shows they fail.
+Plugin calls stop at 2 minutes and three timeouts block the plugin; container exec and wsl run allow 600 s, builds and gates run longer. The SDK already binds progress and CancellationToken; add no new interface unless a test shows they fail. Depends on unit 5 because both touch ProgressContext.Current.
 
 - [ ] Failing test: a tool declaring a longer limit runs past 2 minutes (fake clock) and completes.
 - [ ] Manifest and attribute limit, capped at 30 minutes; undeclared tools keep 2 minutes.
@@ -70,7 +69,6 @@ Plugin calls stop at 2 minutes and three timeouts block the plugin; container ex
 
 ### Unit 4: Updates wait for long calls (repo: McpBridge)
 Status: pending
-Depends: 3
 
 Depends: 3
 
@@ -84,26 +82,28 @@ User decision: an update waits, up to 30 minutes. McpUpdateDrain calls control.H
 
 ### Unit 5: Shared process library for plugins (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Review: model=sonnet prompt=ab1d400edc47
-[high] The stale-copy test says the plugin's own copy is both refused and loaded. -- pick one: refuse it with a named SkipReason and test the refusal (default taken), and make the test match. [high] external/Plugins/scripts/pack-plugin.ps1 is a second packer the unit misses; it copies satellites without manifest entries and has its own hostProvided list without ProcessHelpers. -- change both and add a test. [high] The Plugins repo has no ProcessHelpers, and ManifestTool strips the DLL, so a plugin using it fails in PluginTestHost, plugins validate and the smoke runner. -- say how each host resolves it (default: the host copy is resolved from the McpBridge build; the Plugins-repo tools report a clear reason when it is absent). [high] No SchemaVersion is set for the satellite element; older hosts reject the unknown element. -- require schema 4 when satellites exist (error code under 3), state that ManifestTool sets SchemaVersion=4 then, and test both. [medium] Satellite validation is unspecified. -- culture uses a strict pattern (no separators, dots or ..); File ends .resources.dll; normal entries must not; (culture, file) duplicates refused case-insensitively; drop the PluginVerifier.cs:65 exclusion and compare culture\file paths. Test traversal, duplicate, two cultures with one file name, a satellite nested deeper or at the root. [medium] A plugin built against a newer ProcessHelpers than the host's fails at bind time with an unclear error. -- check the referenced version at load and report a named reason; test it. [medium] The timeout test is not failing-first (CommandRunner already does this) and mixes timeout and cancel. -- label it a characterization test; assert TimedOut for timeout and OperationCanceledException for cancel separately; cancel through the tool call's token; grandchild reports its PID; bounded waits; clean up leftovers. [medium] Missing tests: user-origin and dev-origin plugins get the host ProcessHelpers; a ProgressContext.Current heartbeat from a plugin command reaches the host sink; ManifestTool excludes ProcessHelpers.dll; an old-schema plugin with satellites gets the expected skip reason. [medium] de-DE falls back to de and translated-differs-from-neutral can pass for the wrong reason. -- assert the satellite's load context is the plugin's; set and restore CurrentUICulture; the unload test loads a satellite first. [low] The unit names PluginActivator.Load, but the Abstractions check is in the nested PluginLoadContext.Load (PluginActivator.cs:547-563). -- fix the reference; update the PluginVerifier doc comment ("Satellite ... ignored"). QUESTION: Should third-party plugin authors be able to use ProcessHelpers with the Plugins repo's own tools (test host, plugins validate) with no package release, or is it McpBridge-hosted only for now?
-Depends: none
 
 Depends: none
 
-Decisions: the host ProcessHelpers is shared with all plugins, user and dev included (user answer). An unlisted satellite refuses the whole plugin (user answer). The fixture and its tests live in McpBridge, since the Plugins repo has no ProcessHelpers submodule. No package release; the ProcessHelpers repo itself is not changed. ProgressContext.Current is shared too, so plugin heartbeats reach the host sink; coordinate with unit 3.
+Decisions: the host ProcessHelpers is shared with all plugins, user and dev included (user answer). An unlisted satellite refuses the whole plugin (user answer). Third-party tools: the Plugins repo's test host, plugins validate and smoke runner resolve ProcessHelpers too (user answer), so the Plugins repo gets ProcessHelpers as a submodule pinned to the same commit McpBridge pins. No package release; the ProcessHelpers repo itself is not changed. ProgressContext.Current is shared too, so plugin heartbeats reach the host sink; coordinate with unit 3.
 
-- [ ] Schema: a satellite element (culture, file, hash) in plugin.xsd, the reader, the model, PublicAPI, ManifestTool and PluginVerifier. Satellite file names keep the no-separator rule otherwise.
+- [ ] Add external/ProcessHelpers to AiDevHelpers.Plugins at McpBridge's pinned commit; the Plugins tools resolve the host copy from it.
+- [ ] Schema 4: a satellite element (culture, file, hash) in plugin.xsd, the reader, the model, PublicAPI, ManifestTool and PluginVerifier. Under schema 3 a satellite is refused with its own code. ManifestTool sets SchemaVersion 4 when satellites exist.
+- [ ] Satellite validation: culture is a strict pattern (no separators, dots or ..); File ends .resources.dll; normal entries must not; (culture, file) duplicates refused case-insensitively. Drop the *.resources.dll exclusion at PluginVerifier.cs:65 and compare culture\file paths.
 - [ ] Load context resolves satellites by (culture, name) from verified bytes, before the shared and family rules; keys do not collide across cultures.
-- [ ] Name AiDevHelpers.ProcessHelpers in the shared list next to the unconditional Abstractions check in PluginActivator.Load; reserve the name so a plugin's own copy is refused; exclude it from the staged output in ManifestTool (IsHostProvided).
-- [ ] Failing test: a stale copy listed in the manifest with its hash, observably different; a tool calls a CommandRunner member; the load context is Default and is the host's instance.
-- [ ] Failing test: a fixture referencing ProcessHelpers is staged by ManifestTool; the DLL is neither in the folder nor in plugin.xml, and the plugin still loads and runs.
-- [ ] Satellite tests: translated value differs from neutral; de-DE falls back to de; an unlisted satellite refuses the plugin; a wrong hash and a missing file each refuse it; ManifestTool round trip; the context unloads. Replace SatelliteResourceAssembliesAreNotLoadedSoNotRefused in PluginVerifierTests.cs.
-- [ ] Timeout test: a grandchild and its parent are both recorded and both exit; cancelling the call kills the tree; the output cap sets StdOutTruncated. The fixture passes the call's CancellationToken.
+- [ ] Name AiDevHelpers.ProcessHelpers in the shared list next to the unconditional Abstractions check in PluginLoadContext.Load (PluginActivator.cs:547-563); reserve the name. A plugin shipping its own copy is refused with a named SkipReason (new code). ManifestTool (IsHostProvided) and scripts/pack-plugin.ps1 (hostProvided list, satellite copy) both exclude the DLL and honour manifest entries.
+- [ ] A plugin built against a newer ProcessHelpers than the host's is refused at load with a named reason (check the referenced version).
+- [ ] Failing test: a plugin shipping its own ProcessHelpers copy is refused with the named SkipReason; with none shipped, the tool's call runs the host instance (load context Default, same instance).
+- [ ] Failing test: a stale copy listed in the manifest with its hash, observably different, is refused; a tool calling a CommandRunner member shows the host copy is what runs.
+- [ ] Failing test: ManifestTool and pack-plugin.ps1 each stage a fixture referencing ProcessHelpers; the DLL is neither in the folder nor in plugin.xml, and the plugin still loads and runs.
+- [ ] Satellite tests: schema 3 refused; schema 4 with satellites gets SchemaVersion 4; traversal, duplicate, two cultures with one file name, nested deeper, at root; unlisted, wrong-hash and missing-file each refuse; ManifestTool round trip; context unloads. Replace SatelliteResourceAssembliesAreNotLoadedSoNotRefused (PluginVerifierTests.cs:116).
+- [ ] Satellite behaviour: translated value differs from neutral; de-DE falls back to de; the satellite's load context is the plugin's; CurrentUICulture set and restored; the unload test loads a satellite first.
+- [ ] Characterization (not failing-first; CommandRunner already does this): timeout gives TimedOut; cancel through the tool call's token gives OperationCanceledException; the grandchild reports its PID and both exit; bounded waits; output cap sets StdOutTruncated.
+- [ ] Missing tests: user-origin and dev-origin plugins get the host copy; a ProgressContext.Current heartbeat from a plugin command reaches the host sink; an old-schema plugin with satellites gets the expected skip reason.
 - [ ] Done: tests pass; lite gate on Plugins and McpBridge.
 
 ### Unit 6: Per-call audit log, diagnostic (repo: McpBridge)
 Status: pending
-Depends: 3
 
 Depends: 1, 3
 
@@ -118,7 +118,6 @@ User decision: a diagnostic log in the user profile, not tamper-evident; say so 
 
 ### Unit 7: Elevation contract offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 3, 6
 
 Depends: 1, 3, 6
 
@@ -133,7 +132,6 @@ The broker, pins and approvals stay in the host. Not a security boundary (in-pro
 
 ### Unit 8: Model access offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 6, 7
 
 Depends: 1, 6, 7
 
@@ -147,11 +145,10 @@ wsl do needs a model. User decision: any configured backend, with a secret scan 
 
 ### Unit 9: Release the Plugins packages (repo: AiDevHelpers.Plugins)
 Status: pending
-Depends: 3, 5, 7, 8
 
-Depends: 1, 3, 5, 7, 8
+Depends: 1, 3, 5, 7, 8, 10
 
-Adds public API to that repo (units 3, 5, 7 and 8).
+Adds public API to that repo (units 3, 5, 7, 8) and the Replaces core-category schema type from unit 10.
 
 - [ ] Public API baseline updated and the compatibility tests pass.
 - [ ] One release; merging to main only with the user's approval.
@@ -159,28 +156,37 @@ Adds public API to that repo (units 3, 5, 7 and 8).
 
 ### Unit 10: Carry category policy over to plugin ids (repo: McpBridge)
 Status: pending
-Review: model=sonnet prompt=e7273470b6a9
-[high] Replaces cannot name a core category: plugin.xsd types it PluginId (needs a dot), so containers-wsl is invalid. -- add the AiDevHelpers.Plugins schema and reader change, with a test that Replaces="containers-wsl" is valid; unit 9's release depends on it. [high] Seeding rewrites policy through PolicyWriter.ReadInto, which turns null into allow and throws on bool, object, array or a non-object root. -- strict read: any non-string value or bad shape seeds nothing; test unrelated null, bool, object and unknown-string entries are not loosened. [high] An unreadable or locked policy.json must not count as absent (PolicyWriter.Read returns empty on IO error). -- seed nothing on any IO or access error; only a confirmed-missing file is absent; test with the file held open exclusively. [medium] "Refused" is ambiguous. -- say where each refusal is enforced (loader, test host, list command) and assert the skip reason in each. [medium] "Repeated key in one manifest" cannot happen in one XML attribute. -- drop it. [medium] The Host does not reference MCP.Core, where IsAdminOnlyFile and IsProtected live. -- name the shared project; seed only from built-in root manifests that pass IsProtected; test an unprotected or junctioned built-in folder. [medium] The UpdatesFolderAcl pattern follows junctions and leaves a non-admin owner. -- refuse reparse points on the policy folder and its parents; require admin or SYSTEM owner; order: check, set ACL, check files, read; test junctioned and user-owned folders. [medium] "Finishes before MCP.Http launches" needs a hosted service, not a BackgroundService. -- do the work in IHostedService.StartAsync; test registration order and that the supervisor starts after a seeding failure too. [medium] Locked and Apply are private; SetPlugin cannot set only if absent. -- add a PolicyWriter method that reads, checks, writes policy and seeded ids (temp file and rename) under one lock; test an entry written under the lock survives. [medium] Recording every built-in's id blocks a later Replaces from being seeded. -- record only ids whose valid Replaces was processed; test adding Replaces in an upgrade. [medium] Missing tests: second run does not re-add a removed entry; user-changed mode survives restart; crash between the two writes converges; non-admin-only files seed nothing; category request and allow both carry over; missing categories property. [medium] Seeds-nothing and never-loosened tests pass with a seeder that does nothing. -- add a positive control in each run. [low] A corrupt seeded-ids file blocks seeding forever with no visible cause. -- log a warning with the path and recovery step. [low] A seeded allow stays after a built-in is removed. -- accept and document it (default). QUESTION: none.
-Depends: none
 
 Depends: 1
 
-Unit 1 is done, so its replacement refusals are implemented here. Several built-ins may replace one category (user answer), each seeded with the category's mode. MCP.Http cannot write the admin-only policy file, so the LocalSystem Host does the copy before it starts MCP.Http.
+Unit 1 is done, so its replacement refusals and the Replaces schema type are implemented here. Replaces is a core-category type (containers-wsl), not PluginId; the schema and reader change lands in AiDevHelpers.Plugins and the pin is updated before unit 9's release. Several built-ins may replace one category (user answer), each seeded with the category's mode. The LocalSystem Host does the copy before MCP.Http starts; MCP.Http cannot write the admin-only policy file.
 
-- [ ] Replacement checks (unit 1 gap): Replaces from a user or dev manifest seeds nothing; an unknown or non-core category is refused; server-control is never seeded; a repeated key in one manifest is refused. Tests for each.
-- [ ] Failing test: a policy with containers-wsl deny gives both Container and WSL plugin ids deny.
-- [ ] Strict read of policy.json: a non-object root, a non-object categories, or a numeric value seeds nothing; a null or unknown mode becomes request. Test each shape.
-- [ ] Absent category or no policy.json: write an explicit allow for the plugin id, because ToolPolicy denies an absent entry. Test both.
-- [ ] Existing entries are never loosened or tightened: existing allow with category deny stays allow; existing deny with category allow stays deny.
-- [ ] Admin-only: policy.json (if present) and the seeded-ids file must be admin-only before they are read; set the folder ACL as UpdatesFolderAcl does. An unprotected file seeds nothing.
-- [ ] Write order: policy first, then the seeded ids, both under one policy lock with the existing-entry check inside it. A corrupt seeded-ids file seeds nothing.
-- [ ] Seeding is a hosted service between StartupUpdateService and McpSupervisor: it catches, logs and returns; on failure no ids are recorded; it finishes before MCP.Http launches.
-- [ ] Tests: two plugins replacing one category; absent category; no policy file; user or dev manifest with Replaces seeds nothing; built-in without Replaces seeds nothing; old category entry and unrelated entries unchanged; corrupt seeded-ids file; lock held by another writer; an invalid manifest is not recorded and is seeded once fixed after a corrupt policy is repaired.
+Refusals, enforced in the loader, the test host and the list command; each asserts the skip reason: non-built-in Replaces; unknown or non-core category; server-control. A user or dev manifest with Replaces seeds nothing.
+
+Seeding: a new PolicyWriter method reads, checks, writes the policy and the seeded ids (temp file and rename) under one lock. Checks are inside the lock. It runs in IHostedService.StartAsync between StartupUpdateService and McpSupervisor. It records only ids whose valid Replaces was processed (including when an entry already existed). Built-in manifests are read from the built-in root only and must pass IsProtected; IsAdminOnlyFile and IsProtected move to a shared project named at implementation, since the Host does not reference MCP.Core. Removing a built-in leaves its seeded allow in place; documented, not reserved.
+
+Security: before reading, refuse reparse points on the policy folder and its parents, and require an admin or SYSTEM owner; set the folder ACL as UpdatesFolderAcl does. Order: check, set ACL, check files, read. Any IO or access error seeds nothing; only a confirmed-missing file counts as absent.
+
+Strict read: a non-object root, non-object categories, a missing categories property, or a non-string value seeds nothing; a null or unknown mode reads as request. Existing entries are never loosened or tightened. An absent category, or no policy file, writes an explicit allow for the plugin id, because ToolPolicy denies an absent entry. A corrupt seeded-ids file seeds nothing and logs a warning with its path and the recovery step.
+
+- [ ] Failing test: Replaces="containers-wsl" reads valid in schema 4; Replaces="acme.containers" from a user or dev manifest is refused with the skip reason in each consumer.
+- [ ] Failing test: a policy with containers-wsl deny gives Container and WSL plugin ids deny; a valid built-in is seeded in the same run (positive control).
+- [ ] Refusal tests: non-built-in, unknown or non-core category, server-control, each in loader, test host and list command.
+- [ ] Strict read: null, bool, object, array and numeric values; non-object root; non-object categories; missing categories property; unrelated null, bool, object and unknown-string entries stay unchanged.
+- [ ] Absent category or no policy file: explicit allow written for the plugin id; both tested.
+- [ ] Existing entries: allow with category deny stays allow; deny with category allow stays deny; category request and allow both carry over.
+- [ ] Unreadable or locked policy.json (held open exclusively) seeds nothing; access denied counts as an error, not absent.
+- [ ] Admin-only: a non-admin-owned or junctioned policy folder, policy.json or seeded-ids file each seed nothing; a junctioned built-in folder seeds nothing.
+- [ ] Write order: a crash between the policy write and the ids write converges on next start; a corrupt seeded-ids file seeds nothing and logs the warning.
+- [ ] Lock: an entry written while the lock is held survives; a check outside the lock fails this test.
+- [ ] Second run does not re-add a removed entry; a user-changed mode survives restart; an upgrade that adds Replaces is seeded.
+- [ ] Two plugins replacing one category are both seeded; a built-in without Replaces seeds nothing; old category entry and unrelated entries unchanged.
+- [ ] Hosted service: seeding completes in StartAsync before the supervisor starts; the supervisor still starts after a seeding failure.
+- [ ] An invalid manifest is not recorded and is seeded once fixed after a corrupt policy is repaired.
 - [ ] Done: tests pass; lite gate.
 
 ### Unit 11: BuiltIn plugin repo and packaging (repos: AiDevHelpers.Plugins.BuiltIn, McpBridge)
 Status: pending
-Depends: 9
 
 Depends: 9
 
@@ -195,9 +201,8 @@ One repo, a folder per helper. Creating the public repo is hard to undo: ask the
 
 ### Unit 12: Installer ships and cleans built-ins (repo: McpBridge)
 Status: pending
-Depends: 4, 10, 11
 
-Depends: 10, 11
+Depends: 4, 10, 11
 
 The staged updater already mirrors files and rolls back, and HostPluginTrust refuses user-writable or linked folders. service-install.ps1 copies over the old folder, so a removed built-in would stay and still load. After an apply the old Host code is still running, so it cannot seed for the new files.
 
@@ -209,7 +214,6 @@ The staged updater already mirrors files and rolls back, and HostPluginTrust ref
 
 ### Unit 13: Verification on the installed server
 Status: pending
-Depends: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 Depends: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
