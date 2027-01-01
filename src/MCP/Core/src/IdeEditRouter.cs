@@ -15,7 +15,11 @@ public sealed class IdeEditRouter(IIdeBridge bridge) : IIdeEditRouter
             var solutions = Directory.Exists(root)
                 ? Directory.EnumerateFiles(root, "*.sln").Concat(Directory.EnumerateFiles(root, "*.slnx")).ToList()
                 : [];
-            return Decide(solutions, bridge.ListRunning());
+            var running = bridge.ListRunning();
+            var route = Decide(solutions, running);
+            AiDevHelpers.Common.IdeDiagnosticLog.Record("router",
+                $"root={root} solutions=[{string.Join(", ", solutions)}] instances=[{string.Join(", ", running.Select(i => $"{i.Pid}:{i.SolutionPath}"))}] status={route.Status} solution={route.SolutionPath}");
+            return route;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

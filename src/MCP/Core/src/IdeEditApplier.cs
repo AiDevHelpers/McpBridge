@@ -20,7 +20,9 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
             return Strings.Get("IdeVsCodeLaunchUnsupported");
         }
 
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("launch", $"requested solution={solutionPath}");
         var reply = await IdeInstanceLifecycle.LaunchAsync(bridge, solutionPath, ct);
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("launch", $"reply solution={solutionPath} {reply}");
         using var doc = JsonDocument.Parse(reply);
         if (Flag(doc.RootElement, "ok"))
         {
@@ -54,6 +56,8 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
 
         var reply = await bridge.CallRawAsync("replaceInFile", args, solutionPath, ct, "VisualStudio");
         var result = Unanswered(Interpret(reply, target.FullPath), op.FilePath);
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("edit",
+            $"apply file={target.FullPath} solution={solutionPath} ok={result.Ok} error={result.Error}");
         if (!result.Ok || !target.FullPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
         {
             return result;

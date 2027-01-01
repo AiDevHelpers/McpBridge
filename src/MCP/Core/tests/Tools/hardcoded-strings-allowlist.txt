@@ -455,3 +455,9 @@ MCP.Core|Could not reach
 MCP.Core|did not accept
 MCP.Core|no usable reply
 MCP.Core|timed out
+# Diagnostic lines written to ide-diagnostics.log, never returned to a client.
+MCP.Core|requested solution={solutionPath}
+MCP.Core|reply solution={solutionPath} {reply}
+MCP.Core|apply file={target.FullPath} solution={solutionPath} ok={result.Ok} error={result.Error}
+MCP.Core|decision solution={solutionPath} existingPid={existing?.Pid} action={action} devenv={devenv}
+MCP.Core|pid={pid} solution={solutionPath} answered=False (reply was not JSON)

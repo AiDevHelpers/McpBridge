@@ -102,12 +102,14 @@ public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running =
     /// <summary>One line per bridge call: action, target, outcome and time, so a slow or unanswering IDE shows in the host log.</summary>
     private void LogCall(string action, string? ide, int? pid, string? solutionPath, TimeSpan elapsed, string? reply)
     {
+        var (ok, busy, error) = Outcome(reply);
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("bridge",
+            $"{action} ide={ide} pid={pid} solution={solutionPath} {(ok ? "ok" : "failed busy=" + busy)} elapsedMs={elapsed.TotalMilliseconds:F0} error={error}");
         if (_logger is null)
         {
             return;
         }
 
-        var (ok, busy, error) = Outcome(reply);
         if (ok)
         {
             _logger.LogInformation("IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} ok elapsedMs={ElapsedMs:F0}", action, ide, pid, solutionPath, elapsed.TotalMilliseconds);
