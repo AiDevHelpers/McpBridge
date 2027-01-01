@@ -30,7 +30,7 @@ Create AiDevHelpers/AiDevHelpers.Plugins.Container with scripts/new-plugin-repo.
 ### Unit 4: Unit 4: WSL plugin repo (AiDevHelpers.Plugins.Wsl)
 Status: pending
 Review: model=sonnet prompt=0f04502545a1
-[low] Which WSL code core still needs is left to the 0b inventory -- name the kept interface in this unit before starting.
+[high] wsl do calls ModelServerClient through WslActionPlanner, and a plugin has no model access -- require readiness unit 8 and test do, no-model, and the secret-in-prompt refusal. [high] wsl run and do package installs allow 600 s and can be cut at 120 s -- require readiness unit 3 and test a long run. [high] Repo AiDevHelpers.Plugins.Wsl contradicts the BuiltIn decision -- use a folder in that repo. [medium] The 0b inventory reference and "keep an interface in core" are stale; only WslTools and WslActionPlanner use WslHelper -- drop the sentence. [medium] "Same as unit 3" names no tests; WslToolsTests, WslActionPlannerTests and WslServiceTests must move -- add tests that do with a state-changing plan and no confirm executes nothing, and a bad package name is refused. QUESTION: If the model contract is not available, should do wait, stay in core, or be removed?
 
 Same as unit 3 for WslTools, WslActionPlanner and WslHelper, repo AiDevHelpers/AiDevHelpers.Plugins.Wsl, submodule external/Plugins.Wsl, also built-in. The skills.wslTools toggle becomes a key in the plugin's config section per the unit 2 answer. Check what core still needs from WSL code (the 0b inventory) and keep that as an interface in core if needed.
 
