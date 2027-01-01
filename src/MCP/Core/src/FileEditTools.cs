@@ -61,6 +61,7 @@ internal sealed class FileEditTools(FileEditService service)
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var r = await service.ExecuteAsync(request, effectiveRoot, ct);
         CallTimingLog.Record($"file_edit {editAction}", System.Diagnostics.Stopwatch.GetElapsedTime(started), $"ok={r.Ok} dryRun={dryRun}");
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("file_edit", $"{editAction} file={filePath} root={effectiveRoot} ok={r.Ok} error={r.Error}");
 
         return r.Ok
             ? JsonSerializer.Serialize(new { ok = true, filePath = r.FilePath, linesChanged = r.LinesChanged, backupPath = r.BackupPath, dryRun = r.DryRun, description = r.Description })

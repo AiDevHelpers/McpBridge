@@ -42,6 +42,8 @@ internal static class IdeInstanceLifecycle
 
         var state = existing is null ? AiDevHelpers.Common.Processes.ElevationState.Unknown : AiDevHelpers.Common.Processes.ProcessElevation.Of(existing.Pid);
         var action = ElevatedLaunch.Plan(decision, existing is not null, state, relaunchElevated);
+        AiDevHelpers.Common.IdeDiagnosticLog.Record("launch",
+            $"decision solution={solutionPath} existingPid={existing?.Pid} action={action} devenv={devenv}");
 
         switch (action)
         {
@@ -146,11 +148,15 @@ internal static class IdeInstanceLifecycle
     {
         try
         {
-            using var doc = JsonDocument.Parse(await bridge.CallRawAsync("health", new { }, solutionPath, ct, "VisualStudio", pid));
-            return doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
+            var raw = await bridge.CallRawAsync("health", new { }, solutionPath, ct, "VisualStudio", pid);
+            using var doc = JsonDocument.Parse(raw);
+            var answered = doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
+            AiDevHelpers.Common.IdeDiagnosticLog.Record("health", $"pid={pid} solution={solutionPath} answered={answered}");
+            return answered;
         }
         catch (JsonException)
         {
+            AiDevHelpers.Common.IdeDiagnosticLog.Record("health", $"pid={pid} solution={solutionPath} answered=False (reply was not JSON)");
             return false;
         }
     }
