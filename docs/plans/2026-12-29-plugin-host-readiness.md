@@ -2,25 +2,37 @@
 State: implementing
 Change: Unit review findings and user decisions: diagnostic audit log, any configured model backend with secret scan and audit, updates wait for long calls.
 Change: Second review: audit log before elevation and model, release after all Plugins changes, Host to MCP.Http channel, host provider handling in the contract gate, upgrade seeding order.
+Change: User decision: each host service (elevation, model access) for a built-in plugin gets its own policy item, so it can be denied or prompted separately from the calling plugin mode. Unit 1 rewritten to fold in the review findings.
 Branch: feat/plugin-host-readiness
 Worktree: F:\source\McpBridge-wt\plugin-host-readiness
 
 ## Units
 
-### Unit 1: Manifest schema 4 and host-provided contracts (repo: AiDevHelpers.Plugins, McpBridge)
+### Unit 1: Unit 1: Manifest schema 4 and host-provided contracts (repo: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Review: model=sonnet prompt=0d2990d378f9
-[high] Built-in origin is not defined: derive origin only from the loader's own built-in root, never manifest content; test a spoofed id or field, and a path or junction into or out of the built-in folder. [high] Host contract policy is undefined: state the mode per host contract (the stricter of caller and contract); test that an Off or Ask caller is denied or prompted on a host call. [high] "Replaced core category" is undefined: restrict replacement to built-ins, refuse unknown or duplicate replacements, test refusals; unit 1 only parses and validates the field, carry-over is later. [high] The failing test only proves an allowed call: add denial tests (caller mode blocks it, contract not in required host contracts, caller is user or dev plugin). [medium] Assert the host handler was invoked and its result returned to the plugin. [medium] Name the reason for a user or dev plugin that Requires a host contract (distinct from MissingContract or whole-plugin refusal); test both folders. [medium] Define the reserved id set and comparison rule (case and version variants) once; use it in loader, resolver, test host and list command. [medium] Test each of the four schema 4 fields separately under schema 3; test 3 loads, 4 loads, 5 refused; test plan E staged manifest generation emits and round-trips schema 4. [medium] Specify bounds, default and host cap for per-tool time limit and model capability; validate only in unit 1; test zero, negative, huge and unknown values. [medium] A required host contract the host does not implement needs a distinct skip reason; also say how host providers take part in dependency ordering and cycle checks. [medium] Test host and loader must share one origin and resolution code; add a parity test. [low] Say what the list command reports for schema 4 host-contract plugins and test it. [low] Record the test failing before implementation, and state the expected failure is the missing feature, not a compile error or MissingContract from a broken fixture. QUESTION: Should a person be able to turn off or require approval for an individual host service (elevation, model access) for a built-in plugin, or is the calling plugin's mode the only control?
 
-Depends on plan E (schema 3, staged manifest generation). Order: E, this plan, then B. Plugins load only in the Http host. See docs/plans/review-2026-12-29-plugin-plans.md. A plugin cannot be given a host service today: a required contract with no providing plugin is skipped as MissingContract.
+Depends on plan E (schema 3, staged manifest generation). Order: E, this plan, then B. Plugins load only in the Http host.
 
-- [ ] Failing test: a built-in fixture plugin makes a real call to a host-provided contract through PluginContractGate and it is allowed.
-- [ ] Schema 4: per-tool time limit, replaced core category, required host contracts, model capability; 3 still loads, 4 content declared as 3 is refused.
-- [ ] Host-provided contracts in loader, resolver and test host, for built-ins only; a host provider has no policy entry, so the gate uses the caller's mode only.
-- [ ] Host contract ids are reserved: a plugin that Provides one is refused (also in the list command).
-- [ ] Done: tests for user and dev folder refusal and reserved ids; lite gate.
+Origin: a built-in is decided only by the loader's own built-in root, never by manifest content. Host contracts are offered to built-ins only.
+Policy per host service: each host contract (elevation/1, model/1 and the later ones) has its own policy item. The effective mode is the stricter of the calling plugin's mode and that item. A host contract can be set to deny or request.
+Replaced core category: schema 4 may name one core category it replaces. Only built-ins may name one. Unknown or duplicate replacements are refused. Unit 1 only parses and validates the field; carry-over is unit 10.
+Schema 4 fields: per-tool time limit (bounded: default 2 minutes, host cap 30 minutes, zero, negative, huge and unknown values refused), replaced core category, required host contracts, model capability (enum, unknown refused). Validation only in unit 1, enforcement in units 3 and 7 and 8.
+Reserved host contract ids: one registry, compared case-insensitively and with no version suffix. Used by loader, resolver, test host and list command. A plugin that Provides a reserved id is refused.
+A user or dev plugin that Requires a host contract gets its own skip reason (HostContractNotForUserPlugins), distinct from MissingContract. A required host contract the host does not implement gets HostContractNotImplemented. Host providers take part in dependency ordering and cycle checks like any provider.
+Loader and test host share one origin and resolution code, with a parity test.
+The list command reports schema 4 and host contracts per plugin.
 
-### Unit 2: The shim relays concurrently (repo: McpBridge)
+Tests (write first and record them failing; the expected failure is the missing feature, not a compile error or a MissingContract from a broken fixture):
+- [ ] Built-in fixture plugin calls a host contract through PluginContractGate; the host handler is invoked and its result returned to the plugin; the call is allowed when mode permits.
+- [ ] Denial: caller mode Off or Ask is denied or prompted on a host call; host-service item deny blocks it; the contract not listed as required is refused; a user or dev plugin calling it is refused.
+- [ ] Spoofing: a manifest id or field that claims built-in origin in a user or dev folder gets no host contracts; a junction or path into or out of the built-in root is refused.
+- [ ] Each of the four schema 4 fields tested separately under schema 3 (refused); schema 3 loads; schema 4 loads; schema 5 refused; plan E staged manifest generation emits and round-trips schema 4.
+- [ ] Limits: zero, negative, huge, unknown capability refused; default applied when absent.
+- [ ] Replacement: non-built-in replacement refused; unknown category refused; duplicate refused.
+- [ ] Reserved ids: exact and case variants refused in loader, resolver, test host and list command.
+- [ ] Done: lite gate green.
+
+### Unit 2: Unit 2: The shim relays concurrently (repo: McpBridge)
 Status: pending
 
 The shim awaits each forward before reading the next line, so during a long call cancel, ping and other calls never arrive, and a late reply is cut off by HttpClient's 100 s default.
@@ -31,7 +43,7 @@ The shim awaits each forward before reading the next line, so during a long call
 - [ ] Tests: notifications/cancelled reaches the server, initialize ordering kept, restart reconnects.
 - [ ] Done: shim tests pass; lite gate.
 
-### Unit 3: Per-tool time limits for long calls (repos: AiDevHelpers.Plugins, McpBridge)
+### Unit 3: Unit 3: Per-tool time limits for long calls (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
 Plugin calls stop at 2 minutes and three timeouts block the plugin; container exec and wsl run allow 600 s, builds and gates run longer. The SDK already binds progress and CancellationToken; add no new interface unless a test shows they fail.
@@ -42,7 +54,7 @@ Plugin calls stop at 2 minutes and three timeouts block the plugin; container ex
 - [ ] Tests for progress, client cancel not counted toward the block, over cap, result size cap.
 - [ ] Done: tests pass; lite gate.
 
-### Unit 4: Updates wait for long calls (repo: McpBridge)
+### Unit 4: Unit 4: Updates wait for long calls (repo: McpBridge)
 Status: pending
 
 Depends on unit 3. User decision: an update waits, up to 30 minutes. McpUpdateDrain calls control.Hold() first, which kills MCP.Http, and the Host cannot see running calls.
@@ -53,7 +65,7 @@ Depends on unit 3. User decision: an update waits, up to 30 minutes. McpUpdateDr
 - [ ] At the limit apply anyway and record the cut call.
 - [ ] Done: tests for no call, finishing call, limit reached, unauthenticated channel use; lite gate.
 
-### Unit 5: Shared process library for plugins (repos: AiDevHelpers.ProcessHelpers, AiDevHelpers.Plugins, McpBridge)
+### Unit 5: Unit 5: Shared process library for plugins (repos: AiDevHelpers.ProcessHelpers, AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
 ProcessHelpers already has CommandRunner with output cap, timeout and tree kill; share it, create no new types. Built-ins build against the pinned submodule; no package release.
@@ -63,7 +75,7 @@ ProcessHelpers already has CommandRunner with output cap, timeout and tree kill;
 - [ ] Load satellite resource assemblies for plugins (hash-listed in the manifest) with a non-English fixture test.
 - [ ] Done: fixture runs a process, a timeout kills the child tree; lite gate.
 
-### Unit 6: Per-call audit log, diagnostic (repo: McpBridge)
+### Unit 6: Unit 6: Per-call audit log, diagnostic (repo: McpBridge)
 Status: pending
 
 User decision: a diagnostic log in the user profile, not tamper-evident; say so in the docs. Units 7 and 8 write to it.
@@ -75,10 +87,10 @@ User decision: a diagnostic log in the user profile, not tamper-evident; say so 
 - [ ] %LOCALAPPDATA%\AiDevHelpers\logs\audit, daily, 30 days, pruned on day change, safe across processes; file tools refuse that folder; a write failure never fails the call.
 - [ ] Done: tests for each refusal path, two processes, rotation; lite gate.
 
-### Unit 7: Elevation contract offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
+### Unit 7: Unit 7: Elevation contract offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
-Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. Not a security boundary (in-process code can start programs), so built-ins only.
+Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. Not a security boundary (in-process code can start programs), so built-ins only. Its own policy item (unit 1).
 
 - [ ] Failing test: a fixture plugin's run request produces a Critical ticket showing plugin, repo, script and every argument, and runs only after approval.
 - [ ] Operations: run an approved script and verify; no approve, register or secrets.
@@ -86,10 +98,10 @@ Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. No
 - [ ] Only tools with a long limit may call it; pass the call's own limit instead of ProcessElevRunner's fixed 10 minutes; on cancel or timeout report that the script may still be running.
 - [ ] Done: tests for declined, denied plugin, ticket then late invoke, run over 10 minutes (fake runner), unpinned script, broker not running, audit record; lite gate.
 
-### Unit 8: Model access offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
+### Unit 8: Unit 8: Model access offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
 
-Depends on units 1 and 6. wsl do needs a model. User decision: any configured backend, with a secret scan and an audit record.
+Depends on units 1 and 6. wsl do needs a model. User decision: any configured backend, with a secret scan and an audit record. Its own policy item (unit 1).
 
 - [ ] Failing test: a fixture plugin gets a completion for a system and a user text from a fake server.
 - [ ] Text in and out only, size cap, cancellation, host timeout and per-plugin concurrency limit; the host picks backend and model; no endpoint or key reaches the plugin.
@@ -97,7 +109,7 @@ Depends on units 1 and 6. wsl do needs a model. User decision: any configured ba
 - [ ] Distinct codes for unreachable and no model.
 - [ ] Done: tests for each refusal; lite gate.
 
-### Unit 9: Release the Plugins packages (repo: AiDevHelpers.Plugins)
+### Unit 9: Unit 9: Release the Plugins packages (repo: AiDevHelpers.Plugins)
 Status: pending
 
 Depends on units 1, 3, 5, 7 and 8, which add public API to that repo.
@@ -106,7 +118,7 @@ Depends on units 1, 3, 5, 7 and 8, which add public API to that repo.
 - [ ] One release; merging to main only with the user's approval.
 - [ ] Done: the packages are published and McpBridge pins that commit.
 
-### Unit 10: Carry category policy over to plugin ids (repo: McpBridge)
+### Unit 10: Unit 10: Carry category policy over to plugin ids (repo: McpBridge)
 Status: pending
 
 User decision: a moved helper keeps the category's mode. MCP.Http cannot write the admin-only policy file, so the LocalSystem Host does the copy before it starts MCP.Http.
@@ -118,7 +130,7 @@ User decision: a moved helper keeps the category's mode. MCP.Http cannot write t
 - [ ] Keep the old category readable; never delete its entry. Only built-ins may name one.
 - [ ] Done: tests for deny, request, allow, existing entry, remove then restart, corrupt file; lite gate.
 
-### Unit 11: BuiltIn plugin repo and packaging (repos: AiDevHelpers.Plugins.BuiltIn, McpBridge)
+### Unit 11: Unit 11: BuiltIn plugin repo and packaging (repos: AiDevHelpers.Plugins.BuiltIn, McpBridge)
 Status: pending
 
 One repo, a folder per helper. Creating the public repo is hard to undo: ask the user first, naming repo and licence.
@@ -129,7 +141,7 @@ One repo, a folder per helper. Creating the public repo is hard to undo: ask the
 - [ ] build-package.ps1 packs Abstractions from external/Plugins and builds the built-ins from the pinned commit.
 - [ ] Done: package check passes; lite gate.
 
-### Unit 12: Installer ships and cleans built-ins (repo: McpBridge)
+### Unit 12: Unit 12: Installer ships and cleans built-ins (repo: McpBridge)
 Status: pending
 
 The staged updater already mirrors files and rolls back, and HostPluginTrust refuses user-writable or linked folders. service-install.ps1 copies over the old folder, so a removed built-in would stay and still load. After an apply the old Host code is still running, so it cannot seed for the new files.
@@ -140,7 +152,7 @@ The staged updater already mirrors files and rolls back, and HostPluginTrust ref
 - [ ] Tests: seeding happens before MCP.Http starts after an update; rollback restores the set and leaves seeded entries harmless; user plugins untouched.
 - [ ] Done: installer tests; lite gate.
 
-### Unit 13: Verification on the installed server
+### Unit 13: Unit 13: Verification on the installed server
 Status: pending
 
 Uses a test-only fixture plugin for long, elevation and model calls, installed under Program Files and removed afterwards. It replaces no category, so it needs an elevated enable.
