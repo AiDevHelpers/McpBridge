@@ -14,9 +14,9 @@ Change: Folded in by the person: file_edit and file_read become a router that di
 Status: pending
 
 - [ ] Define IFileTypeHelper: Extensions, Read (payload), Edit (dry run and apply), with planHash where the type supports confirm. Register helpers in DI (McpServiceCollectionExtensions) by extension.
-- [ ] Router in file_read and file_edit: pick the helper by extension; unknown extensions use the text helper; a .cs file with no IDE route is refused, never falls back to text for semantic operations.
+- [ ] Router in file_read and file_edit: pick the registered provider by extension. When no provider is registered for the type, fall back to the basic editor (the current text engine), as decided. A provider that is registered but cannot run an operation (for example a .cs file with no IDE route) refuses that operation; it does not fall back to text.
 - [ ] Text helper is the current engine behind the interface, unchanged in behaviour (regression tests against the current tests).
-- [ ] Tests: registry lists helpers; router picks by extension, case-insensitively; unknown extension gets text; a semantic operation on a type that does not support it is refused with a clear message; helper errors pass through.
+- [ ] Tests: registry lists helpers; router picks by extension, case-insensitively; a type with no provider falls back to the basic editor and produces the same result as today; a registered provider that cannot run an operation refuses it with a clear message and writes nothing; a basic-editor operation on a type with no provider never reports a semantic result; helper errors pass through.
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 2: file_read with a prompt for outside roots
