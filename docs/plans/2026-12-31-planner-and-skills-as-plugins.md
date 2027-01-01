@@ -1,6 +1,7 @@
 # Planner and skills as plugins
 State: approved
 Change: Fold review findings: no raw template copy; build before test; test the staged output; units 3 and 4 merged; docs and live check merged.
+Change: Add unit 7 for the tool-name doc drift found by the source check, and correct the plan's note on the sample branch.
 Rechecks: plan=1 implementation=0 reset=0
 
 ## Units
@@ -18,7 +19,7 @@ Status: pending
 Status: pending
 
 - [ ] Failing test: plan create, review and approve produce the literal outputs and files recorded in a golden fixture, in a scratch repo on F:\.
-- [ ] Move PlanTools.cs, PlanDocument.cs, PlanSchedule, PlanConcurrencyReply, PlanGit, PlanOptions and their strings, plus the CodeWorkOptions and ModelServerOptions they read. Keep docs/plans in the repo root as storage.
+- [ ] Move PlanTools.cs, PlanDocument.cs, PlanSchedule, PlanConcurrencyReply, PlanGit, PlanOptions and their strings, plus the CodeWorkOptions and ModelServerOptions they read. Choose which CodeWorkOptions moves: MCP.Core has one and CodeWorkHelper has one. Keep docs/plans in the repo root as storage.
 - [ ] Keep the planning category so existing policy still applies, or test the migration of the planning deny policy.
 - [ ] A plugin tool call is limited to 2 minutes, which equals the model review timeout. Shorten the review or raise the limit, and test a slow generator.
 - [ ] Update tools.snapshot.json, ApprovalTierTests, ToolRegistryTests, CallToolStagesTests and mcp-tools.md in this unit.
@@ -49,17 +50,25 @@ Status: pending
 
 - [ ] Failing test: a plugin tool with no policy entry is listed in tools/list, and a call with no policy file runs.
 - [ ] Fix ToolPolicy.Decide so plugin tools with no entry are allowed when the policy is readable and not strict.
-- [ ] Create feat/ship-sample-plugins in the PluginSample submodule with the sample packaging work, which does not exist yet. Add Cookbook to pack-sample-plugins.ps1.
+- [ ] Create feat/ship-sample-plugins in the PluginSample submodule with the sample packaging work. The branch exists in the worktree's submodule, with plan commits only. Add Cookbook to pack-sample-plugins.ps1.
 - [ ] build-package extracts each zip to Plugins\<Name>\ and fails if one is missing. Test the built package, with all five plugins loaded and no policy entry.
 - [ ] Installer: use SuppressibleMsgBox with safe defaults so a silent install cannot hang. Clear Program Files\AiDevHelpers\Plugins before an upgrade, and test an upgrade.
 - [ ] Headless check: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART; assert the exit code, the loaded plugins and the listed tools.
-- [ ] Open question for the user: keep or remove this machine's aidevhelpers.notes deny. Tests green.
+- [ ] Remove this machine's aidevhelpers.notes deny entry with an elevated plugins enable step. Tests green.
 
 ### Unit 6: Docs, DocsMatchCodeTests and live check
 Status: pending
 
 - [ ] Rewrite the stale plan and skill_get rows in docs/ide-bridge.md with plugin ids and the disabled behaviour.
-- [ ] Failing test: DocsMatchCodeTests also scans plugin tools and ids, not only MCP.Core.
-- [ ] Live check on a scratch repo on F:\: install from local wip with the previous installer and policy kept for rollback. Call plan create and skill_get make-plan with the planner enabled, then disable it and confirm the exact replies. Re-enable and recheck.
+- [ ] Failing test: DocsMatchCodeTests also scans plugin tools and ids, not only MCP.Core, and checks the MCP Name= value rather than the method name.
+- [ ] Live check on this machine: install from local wip with the previous installer and policy kept for rollback. Call plan create in a scratch repo on F:\ and skill_get make-plan with the planner enabled, then disable it and confirm the exact replies. Re-enable and recheck.
 - [ ] Record the version, the commit and each call's reply in this plan.
-- [ ] Run DocsMatchCodeTests and the lite gate. Open question for the user: may the live check install over this machine, or must it run in a VM or Windows Sandbox?
+- [ ] Run DocsMatchCodeTests and the lite gate.
+
+### Unit 7: Tool-name docs drift
+Status: pending
+
+- [ ] Failing test: every server tool's MCP Name= appears in docs/ide-bridge.md or src/Common/src/Resources/mcp-tools.md, with plugin tools included.
+- [ ] Add the 50 server tools missing from mcp-tools.md, including plan, skill_get, index_*, timer_*, workload_*, session_* and the 24 ide_* editing and query tools. Use the MCP Name= values.
+- [ ] The six ide_ prefixed rows in ide-bridge.md are already fixed (commit ff1d6b82). Add the three names that doc still lacks, if any remain.
+- [ ] Tests green; DocsMatchCodeTests passes.
