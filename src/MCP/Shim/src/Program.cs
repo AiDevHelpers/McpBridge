@@ -21,7 +21,7 @@ var relay = new McpRelay(http, new Uri(serverUrl, "/mcp"), authorizer, chatSessi
 
 var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
 using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-await StdioPump.RunAsync(stdin, (line, write) => relay.ForwardAsync(line, write, CancellationToken.None), reply => stdout.WriteLineAsync(reply), CancellationToken.None);
+await StdioPump.RunAsync(stdin, (line, write, ct) => relay.ForwardAsync(line, write, ct), reply => stdout.WriteLineAsync(reply), CancellationToken.None);
 
 using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(3));
 await relay.EndSessionAsync(closing.Token);

@@ -22,7 +22,7 @@ public sealed class ShimConcurrencyTests
 
         var pump = StdioPump.RunAsync(
             input,
-            async (line, write) =>
+            async (line, write, _) =>
             {
                 if (line == Call1)
                 {
@@ -53,7 +53,7 @@ public sealed class ShimConcurrencyTests
 
         var pump = StdioPump.RunAsync(
             input,
-            (line, write) =>
+            (line, write, _) =>
             {
                 if (line == Call1)
                 {
@@ -74,6 +74,50 @@ public sealed class ShimConcurrencyTests
     }
 
     [Fact]
+    public async Task AnEndOfInputWithACallThatNeverAnswersStillFinishes()
+    {
+        var input = new StringReader(Call1 + "\n");
+
+        var pump = StdioPump.RunAsync(
+            input,
+            (_, _, token) => Task.Delay(Timeout.Infinite, token),
+            _ => Task.CompletedTask,
+            CancellationToken.None,
+            TimeSpan.FromMilliseconds(200));
+
+        await pump.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task RepliesFromConcurrentCallsAreWrittenOneAtATime()
+    {
+        var inWrite = 0;
+        var overlapped = false;
+        var input = new StringReader(Call1 + "\n" + Call2 + "\n");
+
+        await StdioPump.RunAsync(
+            input,
+            async (line, write, _) =>
+            {
+                await write(line + "-a");
+                await write(line + "-b");
+            },
+            async reply =>
+            {
+                if (Interlocked.Increment(ref inWrite) > 1)
+                {
+                    overlapped = true;
+                }
+
+                await Task.Delay(20);
+                Interlocked.Decrement(ref inWrite);
+            },
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(overlapped);
+    }
+
+    [Fact]
     public async Task AFailingCallGetsAnErrorForItsIdAndTheOthersStillComplete()
     {
         var replies = new List<string>();
@@ -81,7 +125,7 @@ public sealed class ShimConcurrencyTests
 
         await StdioPump.RunAsync(
             input,
-            (line, write) => line == Call1
+            (line, write, _) => line == Call1
                 ? throw new IOException("vault locked")
                 : write("reply-2"),
             reply => { lock (replies) { replies.Add(reply); } return Task.CompletedTask; },
@@ -100,7 +144,7 @@ public sealed class ShimConcurrencyTests
 
         var pump = StdioPump.RunAsync(
             input,
-            async (line, write) =>
+            async (line, write, _) =>
             {
                 lock (order) { order.Add(line == InitializeNamed ? "initialize-start" : "call-2"); }
                 if (line == InitializeNamed)
@@ -135,6 +179,147 @@ public sealed class ShimConcurrencyTests
         Assert.Equal(1, tokens.Reauthorizations);
         Assert.Equal(2, replies.Count);
         Assert.All(replies, reply => Assert.DoesNotContain("\"error\"", reply, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ACancelThatArrivesDuringAnApprovalStopsTheRetry()
+    {
+        var server = new CallCountingServer();
+        var approval = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        var tokens = new GatedTokens(approval, started);
+        var relay = new McpRelay(new HttpClient(server), Endpoint, tokens);
+
+        await relay.ForwardAsync(InitializeNamed, CancellationToken.None);
+        var call = relay.ForwardAsync(Call1, CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        const string cancel = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}";
+        await relay.ForwardAsync(cancel, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        approval.TrySetResult();
+        var replies = await call.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(replies);
+        Assert.Equal(0, server.ToolCallsWithApproval);
+    }
+
+    [Fact]
+    public async Task ATwoCallsThatBothGetA404ReplayTheInitializeOnce()
+    {
+        var server = new ForgettingServer();
+        var relay = new McpRelay(new HttpClient(server), Endpoint, new NoTokens());
+
+        await relay.ForwardAsync(InitializeNamed, CancellationToken.None);
+        var first = relay.ForwardAsync(Call1, CancellationToken.None);
+        var second = relay.ForwardAsync(Call2, CancellationToken.None);
+        var replies = (await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5))).SelectMany(r => r).ToList();
+
+        Assert.Equal(1, server.Replays);
+        Assert.Equal(2, replies.Count);
+        Assert.All(replies, reply => Assert.DoesNotContain("\"error\"", reply, StringComparison.Ordinal));
+    }
+
+    /// <summary>Forgets its session once: both calls on the old id are answered 404 at the same time, and the initialize replay opens a new one.</summary>
+    private sealed class ForgettingServer : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _initializes;
+        private int _stale;
+        private int _replays;
+
+        public int Replays => _replays;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            if (body.Contains("\"initialize\"", StringComparison.Ordinal))
+            {
+                var session = Interlocked.Increment(ref _initializes) == 1 ? "session-1" : "session-2";
+                if (session == "session-2")
+                {
+                    Interlocked.Increment(ref _replays);
+                }
+
+                var ok = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", Encoding.UTF8, "application/json") };
+                ok.Headers.Add("Mcp-Session-Id", session);
+                return ok;
+            }
+
+            if (!body.Contains("\"id\"", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            if (request.Headers.TryGetValues("Mcp-Session-Id", out var ids) && ids.First() == "session-1")
+            {
+                // Both stale calls reach the server before either is answered.
+                if (Interlocked.Increment(ref _stale) == 2)
+                {
+                    _bothArrived.TrySetResult();
+                }
+
+                await _bothArrived.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private sealed class NoTokens : ITokenSource
+    {
+        public Task<string?> AccessTokenAsync(CancellationToken ct) => Task.FromResult<string?>(null);
+
+        public Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct) => Task.FromResult(false);
+    }
+
+    /// <summary>Answers initialize and notifications; refuses a call until the approved token is sent, and counts calls that carry it.</summary>
+    private sealed class CallCountingServer : HttpMessageHandler
+    {
+        private int _toolCallsWithApproval;
+
+        public int ToolCallsWithApproval => _toolCallsWithApproval;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            if (body.Contains("\"initialize\"", StringComparison.Ordinal))
+            {
+                var ok = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", Encoding.UTF8, "application/json") };
+                ok.Headers.Add("Mcp-Session-Id", "session-1");
+                return ok;
+            }
+
+            if (!body.Contains("\"id\"", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            if (request.Headers.Authorization?.Parameter != "fresh")
+            {
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            }
+
+            Interlocked.Increment(ref _toolCallsWithApproval);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", Encoding.UTF8, "application/json") };
+        }
+    }
+
+    /// <summary>Holds the approval until the test releases it, and says when it has started.</summary>
+    private sealed class GatedTokens(TaskCompletionSource approval, TaskCompletionSource started) : ITokenSource
+    {
+        private string? _current = "stale";
+
+        public Task<string?> AccessTokenAsync(CancellationToken ct) => Task.FromResult(_current);
+
+        public async Task<bool> ReauthorizeAsync(string? callerName, CancellationToken ct)
+        {
+            started.TrySetResult();
+            await approval.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            _current = "fresh";
+            return true;
+        }
     }
 
     [Fact]

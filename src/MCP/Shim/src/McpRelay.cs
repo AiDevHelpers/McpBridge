@@ -50,6 +50,9 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
     private int _authGeneration;
     private int _refusals;
 
+    // Ids the client has cancelled. A cancelled call that was waiting on an approval or a reopen is not sent again.
+    private readonly HashSet<string> _cancelled = new(StringComparer.Ordinal);
+
     /// <summary>Relays one line and hands each reply line to emit. Event-stream replies are emitted as they arrive, so progress notices reach the client during the call.</summary>
     public async Task ForwardAsync(string line, Func<string, Task> emit, CancellationToken ct)
     {
@@ -70,6 +73,7 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
     private async Task<IReadOnlyList<string>> ForwardCoreAsync(string line, Func<string, Task> emit, CancellationToken ct)
     {
         var id = RequestId(line);
+        RememberCancel(line);
         var named = ReadCallerName(line);
         if (named is not null && CallerName is null)
         {
@@ -87,6 +91,11 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
             using var first = await SendAsync(line, ct, sessionAtSend);
             if (first.StatusCode == HttpStatusCode.NotFound && sessionAtSend is not null && await ReopenOnceAsync(sessionAtSend, ct))
             {
+                if (IsCancelled(id))
+                {
+                    return NoLines;
+                }
+
                 using var again = await SendAsync(line, ct, SessionId);
                 return await ReadAsync(again, id, emit, ct);
             }
@@ -107,6 +116,11 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
                 return ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.");
             }
 
+            if (IsCancelled(id))
+            {
+                return NoLines;
+            }
+
             using var second = await SendAsync(line, ct, SessionId);
             return second.StatusCode == HttpStatusCode.Unauthorized
                 ? ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.")
@@ -115,6 +129,43 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         catch (HttpRequestException)
         {
             return ErrorFor(id, "The AiDevHelpers server is not running.");
+        }
+    }
+
+    private void RememberCancel(string line)
+    {
+        if (ReadMethod(line) != "notifications/cancelled")
+        {
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            if (doc.RootElement.TryGetProperty("params", out var parameters) && parameters.TryGetProperty("requestId", out var requestId))
+            {
+                lock (_cancelled)
+                {
+                    _cancelled.Add(requestId.GetRawText());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Not a cancel we can read; the server gets the line as it is.
+        }
+    }
+
+    private bool IsCancelled(string? id)
+    {
+        if (id is null)
+        {
+            return false;
+        }
+
+        lock (_cancelled)
+        {
+            return _cancelled.Contains(id);
         }
     }
 
