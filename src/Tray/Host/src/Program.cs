@@ -182,6 +182,31 @@ public static class SupervisorPolicy
     /// <summary>The argument that makes MCP.Http run as the HTTP server. The service passes it; a program launched any other way does not serve.</summary>
     public const string ServeArguments = "--serve";
 
+    /// <summary>Exit code of a process that another process ended (DBG_TERMINATE_PROCESS). It is not the program failing on its own.</summary>
+    public const int ExternalTermination = 0x40010004;
+
+    /// <summary>Pause after a process that another process ended, before it starts again. Stops a repeated outside kill from spinning.</summary>
+    public static readonly TimeSpan ExternalTerminationDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>Pause before a new round of starts once the give-up limit is reached. The supervisor keeps trying; it never stops for good.</summary>
+    public static readonly TimeSpan GiveUpRetryDelay = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long a new session may take to show its shell before MCP.Http starts there anyway.</summary>
+    public static readonly TimeSpan ShellWaitLimit = TimeSpan.FromMinutes(5);
+
+    /// <summary>True when the exit came from another process ending it, so it is not counted as a failure.</summary>
+    public static bool IsExternalTermination(int exitCode) => exitCode == ExternalTermination;
+
+    /// <summary>A readable exit code for the log. Windows status codes are shown in hex as well.</summary>
+    public static string DescribeExitCode(int exitCode) => exitCode switch
+    {
+        0 => "0 (exited normally)",
+        ExternalTermination => $"0x{(uint)exitCode:X8} (ended by another process)",
+        unchecked((int)0xC0000142) => $"0x{(uint)exitCode:X8} (DLL initialization failed)",
+        unchecked((int)0xC0000005) => $"0x{(uint)exitCode:X8} (access violation)",
+        _ => $"{exitCode} (0x{(uint)exitCode:X8})",
+    };
+
     /// <summary>The wait before the next look for a logon: 5 s, doubling each time, capped at a minute.</summary>
     public static TimeSpan NoSessionDelay(int waitsSoFar)
     {
@@ -208,9 +233,16 @@ public sealed class McpSupervisor(
     IConfiguration configuration,
     ILogger<McpSupervisor> log,
     McpHold hold,
-    Func<uint>? chooseSession = null) : BackgroundService
+    Func<uint>? chooseSession = null,
+    Func<uint, bool>? shellReady = null) : BackgroundService
 {
     private static readonly TimeSpan HealthyRun = TimeSpan.FromMinutes(1);
+
+    // A new session is not used until its shell (explorer.exe) runs: a start during logon failed with "DLL initialization failed".
+    private static bool DefaultShellReady(uint session) =>
+        System.Diagnostics.Process.GetProcessesByName("explorer").Any(process => process.SessionId == session);
+
+    private readonly Func<uint, bool> _shellReady = shellReady ?? DefaultShellReady;
     private readonly Func<uint> _chooseSession = chooseSession ?? (() => SessionChoice.Choose(UserSession.ActiveConsoleSession(), s => UserSession.GetUserSid(s) is not null, UserSession.FindFirstLoggedOnSession));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -219,6 +251,9 @@ public sealed class McpSupervisor(
         var folder = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory;
         var failures = 0;
         var noSessionWaits = 0;
+        var readySession = UserSession.NoSession;
+        DateTime? shellWait = null;
+        var shellWaits = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -247,6 +282,25 @@ public sealed class McpSupervisor(
 
             noSessionWaits = 0;
 
+            if (session != readySession)
+            {
+                shellWait ??= DateTime.UtcNow;
+                if (!_shellReady(session) && DateTime.UtcNow - shellWait.Value < SupervisorPolicy.ShellWaitLimit)
+                {
+                    if (shellWaits == 0)
+                    {
+                        log.LogInformation("Session {Session} has no shell yet; waiting before starting {Exe}.", session, exe);
+                    }
+                    await PauseAsync(SupervisorPolicy.NoSessionDelay(shellWaits), stoppingToken);
+                    shellWaits++;
+                    continue;
+                }
+
+                readySession = session;
+                shellWait = null;
+                shellWaits = 0;
+            }
+
             var process = launcher.Start(session, exe, SupervisorPolicy.ServeArguments, folder);
             if (process is null)
             {
@@ -269,7 +323,14 @@ public sealed class McpSupervisor(
                         continue;
                     }
 
-                    log.LogWarning("{Exe} exited with code {Code}.", exe, ExitCodeOf(process));
+                    log.LogWarning("{Exe} exited with code {Code}.", exe, process.HasExited ? SupervisorPolicy.DescribeExitCode(process.ExitCode) : "unknown");
+                    if (process.HasExited && SupervisorPolicy.IsExternalTermination(process.ExitCode))
+                    {
+                        // Another process ended it. That is not a failure of the program, so the count is left alone.
+                        log.LogWarning("{Exe} was ended by another process; it is not counted as a failure.", exe);
+                        await PauseAsync(SupervisorPolicy.ExternalTerminationDelay, stoppingToken);
+                        continue;
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -283,8 +344,11 @@ public sealed class McpSupervisor(
             var delay = RestartBackoff.Next(failures);
             if (delay is null)
             {
-                log.LogError("{Exe} failed {Failures} times in a row; the supervisor has stopped restarting it.", exe, failures);
-                return;
+                // Never stop for good: a stopped supervisor leaves MCP.Http down until the service restarts. Try again after a pause.
+                log.LogError("{Exe} failed {Failures} times in a row; trying again in {Minutes} minutes.", exe, failures, SupervisorPolicy.GiveUpRetryDelay.TotalMinutes);
+                failures = 0;
+                await PauseAsync(SupervisorPolicy.GiveUpRetryDelay, stoppingToken);
+                continue;
             }
 
             await PauseAsync(delay.Value, stoppingToken);
@@ -310,8 +374,6 @@ public sealed class McpSupervisor(
         return false;
     }
 
-    /// <summary>The exit code once the process has exited; "unknown" when the wait ended without an exit (reading it would throw).</summary>
-    private static string ExitCodeOf(Process process) => process.HasExited ? process.ExitCode.ToString() : "unknown";
 
     // A backoff wait ends early when a hold starts, so the next pass waits on the hold instead of sleeping.
     private async Task PauseAsync(TimeSpan delay, CancellationToken ct)
