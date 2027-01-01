@@ -25,7 +25,7 @@ try {
 
     # Building a sample plugin stages it and writes its zip.
     $zips = [IO.Path]::GetFullPath($OutputDir, (Get-Location).Path)
-    foreach ($project in 'Notes.Core', 'NotesReport.Core') {
+    foreach ($project in 'Notes.Core', 'NotesReport.Core', 'Cookbook.Core') {
         dotnet build (Join-Path $sample "src\$project") -c $Configuration --nologo -v:q "-p:AiDevHelpersPluginsVersion=$version" "-p:PluginPackageDir=$zips"
         if ($LASTEXITCODE -ne 0) { throw "build failed: $project" }
     }

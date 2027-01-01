@@ -88,6 +88,18 @@ $codeVsix = Join-Path $repo 'src\Installers\VsCode\Installer\AiDevTools.VsCode\a
 if (-not (Test-Path -LiteralPath $codeVsix)) { throw "missing VS Code VSIX: $codeVsix" }
 Copy-Item -LiteralPath $codeVsix -Destination $vsixOut -Force
 
+# The sample plugins ship beside the program as Plugins\<Name>\, where the host loads built-in plugins from. Each is packed to a
+# <Name>-<version>.zip, then extracted here; a missing one fails the build.
+$pluginZips = Join-Path $repo 'artifacts\plugin-zips'
+if (Test-Path -LiteralPath $pluginZips) { Remove-Item -LiteralPath $pluginZips -Recurse -Force }
+& (Join-Path $PSScriptRoot 'pack-sample-plugins.ps1') -Configuration $Configuration -OutputDir $pluginZips -NoPause
+if ($LASTEXITCODE -ne 0) { throw 'sample plugin pack failed' }
+foreach ($name in 'Notes', 'NotesReport', 'Cookbook') {
+    $zip = @(Get-ChildItem -LiteralPath $pluginZips -Filter "$name-*.zip")
+    if ($zip.Count -ne 1) { throw "expected one $name zip in $pluginZips, found $($zip.Count)" }
+    Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath (Join-Path $out "Plugins\$name") -Force
+}
+
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
 foreach ($exe in 'AiDevHelpers.Host.exe', 'AiDevHelpers.MCP.Http.exe', 'AiDevHelpers.Tray.exe', 'AiDevHelpers.MCP.Shim.exe', 'scripthelper.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $out $exe))) { throw "missing $exe in the package" }

@@ -112,6 +112,10 @@ if ($existing) {
 $stale = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase) })
 if ($stale.Count -gt 0) { Stop-AiDevProcess -Process $stale -Reason 'files under the install folder must be free to copy' }
 
+# The built-in plugins are replaced as a whole: a file left from an older version would fail its plugin's hash check.
+$pluginTarget = Join-Path $target 'Plugins'
+if (Test-Path -LiteralPath $pluginTarget) { Remove-Item -LiteralPath $pluginTarget -Recurse -Force -ErrorAction Stop }
+
 Copy-Item -Path (Join-Path $SourceFolder '*') -Destination $target -Recurse -Force -ErrorAction Stop
 # Keep a copy of the package under ProgramData, so the repair script can restore an altered file without the installer. Only
 # Administrators and SYSTEM may write there, because repair runs elevated and copies from it.
