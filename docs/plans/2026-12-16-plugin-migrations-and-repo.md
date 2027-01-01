@@ -65,6 +65,8 @@ Needs plan H unit 2 (FileEdit extension points and the file_get and file_outline
 
 ### Unit 9: Unit 9: DotNet plugin (ProjectHelper, PackageHelper, TestingHelper, dotnet diagnostics)
 Status: pending
+Review: model=sonnet prompt=bdf6e2431910
+[low] Workload elevation ticket from plan D unit 4 is not in the Depends line -- add it.
 
 From the helper review: these are leaf libraries that only MCP.Core references and that have no IDE dependency, so they are the cheapest next migrations. One plugin dotnet-tools in AiDevHelpers.Plugins.BuiltIn (item 17) with ProjectTools (project_add, project_audit, project_fix, project_types_list, solution_new, template_install, workload_check, workload_install: the plan and confirm flows keep their PlanOwnership tokens), PackageTools (package_check, package_outdated, package_restore), TestingTools (test_failures, test_coverage, test_affected, test_watch, test_unwatch, live_test_start and live_test_stop) and DotnetDiagTools (dotnet_diag). PackageHelper is used by ProjectHelper, so they move together. Several tools run processes, install workloads or add projects: keep their [DangerousTool] levels, the elevation/1 ticket for elevated workload installs (plan D unit 4), the process categories and the policy items, and take the 0c path arguments into the manifest. Needs terminal and ide/build and ide/test only where it uses them today, as optional contracts, with a clear NotSupported when absent. Tool names and behavior identical (golden snapshot diff), old core code kept for one release (plan A item 16). TDD: existing ProjectHelper, PackageHelper and TestingHelper tests pass unchanged in the plugin repo with the plugin test host; plan and confirm tokens still bound to the session.
 
