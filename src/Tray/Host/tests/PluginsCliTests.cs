@@ -241,6 +241,57 @@ public sealed class PluginsCliTests : IDisposable
         Assert.False(plugin.GetProperty("trusted").GetBoolean());
     }
 
+    private void AddHostPlugin(string root, string name, string id, string requires)
+    {
+        var folder = Path.Combine(temp, root, name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "plugin.xml"), $"""
+            <Plugin xmlns="urn:aidevhelpers:plugin:1" SchemaVersion="4" Id="{id}" Name="{name}" DisplayNameKey="Plugin_Name"
+                    Version="1.0.0" ApiVersion="1" Type="Other" IsIdeBased="false">
+              <SupportedIdes />
+              <Assemblies><Common File="C.dll" Sha256="{new string('A', 64)}" /><Core File="P.dll" Sha256="{new string('B', 64)}" /></Assemblies>
+              <Tools />
+              <DataEntries />
+              <Requires>{requires}</Requires>
+            </Plugin>
+            """);
+    }
+
+    [Fact]
+    public void ListAsJsonReportsSchemaFourAndTheHostContractsABuiltInRequires()
+    {
+        AddHostPlugin("builtin", "Host", "acme.host", """<Contract Id="aidevhelpers.elevation" Range="1.0" />""");
+        Assert.Equal(0, Run(["enable", "acme.host"]));
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, Run(["list", "--json"], admin: false));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(output.ToString());
+        var plugin = doc.RootElement.GetProperty("plugins").EnumerateArray().Single();
+        Assert.Equal(4, plugin.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal("aidevhelpers.elevation", Assert.Single(plugin.GetProperty("hostContracts").EnumerateArray()).GetString());
+        // Nothing is offered yet, so the host refuses it, and says so rather than calling it a missing provider.
+        var skipped = Assert.Single(doc.RootElement.GetProperty("skipped").EnumerateArray());
+        Assert.Equal("HostContractNotImplemented", skipped.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public void ListAsJsonRefusesAUserPluginThatRequiresAHostContract()
+    {
+        var folder = Path.Combine(temp, "dev", "Guest");
+        AddHostPlugin("dev", "Guest", "acme.guest", """<Contract Id="aidevhelpers.elevation" Range="1.0" />""");
+        Assert.Equal(0, Run(["dev", "add", Path.Combine(temp, "dev")]));
+        Assert.True(Directory.Exists(folder));
+        Assert.Equal(0, Run(["enable", "acme.guest"]));
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, Run(["list", "--json"], admin: false));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(output.ToString());
+        var skipped = doc.RootElement.GetProperty("skipped").EnumerateArray().Single(s => s.GetProperty("message").GetString()!.Contains("aidevhelpers.elevation"));
+        Assert.Equal("HostContractNotForUserPlugins", skipped.GetProperty("reason").GetString());
+    }
+
     [Fact]
     public void APluginKeepsTheFirstPublisherKeyItIsBoundTo()
     {

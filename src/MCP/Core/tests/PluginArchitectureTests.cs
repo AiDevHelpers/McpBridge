@@ -74,6 +74,22 @@ public sealed class PluginArchitectureTests : IDisposable
     }
 
     [Fact]
+    public void OnlyTheHttpHostLoadsInstalledPlugins()
+    {
+        var root = RepoRoot();
+        var callers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}tests{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}external{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                        && File.ReadAllText(f).Contains("PluginHosting.AddInstalledPlugins(", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .ToList();
+
+        Assert.Equal(["src/Tray/MCP.Http/src/Program.cs"], callers);
+    }
+
+    [Fact]
     public void TheHostNamesNoPlugin()
     {
         var source = Path.Combine(RepoRoot(), "src", "MCP", "Core", "src");

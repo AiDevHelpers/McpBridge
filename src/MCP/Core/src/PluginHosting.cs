@@ -328,6 +328,7 @@ public static class PluginHosting
                     CurrentRepository = CurrentRepository,
                     IsToolNameTaken = name => options.Registry.Find(name) is not null,
                     ContractBindings = options.ContractBindings,
+                    HostContracts = HostOffers.Current,
                     AllowContractCall = contracts.Allow,
                     ApproveOperation = contracts.ApproveAsync,
                 });

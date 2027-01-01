@@ -3,6 +3,7 @@ using System.Text.Json;
 using AiDevHelpers.Common;
 using AiDevHelpers.Plugins;
 using AiDevHelpers.Plugins.Loader;
+using AiDevHelpers.Plugins.Manifest;
 using AiDevHelpers.Updates;
 
 namespace AiDevHelpers.Host;
@@ -111,13 +112,15 @@ public static class PluginsCli
             Hash = p.ManifestSha256,
             Mode = modes.GetValueOrDefault(p.Manifest.Id, "deny"),
             Trusted = p.Source != PluginSource.User || IsTrusted(store, p),
+            SchemaVersion = p.Manifest.SchemaVersion,
             Provides = p.Manifest.Provides.Select(c => c.Id).ToList(),
             Requires = p.Manifest.Requires.Select(c => c.Id).ToList(),
+            HostContracts = p.Manifest.Requires.Where(c => HostContracts.IsReserved(c.Id)).Select(c => c.Id).ToList(),
         }).ToList();
 
-        // What the server would do with the contracts of the plugins that may load.
+        // What the server would do with the contracts of the plugins that may load, with the same host offers the server uses.
         var allowed = found.Plugins.Where(p => modes.GetValueOrDefault(p.Manifest.Id, "deny") != "deny" && (p.Source != PluginSource.User || IsTrusted(store, p)));
-        var refused = ContractResolver.Resolve([.. allowed.Select(p => new ContractCandidate(p.Manifest, p.Source))], store.ContractBindings).Refused;
+        var refused = ContractResolver.Resolve([.. allowed.Select(p => new ContractCandidate(p.Manifest, p.Source))], store.ContractBindings, HostOffers.Current).Refused;
         var skipped = found.Skipped.Select(s => new { s.Folder, Reason = s.Reason.ToString(), s.Message })
             .Concat(refused.Select(x => new { found.Plugins.First(p => p.Manifest.Id == x.Candidate.Manifest.Id).Folder, Reason = x.Reason.ToString(), Message = (string?)x.Message ?? string.Empty }))
             .ToList();
