@@ -90,6 +90,35 @@ public sealed class PluginContractGate(
         return !ask || request.Level != DangerLevel.None || AskAsync(request, CancellationToken.None).AsTask().GetAwaiter().GetResult();
     }
 
+    /// <summary>A built-in plugin's call into a host contract: the stricter of its mode and the service's own item.</summary>
+    public bool AllowHost(string caller, string contractId)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(contractId);
+        var callerMode = modeOf(caller);
+        if (callerMode is null)
+        {
+            return false;
+        }
+
+        // The service's own item can only tighten the caller's mode: the stricter of the two decides.
+        var item = rowMode?.Invoke(caller, contractId) ?? callerMode.Value;
+        var mode = item > callerMode.Value ? item : callerMode.Value;
+        if (mode == ToolMode.Deny)
+        {
+            return false;
+        }
+
+        if (!(isStrict() || mode == ToolMode.Request || isDev(caller)))
+        {
+            return true;
+        }
+
+        // A person must approve; with no approval channel running, nobody can be asked and the call is refused.
+        var request = new OperationApprovalRequest(contractId, "Host contract call", DangerLevel.None, caller, "aidevhelpers.host");
+        return AskAsync(request, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+    }
+
     private bool Refused(OperationApprovalRequest request, out bool ask)
     {
         var strict = isStrict();
