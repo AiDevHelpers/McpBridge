@@ -8,6 +8,8 @@ Change: Whole-plan review: depends on plans A and E, ships as built-ins, uses th
 
 ### Unit 1: Unit 1: Re-check the contract against the 0a/0b findings
 Status: pending
+Review: model=sonnet prompt=40be23ff915a
+[medium] Unit says fix contract gaps in Abstractions and release a new package, but does not say how a gap is listed or tested first; add a step listing each gap with its failing test before the release -- list the gaps in the unit and write one failing test per gap. [low] "Re-read the Container throwaway gaps" names no file; cite the exact path of the throwaway notes -- add the path. [medium] Breaking-change stop rule has no test or check; add a check that the Abstractions PublicAPI diff has no removed or changed lines before proceeding -- keeps the stop rule enforceable.
 
 Rules from plan A unit 0b: the Container and WSL plugins are folders in AiDevHelpers.Plugins.BuiltIn (item 17) and the old core code stays behind its policy item for one release before it is deleted (item 16). Depends on plan A (docs/plans/2026-12-16-plugin-system.md) and plan E (docs/plans/2026-12-16-plugin-shared-services-and-devx.md). Re-read the Plugins repo docs/design.md and the Container throwaway gaps; fix contract gaps in AiDevHelpers.Plugins Abstractions before migrating (failing test first, new package released). Stop and ask if a gap needs a breaking change.
 
