@@ -37,6 +37,8 @@ Create the repo with scripts/new-plugin-repo.ps1. Provides contract dogfood/1 (I
 
 ### Unit 5: Unit 5: Author plugin (repo: AiDevHelpers.Plugins.Author, submodule external/Plugins.Author, built-in)
 Status: pending
+Review: model=sonnet prompt=94247e0425cc
+[medium] plugin_new writes to a folder with no path guard or overwrite rule -- refuse a non-empty target and paths outside allowed roots, with tests.
 
 Lets the agent in the IDE run the whole authoring loop through MCP tools instead of shell commands; it wraps the plan E library and CLI. Tools: plugin_new (scaffold a plugin repo in a folder, DangerLevel Low because it only writes files; creating the GitHub repo or submodule is a separate step that asks, DangerLevel High), plugin_validate (read only), plugin_pack, plugin_dev (the one-shot loop, runs the plugin's tests through the test host), plugin_explain (error code to cause and fix, from the errors catalog, plus the offending file and line). Results are structured JSON with error codes so an agent can act on them. A context-aware instruction (appliesWhen: the folder contains a plugin source project) is injected telling the agent the loop: plugin_new, edit, plugin_validate after every change, plugin_dev before finishing, never hand-edit plugin.xml, log gaps with dogfood_log. Optional requires dogfood/1. TDD with the plugin test host: each tool on good and bad plugins, danger levels, instruction applies only in plugin folders.
 
