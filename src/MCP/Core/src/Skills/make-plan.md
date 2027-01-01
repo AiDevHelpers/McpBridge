@@ -14,6 +14,18 @@ description: Make a plan for a task before any code is written. Use when the use
 - Each unit gives the failing test to write first, the files it touches, and a done-state that can be checked.
 - Do not write `docs/plans/*.md` by hand. Do not use plan mode unless the user asks for it.
 
+## 2a. Master plan for a set of plans
+- When the work is several plans, make one master plan. Each child plan is one master unit, in the order the plans must run, with the units it depends on named.
+- Coverage: before review, list every open item of each child plan (unchecked boxes and units not done). Each item maps to a master unit, or is marked out of scope with a reason the user agrees to. Nothing is dropped silently.
+- Order: a unit that shares a file with another runs after it. A unit that needs another's result names it. Units that are independent are marked as able to run in parallel.
+- Record the coverage list and the order in the master plan's context (`action: context`: `stage: goal` for the goal, `stage: problem` for the gaps), so the review carries them.
+- Treat a missing item, or an order that breaks a dependency or a shared file, as a finding in review.
+- Dependencies: the master lists each child's `Depends on` plans, and the child's header names the same plans. A dependency the master does not list is a finding.
+
+## 2b. Child plans
+- A child plan names its master in its header: `Master: <master plan name>`. When the plan loads, the master must exist and list this child. A mismatch stops the load and is reported, never guessed.
+- A child plan with a dependency names it in its header: `Depends on: <plan names>`.
+
 ## 3. Review before asking
 - Record the goal first: `action: context`, `stage: goal`, `context` = the plan's goal in one or two sentences. Review refuses until a goal exists, and the goal is sent with every review request.
 - Before asking the user to approve, review every unit: `mcp__AiDevHelpers__plan` `action: review` per unit (`unit` = its number).
