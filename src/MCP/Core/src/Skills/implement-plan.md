@@ -9,6 +9,11 @@ Work to the end without stopping for routine steps. Stop only when the user must
 
 ## 1. Start
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
+- Concurrency review before any unit starts. For the whole plan, check:
+  - the files each unit touches, and whether another unit or another chat's worktree (`git worktree list`, open branches) changes the same files;
+  - shared state the units write: logs, policy files, the plan's own docs, submodule pointers, build output folders;
+  - which units can run in parallel without sharing a file, and which need an exclusive resource (one IDE instance, one build folder, one test database).
+  Record the result in the implement file before the first unit. A unit that shares a file with another runs after it, not beside it. A shared resource with no safe order is a question for the user: ask it with AskUserQuestion before the unit starts.
 - Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill), then call `action: implement` with `worktree` and `branch`. The tool writes `docs/plans/implement-<name>.md`.
 
 ## 2. Review each unit before it starts
