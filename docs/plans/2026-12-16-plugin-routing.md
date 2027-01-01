@@ -1,5 +1,5 @@
 # Plugin system 7 of 9 (I): capability routing and external MCP providers
-State: draft
+State: approved
 Change: Split out of plan G: one active provider per capability, routing to other plugins or external MCP servers, route integrity and diagnosability
 
 ## Units

@@ -1,5 +1,5 @@
 # Plugin system 4 of 9 (F): tray, call filters, instruction injection, dogfood, diagnostics and the Author plugin
-State: draft
+State: approved
 Change: Developer experience for AI-authored plugins: Author plugin with MCP tools, context-aware authoring guidance, trust prompt shows tool descriptions and a capability review
 
 ## Units

@@ -1,5 +1,5 @@
 # Plugin system 6 of 9 (H): code writer plugins, unified file operations and extension points
-State: draft
+State: approved
 Change: Split out of plan G: the extension point runtime (plugins hosting sub-plugins), the code writer and file plugins, and the unified file operations
 
 ## Units
