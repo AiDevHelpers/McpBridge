@@ -45,7 +45,7 @@ The secrets helper (SecretUseRunner, SecretUseAuthorizer, SecretPrompt, SecretSc
 ### Unit 6: Unit 6: TerminalControl decision and plugin repo
 Status: pending
 Review: model=sonnet prompt=31fa22f61e14
-QUESTION: Keep TerminalControl in core permanently, or split it into a Terminal plugin?
+[high] The decision is ordered after unit 4, which already needs its outcome -- move it before unit 4. [medium] No tests or done-state for either branch -- split into probe contract, absent-plugin behaviour and registry sharing tests; if core, done means a docs/design.md entry. [medium] ManagedProcessRegistry and the probe have more users than stated (ToolInstallService, TerminalSessionTools, IdeTestRunService, IDELauncherService, MethodTestRunner) -- list them; a split must not create two registries; test that process_kill sees every launched process. QUESTION: Keep TerminalControl in core permanently, or split it into a Terminal plugin?
 
 ScriptRunService and ManagedProcessRegistry use the terminal probe. From the 0b inventory, either keep TerminalControl core permanently, or split it (interface in core, implementation in AiDevHelpers.Plugins.Terminal, a repo and submodule like the others) now that elevation is a contract. Ask the user which, then implement; if it stays core, record why in the Plugins repo docs/design.md.
 
