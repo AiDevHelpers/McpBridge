@@ -36,5 +36,7 @@ Same as unit 3 for WslTools, WslActionPlanner and WslHelper, repo AiDevHelpers/A
 
 ### Unit 5: Unit 5: Verification and lessons
 Status: pending
+Review: model=sonnet prompt=639901fc9544
+[low] Golden snapshot diff has no red test step -- make the snapshot diff the first failing test.
 
 Verify both plugins in real VS and VS Code bridge instances through the bridge tools and the plugins CLI; diff the tool list against the golden tools snapshot from plan A unit 0c (names, descriptions, categories, danger levels, toolsets and schemas identical); check each plugin's log and that its settings survive deny and re-enable; confirm a fresh install of the built installer still has the tools. Record contract changes and lessons for the later plans. Lite gate per unit, full gate before any PR; each repo merges into its own local wip. When done, plan F can start.
