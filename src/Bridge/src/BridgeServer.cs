@@ -71,7 +71,11 @@ public sealed class BridgeServer : IDisposable
     }
 
     /// <summary>Cancels the listen loop. <see cref="Start"/> can run it again.</summary>
-    public void Stop() => _cts.Cancel();
+    public void Stop()
+    {
+        _logger.LogInfo($"pipe {_pipeName} stop requested");
+        _cts.Cancel();
+    }
 
     private async Task RunAsync(CancellationToken ct)
     {
@@ -81,9 +85,11 @@ public sealed class BridgeServer : IDisposable
             try
             {
                 using var server = CreateServerStream(_pipeName);
+                _logger.LogDebug($"pipe {_pipeName} waiting for a client");
 
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 backoff = TimeSpan.FromMilliseconds(250);
+                _logger.LogInfo($"pipe {_pipeName} client connected");
                 await HandleAsync(server, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -146,27 +152,41 @@ public sealed class BridgeServer : IDisposable
 
         ct.ThrowIfCancellationRequested();
         var line = await reader.ReadLineAsync().ConfigureAwait(false);
+        _logger.LogDebug($"request received bytes={line?.Length ?? 0}");
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var reply = await ReplyAsync(line).ConfigureAwait(false);
         await writer.WriteLineAsync(reply).ConfigureAwait(false);
+        _logger.LogDebug($"reply sent bytes={reply.Length} totalMs={ElapsedMs(started):F0}");
     }
+
+    // Milliseconds since a Stopwatch.GetTimestamp() value. Written by hand: net48 has no Stopwatch.GetElapsedTime.
+    private static double ElapsedMs(long startTimestamp) =>
+        (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
     private async Task<string> ReplyAsync(string? line)
     {
         Interlocked.Increment(ref _requestsHandled);
         _lastRequestUtc = DateTime.UtcNow;
 
+        var callStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+        string action = "?";
         try
         {
             var root = JObject.Parse(line ?? string.Empty);
-            var action = (string?)root["action"] ?? string.Empty;
+            action = (string?)root["action"] ?? string.Empty;
 
             // Recorded before the health reply, so health and every other call both report the caller.
             RecordCaller(root["caller"]);
+            var caller = LastCaller?.Id ?? "none";
 
             if (action == "health")
             {
+                var ui = UiResponsive?.Invoke() ?? true;
+                _logger.LogDebug($"health ui_responsive={ui} caller={caller}");
                 return JsonConvert.SerializeObject(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result = Health() });
             }
+
+            _logger.LogInfo($"call {action} start caller={caller}");
 
             // A missing args reads as an empty object, which the actions treat the same as no arguments.
             var args = root["args"]?.DeepClone() ?? new JObject();
@@ -175,6 +195,7 @@ public sealed class BridgeServer : IDisposable
             if (finished != call)
             {
                 // The UI thread did not answer in time, usually because a dialog is open. Tell subscribers, then reply instead of holding the caller.
+                _logger.LogError($"call {action} timed out after {ActionLimit.TotalSeconds:F0}s; the UI thread did not run it (a dialog may be open)");
                 try
                 {
                     ActionTimedOut?.Invoke(action);
@@ -188,11 +209,13 @@ public sealed class BridgeServer : IDisposable
             }
 
             var result = await call.ConfigureAwait(false);
+            _logger.LogInfo($"call {action} ok elapsedMs={ElapsedMs(callStarted):F0}");
             return JsonConvert.SerializeObject(new { ok = true, pid = System.Diagnostics.Process.GetCurrentProcess().Id, result });
         }
         catch (Exception ex)
         {
             // Every failure gets an error reply. A connection closed without one looks like an empty reply to the caller.
+            _logger.LogError($"call {action} failed elapsedMs={ElapsedMs(callStarted):F0}: {ex.GetType().Name}: {ex.Message}");
             return JsonConvert.SerializeObject(new { ok = false, pid = System.Diagnostics.Process.GetCurrentProcess().Id, error = ex.Message });
         }
     }
