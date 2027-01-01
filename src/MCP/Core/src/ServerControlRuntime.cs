@@ -236,9 +236,15 @@ public static class ApprovalGate
 
     public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var reasonText = ReasonOf(argumentsJson) ?? string.Empty;
+        // Refused calls are logged too, so a missing reason or channel shows up next to the prompts it blocked.
+
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.
-        if (channel is null || ReasonOf(argumentsJson) is null)
+        if (channel is null || reasonText.Length == 0)
         {
+            AuditDecision(toolName, level, argumentsJson, plannedCommand, subject, reasonText,
+                channel is null ? "refused-no-channel" : "refused-no-reason", started);
             return false;
         }
 
@@ -248,12 +254,25 @@ public static class ApprovalGate
         try
         {
             var reply = await channel.RequestAsync(request, limit.Token).ConfigureAwait(false);
-            return Accepts(request, reply, now());
+            var approved = Accepts(request, reply, now());
+            ApprovalAuditLog.Record(request.ToolName, request.Level, request.Action, request.Target, request.Plugin, reasonText,
+                approved ? "approved" : reply is null ? "no-reply" : "denied", System.Diagnostics.Stopwatch.GetElapsedTime(started));
+            return approved;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            ApprovalAuditLog.Record(request.ToolName, request.Level, request.Action, request.Target, request.Plugin, reasonText,
+                limit.IsCancellationRequested ? "timed-out" : "error-" + ex.GetType().Name, System.Diagnostics.Stopwatch.GetElapsedTime(started));
             return false;
         }
+    }
+
+    private static void AuditDecision(string toolName, DangerLevel? level, string argumentsJson, string? plannedCommand, ApprovalSubject? subject,
+        string reasonText, string outcome, long started)
+    {
+        var request = CreateRequest(toolName, argumentsJson, DateTime.UtcNow, level, plannedCommand, subject);
+        ApprovalAuditLog.Record(toolName, request.Level, request.Action, request.Target, request.Plugin, reasonText, outcome,
+            System.Diagnostics.Stopwatch.GetElapsedTime(started));
     }
 
     private static bool SameText(string a, string b)
