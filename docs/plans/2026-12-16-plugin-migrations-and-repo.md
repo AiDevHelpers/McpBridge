@@ -72,6 +72,8 @@ From the helper review: these are leaf libraries that only MCP.Core references a
 
 ### Unit 10: Unit 10: Quality and diagnostics plugins (LintHelper and LocalizationHelper; ErrorHelper)
 Status: pending
+Review: model=sonnet prompt=b12dfed364e7
+[low] No findings beyond the plan dependencies; proceed.
 
 LintHelper uses LocalizationHelper (and the Core tests reference it), so one plugin quality-tools holds both: LintTools (lint_check, lint_fix), LocalizationTools (localization_extract, _sync, _sync_check, _translate, _pseudo, _culture_check), resx_check and string_scan; localization tools that translate use model/1 with the local-only guard (plan G unit 4) and the shared stores noted in docs/shared-vs-per-session.md become plugin state. ErrorHelper depends on LogHelper, so the error plugin (error_list, error_ingest, error_snapshot, error_changes, clear_all_diagnostics and the get_problems_* tools) is built after the Log plugin (unit 1) and requires its log contract; its per-process error snapshots stay shared state. Both keep tool names, categories and levels (golden snapshot diff). TDD: existing helper tests pass unchanged in the plugin repos; localization translate refused when local-only has no local model; error plugin absent leaves log tools working.
 
