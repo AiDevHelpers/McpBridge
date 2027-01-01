@@ -23,7 +23,7 @@ public sealed class SkillToolsTests
 
         Assert.False(json.GetProperty("ok").GetBoolean());
         Assert.Contains("make-plan", known);
-        Assert.DoesNotContain("implement-plan", known);
+        Assert.Contains("implement-plan", known);
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public sealed class SkillToolsTests
     {
         var names = SkillCatalog.Names;
 
-        Assert.Equal(new[] { "make-plan" }, names.Order().ToArray());
+        Assert.Equal(new[] { "implement-plan", "make-plan" }, names.Order().ToArray());
         Assert.All(names, name => Assert.DoesNotContain("# ", name));
     }
 }

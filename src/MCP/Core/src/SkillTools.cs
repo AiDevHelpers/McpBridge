@@ -8,8 +8,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>The embedded skills, served by name. Names are listed without text; a skill's text is read only when it is asked for.</summary>
 internal static class SkillCatalog
 {
-    // implement-plan is not embedded: it comes from the spec-driven-dev plugin, so it is served only while that plugin is enabled.
-    private static readonly string[] Skills = ["make-plan"];
+    private static readonly string[] Skills = ["implement-plan", "make-plan"];
 
     public static IReadOnlyList<string> Names => Skills;
 
@@ -36,6 +35,6 @@ internal static class SkillCatalog
 internal sealed class SkillTools
 {
     [SafeTool]
-    [McpServerTool(Name = "skill_get", ReadOnly = true), Description("Returns the text of one embedded skill by name (make-plan). Call it only when that skill is needed; an unknown name is refused and the known names are listed.")]
-    public string Get([Description("Skill name: make-plan")] string name) => SkillCatalog.Get(name);
+    [McpServerTool(Name = "skill_get", ReadOnly = true), Description("Returns the text of one embedded skill by name (make-plan or implement-plan). Call it only when that skill is needed; an unknown name is refused and the known names are listed.")]
+    public string Get([Description("Skill name: make-plan or implement-plan")] string name) => SkillCatalog.Get(name);
 }

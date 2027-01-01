@@ -1,0 +1,42 @@
+---
+name: implement-plan
+description: Implement an approved plan unit by unit. Use when the user approves a plan, says "implement it", "go ahead", "keep going" or "do the plan", or asks to work through plan units. Uses the plan tool to start, review and mark units, commits each unit, and archives the plan when done.
+---
+
+# Implement a plan
+
+Work to the end without stopping for routine steps. Stop only when the user must decide something, or when every unit left is blocked on an answer.
+
+## 1. Start
+- Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
+- Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill), then call `action: implement` with `worktree` and `branch`. The tool writes `docs/plans/implement-<name>.md`.
+
+## 2. Review each unit before it starts
+- If the plan has no goal context yet, record it first: `action: context`, `stage: goal`. Review refuses without it, and the goal is sent with each review request.
+- Call `action: review` for the unit. For a chat-type difficult model the tool returns a handoff prompt: run the review in a read-only Sonnet subagent (standing approval, see `docs/subagent-model-selection.md`), then send its findings back with `action: review` and `findings`.
+- Fold the findings into the unit. `set_status` to `in progress` is refused until the unit has a review.
+- Between review loop sets, record the flagged areas (`action: context`, `stage: problem`) so the next review carries them.
+- Loop limit: when `recheck` returns `ask: true`, ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset on your own.
+- Findings that reverse a user decision go back to the user as a question.
+
+## 3. Work each unit
+- `set_status` to `in progress`. Write the failing test first and record the red run.
+- Use Haiku subagents (`model: "haiku"`) for small or isolated files. Check every result yourself: diff, build, tests. Do not mark a unit done on a subagent's word.
+- When the unit's checks pass, commit it through `git_plan` and `git_confirm`, then `set_status` to `done` with `commit`.
+- Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev`.
+
+## 4. Keep going
+- Start the next unit at once. Do not wait between units and do not end the turn on a status summary.
+- The turn ends only when every unit is done, or every unit left is blocked on a user answer. A commit, a merge, a green gate, a finished review, a subagent report, a long unit, a partly done unit or a step to hand off is not an end. After each, the next tool call is the next step of the plan.
+- Never call `wrap_up` with a recap, and never write a closing message, while a unit is pending or in progress and not blocked. Progress notes go in one line beside the next tool call.
+- Never ask whether to continue, whether to start the next unit, whether to proceed with the plan, or whether to stop. The approved plan is the answer to all of these.
+- The same goes for sub-steps the unit already implies (worktree, branch, review, commit, merge into `wip`, push of the unit's branch): do them, do not ask. A tool that asks for a yes on one of them is a tool setting, not a user decision: use the route the plan or rules already allow (for example a branch in this chat's own worktree) and keep going.
+- A unit too big for one turn is split into steps in the implement file, and the work continues at the next step in the same turn. Only a hard limit (context, a failing tool you cannot route around) ends the turn early, and then say which step is next.
+- Ask only when a unit needs a decision the plan does not answer (section 5). Then ask that one question and keep working the other units.
+- A question arises mid-plan: `set_status` with `questions: true`, ask with AskUserQuestion, and keep working the units that do not depend on the answer.
+- The plan proves wrong: `action: revise` with `reason` before going on.
+
+## 5. Finish
+- Run the checks the plan names. The lite gate runs per unit; the full gate only before a PR.
+- When every unit is done, `action: archive`.
+- Report what was done and what was not verified.
