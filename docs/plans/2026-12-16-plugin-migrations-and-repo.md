@@ -1,5 +1,5 @@
 # Plugin system 9 of 9 (D): remaining plugin repos and stabilizing the shared repo
-State: draft
+State: approved
 Change: Add the elevation helper as a plugin with a contract and approval tickets, before Terminal
 Change: Repo split already done; each remaining helper becomes its own plugin repo and submodule; last unit becomes stabilizing releases and compat policy
 Change: Add the context cleaner as a plugin (filter contract from plan E); drop extras now covered by plan E
