@@ -31,7 +31,7 @@ public sealed record EditResult(bool Ok, string? Error, string FilePath, int Lin
 /// Validated text edits with a byte-exact backup before every write and an atomic write that keeps the file's encoding.
 /// Ported from AiDevHelpers's PatchEngine; see docs/Host-MCP/file-edit-contract.md.
 /// </summary>
-public sealed class FileEditEngine(bool requireAnchorMatch = true)
+public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backupFolder = null)
 {
     /// <summary>Backup folder, relative to the workspace root.</summary>
     public const string BackupFolder = ".aidevhelpers/backups";
@@ -127,6 +127,71 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true)
         }
 
         return new EditResult(true, null, op.FilePath, lines, false, backup, op.Description);
+    }
+
+    /// <summary>
+    /// Applies an edit that a file-type helper claimed. The helper plans the new text; the engine runs the dry run, the backup and
+    /// the atomic write, so a helper never writes.
+    /// </summary>
+    public async Task<EditResult> ApplyPlannedAsync(EditOperation op, string workspaceRoot, IFileTypeHelper helper, CancellationToken ct = default)
+    {
+        var target = WorkspacePathGuard.Resolve(op.FilePath, workspaceRoot);
+        if (!target.Ok)
+            return Fail(op, target.Error!);
+
+        var abs = target.FullPath;
+        if (!File.Exists(abs))
+            return Fail(op, Strings.Format("FileNotFound", op.FilePath));
+
+        string content;
+        Encoding encoding;
+        try
+        {
+            var raw = await File.ReadAllBytesAsync(abs, ct);
+            encoding = DetectEncoding(raw, out var preamble);
+            content = encoding.GetString(raw, preamble, raw.Length - preamble);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail(op, Strings.Format("CouldNotRead", ex.Message));
+        }
+
+        FilePlan plan;
+        try
+        {
+            plan = await helper.PlanAsync(op, abs, content, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Fail(op, Strings.Format("HelperFailed", ex.Message));
+        }
+
+        if (plan.Error is not null || plan.NewContent is null)
+            return Fail(op, plan.Error ?? string.Empty);
+
+        if (op.DryRun)
+            return new EditResult(true, null, op.FilePath, plan.LinesChanged, true, null, op.Description);
+
+        string backup;
+        try
+        {
+            backup = await WriteBackupAsync(abs, op.FilePath, workspaceRoot, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail(op, Strings.Format("BackupFailed", ex.Message));
+        }
+
+        try
+        {
+            await WriteAtomicAsync(abs, plan.NewContent, encoding, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail(op, Strings.Format("WriteFailed", ex.Message), backup);
+        }
+
+        return new EditResult(true, null, op.FilePath, plan.LinesChanged, false, backup, op.Description);
     }
 
     /// <summary>Applies operations in order and stops after the first failure.</summary>
@@ -291,9 +356,12 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true)
 
     // ── helpers ──
 
-    private static string BackupRoot(string workspaceRoot) => Path.Combine(workspaceRoot, BackupFolder);
+    private string BackupRoot(string workspaceRoot) =>
+        backupFolder is null
+            ? Path.Combine(workspaceRoot, BackupFolder)
+            : Path.IsPathRooted(backupFolder) ? backupFolder : Path.Combine(workspaceRoot, backupFolder);
 
-    private static async Task<string> WriteBackupAsync(string abs, string relPath, string workspaceRoot, CancellationToken ct)
+    private async Task<string> WriteBackupAsync(string abs, string relPath, string workspaceRoot, CancellationToken ct)
     {
         var backupRoot = BackupRoot(workspaceRoot);
         Directory.CreateDirectory(backupRoot);

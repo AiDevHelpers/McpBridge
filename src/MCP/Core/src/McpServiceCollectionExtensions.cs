@@ -132,10 +132,12 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter, AiDevHelpers.MCP.Core.Services.IdeEditRouter>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier, AiDevHelpers.MCP.Core.Services.IdeEditApplier>();
+        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter>();
         services.AddSingleton(sp => new AiDevHelpers.Helpers.FileEditHelper.FileEditService(
             new AiDevHelpers.Helpers.FileEditHelper.FileEditEngine(),
             sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter>(),
-            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier>()));
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier>(),
+            sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter>()));
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.PatchEngine>();
         services.AddSingleton<AiDevHelpers.MCP.Core.SimpleModelInterceptor.SimpleModelServerInterceptorService>();
         services.AddSingleton<ProcessElevRunner>();

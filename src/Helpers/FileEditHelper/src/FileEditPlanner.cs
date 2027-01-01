@@ -3,7 +3,7 @@ namespace AiDevHelpers.Helpers.FileEditHelper;
 using AiDevHelpers.Common;
 
 /// <summary>Validates a text edit with a dry run, then applies it in one call. Nothing is written when the dry run fails.</summary>
-public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
+public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null, FileTypeRouter? types = null)
 {
     /// <summary>File types that must go through the IDE edit path. Other files keep the direct text path.</summary>
     private static readonly string[] DotNetExtensions = [".cs", ".vb", ".fs", ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".sln", ".slnx", ".resx", ".xaml"];
@@ -56,6 +56,11 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
 
         if (!File.Exists(target.FullPath))
             return new EditResult(false, Strings.Format("FileNotFound", op.FilePath), op.FilePath);
+
+        // A text file that a registered helper claims is planned by that helper. A .NET file never is.
+        var helper = RequiresIde(op.FilePath) ? null : types?.Find(op.FilePath, op);
+        if (helper is not null)
+            return await engine.ApplyPlannedAsync(op, root, helper, ct);
 
         var check = await engine.ApplyAsync(op with { DryRun = true }, root, ct);
         if (!check.Ok || op.DryRun)

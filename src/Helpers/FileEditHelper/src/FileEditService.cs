@@ -22,9 +22,9 @@ public sealed record FileEditRequest(
     string? TargetFilePath = null);
 
 /// <summary>Validates a <see cref="FileEditRequest" /> and runs it on a <see cref="FileEditEngine" />.</summary>
-public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
+public sealed class FileEditService(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null, FileTypeRouter? types = null)
 {
-    private readonly FileEditPlanner _planner = new(engine, router: router, applier: applier);
+    private readonly FileEditPlanner _planner = new(engine, router: router, applier: applier, types: types);
 
     /// <summary>
     /// Validates and applies one edit request in a single call. A dry run runs first, so a bad edit writes nothing. A .NET file is
