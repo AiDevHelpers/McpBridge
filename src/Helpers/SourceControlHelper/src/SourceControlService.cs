@@ -1557,6 +1557,7 @@ public sealed class ProcessGitRunner : IGitRunner
 
     public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var result = await CommandRunner.RunAsync(
             new CommandRequest
             {
@@ -1568,6 +1569,10 @@ public sealed class ProcessGitRunner : IGitRunner
                 NoOutputTimeout = TimeSpan.FromMinutes(5),
                 Timeout = TimeoutFor(arguments),
             }, ct);
+        AiDevHelpers.Common.CallTimingLog.Record(
+            $"git {(arguments.Count > 0 ? arguments[0] : string.Empty)}",
+            System.Diagnostics.Stopwatch.GetElapsedTime(started),
+            $"exit={result.ExitCode} timedOut={result.TimedOut}");
         if (!result.Launched)
         {
             throw new InvalidOperationException(Strings.Get("CouldNotStartGit"));
