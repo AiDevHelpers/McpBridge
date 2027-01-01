@@ -115,7 +115,7 @@ public sealed class PluginContractGate(
         }
 
         // A person must approve; with no approval channel running, nobody can be asked and the call is refused.
-        var request = new OperationApprovalRequest(contractId, "Host contract call", DangerLevel.None, caller, "aidevhelpers.host");
+        var request = new OperationApprovalRequest(contractId, Strings.Get("HostContractCallReason"), DangerLevel.None, caller, "aidevhelpers.host");
         return AskAsync(request, CancellationToken.None).AsTask().GetAwaiter().GetResult();
     }
 

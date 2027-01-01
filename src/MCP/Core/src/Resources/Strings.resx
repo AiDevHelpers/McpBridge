@@ -621,6 +621,9 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="PluginCallRefused" xml:space="preserve">
     <value>The call plugin {0} made to another plugin did not run: {1}</value>
   </data>
+  <data name="HostContractCallReason" xml:space="preserve">
+    <value>A plugin calls a host service</value>
+  </data>
   <data name="PluginCallTitle" xml:space="preserve">
     <value>Plugin {0} calls plugin {1}</value>
   </data>
