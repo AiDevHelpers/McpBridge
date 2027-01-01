@@ -46,7 +46,7 @@ public sealed class McpSupervisorHoldTests
         var hold = new McpHold();
         var launcher = new FakeLauncher();
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Exe"] = "AiDevHelpers.MCP.Http.exe" }).Build();
-        var supervisor = new McpSupervisor(launcher, config, NullLogger<McpSupervisor>.Instance, hold, () => 1u);
+        var supervisor = new McpSupervisor(launcher, config, NullLogger<McpSupervisor>.Instance, hold, () => 1u, shellReady: _ => true);
         return (supervisor, hold, launcher);
     }
 
@@ -60,6 +60,22 @@ public sealed class McpSupervisorHoldTests
                 process.Kill(entireProcessTree: true);
             }
         }
+    }
+
+    // A new session with no shell yet is not used: MCP.Http waits for explorer to run there.
+    [Fact]
+    public async Task ASessionWithoutAShellStaysDown()
+    {
+        var hold = new McpHold();
+        var launcher = new FakeLauncher();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Exe"] = "AiDevHelpers.MCP.Http.exe" }).Build();
+        var supervisor = new McpSupervisor(launcher, config, NullLogger<McpSupervisor>.Instance, hold, () => 1u, shellReady: _ => false);
+
+        await supervisor.StartAsync(CancellationToken.None);
+        await Task.Delay(1500);
+
+        Assert.Empty(launcher.Started);
+        await Stop(supervisor, launcher);
     }
 
     // While an update is applying, MCP.Http must not be started.
