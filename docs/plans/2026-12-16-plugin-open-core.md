@@ -1,5 +1,5 @@
 # Plugin system 5 of 9 (G): open core, IDE and extension contracts, local-only models, Gate and IDE plugins
-State: draft
+State: approved
 Change: Split: the code writer, file operations and extension point runtime moved to plan H, routing to plan I; this plan keeps the static core audit, IDE contracts, injection, model routing with local-only, events, safe mode, the Gate plugin and the IDE tools plugins
 
 ## Units
