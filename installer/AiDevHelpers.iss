@@ -52,6 +52,10 @@ Source: "..\artifacts\package\*"; DestDir: "{tmp}\pkg"; Flags: recursesubdirs ig
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\service-uninstall.ps1"" -RemoveLogonSettings"; RunOnceId: "ServiceUninstall"; Flags: runhidden waituntilterminated
 
+[Icons]
+; Restarts the tray for this user: stops the running tray, then starts it again from the install folder.
+Name: "{group}\Restart AiDevHelpers Tray"; Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command ""Stop-Process -Name 'AiDevHelpers.Tray' -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Start-Process -FilePath '{app}\AiDevHelpers.Tray.exe'"""; IconFilename: "{app}\AiDevHelpers.Tray.exe"; Comment: "Restart the AiDevHelpers tray icon"
+
 [Registry]
 ; The watchdog is the only logon starter. Older builds wrote a Run entry; remove it for the installing user.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "AiDevHelpers"; Flags: deletevalue uninsdeletevalue
