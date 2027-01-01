@@ -49,6 +49,8 @@ With file_edit, gate, the IDE tools and the code writer moving to plugins, a bro
 
 ### Unit 7: Unit 7: Gate plugin repo (AiDevHelpers.Plugins.Gate)
 Status: pending
+Review: model=sonnet prompt=018e3275ef19
+[medium] Gate plugin needs elevation/1 from plan D unit 4, which is not in the Depends line -- add it.
 
 New repo via scripts/new-plugin-repo.ps1 (submodule external/Plugins.Gate, built-in). Move GateHelper (GatePlanner), GateTools (gate_plan, gate_run, ...) and tests out of MCP.Core. Gate steps run builds, tests and scripts: it requires terminal and elevation (elevation/1 for gate-tpm through the broker, so each elevated step gets a ticket and shows on the tray), and ide/build and ide/test where it uses them. Tool names and behavior identical. Ask the user before any backwards-compat seeding. TDD: existing gate tests pass unchanged in the new repo using the plugin test host; behavior with elevation absent (elevated steps report a clear error code).
 
