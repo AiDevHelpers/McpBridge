@@ -9,6 +9,9 @@ ProjectHelper|Template options:
 ProjectHelper|dotnet new install {value}
 # Plan-file markers and the context brief header written into docs/plans; read back by the planner, not shown to the user.
 MCP.Core|Rechecks reset: {stage} (loop count restarted)
+# Header-line patterns the plan file format reads; developer-facing file syntax, not UI text.
+MCP.Core|^Depends on: (.*)$
+MCP.Core|^Child: ([^;]+?)\s*(?:;\s*Depends on: (.*))?$
 MCP.Core|## {stage} {DateTime.UtcNow:yyyy-MM-dd HH:mm}\n{text.Trim()}\n\n
 MCP.Core|\n\nPlan context (goal, then flagged areas):\n
 # MCP tool parameter description read by clients, not UI text.

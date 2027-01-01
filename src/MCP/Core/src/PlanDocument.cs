@@ -241,6 +241,12 @@ internal static class PlanDocument
             return Fail(Strings.Format("PlanNotFound", name, path));
         }
 
+        var masterError = PlanMaster.Check(root, name, File.ReadAllText(path));
+        if (masterError is not null)
+        {
+            return Fail(masterError);
+        }
+
         var listed = new List<object>();
         var lines = File.ReadAllLines(path);
         for (var i = 0; i < lines.Length; i++)
@@ -774,6 +780,13 @@ internal static class PlanDocument
         }
 
         text = File.ReadAllText(path);
+        var masterError = PlanMaster.Check(root, name, text);
+        if (masterError is not null)
+        {
+            error = masterError;
+            return false;
+        }
+
         return true;
     }
 
@@ -952,7 +965,7 @@ internal static class PlanDocument
     private static string TitleOf(string[] lines) =>
         lines.FirstOrDefault(line => line.StartsWith("# ", StringComparison.Ordinal))?[2..] ?? string.Empty;
 
-    private static bool Valid(string name, out string error)
+    internal static bool Valid(string name, out string error)
     {
         if (!NamePattern.IsMatch(name ?? string.Empty))
         {
@@ -964,7 +977,7 @@ internal static class PlanDocument
         return true;
     }
 
-    private static string PathFor(string root, string name) =>
+    internal static string PathFor(string root, string name) =>
         Path.Combine(Path.GetFullPath(root), "docs", "plans", name + ".md");
 
     private static List<(string Title, string Body)>? ParseUnits(string? json, out string error)
