@@ -14,6 +14,7 @@ Work to the end without stopping for routine steps. Stop only when the user must
   - shared state the units write: logs, policy files, the plan's own docs, submodule pointers, build output folders;
   - which units can run in parallel without sharing a file, and which need an exclusive resource (one IDE instance, one build folder, one test database).
   Record the result in the implement file before the first unit. A unit that shares a file with another runs after it, not beside it. A shared resource with no safe order is a question for the user: ask it with AskUserQuestion before the unit starts.
+- Add the section 5 finish steps (docs, lite gate, push, archive, report) as the last items of the implement file, so they are tracked like units.
 - Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill), then call `action: implement` with `worktree` and `branch`. The tool writes `docs/plans/implement-<name>.md`.
 
 ## 2. Review each unit before it starts
@@ -42,6 +43,9 @@ Work to the end without stopping for routine steps. Stop only when the user must
 - The plan proves wrong: `action: revise` with `reason` before going on.
 
 ## 5. Finish
-- Run the checks the plan names. The lite gate runs per unit; the full gate only before a PR.
-- When every unit is done, `action: archive`.
-- Report what was done and what was not verified.
+These are the last items of the plan, run in this order without asking. Each one starts when the one before it is done:
+1. Update every doc the change affects before pushing: the CHANGELOG entry, the feature or change docs (`docs/*.md`, the tool docs such as `mcp-tools.md`, any embedded skill text), and this plan's file (unit status, commit, and its Change line). Nothing the change touches is left stale.
+2. Run the lite gate. The full gate only before a PR.
+3. Push the branch (`git_plan` push, then `git_confirm`). Never push `main` or `dev`.
+4. When every unit is done and pushed, `action: archive`.
+5. Report what was done and what was not verified.
