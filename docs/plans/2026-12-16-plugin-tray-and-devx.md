@@ -30,6 +30,8 @@ Replace the hard-wired intercepts (ContextCleanFilter registration and the inter
 
 ### Unit 4: Unit 4: Dogfood helper (repo: AiDevHelpers.Plugins.Dogfood, submodule external/Plugins.Dogfood)
 Status: pending
+Review: model=sonnet prompt=9c653c287d22
+[low] Atomic append has no concurrency test -- add two concurrent writers.
 
 Create the repo with scripts/new-plugin-repo.ps1. Provides contract dogfood/1 (IDogfoodLog: init for a plugin, append a gap row with tool, gap, manual step, candidate and date, list) and tools dogfood_init, dogfood_log and dogfood_list at DangerLevel Low (they only write the dogfood markdown). The file is per plugin and uses the same gaps table as the global ~/.claude/docs/dogfood.md. Location (user decision): when the working folder is the plugin's own repo, docs/dogfood.md in that repo wins; otherwise ~/.claude/docs/dogfood-<plugin id>.md. dogfood_init creates the file with the table header. The helper generates a small instruction (auto-injected through unit 2 while the plugin is enabled): when a tool from this plugin is missing, broken or worse than the raw command, log a gap row with dogfood_log without being asked, then use the fallback. A plugin opts in by declaring requires dogfood/1 (optional) and the generated instruction. TDD: file creation in both locations and precedence, table format, atomic append that never clobbers, list parses rows, instruction generated per plugin, absent helper degrades.
 
