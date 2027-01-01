@@ -8,25 +8,35 @@ Change: Whole-plan review: depends on plans A and E, ships as built-ins, uses th
 
 ### Unit 1: Unit 1: Re-check the contract against the 0a/0b findings
 Status: pending
+Review: model=sonnet prompt=40be23ff915a
+[medium] Unit says fix contract gaps in Abstractions and release a new package, but does not say how a gap is listed or tested first; add a step listing each gap with its failing test before the release -- list the gaps in the unit and write one failing test per gap. [low] "Re-read the Container throwaway gaps" names no file; cite the exact path of the throwaway notes -- add the path. [medium] Breaking-change stop rule has no test or check; add a check that the Abstractions PublicAPI diff has no removed or changed lines before proceeding -- keeps the stop rule enforceable.
 
 Rules from plan A unit 0b: the Container and WSL plugins are folders in AiDevHelpers.Plugins.BuiltIn (item 17) and the old core code stays behind its policy item for one release before it is deleted (item 16). Depends on plan A (docs/plans/2026-12-16-plugin-system.md) and plan E (docs/plans/2026-12-16-plugin-shared-services-and-devx.md). Re-read the Plugins repo docs/design.md and the Container throwaway gaps; fix contract gaps in AiDevHelpers.Plugins Abstractions before migrating (failing test first, new package released). Stop and ask if a gap needs a breaking change.
 
 ### Unit 2: Unit 2: Open questions to the user: upgrade behavior and old settings
 Status: pending
+Review: model=sonnet prompt=243db6bc1a3d
+QUESTION: On upgrade, seed the plugin policy item for container and WSL, or require an explicit enable? QUESTION: Map the old skills.wslTools toggle into the plugin config section, or drop it?
 
 Existing installs have container and WSL tools in core with the containers-wsl category policy and a skills.wslTools toggle in the settings files. Seeding the plugin policy item so behavior is preserved on upgrade, and mapping the old toggle into the plugin's config section, is backwards-compat code, so ask first (AskUserQuestion), one question each: seed the plugin policy item or require explicit enable; map the old toggle or drop it. Do not write the compat code before the answers.
 
 ### Unit 3: Unit 3: Container plugin repo (AiDevHelpers.Plugins.Container)
 Status: pending
+Review: model=sonnet prompt=78773c484d74
+[medium] If the built-in plugin fails to load, tools removed from MCP.Core disappear silently -- add a test that a failed load reports each tool as unavailable with an error code. [low] Plan says keep history only if the user asks -- record that decision as a question in unit 2 so the unit is not blocked here.
 
 Create AiDevHelpers/AiDevHelpers.Plugins.Container with scripts/new-plugin-repo.ps1 (public, default wip, abstractions as a submodule of AiDevHelpers.Plugins, reusable CI). Move ContainerTools, ContainerService and their tests out of McpBridge into it (keep history only if the user asks), with plugin.json (declared tools, category containers-wsl, capabilities, config section if the helper has settings), ILogger logging, tool names and behavior identical; tests use the plugin test host. In McpBridge: add submodule external/Plugins.Container, remove the tool class and registration from MCP.Core and the Helpers/ContainerHelper project, ship the plugin in the built-in folder (plan A unit 6) so a fresh install keeps the tools. Policy follows the unit 2 answer. Do not merge this to dev or main before the built-in folder ships in the installer. Submodule branch rules apply. TDD: existing ContainerServiceTests pass unchanged in the new repo; a test that the declared tools match what the plugin registers.
 
 ### Unit 4: Unit 4: WSL plugin repo (AiDevHelpers.Plugins.Wsl)
 Status: pending
+Review: model=sonnet prompt=0f04502545a1
+[low] Which WSL code core still needs is left to the 0b inventory -- name the kept interface in this unit before starting.
 
 Same as unit 3 for WslTools, WslActionPlanner and WslHelper, repo AiDevHelpers/AiDevHelpers.Plugins.Wsl, submodule external/Plugins.Wsl, also built-in. The skills.wslTools toggle becomes a key in the plugin's config section per the unit 2 answer. Check what core still needs from WSL code (the 0b inventory) and keep that as an interface in core if needed.
 
 ### Unit 5: Unit 5: Verification and lessons
 Status: pending
+Review: model=sonnet prompt=639901fc9544
+[low] Golden snapshot diff has no red test step -- make the snapshot diff the first failing test.
 
 Verify both plugins in real VS and VS Code bridge instances through the bridge tools and the plugins CLI; diff the tool list against the golden tools snapshot from plan A unit 0c (names, descriptions, categories, danger levels, toolsets and schemas identical); check each plugin's log and that its settings survive deny and re-enable; confirm a fresh install of the built installer still has the tools. Record contract changes and lessons for the later plans. Lite gate per unit, full gate before any PR; each repo merges into its own local wip. When done, plan F can start.
