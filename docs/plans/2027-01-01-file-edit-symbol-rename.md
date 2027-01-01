@@ -4,11 +4,13 @@ Change: findSymbol replaces the listCodeElements lookup so locals and parameters
 Change: Add file_read as unit 1: a read-only tool returning a well-formed JSON payload (path, encoding, line endings, sha256, numbered lines, optional range) that the calling AI uses to build file_edit and rename calls. The later units renumber.
 Change: Add a body-edit unit: replace text inside one method, scoped by findSymbol's start and end lines and guarded by file_read's sha256. findSymbol now also returns the end line of each declaration. Later units renumber.
 Change: Honor the repo's preferred IDE (.claude/aidevhelpers.json) and support VS Code as well as Visual Studio: findSymbol and the rename and method-edit routes go to whichever IDE is picked, and the VS Code bridge gets findSymbol too. The VS-only refusals are removed.
+Concurrency: 5b1f80d55be6
 
 ## Units
 
 ### Unit 1: file_read tool with a well-formed payload
 Status: pending
+Depends: none
 
 - [ ] Add a read-only MCP tool file_read (path, optional startLine and endLine). Files: src/MCP/Core/src (new FileReadTools.cs) and the tool list in src/Common/src/Resources/mcp-tools.md.
 - [ ] Reply is JSON: path (full), encoding, lineEndings (LF or CRLF), bytes, sha256 of the file bytes, lineCount, range {startLine, endLine}, lines [{n, text}].
@@ -18,6 +20,7 @@ Status: pending
 
 ### Unit 2: Red tests and findSymbol contract
 Status: pending
+Depends: none
 
 - [ ] Add the findSymbol result type (line, column, endLine, kind, containing type) and a throwing stub, so the tests fail on assertions, not compile errors. Files: src/MCP/Core/src/IdeEditApplier.cs, src/Helpers/FileEditHelper/src/IIdeEditApplier.cs (new method with a refusing default).
 - [ ] Write FileEditSymbolTests.cs (src/MCP/Core/tests/Services). Assert exact line, column and endLine for: plain declaration, attributed declaration with XML doc comment, Color Color, name inside a comment or string before the identifier, foo vs Foo (ordinal, no match), a class with one and with two constructors (resolves to the type), overloads (refused, each candidate's kind and line listed), field, local, parameter.
@@ -29,6 +32,7 @@ Status: pending
 
 ### Unit 3: findSymbol in both IDE bridges
 Status: pending
+Depends: 2
 
 - [ ] Check first whether the VS Code bridge already has renameSymbol and listCodeElements (src/Installers/VsCode, languageActions.ts). Record what exists in this plan before coding.
 - [ ] Add action findSymbol {file, name} to the VS bridge (external/IdeHelpers): parse the file, return each declaration whose identifier token equals name exactly (ordinal), with kind, line, column, endLine and containing type. Locals and parameters included. Constructors merged into their type when the type has the same name.
@@ -40,6 +44,7 @@ Status: pending
 
 ### Unit 4: Route .NET rename through the preferred IDE
 Status: pending
+Depends: 2, 3
 
 - [ ] Route through the IDE picked by the preferred-IDE rule (repo .claude/aidevhelpers.json, then an explicit ide or instancePid). Launch the preferred IDE when none is open, as IdeEditApplier does today.
 - [ ] FileEditPlanner.IdeRouted allows RenameOperation for .cs only. Other .NET extensions (.vb, .fs, .csproj, .sln, .resx, .xaml, .props) stay refused, no text fallback.
@@ -54,6 +59,7 @@ Status: pending
 
 ### Unit 5: Edit text inside one method body
 Status: pending
+Depends: 1, 2, 3, 4
 
 - [ ] Add a file_edit mode that names a method (file, method name). It finds the declaration with findSymbol in the preferred IDE and limits the replace to lines line through endLine, so text outside that method is never matched or changed.
 - [ ] Guard: the caller passes the sha256 from file_read. Refuse when the file on disk no longer matches it, with the current hash in the message.
@@ -65,6 +71,7 @@ Status: pending
 
 ### Unit 6: Docs and refusal wording
 Status: pending
+Depends: 1, 2, 3, 4, 5
 
 - [ ] src/Common/src/Resources/mcp-tools.md: file_edit row, refusal sentence, rename rule for .cs, method-scoped edit, preferred-IDE rule; file_read row.
 - [ ] docs/Host-MCP/file-edit-contract.md: row 20, rules at lines 25-33, 35, 44, 46-49. State: no backupPath, no file_edit rollback, changes files beyond filePath, undo via IDE undo group (verified in unit 6), dryRun result and reply shape, method-scoped edit, both IDEs.
@@ -74,6 +81,7 @@ Status: pending
 
 ### Unit 7: Gate, merge, install, live check
 Status: pending
+Depends: 1, 2, 3, 4, 5, 6
 
 - [ ] Lite gate green on the branch. Commit. Merge into local wip (no PR).
 - [ ] Build and install from wip: close running AiDevHelpers.MCP processes; any UAC step needs the person's yes in chat first.
