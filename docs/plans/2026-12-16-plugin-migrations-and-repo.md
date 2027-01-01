@@ -17,7 +17,7 @@ Depends on plans A, E, B, F, G and H (G moves Gate and the IDE tools, H moves Fi
 ### Unit 2: Unit 2: SourceControl plugin repo (AiDevHelpers.Plugins.SourceControl)
 Status: pending
 Review: model=sonnet prompt=3bf720b49798
-QUESTION: Should git writes (git_plan, git_confirm) stay in core or move to the SourceControl plugin?
+[high] No tests at all, not even the golden snapshot -- add the snapshot diff, existing SourceControl tests in the new repo, plan and confirm tokens bound to the session, plugin denied leaves core working, and git push and merge still asking at the same danger level. [medium] The tool and type list is unnamed -- list what moves, what stays, and what consumes it (repo_setup uses GitHubService). [medium] The git-writes decision blocks the unit mid-way -- settle it before starting. [low] The 0b inventory is not located -- give its path. QUESTION: Do git writes (git_plan, git_confirm) and gh writes stay in core or move?
 
 Same method, repo AiDevHelpers/AiDevHelpers.Plugins.SourceControl, submodule external/Plugins.SourceControl, built-in. Decide with the user, from the 0b inventory, whether git writes (git_plan/git_confirm) stay in core or move; ask before writing code. Keep tool names and behavior identical.
 
