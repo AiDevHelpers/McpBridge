@@ -35,6 +35,8 @@ Forced local-only mode (user requirement, modelled on how the secrets triage wor
 
 ### Unit 5: Unit 5: Events and hooks (repos: AiDevHelpers.Plugins for contracts, McpBridge for the implementation)
 Status: pending
+Review: model=sonnet prompt=8c6a211448e8
+[low] No test for an event delivered after unsubscribe -- add it.
 
 A host event bus a plugin subscribes to by declaring it in the manifest: ide/events (document changed, saved, solution opened or closed, instance started or lost, build started and finished, tests finished, debug state, error list changed), tool-call before and after (the plan F filters, same ordering and failure isolation), session start and end, policy changed, plugin loaded, denied or failed. Delivery is asynchronous, ordered per subscriber, bounded, and isolated: a slow or throwing subscriber is dropped from that event, timed, and recorded with an error code, and never blocks the IDE bridge or a tool call. Subscribing to an event stream that carries file contents or editor text is a declared capability shown in the trust review, and such events carry the sensitive data class when they are passed on to model/1. TDD: ordering, isolation, backpressure and drop, capability required for content events, unsubscribe on deny.
 
