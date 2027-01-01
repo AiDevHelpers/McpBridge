@@ -92,10 +92,32 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
         var lines = content.Length == 0 ? 0 : content.Split('\n').Length;
         if (!RequiresIde(filePath))
         {
+            // A registered helper may plan the new file's text; it never writes the file itself.
+            var text = content;
+            var helper = types?.FindByPath(filePath);
+            if (helper is not null && helper.CanCreate(filePath))
+            {
+                FilePlan plan;
+                try
+                {
+                    plan = helper.PlanCreate(filePath, content);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return new EditResult(false, Strings.Format("HelperFailed", ex.Message), filePath);
+                }
+
+                if (plan.Error is not null || plan.NewContent is null)
+                    return new EditResult(false, plan.Error ?? string.Empty, filePath);
+
+                text = plan.NewContent;
+                lines = plan.LinesChanged;
+            }
+
             if (!dryRun)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!);
-                await File.WriteAllTextAsync(target.FullPath, content, new System.Text.UTF8Encoding(false), ct);
+                await File.WriteAllTextAsync(target.FullPath, text, new System.Text.UTF8Encoding(false), ct);
             }
 
             return new EditResult(true, null, filePath, lines, dryRun);

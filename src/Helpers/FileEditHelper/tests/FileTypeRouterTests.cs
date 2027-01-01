@@ -154,6 +154,60 @@ public sealed class FileTypeRouterTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_root, ".aidevhelpers", "backups")));
     }
 
+    /// <summary>A helper that claims create on its extension and writes the caller's content, upper-cased.</summary>
+    private sealed class CreatingHelper(string extension) : IFileTypeHelper
+    {
+        public IReadOnlyCollection<string> Extensions { get; } = [extension];
+
+        public bool CanHandle(EditOperation op) => false;
+
+        public Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public bool CanCreate(string filePath) => true;
+
+        public FilePlan PlanCreate(string filePath, string content) => new(content.ToUpperInvariant(), 1, null);
+    }
+
+    [Fact]
+    public async Task A_claimed_create_writes_the_helpers_planned_text()
+    {
+        var types = new FileTypeRouter();
+        types.Register(new CreatingHelper(".md"));
+        var svc = new FileEditService(new FileEditEngine(), types: types);
+
+        var r = await svc.ExecuteAsync(new FileEditRequest("create", FilePath: "new.md", Content: "hello"), _root);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal("HELLO", Read("new.md"));
+    }
+
+    [Fact]
+    public async Task A_claimed_create_dry_run_writes_nothing()
+    {
+        var types = new FileTypeRouter();
+        types.Register(new CreatingHelper(".md"));
+        var svc = new FileEditService(new FileEditEngine(), types: types);
+
+        var r = await svc.ExecuteAsync(new FileEditRequest("create", FilePath: "new.md", Content: "hello", DryRun: true), _root);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.False(File.Exists(Path.Combine(_root, "new.md")));
+    }
+
+    [Fact]
+    public async Task A_claimed_create_on_an_existing_file_is_refused_and_never_overwrites()
+    {
+        var types = new FileTypeRouter();
+        types.Register(new CreatingHelper(".md"));
+        var svc = new FileEditService(new FileEditEngine(), types: types);
+
+        var r = await svc.ExecuteAsync(new FileEditRequest("create", FilePath: "notes.md", Content: "hello"), _root);
+
+        Assert.False(r.Ok);
+        Assert.Equal("one two", Read("notes.md"));
+    }
+
     private sealed class ThrowingHelper(string extension) : IFileTypeHelper
     {
         public IReadOnlyCollection<string> Extensions { get; } = [extension];

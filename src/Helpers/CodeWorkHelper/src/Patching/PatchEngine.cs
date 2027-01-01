@@ -77,39 +77,28 @@ public sealed partial class PatchEngine
     public async Task<bool> RollbackAsync(string backupPath, string targetFilePath, string workspaceRoot,
         CancellationToken ct = default)
     {
-        // The source must be a backup this engine wrote and the target must be inside the workspace;
-        // otherwise this would be an arbitrary file copy.
-        PathCheck source = WorkspacePathGuard.Resolve(backupPath, workspaceRoot, BackupRoot(workspaceRoot));
-        PathCheck dest = WorkspacePathGuard.Resolve(targetFilePath, workspaceRoot);
-        if (!source.Ok || !dest.Ok || !File.Exists(source.FullPath))
+        // The shared engine checks that the source is a backup in the backup folder and the target is inside the workspace.
+        FE.EditResult r = await _engine.RollbackAsync(backupPath, targetFilePath, workspaceRoot, ct);
+        if (!r.Ok)
         {
+            LogRollbackFailed(_logger, new InvalidOperationException(r.Error ?? string.Empty), targetFilePath);
             return false;
         }
 
-        backupPath = source.FullPath;
-        string abs = dest.FullPath;
         try
         {
-            File.Copy(backupPath, abs, true);
             _ = await _index.IndexFileAsync(workspaceRoot, targetFilePath, ct);
-            LogRolledBack(_logger, targetFilePath, backupPath);
-            return true;
         }
         catch (Exception ex)
         {
-            LogRollbackFailed(_logger, ex, targetFilePath);
-            return false;
+            LogReindexAfterPatchFailed(_logger, ex.Message);
         }
+
+        LogRolledBack(_logger, targetFilePath, r.BackupPath ?? backupPath);
+        return true;
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private string BackupRoot(string workspaceRoot)
-    {
-        return Path.IsPathRooted(_config.BackupPath)
-            ? _config.BackupPath
-            : Path.Combine(workspaceRoot, _config.BackupPath);
-    }
 
     private static PatchResult Fail(PatchOperation op, string error, string? backupPath = null)
     {

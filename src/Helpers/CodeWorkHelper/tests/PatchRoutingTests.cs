@@ -104,6 +104,37 @@ public sealed class PatchRoutingTests : IDisposable
         Assert.Equal(0, _index.Calls);
     }
 
+    private sealed class ClaimingTxt : IFileTypeHelper
+    {
+        public int Calls { get; private set; }
+
+        public IReadOnlyCollection<string> Extensions { get; } = [".txt"];
+
+        public bool CanHandle(EditOperation op) => op is AiDevHelpers.Helpers.FileEditHelper.ReplaceOperation;
+
+        public Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(new FilePlan(content.Replace("one", "1", StringComparison.Ordinal), 1, null));
+        }
+    }
+
+    [Fact]
+    public async Task PlanAndConfirm_reaches_a_claiming_helper_and_the_plan_is_written()
+    {
+        var helper = new ClaimingTxt();
+        var types = new FileTypeRouter();
+        types.Register(helper);
+        var engine = new PatchEngine(Microsoft.Extensions.Options.Options.Create(new CodeWorkOptions()), _index,
+            NullLogger<PatchEngine>.Instance, types: types);
+
+        var r = await engine.PlanAndConfirmAsync(new ReplaceOperation { FilePath = "a.txt", OldText = "one", NewText = "x" }, _root);
+
+        Assert.True(r.Success, r.Error);
+        Assert.Equal(1, helper.Calls);
+        Assert.Equal("1 two", Text);
+    }
+
     [Fact]
     public async Task The_dry_run_through_PlanAndConfirm_writes_nothing()
     {

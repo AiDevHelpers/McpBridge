@@ -48,6 +48,26 @@ public sealed class FileEditToolsTests : IDisposable
     }
 
     [Fact(Timeout = 60000)]
+    public async Task Success_reply_has_exactly_the_documented_fields()
+    {
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(
+            "apply", filePath: "sample.txt", oldText: "beta", newText: "gamma", reason: "test", root: _root));
+
+        var names = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
+        Assert.Equal(new[] { "ok", "filePath", "linesChanged", "backupPath", "dryRun", "description" }, names);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Failure_reply_has_exactly_ok_and_error()
+    {
+        using var doc = JsonDocument.Parse(await Tools.FileEdit(
+            "apply", filePath: "sample.txt", oldText: "missing", newText: "x", reason: "test", root: _root));
+
+        var names = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
+        Assert.Equal(new[] { "ok", "error" }, names);
+    }
+
+    [Fact(Timeout = 60000)]
     public async Task Path_outside_root_is_refused()
     {
         using var doc = JsonDocument.Parse(await Tools.FileEdit(

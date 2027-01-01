@@ -17,6 +17,12 @@ public interface IFileTypeHelper
 
     /// <summary>Plans the new text of the file. <paramref name="content" /> is the decoded file text.</summary>
     Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct);
+
+    /// <summary>True when this helper plans the creation of a new file at this path. Default: no, so create stays on the text path.</summary>
+    bool CanCreate(string filePath) => false;
+
+    /// <summary>Plans the text of a new file from the caller's content. Called only when <see cref="CanCreate" /> is true.</summary>
+    FilePlan PlanCreate(string filePath, string content) => throw new NotSupportedException();
 }
 
 /// <summary>Holds the registered <see cref="IFileTypeHelper" />s by extension and finds the one that claims an operation.</summary>
@@ -38,8 +44,8 @@ public sealed class FileTypeRouter
         }
     }
 
-    /// <summary>The helper for this file that claims the operation, or null. The longest matching extension wins.</summary>
-    public IFileTypeHelper? Find(string filePath, EditOperation op)
+    /// <summary>The helper for this file's extension, without asking whether it claims anything. The longest matching extension wins.</summary>
+    public IFileTypeHelper? FindByPath(string filePath)
     {
         var name = Path.GetFileName(filePath);
         IFileTypeHelper? best = null;
@@ -53,6 +59,13 @@ public sealed class FileTypeRouter
             }
         }
 
+        return best;
+    }
+
+    /// <summary>The helper for this file that claims the operation, or null.</summary>
+    public IFileTypeHelper? Find(string filePath, EditOperation op)
+    {
+        var best = FindByPath(filePath);
         return best is not null && best.CanHandle(op) ? best : null;
     }
 }
