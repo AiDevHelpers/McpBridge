@@ -15,6 +15,8 @@ Rules from plan A unit 0b: the Container and WSL plugins are folders in AiDevHel
 
 ### Unit 2: Unit 2: Open questions to the user: upgrade behavior and old settings
 Status: pending
+Review: model=sonnet prompt=243db6bc1a3d
+QUESTION: On upgrade, seed the plugin policy item for container and WSL, or require an explicit enable? QUESTION: Map the old skills.wslTools toggle into the plugin config section, or drop it?
 
 Existing installs have container and WSL tools in core with the containers-wsl category policy and a skills.wslTools toggle in the settings files. Seeding the plugin policy item so behavior is preserved on upgrade, and mapping the old toggle into the plugin's config section, is backwards-compat code, so ask first (AskUserQuestion), one question each: seed the plugin policy item or require explicit enable; map the old toggle or drop it. Do not write the compat code before the answers.
 
