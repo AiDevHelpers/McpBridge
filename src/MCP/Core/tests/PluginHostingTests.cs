@@ -98,9 +98,8 @@ public sealed class PluginHostingTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("deny")]
-    public void APluginWithoutAnAllowingEntryIsNotLoaded(string? mode)
+    public void APluginWithADenyingEntryIsNotLoaded(string mode)
     {
         AddFixture();
         Policy(mode);

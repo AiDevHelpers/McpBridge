@@ -121,11 +121,27 @@ public sealed class PluginSet : IDisposable
     }
 }
 
-/// <summary>A plugin runs only with an explicit policy entry: none, or an unreadable file, means deny.</summary>
+/// <summary>
+/// A plugin with an explicit policy entry runs in that mode. With no entry, a readable protected policy allows it, so self-built plugins
+/// are enabled by default; trust still gates user plugins. An unprotected, unreadable or strict policy means deny.
+/// </summary>
 public sealed class ToolPolicyPluginPolicy(ToolPolicyStore store, Func<bool>? isProtected = null) : IPluginPolicy
 {
-    public ToolMode? ModeFor(string pluginId) =>
-        isProtected?.Invoke() != false && store.Current().Modes.TryGetValue(pluginId, out var mode) ? mode : null;
+    public ToolMode? ModeFor(string pluginId)
+    {
+        if (isProtected?.Invoke() == false)
+        {
+            return null;
+        }
+
+        var policy = store.Current();
+        if (policy.Modes.TryGetValue(pluginId, out var mode))
+        {
+            return mode;
+        }
+
+        return policy.IsStrict ? null : ToolMode.Allow;
+    }
 }
 
 /// <summary>
