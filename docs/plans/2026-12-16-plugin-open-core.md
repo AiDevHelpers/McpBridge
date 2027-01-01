@@ -42,6 +42,8 @@ A host event bus a plugin subscribes to by declaring it in the manifest: ide/eve
 
 ### Unit 6: Unit 6: Safe mode, essential built-ins and the empty core (repo: McpBridge)
 Status: pending
+Review: model=sonnet prompt=94e446e61a69
+[high] Essential built-in file_edit is here, but file_edit moves to plugins only in plan H unit 2 -- keep file_edit in core until H, or reorder.
 
 With file_edit, gate, the IDE tools and the code writer moving to plugins, a broken plugin set must never leave the user unable to edit or diagnose. Define two modes: safe mode (no user and no dev plugins; built-ins signed by the release key still load) and --no-plugins (nothing loads; the host serves only help, server-control and plugin status/CLI so the user can repair). A small set of built-ins is flagged essential (file_edit, help) and loads in safe mode even if its policy item says deny; the tray shows why. An automated test starts the host with zero plugins and checks it starts, serves help and server-control, the tray opens with an empty plugin list and the CLI works. TDD: each mode, essential flag only for release-signed built-ins, denied essential loads in safe mode only.
 
