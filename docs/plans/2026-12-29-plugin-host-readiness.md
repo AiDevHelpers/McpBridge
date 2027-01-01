@@ -4,7 +4,7 @@ Change: Unit review findings and user decisions: diagnostic audit log, any confi
 Change: Second review: audit log before elevation and model, release after all Plugins changes, Host to MCP.Http channel, host provider handling in the contract gate, upgrade seeding order.
 Change: User decision: each host service (elevation, model access) for a built-in plugin gets its own policy item, so it can be denied or prompted separately from the calling plugin mode. Unit 1 rewritten to fold in the review findings.
 Change: Unit 1 done. Folded in its decisions: the host handler test (aidevhelpers.elevation called by a built-in through the gate) moved to unit 7; host-service modes are Allow, Request and Deny; host contract ids come from the one registry (aidevhelpers.elevation, aidevhelpers.model).
-Concurrency: 52be812d4756
+Change: Units 5 and 10 reviewed (commits b081162f and d3664e17). Folded in the user's answers: an unlisted satellite refuses the whole plugin; the host ProcessHelpers is shared with all plugins; several built-ins may replace one category. Unit 1 is done and cannot be revised, so its replacement refusals (non-built-in, unknown category, duplicate, server-control) move into unit 10. Defaults named in the units: the ProcessHelpers fixture and tests live in McpBridge; built-ins are pinned to the host commit, checked in unit 11.
 Branch: feat/plugin-host-readiness
 Worktree: F:\source\McpBridge-wt\plugin-host-readiness
 
@@ -42,7 +42,6 @@ Status: done
 Review: model=sonnet prompt=b9e4f71d44a4
 [high] The loop in Program.cs awaits each forward, so a second call cannot start; a relay-only test passes today -- extract the read/dispatch loop into StdioPump (TextReader in, write out) and test through it. [high] HttpClient timeout throws TaskCanceledException, which ForwardCoreAsync does not catch (only HttpRequestException) -- wrap each call so an unexpected exception gets a JSON-RPC error for its id; test one failing call while others complete. [high] Timeout Infinite on the shared client also covers /register and /token -- use a separate client for auth or keep a per-request limit there; a hung refresh holds the auth lock. [high] Concurrent 404s: ReopenSessionAsync clears SessionId, so other calls send without a session -- one reopen gate; publish the new id only after initialized is sent; a call sent on a stale session retries without reopening. [high] Concurrent 401s: ShimAuthorizer lock only queues them, so each waiter refreshes again -- single-flight keyed on the token that got the 401; if the token changed, retry without a new approval. [medium] Recovery does not chain: a 404 on the retry after reauth, or a 401 on the replayed initialize, is not handled; a failed reopen leaves SessionId null forever -- one recovery routine with a needs-reopen state and tests for both. [medium] initialize and notifications/initialized are forwarded inline (awaited before the next line); everything else concurrently -- test that no later request is sent before the delayed initialize reply, and later requests carry the session id and owner key. [medium] EOF with calls still running is not covered -- drain briefly, cancel the rest, then send DELETE; test EOF with a call that never answers. [medium] Serialized stdout has no test -- add a test where two replies are written at once into a writer that fails on overlapping writes; assert whole lines. [medium] A delayed-header test with an injected timeout does not prove production has no timeout -- also assert the production factory's timeout on /mcp. [medium] Add tests: two concurrent calls get 404 and exactly one initialize is replayed, both succeed; two concurrent 401s give one ReauthorizeAsync, both succeed; a refused case gives one prompt. Hold the requests at a barrier; make the fake server thread-safe. [medium] The cancel test must send notifications/cancelled through the loop while the first call is held, and assert the server receives it before that call is released. [low] AccessTokenAsync shares the lock held for up to 2 minutes of approval, so ping and cancel stall -- accept and document, or do not hold the lock while waiting for the person. [low] A cancel that arrives while its request waits on reauth or reopen is sent first and ignored, so the call then runs -- remember cancelled ids and do not send or retry them; add a test.
 Commit: 86a891f7
-Depends: none
 
 Depends: none
 
@@ -56,7 +55,6 @@ The shim awaits each forward before reading the next line, so during a long call
 
 ### Unit 3: Per-tool time limits for long calls (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 2
 
 Depends: 1, 2
 
@@ -70,11 +68,10 @@ Plugin calls stop at 2 minutes and three timeouts block the plugin; container ex
 
 ### Unit 4: Updates wait for long calls (repo: McpBridge)
 Status: pending
-Depends: 3
 
 Depends: 3
 
-Depends on unit 3. User decision: an update waits, up to 30 minutes. McpUpdateDrain calls control.Hold() first, which kills MCP.Http, and the Host cannot see running calls.
+User decision: an update waits, up to 30 minutes. McpUpdateDrain calls control.Hold() first, which kills MCP.Http, and the Host cannot see running calls.
 
 - [ ] Failing test: with a long call running, apply does not call Hold until the call ends.
 - [ ] Add an authenticated Host to MCP.Http channel: running long calls, refuse new long calls while draining; only the Host account may use it.
@@ -82,24 +79,24 @@ Depends on unit 3. User decision: an update waits, up to 30 minutes. McpUpdateDr
 - [ ] At the limit apply anyway and record the cut call.
 - [ ] Done: tests for no call, finishing call, limit reached, unauthenticated channel use; lite gate.
 
-### Unit 5: Shared process library for plugins (repos: AiDevHelpers.ProcessHelpers, AiDevHelpers.Plugins, McpBridge)
+### Unit 5: Shared process library for plugins (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Review: model=sonnet prompt=963ab4f51708
-[high] Satellites cannot be hash-listed today: the plugin.xsd FileName pattern forbids path separators (de\X.resources.dll). -- add a satellite element with culture, file and hash in the xsd, reader, model, PublicAPI, ManifestTool and PluginVerifier (which skips *.resources.dll). [high] PluginActivator.PluginLoadContext.Load keys on Name + ".dll" and ignores CultureName, so a verified satellite would never load. -- resolve culture requests by (culture, name) from verified bytes, before the shared and family rules; keys must not collide across cultures. [high] The Plugins repo has no ProcessHelpers submodule, and Plugins.Cli (SmokeRunner) and Plugins.Testing do not reference it. A plugin with the DLL excluded fails with FileNotFound at first JIT use. -- decide where the fixture and tests live (McpBridge is simplest) and how plugins dev and the test host get the assembly. [medium] shared is the contract dictionary; the name belongs next to the unconditional AiDevHelpers.Plugins.Abstractions check in Load. The staged-output exclusion list is IsHostProvided in ManifestTool/Program.cs -- name it there. [medium] The stale-copy test can pass wrongly (an identical copy behaves the same; an unused type is never loaded; an unlisted DLL refuses the plugin). -- list the stale DLL with its hash, make it observably different, have a tool call a CommandRunner member, assert the load context is Default and it is the host's instance. Record it failing first. [medium] Missing test for the ManifestTool exclusion. -- stage a fixture referencing ProcessHelpers; assert the DLL is neither in the folder nor in plugin.xml, and that it still loads and runs. [medium] A contract assembly named AiDevHelpers.ProcessHelpers is looked up in shared first; ContractHost.Check refuses it only if the host already loaded the real one into Default. -- reserve the name explicitly and test it. [medium] Version skew is silent: the assembly comes from "1.0-alpha" and the host copy always wins, so a plugin built against a newer API gets MissingMethodException at call time. -- state that built-ins are pinned to the host's commit; check that in unit 11. [medium] Satellite tests are too weak if they check one string. -- add: translated value differs from neutral; de-DE falls back to de; unlisted, wrong-hash and missing-file cases each behave as decided; ManifestTool round trip; the context still unloads. SatelliteResourceAssembliesAreNotLoadedSoNotRefused (PluginVerifierTests.cs:116) must change. [medium] The timeout-kills-tree test passes if only the direct child dies. -- spawn a grandchild, record both PIDs, assert both exit; test that cancelling the call kills the tree; test that the output cap sets StdOutTruncated. [low] Sharing the assembly shares ProgressContext.Current, so plugin CommandRunner heartbeats reach the host call's sink, and its public types become plugin surface. -- note it and coordinate with unit 3. [low] CommandRunner's default timeout is 10 minutes, while a plugin tool's is 2. -- the fixture passes the call's CancellationToken. [low] The unit lists the ProcessHelpers repo but describes no change there. -- drop it or say what changes; the lite gate covers Plugins and McpBridge. QUESTION: Should an unlisted satellite (allowed and never loaded today) now refuse the whole plugin, or be ignored and left unloaded? QUESTION: Should the host ProcessHelpers be shared with user and dev plugins too, or only built-ins? The load-context name applies to all plugins, and user-plugin authors have no package to build against.
-Depends: none
 
 Depends: none
 
-ProcessHelpers already has CommandRunner with output cap, timeout and tree kill; share it, create no new types. Built-ins build against the pinned submodule; no package release.
+Decisions: the host ProcessHelpers is shared with all plugins, user and dev included (user answer). An unlisted satellite refuses the whole plugin (user answer). The fixture and its tests live in McpBridge, since the Plugins repo has no ProcessHelpers submodule. No package release; the ProcessHelpers repo itself is not changed. ProgressContext.Current is shared too, so plugin heartbeats reach the host sink; coordinate with unit 3.
 
-- [ ] Failing test: a fixture plugin shipping a stale copy of the assembly still uses the host's.
-- [ ] Name the assembly in PluginLoadContext's shared list and in plan E's staged-output exclusion list.
-- [ ] Load satellite resource assemblies for plugins (hash-listed in the manifest) with a non-English fixture test.
-- [ ] Done: fixture runs a process, a timeout kills the child tree; lite gate.
+- [ ] Schema: a satellite element (culture, file, hash) in plugin.xsd, the reader, the model, PublicAPI, ManifestTool and PluginVerifier. Satellite file names keep the no-separator rule otherwise.
+- [ ] Load context resolves satellites by (culture, name) from verified bytes, before the shared and family rules; keys do not collide across cultures.
+- [ ] Name AiDevHelpers.ProcessHelpers in the shared list next to the unconditional Abstractions check in PluginActivator.Load; reserve the name so a plugin's own copy is refused; exclude it from the staged output in ManifestTool (IsHostProvided).
+- [ ] Failing test: a stale copy listed in the manifest with its hash, observably different; a tool calls a CommandRunner member; the load context is Default and is the host's instance.
+- [ ] Failing test: a fixture referencing ProcessHelpers is staged by ManifestTool; the DLL is neither in the folder nor in plugin.xml, and the plugin still loads and runs.
+- [ ] Satellite tests: translated value differs from neutral; de-DE falls back to de; an unlisted satellite refuses the plugin; a wrong hash and a missing file each refuse it; ManifestTool round trip; the context unloads. Replace SatelliteResourceAssembliesAreNotLoadedSoNotRefused in PluginVerifierTests.cs.
+- [ ] Timeout test: a grandchild and its parent are both recorded and both exit; cancelling the call kills the tree; the output cap sets StdOutTruncated. The fixture passes the call's CancellationToken.
+- [ ] Done: tests pass; lite gate on Plugins and McpBridge.
 
 ### Unit 6: Per-call audit log, diagnostic (repo: McpBridge)
 Status: pending
-Depends: 3
 
 Depends: 1, 3
 
@@ -114,11 +111,10 @@ User decision: a diagnostic log in the user profile, not tamper-evident; say so 
 
 ### Unit 7: Elevation contract offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 3, 6
 
 Depends: 1, 3, 6
 
-Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. Not a security boundary (in-process code can start programs), so built-ins only. Its own policy item (unit 1). Contract id aidevhelpers.elevation from the unit 1 registry. Modes: Allow runs, Request prompts on each call, Deny refuses.
+The broker, pins and approvals stay in the host. Not a security boundary (in-process code can start programs), so built-ins only. Its own policy item (unit 1). Contract id aidevhelpers.elevation from the unit 1 registry. Modes: Allow runs, Request prompts on each call, Deny refuses.
 
 - [ ] Handler test (moved from unit 1): a built-in calls aidevhelpers.elevation through PluginContractGate; the host handler runs and its result returns to the plugin; a user plugin calling it is refused; Request with no approval channel is refused.
 - [ ] Failing test: a fixture plugin's run request produces a Critical ticket showing plugin, repo, script and every argument, and runs only after approval.
@@ -129,11 +125,10 @@ Depends on units 1, 3 and 6. The broker, pins and approvals stay in the host. No
 
 ### Unit 8: Model access offered by the host (repos: AiDevHelpers.Plugins, McpBridge)
 Status: pending
-Depends: 6, 7
 
 Depends: 1, 6, 7
 
-Depends on units 1 and 6. wsl do needs a model. User decision: any configured backend, with a secret scan and an audit record. Its own policy item (unit 1). Contract id aidevhelpers.model from the unit 1 registry. Modes: Allow runs, Request prompts on each call, Deny refuses.
+wsl do needs a model. User decision: any configured backend, with a secret scan and an audit record. Its own policy item (unit 1). Contract id aidevhelpers.model from the unit 1 registry. Modes: Allow runs, Request prompts on each call, Deny refuses.
 
 - [ ] Failing test: a fixture plugin gets a completion for a system and a user text from a fake server.
 - [ ] Text in and out only, size cap, cancellation, host timeout and per-plugin concurrency limit; the host picks backend and model; no endpoint or key reaches the plugin.
@@ -143,11 +138,10 @@ Depends on units 1 and 6. wsl do needs a model. User decision: any configured ba
 
 ### Unit 9: Release the Plugins packages (repo: AiDevHelpers.Plugins)
 Status: pending
-Depends: 3, 5, 7, 8
 
 Depends: 1, 3, 5, 7, 8
 
-Depends on units 1, 3, 5, 7 and 8, which add public API to that repo.
+Adds public API to that repo (units 3, 5, 7 and 8).
 
 - [ ] Public API baseline updated and the compatibility tests pass.
 - [ ] One release; merging to main only with the user's approval.
@@ -155,24 +149,24 @@ Depends on units 1, 3, 5, 7 and 8, which add public API to that repo.
 
 ### Unit 10: Carry category policy over to plugin ids (repo: McpBridge)
 Status: pending
-Review: model=sonnet prompt=30f66d548146
-[high] Unit 1 is marked done, but its replacement refusals (non-built-in, unknown category, duplicate) are not implemented: Replaces is only parsed (PluginManifestReader.cs:185/229), nothing reads it, and the schema 4 test accepts Replaces="acme.containers". -- add the checks and tests first, or move them into unit 10; at minimum seed only for an exact, case-sensitive core category, never server-control. [high] Unit 1's review refuses two built-ins naming one category; unit 10 and plan B need Container and WSL both to replace containers-wsl. -- allow several built-ins per category (one category per manifest) and correct the unit 1 text (see question). [high] Reusing PolicyWriter.ReadInto can loosen: a null value reads as allow (MCP.Http treats it as Request), and a non-object categories reads as empty, so allow gets seeded. A non-object root or numeric value throws InvalidOperationException, which Apply does not catch. -- write a strict read: any bad shape seeds nothing; a null or unknown mode becomes request. Test each shape. [high] Seeding runs in Host startup, so an exception stops the Host; Locked rethrows after about 5 s of contention. -- make it a hosted service between StartupUpdateService and McpSupervisor that catches, logs and returns; on failure record no ids as seeded. [medium] Absent category or no policy.json: a plugin tool with no entry is denied (ToolPolicy.cs:167), so category default must mean writing an explicit allow for the plugin id. Apply already keeps allow for plugin ids. Test both cases. [medium] Admin-only is not enforced: Locked and Apply use plain CreateDirectory under ProgramData. -- before reading, require policy.json (if present) and the seeded-ids file to be admin-only; set the folder ACL as UpdatesFolderAcl does. Test that an unprotected file seeds nothing. [medium] The seeded-ids file has no corrupt-file or write-order rule. -- write the policy first, then the ids, both under one policy lock with the existing-entry check inside it; a corrupt ids file seeds nothing, otherwise removed entries come back. [medium] The corrupt-file test would pass with PolicyWriter.Read, because Apply refuses bad JSON anyway. -- also assert no id was recorded and seeding happens once the file is fixed. [medium] The existing-entry test can pass wrongly if the code takes the stricter of entry and category. -- test existing allow with category deny (stays allow), and existing deny with category allow. [medium] Missing tests: two plugins replacing one category; absent category; no policy file; user or dev manifest with Replaces seeds nothing; built-in without Replaces seeds nothing; old category entry and unrelated entries unchanged; seeding finishes before MCP.Http launches; corrupt seeded-ids file; lock held by another writer; an invalid manifest is not recorded and is seeded once fixed. [low] The unit has both Depends: none and Depends: 1. -- keep 1. QUESTION: May several built-ins replace the same core category (Container and WSL both replacing containers-wsl)? Recommended: allow it.
-Depends: none
 
 Depends: 1
 
-User decision: a moved helper keeps the category's mode. MCP.Http cannot write the admin-only policy file, so the LocalSystem Host does the copy before it starts MCP.Http.
+Unit 1 is done, so its replacement refusals are implemented here. Several built-ins may replace one category (user answer), each seeded with the category's mode. MCP.Http cannot write the admin-only policy file, so the LocalSystem Host does the copy before it starts MCP.Http.
 
-- [ ] Failing test: a policy with containers-wsl deny gives both new plugin ids deny.
-- [ ] Read built-in manifests only; copy the replaced category's mode once, never looser, never over an existing entry; absent category gives the category default.
-- [ ] Persist seeded ids in an admin-only file, so a removed entry is not seeded again.
-- [ ] On a corrupt or unreadable policy seed nothing (do not use PolicyWriter.Read, which returns empty); take the policy lock.
-- [ ] Keep the old category readable; never delete its entry. Only built-ins may name one.
-- [ ] Done: tests for deny, request, allow, existing entry, remove then restart, corrupt file; lite gate.
+- [ ] Replacement checks (unit 1 gap): Replaces from a user or dev manifest seeds nothing; an unknown or non-core category is refused; server-control is never seeded; a repeated key in one manifest is refused. Tests for each.
+- [ ] Failing test: a policy with containers-wsl deny gives both Container and WSL plugin ids deny.
+- [ ] Strict read of policy.json: a non-object root, a non-object categories, or a numeric value seeds nothing; a null or unknown mode becomes request. Test each shape.
+- [ ] Absent category or no policy.json: write an explicit allow for the plugin id, because ToolPolicy denies an absent entry. Test both.
+- [ ] Existing entries are never loosened or tightened: existing allow with category deny stays allow; existing deny with category allow stays deny.
+- [ ] Admin-only: policy.json (if present) and the seeded-ids file must be admin-only before they are read; set the folder ACL as UpdatesFolderAcl does. An unprotected file seeds nothing.
+- [ ] Write order: policy first, then the seeded ids, both under one policy lock with the existing-entry check inside it. A corrupt seeded-ids file seeds nothing.
+- [ ] Seeding is a hosted service between StartupUpdateService and McpSupervisor: it catches, logs and returns; on failure no ids are recorded; it finishes before MCP.Http launches.
+- [ ] Tests: two plugins replacing one category; absent category; no policy file; user or dev manifest with Replaces seeds nothing; built-in without Replaces seeds nothing; old category entry and unrelated entries unchanged; corrupt seeded-ids file; lock held by another writer; an invalid manifest is not recorded and is seeded once fixed after a corrupt policy is repaired.
+- [ ] Done: tests pass; lite gate.
 
 ### Unit 11: BuiltIn plugin repo and packaging (repos: AiDevHelpers.Plugins.BuiltIn, McpBridge)
 Status: pending
-Depends: 9
 
 Depends: 9
 
@@ -182,11 +176,11 @@ One repo, a folder per helper. Creating the public repo is hard to undo: ask the
 - [ ] One placeholder plugin, in Debug packages only, removed when B adds a real one.
 - [ ] Failing test: the package holds Plugins\<name>\ and passes PluginVerifier.
 - [ ] build-package.ps1 packs Abstractions from external/Plugins and builds the built-ins from the pinned commit.
+- [ ] Check that built-ins are pinned to the same commit as the host, so no built-in builds against a newer API than the host copy.
 - [ ] Done: package check passes; lite gate.
 
 ### Unit 12: Installer ships and cleans built-ins (repo: McpBridge)
 Status: pending
-Depends: 10, 11
 
 Depends: 10, 11
 
@@ -200,7 +194,6 @@ The staged updater already mirrors files and rolls back, and HostPluginTrust ref
 
 ### Unit 13: Verification on the installed server
 Status: pending
-Depends: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 Depends: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
