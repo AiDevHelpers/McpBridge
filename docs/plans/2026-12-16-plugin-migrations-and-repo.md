@@ -93,6 +93,8 @@ User decision (2026-12-16): the code index stays in the core. CodeIndexHelper, S
 
 ### Unit 13: Unit 13: Remaining extras (only what plugin authors needed)
 Status: pending
+Review: model=sonnet prompt=4c8e8f8c9239
+[medium] "Only what is needed" has no checkable done-state -- replace with a named list or drop the unit.
 
 Anything real author feedback from plans B, F and G asks for (the dotnet new template is built in plan E unit 7). Config sections, logging, instruction injection, filters, dogfood, diagnostics, the dev loop and the test host are already built. Do only what is needed; skip the rest.
 
