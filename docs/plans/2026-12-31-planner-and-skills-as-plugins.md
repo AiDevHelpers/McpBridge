@@ -1,5 +1,6 @@
 # Planner and skills as plugins
 State: approved
+Change: Unit 5 packaging partly done in 86050dfc: three sample plugins bundled, not five; the Plugins folder is cleared on upgrade. Units 1 to 4 and the rest of unit 5 still pending.
 Change: Fold review findings: no raw template copy; build before test; test the staged output; units 3 and 4 merged; docs and live check merged.
 Change: Add unit 7 for the tool-name doc drift found by the source check, and correct the plan's note on the sample branch.
 Rechecks: plan=1 implementation=0 reset=0
@@ -50,9 +51,9 @@ Status: pending
 
 - [ ] Failing test: a plugin tool with no policy entry is listed in tools/list, and a call with no policy file runs.
 - [ ] Fix ToolPolicy.Decide so plugin tools with no entry are allowed when the policy is readable and not strict.
-- [ ] Create feat/ship-sample-plugins in the PluginSample submodule with the sample packaging work. The branch exists in the worktree's submodule, with plan commits only. Add Cookbook to pack-sample-plugins.ps1.
-- [ ] build-package extracts each zip to Plugins\<Name>\ and fails if one is missing. Test the built package, with all five plugins loaded and no policy entry.
-- [ ] Installer: use SuppressibleMsgBox with safe defaults so a silent install cannot hang. Clear Program Files\AiDevHelpers\Plugins before an upgrade, and test an upgrade.
+- [ ] Create feat/ship-sample-plugins in the PluginSample submodule with the sample packaging work. The branch exists in the worktree's submodule, with plan commits only. Add Cookbook to pack-sample-plugins.ps1. Partly done: Cookbook is in McpBridge's scripts/pack-sample-plugins.ps1 (86050dfc, merged to wip). No submodule branch was made, and the submodule's feed folder still gets .nupkg files from the pack script.
+- [x] build-package extracts each zip to Plugins\<Name>\ and fails if one is missing (86050dfc). Done for Notes 1.1.0, NotesReport 1.0.0 and Cookbook 1.0.0. Open: the test with all five plugins loaded and no policy entry, which waits for units 1 to 4.
+- [ ] Installer: use SuppressibleMsgBox with safe defaults so a silent install cannot hang. Open. Clear Program Files\AiDevHelpers\Plugins before an upgrade: done in service-install.ps1 (86050dfc, re-pinned). Open: test an upgrade.
 - [ ] Headless check: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART; assert the exit code, the loaded plugins and the listed tools.
 - [ ] Remove this machine's aidevhelpers.notes deny entry with an elevated plugins enable step. Tests green.
 
