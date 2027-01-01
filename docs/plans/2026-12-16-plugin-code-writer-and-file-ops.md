@@ -27,5 +27,7 @@ One operation set for every file type, so format knowledge lives only in contrib
 
 ### Unit 4: Unit 4: Verification of the file and extension plugins
 Status: pending
+Review: model=sonnet prompt=dcdca4ae2f62
+[low] Golden snapshot allows only new file_* tools -- state what happens to the old file_edit name if renamed.
 
 Contract test suites for fileedit/1, fileops/1 and file.selectors/1 that any provider must pass, with a second minimal implementation in the Sample repo (for example a different selector contributor) that passes them, as proof the interfaces are workable by someone else. End-to-end: run code_work with the CodeWork plugin on a third-party model provider; prove sub-plugins: the Sample Markdown contributor extends FileEdit, rejects a bad front matter edit with its error code, is skipped when denied, and leaves file_edit working when it throws; round trip an edit by selector and a refused stale expectedHash in the real VS and VS Code bridge instances; boot safe mode and confirm file_edit still works; diff the tool list against the golden tools snapshot (plan A unit 0c), allowing only the new file_* tools. Update the Author plugin guidance and llms.txt with the extension point model (plugins hosting sub-plugins). Lite gate per unit, full gate before any PR; each repo merges into its own local wip.
