@@ -87,6 +87,23 @@ public sealed class IdeTestRunServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FinishesWithin_ReportsFalseWhileTheRunIsStillGoing()
+    {
+        var running = new TaskCompletionSource();
+
+        Assert.False(await IdeTestRunService.FinishesWithin(running.Task, TimeSpan.FromMilliseconds(50), CancellationToken.None));
+        Assert.False(running.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task FinishesWithin_ReportsTrueWhenTheRunEndsInTime()
+    {
+        var done = Task.CompletedTask;
+
+        Assert.True(await IdeTestRunService.FinishesWithin(done, TimeSpan.FromSeconds(5), CancellationToken.None));
+    }
+
+    [Fact]
     public void GetLatestResult_WithoutTestResultsFolder_ReportsNotOk()
     {
         Directory.CreateDirectory(_root);

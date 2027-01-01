@@ -138,7 +138,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
         [Description("Optional: process id of the instance to target. Use it when several instances have the same solution open.")] int? instancePid = null,
         [Description("Optional: one test project (.csproj) to run instead of the whole solution. Uses dotnet test.")] string? project = null,
         [Description("Optional: a dotnet test --filter expression, for example FullyQualifiedName~Login. Test Explorer cannot take a filter, so this always uses dotnet test.")] string? filter = null,
-        [Description("Optional: seconds to wait for a Test Explorer run to finish (1 to 3600). Overrides eventFilter.waitSeconds for this call.")] int? waitSeconds = null,
+        [Description("Optional: seconds to wait for the run to finish before the call returns status 'running' (1 to 3600). The run keeps going; read it with get_test_results. Default 20 for dotnet test, eventFilter.waitSeconds for Test Explorer.")] int? waitSeconds = null,
         [Description("Optional: seconds between progress notices while tests run (5 to 300, default 15). Sent only when the caller asks for progress.")] int? progressIntervalSeconds = null,
         [Description("Optional: seconds without activity before a notice says the run is stalled (10 to 3600, default 120).")] int? stallSeconds = null,
         [Description("Optional: project events to report while the run goes: projectBuildBegin, projectBuildDone. Default both.")] string[]? progressEvents = null,
@@ -165,7 +165,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project, filter));
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, project, filter, waitSeconds ?? IdeTestRunService.DefaultWaitSeconds));
         }
 
         if (EffectiveTestRunMode(solutionPath) == IdeTestRunService.DotnetTestMode)
@@ -173,7 +173,7 @@ internal sealed class IdeTools(IOptions<IdeToolsOptions> options, IIdeBridge bri
             var solution = ResolveSolution(solutionPath);
             return solution is null
                 ? Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = Strings.Get("PassSolutionPathNoInstance") }))
-                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct));
+                : Timed(() => IdeTestRunService.RunDotnetTestAsync(solution, ct, waitSeconds: waitSeconds ?? IdeTestRunService.DefaultWaitSeconds));
         }
 
         return Timed(() => RunTestsAndSummarizeAsync(solutionPath, ide, instancePid, waitSeconds, ct));

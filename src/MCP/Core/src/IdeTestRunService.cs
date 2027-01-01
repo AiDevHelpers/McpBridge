@@ -21,6 +21,9 @@ internal static class IdeTestRunService
     public const string DotnetTestMode = "DotnetTest";
     public const string TestExplorerMode = "TestExplorer";
     private const string ResultsFolder = "TestResults";
+
+    /// <summary>How long run_tests waits for a dotnet test run before it returns status "running".</summary>
+    public const int DefaultWaitSeconds = 20;
     private static readonly XNamespace Trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
     /// <summary>Returns the configured mode. Anything other than "DotnetTest" is treated as Test Explorer.</summary>
@@ -78,14 +81,19 @@ internal static class IdeTestRunService
     }
 
     /// <summary>Runs <c>dotnet test</c> on the solution, writing one TRX per test project into a new run folder under TestResults.</summary>
-    public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null, string? filter = null)
+    /// <summary>
+    /// Starts the run and waits up to <paramref name="waitSeconds"/> for it. A run still going after that returns status "running"
+    /// with its TRX folder, and keeps going in the background; get_test_results reads it once it finishes.
+    /// </summary>
+    public static async Task<string> RunDotnetTestAsync(string solutionPath, CancellationToken ct, string? project = null, string? filter = null, int waitSeconds = DefaultWaitSeconds)
     {
         var solutionDir = SolutionDirectory(solutionPath);
         var runDir = Path.Combine(solutionDir, ResultsFolder, $"aidevhelpers-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
         // A project file runs only that project; otherwise the whole solution runs.
         var target = project is null ? solutionPath : Path.GetFullPath(Path.Combine(solutionDir, project));
 
-        CommandResult run = await CommandRunner.RunAsync(
+        // Not tied to the call's token: when the call returns early, the run must carry on.
+        Task<CommandResult> runTask = CommandRunner.RunAsync(
             new CommandRequest
             {
                 FileName = "dotnet",
@@ -94,7 +102,20 @@ internal static class IdeTestRunService
                 Timeout = TimeSpan.FromMinutes(30),
                 OnStarted = process => ManagedProcessRegistry.Track(process, "test run"),
             },
-            ct);
+            CancellationToken.None);
+        if (!await FinishesWithin(runTask, TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 1, 3600)), ct))
+        {
+            return JsonSerializer.Serialize(new
+            {
+                ok = true,
+                status = "running",
+                mode = DotnetTestMode,
+                trx = runDir,
+                hint = Strings.Get("DotnetTestRunningHint"),
+            });
+        }
+
+        CommandResult run = await runTask;
         if (!run.Launched)
         {
             throw new InvalidOperationException(Strings.Format("DotnetTestNotStarted", run.LaunchError));
@@ -114,6 +135,13 @@ internal static class IdeTestRunService
             timed_out = run.TimedOut,
             output_tail = Tail(run.StdOut + run.StdErr, 4000),
         });
+    }
+
+    /// <summary>True when <paramref name="work"/> completes within <paramref name="wait"/>; false when the wait ends first. Does not cancel the work.</summary>
+    public static async Task<bool> FinishesWithin(Task work, TimeSpan wait, CancellationToken ct)
+    {
+        var finished = await Task.WhenAny(work, Task.Delay(wait, ct));
+        return finished == work;
     }
 
     /// <summary>Reads every TRX file of the newest run folder under TestResults, summed across test projects.</summary>
