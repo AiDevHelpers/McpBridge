@@ -3,7 +3,7 @@ namespace AiDevHelpers.Helpers.FileEditHelper;
 using AiDevHelpers.Common;
 
 /// <summary>Validates a text edit with a dry run, then applies it in one call. Nothing is written when the dry run fails.</summary>
-public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null)
+public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? router = null, IIdeEditApplier? applier = null, FileTypeRouter? types = null)
 {
     /// <summary>File types that must go through the IDE edit path. Other files keep the direct text path.</summary>
     private static readonly string[] DotNetExtensions = [".cs", ".vb", ".fs", ".csproj", ".vbproj", ".fsproj", ".props", ".targets", ".sln", ".slnx", ".resx", ".xaml"];
@@ -57,6 +57,20 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
         if (!File.Exists(target.FullPath))
             return new EditResult(false, Strings.Format("FileNotFound", op.FilePath), op.FilePath);
 
+        // A text file that a registered helper claims is planned by that helper. A .NET file never is.
+        IFileTypeHelper? helper;
+        try
+        {
+            helper = RequiresIde(op.FilePath) ? null : types?.Find(op.FilePath, op);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new EditResult(false, Strings.Format("HelperFailed", ex.Message), op.FilePath);
+        }
+
+        if (helper is not null)
+            return await engine.ApplyPlannedAsync(op, root, helper, ct);
+
         var check = await engine.ApplyAsync(op with { DryRun = true }, root, ct);
         if (!check.Ok || op.DryRun)
             return check;
@@ -87,10 +101,51 @@ public sealed class FileEditPlanner(FileEditEngine engine, IIdeEditRouter? route
         var lines = content.Length == 0 ? 0 : content.Split('\n').Length;
         if (!RequiresIde(filePath))
         {
+            // A registered helper may plan the new file's text; it never writes the file itself.
+            var text = content;
+            var helper = types?.FindByPath(filePath);
+            bool claimed;
+            try
+            {
+                claimed = helper is not null && helper.CanCreate(filePath);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return new EditResult(false, Strings.Format("HelperFailed", ex.Message), filePath);
+            }
+
+            if (claimed)
+            {
+                FilePlan plan;
+                try
+                {
+                    plan = helper!.PlanCreate(filePath, content);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return new EditResult(false, Strings.Format("HelperFailed", ex.Message), filePath);
+                }
+
+                if (plan.Error is not null || plan.NewContent is null)
+                    return new EditResult(false, plan.Error ?? string.Empty, filePath);
+
+                text = plan.NewContent;
+                lines = plan.LinesChanged;
+            }
+
             if (!dryRun)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!);
-                await File.WriteAllTextAsync(target.FullPath, content, new System.Text.UTF8Encoding(false), ct);
+                try
+                {
+                    // CreateNew: a file that appeared after the check above is refused, never overwritten.
+                    await using var stream = new FileStream(target.FullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, true);
+                    await stream.WriteAsync(new System.Text.UTF8Encoding(false).GetBytes(text), ct);
+                }
+                catch (IOException ex)
+                {
+                    return new EditResult(false, Strings.Format("WriteFailed", ex.Message), filePath);
+                }
             }
 
             return new EditResult(true, null, filePath, lines, dryRun);

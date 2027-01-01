@@ -17,6 +17,20 @@ public sealed partial class PatchEngine
         }
 
         FE.EditResult r = await _planner.ApplyAsync(mapped, workspaceRoot, ct);
+        if (r.Ok && !r.DryRun)
+        {
+            try
+            {
+                _ = await _index.IndexFileAsync(workspaceRoot, op.FilePath, ct);
+            }
+            catch (Exception ex)
+            {
+                LogReindexAfterPatchFailed(_logger, ex.Message);
+            }
+
+            LogPatchApplied(_logger, op.GetType().Name, op.FilePath, r.LinesChanged);
+        }
+
         return new PatchResult
         {
             Success = r.Ok,
@@ -24,17 +38,17 @@ public sealed partial class PatchEngine
             LinesChanged = r.LinesChanged,
             BackupPath = r.BackupPath,
             Error = r.Error,
-            WasDryRun = false,
+            WasDryRun = r.DryRun,
             Description = r.Description ?? string.Empty,
         };
     }
 
     private FE.EditOperation? ToFileEdit(PatchOperation op) => op switch
     {
-        ReplaceOperation r => new FE.ReplaceOperation(r.FilePath, r.OldText, r.NewText, r.Occurrence, r.Description),
-        InsertOperation i => new FE.InsertOperation(i.FilePath, i.Anchor, i.Content, i.Position == InsertPosition.After, i.Description),
-        DeleteOperation d => new FE.DeleteOperation(d.FilePath, d.Pattern, d.IsRegex, d.Description),
-        RenameOperation n => new FE.RenameOperation(n.FilePath, n.OldName, n.NewName, Description: n.Description),
+        ReplaceOperation r => new FE.ReplaceOperation(r.FilePath, r.OldText, r.NewText, r.Occurrence, r.Description, r.DryRun),
+        InsertOperation i => new FE.InsertOperation(i.FilePath, i.Anchor, i.Content, i.Position == InsertPosition.After, i.Description, i.DryRun),
+        DeleteOperation d => new FE.DeleteOperation(d.FilePath, d.Pattern, d.IsRegex, d.Description, d.DryRun),
+        RenameOperation n => new FE.RenameOperation(n.FilePath, n.OldName, n.NewName, n.WholeWordOnly, n.ReplaceInComments, n.Description, n.DryRun),
         _ => null,
     };
 }
