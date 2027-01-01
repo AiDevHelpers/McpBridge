@@ -45,6 +45,14 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
     private string? _initializeLine;
     private string? _initializedLine;
 
+    // One recovery at a time: a 401 approves once, a 404 reopens once, and calls that saw the same failure share the result.
+    private readonly SemaphoreSlim _recovery = new(1, 1);
+    private int _authGeneration;
+    private int _refusals;
+
+    // Ids the client has cancelled. A cancelled call that was waiting on an approval or a reopen is not sent again.
+    private readonly HashSet<string> _cancelled = new(StringComparer.Ordinal);
+
     /// <summary>Relays one line and hands each reply line to emit. Event-stream replies are emitted as they arrive, so progress notices reach the client during the call.</summary>
     public async Task ForwardAsync(string line, Func<string, Task> emit, CancellationToken ct)
     {
@@ -65,6 +73,7 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
     private async Task<IReadOnlyList<string>> ForwardCoreAsync(string line, Func<string, Task> emit, CancellationToken ct)
     {
         var id = RequestId(line);
+        RememberCancel(line);
         var named = ReadCallerName(line);
         if (named is not null && CallerName is null)
         {
@@ -76,10 +85,18 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         RememberHandshake(line);
         try
         {
-            using var first = await SendAsync(line, ct);
-            if (first.StatusCode == HttpStatusCode.NotFound && SessionId is not null && await ReopenSessionAsync(ct))
+            var sessionAtSend = SessionId;
+            var authAtSend = _authGeneration;
+            var refusalsAtSend = _refusals;
+            using var first = await SendAsync(line, ct, sessionAtSend);
+            if (first.StatusCode == HttpStatusCode.NotFound && sessionAtSend is not null && await ReopenOnceAsync(sessionAtSend, ct))
             {
-                using var again = await SendAsync(line, ct);
+                if (IsCancelled(id))
+                {
+                    return NoLines;
+                }
+
+                using var again = await SendAsync(line, ct, SessionId);
                 return await ReadAsync(again, id, emit, ct);
             }
 
@@ -94,12 +111,17 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
                 return ErrorFor(id, "The AiDevHelpers shim has no client name yet. Send initialize first.");
             }
 
-            if (!await tokens.ReauthorizeAsync(CallerName, ct))
+            if (!await ReauthorizeOnceAsync(authAtSend, refusalsAtSend, ct))
             {
                 return ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.");
             }
 
-            using var second = await SendAsync(line, ct);
+            if (IsCancelled(id))
+            {
+                return NoLines;
+            }
+
+            using var second = await SendAsync(line, ct, SessionId);
             return second.StatusCode == HttpStatusCode.Unauthorized
                 ? ErrorFor(id, "The AiDevHelpers server did not approve this shim. Allow it in the tray and try again.")
                 : await ReadAsync(second, id, emit, ct);
@@ -107,6 +129,43 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         catch (HttpRequestException)
         {
             return ErrorFor(id, "The AiDevHelpers server is not running.");
+        }
+    }
+
+    private void RememberCancel(string line)
+    {
+        if (ReadMethod(line) != "notifications/cancelled")
+        {
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            if (doc.RootElement.TryGetProperty("params", out var parameters) && parameters.TryGetProperty("requestId", out var requestId))
+            {
+                lock (_cancelled)
+                {
+                    _cancelled.Add(requestId.GetRawText());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Not a cancel we can read; the server gets the line as it is.
+        }
+    }
+
+    private bool IsCancelled(string? id)
+    {
+        if (id is null)
+        {
+            return false;
+        }
+
+        lock (_cancelled)
+        {
+            return _cancelled.Contains(id);
         }
     }
 
@@ -135,25 +194,72 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
             return false;
         }
 
-        SessionId = null;
-        using (var initialize = await SendAsync(_initializeLine, ct))
+        // The old id stays published until the new one is ready, so other calls keep their session; a failed reopen keeps it too.
+        string? fresh;
+        using (var initialize = await SendAsync(_initializeLine, ct, null))
         {
             if (!initialize.IsSuccessStatusCode || !initialize.Headers.TryGetValues("Mcp-Session-Id", out var ids))
             {
                 return false;
             }
 
-            SessionId = ids.First();
+            fresh = ids.First();
         }
 
         if (_initializedLine is not null)
         {
-            using (await SendAsync(_initializedLine, ct))
+            using (await SendAsync(_initializedLine, ct, fresh))
             {
             }
         }
 
+        SessionId = fresh;
         return true;
+    }
+
+    /// <summary>Reopens the session once for every call that saw the same stale id; a call that finds it already replaced just resends.</summary>
+    private async Task<bool> ReopenOnceAsync(string staleSession, CancellationToken ct)
+    {
+        await _recovery.WaitAsync(ct);
+        try
+        {
+            return SessionId != staleSession || await ReopenSessionAsync(ct);
+        }
+        finally
+        {
+            _recovery.Release();
+        }
+    }
+
+    /// <summary>Approves once for every call that saw the same 401; a call that saw an approval refused does not prompt again.</summary>
+    private async Task<bool> ReauthorizeOnceAsync(int authAtSend, int refusalsAtSend, CancellationToken ct)
+    {
+        await _recovery.WaitAsync(ct);
+        try
+        {
+            if (_authGeneration != authAtSend)
+            {
+                return true;
+            }
+
+            if (_refusals != refusalsAtSend)
+            {
+                return false;
+            }
+
+            if (await tokens.ReauthorizeAsync(CallerName, ct))
+            {
+                _authGeneration++;
+                return true;
+            }
+
+            _refusals++;
+            return false;
+        }
+        finally
+        {
+            _recovery.Release();
+        }
     }
 
     private static string? ReadMethod(string line)
@@ -194,7 +300,9 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string line, CancellationToken ct)
+    private Task<HttpResponseMessage> SendAsync(string line, CancellationToken ct) => SendAsync(line, ct, SessionId);
+
+    private async Task<HttpResponseMessage> SendAsync(string line, CancellationToken ct, string? session)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
@@ -208,9 +316,9 @@ public sealed class McpRelay(HttpClient http, Uri endpoint, ITokenSource tokens,
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        if (SessionId is not null)
+        if (session is not null)
         {
-            request.Headers.Add("Mcp-Session-Id", SessionId);
+            request.Headers.Add("Mcp-Session-Id", session);
         }
 
         if (OwnerKey is not null)
