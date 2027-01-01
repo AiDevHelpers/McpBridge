@@ -19,8 +19,11 @@ internal static class IdeInstanceLifecycle
 {
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(120);
 
-    /// <summary>The devenv arguments that open <paramref name="solutionPath"/> in a new instance.</summary>
-    internal static IReadOnlyList<string> LaunchArguments(string solutionPath) => [solutionPath];
+    /// <summary>
+    /// The devenv arguments that open <paramref name="solutionPath"/> in a new instance. /log writes the IDE's activity log (ActivityLog.xml
+    /// under the user's VisualStudio settings folder), which vs_ui_delays reads.
+    /// </summary>
+    internal static IReadOnlyList<string> LaunchArguments(string solutionPath) => [solutionPath, DevenvLauncher.ActivityLogSwitch];
 
     public static async Task<string> LaunchAsync(IIdeBridge bridge, string solutionPath, CancellationToken ct, bool relaunchElevated = false, string? edition = null)
     {

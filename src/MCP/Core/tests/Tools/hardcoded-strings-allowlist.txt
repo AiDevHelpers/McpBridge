@@ -441,3 +441,8 @@ SourceControlHelper|branch refs/heads/
 SourceControlHelper|git status --porcelain
 # An audit log line: read by administrators in a log file, not UI text.
 ConfigHelper|{action} plugin={pluginId} key={key} scope={scope} actor={actor}
+# A bridge-call log line: read by administrators in the host log, not UI text.
+MCP.Core|IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} failed busy={Busy} elapsedMs={ElapsedMs:F0} error={Error}
+# Diagnostic text for the bridge-call log line, never returned to a client.
+MCP.Core|the call ended without a reply
+MCP.Core|the reply was not JSON

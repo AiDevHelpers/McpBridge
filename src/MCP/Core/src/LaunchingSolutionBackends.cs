@@ -30,6 +30,7 @@ internal sealed class SolutionIdeStarter : ISolutionIdeStarter
         var start = new ProcessStartInfo(devenv) { UseShellExecute = false };
         // Skips the Start window, which holds back the bridge package's autoload.
         start.ArgumentList.Add("/donotloadprojects");
+        start.ArgumentList.Add(DevenvLauncher.ActivityLogSwitch);
         using var process = Process.Start(start);
         return process is null ? (null, Strings.Get("DevenvNotFound")) : (process.Id, null);
     }

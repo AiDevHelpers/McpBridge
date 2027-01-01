@@ -1,6 +1,7 @@
 using AiDevHelpers.Bridge;
 using AiDevHelpers.Common;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 
@@ -70,21 +71,76 @@ public delegate Task<string> IdeRouterCall(string action, object args, string? s
 /// Production bridge: <see cref="IdeInstanceRouter" /> over the IDE's named pipe. When no ide, instancePid or solutionPath is given and
 /// both IDEs are running, the repo's preferred IDE (.claude/aidevhelpers.json) is the one called.
 /// </summary>
-public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null, Func<ChatCaller?>? caller = null) : IIdeBridge
+public sealed class IdeInstanceBridge(Func<IReadOnlyList<VsInstance>>? running = null, Func<string?>? preferredIde = null, IdeRouterCall? router = null, Func<ChatCaller?>? caller = null, ILogger<IdeInstanceBridge>? logger = null) : IIdeBridge
 {
     private readonly Func<IReadOnlyList<VsInstance>> _running = running ?? (() => VsInstanceRegistry.ListRunning());
     private readonly Func<string?> _preferredIde = preferredIde ?? RepoPreferredIde;
     private readonly Func<ChatCaller?> _caller = caller ?? (() => null);
     private readonly IdeRouterCall _router = router ?? ((action, args, solutionPath, ct, ide, pid, c) => IdeInstanceRouter.CallAsync(action, args, solutionPath, ct, ide, pid, c));
+    private readonly ILogger? _logger = logger;
 
-    public Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
+    public async Task<string> CallRawAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
     {
         if (string.IsNullOrWhiteSpace(ide) && instancePid is null && string.IsNullOrWhiteSpace(solutionPath))
         {
             ide = IdePreference.Resolve(ide, instancePid, solutionPath, _running(), _preferredIde());
         }
 
-        return _router(action, args, solutionPath, ct, ide, instancePid, _caller());
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        string? reply = null;
+        try
+        {
+            reply = await _router(action, args, solutionPath, ct, ide, instancePid, _caller());
+            return reply;
+        }
+        finally
+        {
+            LogCall(action, ide, instancePid, solutionPath, System.Diagnostics.Stopwatch.GetElapsedTime(started), reply);
+        }
+    }
+
+    /// <summary>One line per bridge call: action, target, outcome and time, so a slow or unanswering IDE shows in the host log.</summary>
+    private void LogCall(string action, string? ide, int? pid, string? solutionPath, TimeSpan elapsed, string? reply)
+    {
+        if (_logger is null)
+        {
+            return;
+        }
+
+        var (ok, busy, error) = Outcome(reply);
+        if (ok)
+        {
+            _logger.LogInformation("IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} ok elapsedMs={ElapsedMs:F0}", action, ide, pid, solutionPath, elapsed.TotalMilliseconds);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} failed busy={Busy} elapsedMs={ElapsedMs:F0} error={Error}",
+                action, ide, pid, solutionPath, busy, elapsed.TotalMilliseconds, error);
+        }
+    }
+
+    /// <summary>Reads ok, busy and error from the router's reply. A missing or non-JSON reply counts as a failure, never an exception.</summary>
+    private static (bool Ok, bool Busy, string? Error) Outcome(string? reply)
+    {
+        if (reply is null)
+        {
+            return (false, false, "the call ended without a reply");
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(reply);
+            JsonElement root = doc.RootElement;
+            bool ok = root.TryGetProperty("ok", out JsonElement okProp) && okProp.ValueKind == JsonValueKind.True;
+            bool busy = root.TryGetProperty("busy", out JsonElement busyProp) && busyProp.ValueKind == JsonValueKind.True;
+            string? error = root.TryGetProperty("error", out JsonElement errorProp) && errorProp.ValueKind == JsonValueKind.String ? errorProp.GetString() : null;
+            return (ok, busy, error);
+        }
+        catch (JsonException)
+        {
+            return (false, false, "the reply was not JSON");
+        }
     }
 
     public string ListInstancesJson() => IdeInstanceRouter.ListInstances();
