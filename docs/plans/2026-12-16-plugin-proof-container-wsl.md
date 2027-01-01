@@ -3,6 +3,7 @@ State: approved
 Change: Each migrated helper becomes its own repo AiDevHelpers.Plugins.<Name> and a submodule of McpBridge
 Change: Plan E (shared services) now comes first; migrated helpers use config sections and plugin logging
 Change: Whole-plan review: depends on plans A and E, ships as built-ins, uses the CLI and plugin test host
+Change: Decisions (user, 2026-12-30): one repo per helper; Container and WSL are not served on stdio servers (Http host only)
 
 ## Units
 
