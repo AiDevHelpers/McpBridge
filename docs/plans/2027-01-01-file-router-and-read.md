@@ -8,7 +8,7 @@ Worktree: F:\source\McpBridge-wt\file-router-and-read
 ## Units
 
 ### Unit 1: File-type router with registered providers
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=05a211be2abc
 [{"unit":1,"summary":"Helper contract returns EditResult only, so a claiming helper would write and bypass the dry run, backup and atomic write. Folded: helpers return FilePlan; the engine writes.","failure":"Claimed apply writes without backup."},{"unit":1,"summary":"Dispatch takes FileEditRequest, which cannot express EditBatchOperation. Folded: dispatch takes EditOperation.","failure":"Batch cannot be routed."},{"unit":1,"summary":"PatchEngine.ToFileEdit drops DryRun; PlanAndConfirmAsync hardcodes WasDryRun=false. Folded: map DryRun and WasDryRun from the result.","failure":"Dry run writes for real."},{"unit":1,"summary":"CodeWorkOptions.BackupPath not threaded into FileEditEngine rollback. Folded: backup-root parameter.","failure":"Rollback cannot find backup."},{"unit":1,"summary":"Re-index only in ApplyAsync. Folded: re-index in PatchEngine after any successful non-dry-run result.","failure":"Plan path never re-indexes."},{"unit":1,"summary":"Per-action checks (create never overwrites, FileNotFound) not specified before CanHandle. Folded.","failure":"Claimed create overwrites."},{"unit":1,"summary":"Dead PatchEngine write duplicates. Folded: delete them.","failure":"Dead code with divergent behaviour."},{"unit":1,"summary":"Test coverage gaps: dry run, backup restore, throws, batch, DI routing, reply shapes. Folded.","failure":"Tests pass with a wrong change."}]
 
