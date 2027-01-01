@@ -1,6 +1,8 @@
 # File-type router, file_read, and newline matching
-State: approved
+State: implementing
 Change: Fold in the review and answers: no root and no locked repo is refused (no fallback to the server's current repo); PatchEngine's direct write path routes through the router; reply size follows each client's limits through AgentFormatting rather than a fixed cap; the provider contract is fully specified; read routing moves to unit 2; the locked-repo trust rule and the prompt target are fixed.
+Branch: feat/file-router-and-read
+Worktree: F:\source\McpBridge-wt\file-router-and-read
 
 ## Units
 
