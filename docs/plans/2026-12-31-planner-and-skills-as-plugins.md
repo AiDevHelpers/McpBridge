@@ -1,6 +1,7 @@
 # Planner and skills as plugins
 State: approved
 Change: Fold review findings: no raw template copy; build before test; test the staged output; units 3 and 4 merged; docs and live check merged.
+Rechecks: plan=1 implementation=0 reset=0
 
 ## Units
 
