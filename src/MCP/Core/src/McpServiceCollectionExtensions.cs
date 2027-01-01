@@ -132,9 +132,18 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<AiDevHelpers.Helpers.CodeWorkHelper.IFileReindexer, AiDevHelpers.Helpers.CodeWorkHelper.NoOpFileReindexer>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter, AiDevHelpers.MCP.Core.Services.IdeEditRouter>();
         services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier, AiDevHelpers.MCP.Core.Services.IdeEditApplier>();
-        services.AddSingleton<AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter>();
+        // Every registered IFileTypeHelper joins the router: a helper is added to DI, not to the router by hand.
+        services.AddSingleton(sp =>
+        {
+            var router = new AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter();
+            foreach (var helper in sp.GetServices<AiDevHelpers.Helpers.FileEditHelper.IFileTypeHelper>())
+                router.Register(helper);
+            return router;
+        });
         services.AddSingleton(sp => new AiDevHelpers.Helpers.FileEditHelper.FileEditService(
-            new AiDevHelpers.Helpers.FileEditHelper.FileEditEngine(),
+            new AiDevHelpers.Helpers.FileEditHelper.FileEditEngine(
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>>().Value.RequireAnchorMatch,
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AiDevHelpers.Helpers.CodeWorkHelper.CodeWorkOptions>>().Value.BackupPath),
             sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditRouter>(),
             sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.IIdeEditApplier>(),
             sp.GetRequiredService<AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter>()));

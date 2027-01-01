@@ -112,20 +112,6 @@ public sealed class FileTypeRouterTests : IDisposable
     }
 
     [Fact]
-    public async Task A_claimed_edit_outside_the_root_never_reaches_the_helper()
-    {
-        var helper = new FakeTextHelper(".md");
-        var types = new FileTypeRouter();
-        types.Register(helper);
-        var svc = new FileEditService(new FileEditEngine(), types: types);
-
-        var r = await svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "..\\outside.md", OldText: "a", NewText: "b"), _root);
-
-        Assert.False(r.Ok);
-        Assert.Equal(0, helper.PlanCalls);
-    }
-
-    [Fact]
     public async Task A_claimed_apply_on_a_missing_file_is_refused_and_the_helper_is_not_called()
     {
         var helper = new FakeTextHelper(".md");
@@ -206,6 +192,139 @@ public sealed class FileTypeRouterTests : IDisposable
 
         Assert.False(r.Ok);
         Assert.Equal("one two", Read("notes.md"));
+    }
+
+    /// <summary>Claims every text operation on its extension and appends "#" to the file.</summary>
+    private sealed class AllOpsHelper(string extension) : IFileTypeHelper
+    {
+        public int PlanCalls { get; private set; }
+
+        public IReadOnlyCollection<string> Extensions { get; } = [extension];
+
+        public bool CanHandle(EditOperation op) => true;
+
+        public Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct)
+        {
+            PlanCalls++;
+            return Task.FromResult(new FilePlan(content + "#", 1, null));
+        }
+    }
+
+    [Theory]
+    [InlineData("apply")]
+    [InlineData("insert")]
+    [InlineData("delete")]
+    [InlineData("rename")]
+    public async Task Each_text_action_reaches_the_helper_exactly_once(string action)
+    {
+        var helper = new AllOpsHelper(".md");
+        var types = new FileTypeRouter();
+        types.Register(helper);
+        var svc = new FileEditService(new FileEditEngine(), types: types);
+        var request = action switch
+        {
+            "apply" => new FileEditRequest("apply", FilePath: "notes.md", OldText: "one", NewText: "1"),
+            "insert" => new FileEditRequest("insert", FilePath: "notes.md", Anchor: "one", Content: "X"),
+            "delete" => new FileEditRequest("delete", FilePath: "notes.md", Pattern: " two"),
+            _ => new FileEditRequest("rename", FilePath: "notes.md", OldName: "one", NewName: "uno"),
+        };
+
+        var r = await svc.ExecuteAsync(request, _root);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(1, helper.PlanCalls);
+        Assert.EndsWith("#", Read("notes.md"));
+    }
+
+    [Fact]
+    public async Task A_claimed_edit_outside_the_root_never_reaches_the_helper()
+    {
+        var parent = Path.Combine(Path.GetTempPath(), "fe-outside-" + Guid.NewGuid().ToString("N"));
+        var outsideFolder = Path.Combine(parent, "elsewhere");
+        Directory.CreateDirectory(outsideFolder);
+        try
+        {
+            var outside = Path.Combine(outsideFolder, "outside.md");
+            File.WriteAllText(outside, "one two");
+            var helper = new AllOpsHelper(".md");
+            var types = new FileTypeRouter();
+            types.Register(helper);
+            var svc = new FileEditService(new FileEditEngine(), types: types);
+
+            var r = await svc.ExecuteAsync(
+                new FileEditRequest("apply", FilePath: "..\\elsewhere\\outside.md", OldText: "one", NewText: "1"), _root);
+
+            Assert.False(r.Ok);
+            Assert.Equal(0, helper.PlanCalls);
+            Assert.Equal("one two", File.ReadAllText(outside));
+        }
+        finally
+        {
+            Directory.Delete(parent, true);
+        }
+    }
+
+    [Fact]
+    public async Task A_claimed_edit_keeps_the_BOM_and_CRLF_and_rollback_restores_the_exact_bytes()
+    {
+        byte[] original = [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("one\r\ntwo")];
+        File.WriteAllBytes(Path.Combine(_root, "b.md"), original);
+        var types = new FileTypeRouter();
+        types.Register(new AllOpsHelper(".md"));
+        var svc = new FileEditService(new FileEditEngine(), types: types);
+
+        var edit = await svc.ExecuteAsync(new FileEditRequest("apply", FilePath: "b.md", OldText: "one", NewText: "1"), _root);
+        Assert.True(edit.Ok, edit.Error);
+        Assert.Equal(original, File.ReadAllBytes(edit.BackupPath!));
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, File.ReadAllBytes(Path.Combine(_root, "b.md"))[..3]);
+
+        var back = await svc.ExecuteAsync(new FileEditRequest("rollback", BackupPath: edit.BackupPath, TargetFilePath: "b.md"), _root);
+
+        Assert.True(back.Ok, back.Error);
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(_root, "b.md")));
+    }
+
+    [Fact]
+    public void The_longest_matching_extension_wins_in_either_order()
+    {
+        var ts = new AllOpsHelper(".ts");
+        var dts = new AllOpsHelper(".d.ts");
+        var router = new FileTypeRouter();
+        router.Register(dts);
+        router.Register(ts);
+
+        Assert.Same(dts, router.FindByPath("x.d.ts"));
+        Assert.Same(ts, router.FindByPath("x.ts"));
+    }
+
+    [Fact]
+    public void An_extension_without_a_leading_dot_is_refused()
+    {
+        var router = new FileTypeRouter();
+
+        Assert.Throws<ArgumentException>(() => router.Register(new AllOpsHelper("md")));
+        Assert.Throws<ArgumentException>(() => router.Register(new AllOpsHelper(".")));
+    }
+
+    [Fact]
+    public void A_failed_registration_leaves_no_extension_behind()
+    {
+        var router = new FileTypeRouter();
+        router.Register(new AllOpsHelper(".md"));
+
+        Assert.Throws<InvalidOperationException>(() => router.Register(new TwoExtensionsHelper()));
+
+        Assert.Null(router.FindByPath("a.txt"));
+    }
+
+    private sealed class TwoExtensionsHelper : IFileTypeHelper
+    {
+        public IReadOnlyCollection<string> Extensions { get; } = [".txt", ".md"];
+
+        public bool CanHandle(EditOperation op) => true;
+
+        public Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ThrowingHelper(string extension) : IFileTypeHelper

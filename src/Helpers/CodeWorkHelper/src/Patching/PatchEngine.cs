@@ -5,9 +5,6 @@ using PathCheck = AiDevHelpers.Common.PathCheck;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace AiDevHelpers.Helpers.CodeWorkHelper;
 
@@ -98,17 +95,4 @@ public sealed partial class PatchEngine
         return true;
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static PatchResult Fail(PatchOperation op, string error, string? backupPath = null)
-    {
-        return new PatchResult
-        {
-            Success = false,
-            FilePath = op.FilePath,
-            Description = op.Description,
-            BackupPath = backupPath,
-            Error = error
-        };
-    }
 }

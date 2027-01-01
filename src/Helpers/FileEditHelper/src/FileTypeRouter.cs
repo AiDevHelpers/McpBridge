@@ -34,14 +34,21 @@ public sealed class FileTypeRouter
     public void Register(IFileTypeHelper helper)
     {
         ArgumentNullException.ThrowIfNull(helper);
+        // Validate every extension before adding any, so a failed registration leaves nothing behind.
         foreach (var ext in helper.Extensions)
         {
+            if (ext.Length < 2 || ext[0] != '.')
+                throw new ArgumentException(Strings.Format("FileTypeExtensionForm", ext), nameof(helper));
+
             if (FileEditPlanner.RequiresIde("x" + ext))
                 throw new InvalidOperationException(Strings.Format("FileTypeDotNet", ext));
 
-            if (!_byExtension.TryAdd(ext, helper))
+            if (_byExtension.ContainsKey(ext))
                 throw new InvalidOperationException(Strings.Format("FileTypeDuplicate", ext));
         }
+
+        foreach (var ext in helper.Extensions)
+            _byExtension[ext] = helper;
     }
 
     /// <summary>The helper for this file's extension, without asking whether it claims anything. The longest matching extension wins.</summary>

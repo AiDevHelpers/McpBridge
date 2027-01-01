@@ -91,6 +91,15 @@ public sealed class PatchRoutingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_rename_keeps_its_WholeWordOnly_flag_through_the_planner()
+    {
+        var r = await Engine().ApplyAsync(new RenameOperation { FilePath = "a.txt", OldName = "on", NewName = "X", WholeWordOnly = false }, _root);
+
+        Assert.True(r.Success, r.Error);
+        Assert.Equal("Xe two", Text);
+    }
+
+    [Fact]
     public async Task A_dotnet_edit_with_no_IDE_route_is_refused_and_writes_nothing()
     {
         File.WriteAllText(Path.Combine(_root, "Thing.cs"), "class Old { }");

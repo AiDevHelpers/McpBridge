@@ -48,7 +48,7 @@ public sealed partial class PatchEngine
         ReplaceOperation r => new FE.ReplaceOperation(r.FilePath, r.OldText, r.NewText, r.Occurrence, r.Description, r.DryRun),
         InsertOperation i => new FE.InsertOperation(i.FilePath, i.Anchor, i.Content, i.Position == InsertPosition.After, i.Description, i.DryRun),
         DeleteOperation d => new FE.DeleteOperation(d.FilePath, d.Pattern, d.IsRegex, d.Description, d.DryRun),
-        RenameOperation n => new FE.RenameOperation(n.FilePath, n.OldName, n.NewName, Description: n.Description, DryRun: n.DryRun),
+        RenameOperation n => new FE.RenameOperation(n.FilePath, n.OldName, n.NewName, n.WholeWordOnly, n.ReplaceInComments, n.Description, n.DryRun),
         _ => null,
     };
 }
