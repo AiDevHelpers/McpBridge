@@ -446,5 +446,3 @@ MCP.Core|IDE bridge {Action} ide={Ide} pid={Pid} solution={Solution} failed busy
 # Diagnostic text for the bridge-call log line, never returned to a client.
 MCP.Core|the call ended without a reply
 MCP.Core|the reply was not JSON
-# A tool parameter description shown to the calling model, not UI text.
-MCP.Core|Skill name: make-plan
