@@ -89,13 +89,13 @@ Status: pending
 Status: pending
 
 - [ ] Write as given (decided): when the caller supplies newText or content for a .cs, .fs or .py file, it is written exactly as given. Generation runs only when no code is supplied.
-- [ ] CodeWork disabled (the default): file_edit does not generate. It tells the caller that generation needs CodeWork turned on, and asks the user whether to turn it on (decided: ask, do not turn it on silently).
+- [ ] CodeWork is on by default (decided by the user): generation runs when no code is supplied. A setting turns it off; with it off, file_edit does not generate and tells the caller that generation needs CodeWork turned on, and asks the user whether to turn it on (decided: ask, do not turn it on silently).
 - [ ] Generated code goes back to the calling AI for confirm. The caller may change it; the change is written without a second confirm. An empty returned string is refused, not written; the handoff case with no content is stated and tested.
 - [ ] Fix CodeWorkConfirm (draft.Content ?? content drops the caller's edits): prefer the returned content. Assert the altered bytes land on disk.
 - [ ] Specify in this unit before coding: the file_edit action or parameters, token storage and expiry, the model type, and the write path per type (.cs and .fs through the IDE, .py direct, with the type named in the reply). CodeWorkConfirm requires an existing non-empty file; file_edit create does not, and the test covers one of each.
 - [ ] At generation store the file's sha256 in a new CodeWorkDraft field; refuse on mismatch at confirm. Drafts saved without a hash: ask the user before any compatibility code.
 - [ ] Detection produces altered true in the reply; assert it.
-- [ ] Tests: a normal .cs apply with exact text never calls the model; with CodeWork off the caller is asked to turn it on and nothing is generated; wrong or reused token; line-ending-only difference; handoff with no content; model failure writes nothing; unchanged and altered code; changed file refused; both tools use the shared flow.
+- [ ] Tests: a normal .cs apply with exact text never calls the model; CodeWork on by default, so generation runs when no code is supplied; with it turned off the caller is asked to turn it on and nothing is generated; wrong or reused token; line-ending-only difference; handoff with no content; model failure writes nothing; unchanged and altered code; changed file refused; both tools use the shared flow.
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 8: Method-scoped edit for .cs
