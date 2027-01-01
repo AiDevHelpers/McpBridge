@@ -221,6 +221,17 @@ public static class ApprovalGate
         }
     }
 
+    /// <summary>
+    /// ApproveAsync with its wait written to call-timing.log: the tool, the outcome and how long the call waited on the tray.
+    /// </summary>
+    public static async Task<bool> ApproveTimedAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var approved = await ApproveAsync(channel, toolName, argumentsJson, now, ct, wait, level, plannedCommand, subject);
+        CallTimingLog.Record($"approval {toolName}", System.Diagnostics.Stopwatch.GetElapsedTime(started), $"outcome={(approved ? "approved" : "not-approved")}");
+        return approved;
+    }
+
     public static async Task<bool> ApproveAsync(IApprovalChannel? channel, string toolName, string argumentsJson, Func<DateTime> now, CancellationToken ct, TimeSpan? wait = null, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null)
     {
         // A call with no reason is refused before the person is asked, so no prompt shows an unexplained call.

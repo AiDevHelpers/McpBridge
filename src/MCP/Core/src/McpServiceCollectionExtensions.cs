@@ -331,7 +331,7 @@ public static class McpServiceCollectionExtensions
                     if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.GateAsks(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
                         var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
-                        if (!await ApprovalGate.ApproveAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))
+                        if (!await ApprovalGate.ApproveTimedAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
                             {

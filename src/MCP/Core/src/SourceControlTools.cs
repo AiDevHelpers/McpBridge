@@ -331,7 +331,9 @@ internal sealed class SourceControlTools
         [Description("Token returned by git_plan")] string token,
         string? chatId = null)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var result = await Service.ConfirmAsync(token, chatId: chatId);
+        AiDevHelpers.Common.CallTimingLog.Record("git_confirm", System.Diagnostics.Stopwatch.GetElapsedTime(started), $"ok={result.Ok} exit={result.ExitCode}");
         return Json(new { ok = result.Ok, exitCode = result.ExitCode, output = result.Output });
     }
 
