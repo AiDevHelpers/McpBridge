@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace AiDevHelpers.Tray.Tests;
@@ -24,6 +25,66 @@ public sealed class SmsAdminModelTests
         Assert.Equal(11435.0, SmsAdminParser.NumberFor("11435"));
         Assert.Null(SmsAdminParser.NumberFor(""));
         Assert.Null(SmsAdminParser.NumberFor("auto"));
+    }
+
+    private const string ModelsJson = """
+        {
+          "global": { "ollamaPort": 11434, "trustedNetworks": ["10.0.0.0/8", "192.168.1.0/24"], "routerHost": "localhost" },
+          "agents": { "code": { "systemPrompt": "Be brief.", "temperature": 0.2 } },
+          "models": {
+            "main": { "name": "gemma3:1b", "base": "gemma3:1b", "num_ctx": 4096, "num_gpu": 99,
+                      "keep_alive": "30m", "stop": ["```json", "{\"name\":"] }
+          }
+        }
+        """;
+
+    [Fact]
+    public void ParseConfig_reads_model_fields_agent_prompts_and_lists_as_setting_paths()
+    {
+        SmsGlobalSettings? settings = SmsAdminParser.ParseConfig(ModelsJson);
+
+        Assert.NotNull(settings);
+        Assert.Equal("11434", settings!.Extra["ollamaPort"]);
+        Assert.Equal("10.0.0.0/8\n192.168.1.0/24", settings.Extra["trustedNetworks"]);
+        Assert.Equal("Be brief.", settings.Extra["agents.code.systemPrompt"]);
+        Assert.Equal("4096", settings.Extra["models.main.num_ctx"]);
+        Assert.Equal("```json\n{\"name\":", settings.Extra["models.main.stop"]);
+        Assert.Equal("", settings.Extra["models.main.top_p"]);
+    }
+
+    [Fact]
+    public void ParseConfig_adds_no_model_rows_when_the_server_reports_no_models()
+    {
+        const string olderServer = """{ "global": { "routerHost": "localhost" }, "agents": {} }""";
+
+        SmsGlobalSettings? settings = SmsAdminParser.ParseConfig(olderServer);
+
+        Assert.DoesNotContain(settings!.Extra.Keys, key => key.StartsWith("models.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Changed_reports_an_edited_model_field_with_its_setting_path()
+    {
+        SmsGlobalSettings before = SmsAdminParser.ParseConfig(ModelsJson)!;
+        SmsGlobalSettings after = before with
+        {
+            Extra = new Dictionary<string, string>(before.Extra) { ["models.main.num_ctx"] = "8192" },
+        };
+
+        var changes = SmsAdminParser.Changed(before, after);
+
+        var change = Assert.Single(changes);
+        Assert.Equal("models.main.num_ctx", change.Setting);
+        Assert.Equal("8192", change.Value);
+    }
+
+    [Fact]
+    public void SettingBody_sends_trusted_networks_as_a_json_array()
+    {
+        string body = SmsAdminParser.SettingBody("trustedNetworks", "10.0.0.0/8\n\n192.168.1.0/24");
+
+        JsonObject parsed = JsonNode.Parse(body)!.AsObject();
+        Assert.Equal(["10.0.0.0/8", "192.168.1.0/24"], parsed["value"]!.AsArray().Select(n => n!.GetValue<string>()));
     }
 
     [Fact]
