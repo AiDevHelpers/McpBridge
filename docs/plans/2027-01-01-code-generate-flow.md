@@ -1,0 +1,35 @@
+# Generate-and-confirm flow for code_work and file_edit (depends on 2027-01-01-file-router-and-read)
+State: draft
+
+## Units
+
+### Unit 1: Contract for generate and confirm
+Status: pending
+
+- [ ] Generation runs only for the named actions (insert, replace with no code, create), and only when newText and content are both null (not empty, and not for delete, rename or rollback). A non-empty instruction field is required; it is new, since file_edit has none today.
+- [ ] Supported extensions: .cs, .fs and .py, registered in the router's helpers (the list lives in one registry). Other extensions (for example .ts and .md) get no generation; tests cover .ts and .md.
+- [ ] Define the generate request and reply, and the confirm request and reply, for file_edit. Define what is generated and replaced: the whole file, or the oldText region (state which per action). A create with no existing file stores no sha256 and says so.
+- [ ] One store per tool, decided now. The in-memory token store (15 minute expiry) is for file_edit only. CodeWorkDraft (persisted by CodeWorkStore) stays for code_work; its sha256 field is added there. Tokens and drafts do not share one store.
+- [ ] Draft model outcomes: a chat handoff (ModelRouter.ChatTarget) returns the prompt for the calling AI to write (decided by the person when this plan is approved, open); an unset model type refuses; a failed, capped or timed-out reply writes nothing, and a capped reply is never writable.
+- [ ] Generated edits are written on the AI's confirm call without a person prompt. This is the intended behaviour, stated in the docs.
+- [ ] Open for the person before coding: for a chat handoff, return the prompt or refuse?
+
+### Unit 2: CodeWork on by default
+Status: pending
+
+- [ ] The whole code_work family is on by default (decided): SettingKeys.Defaults and SettingsResolverTests (line 57) change; code_work start, execute and confirm follow the same setting.
+- [ ] When off, the reply says generation needs CodeWork on and where to turn it on (the global tray toggle, read once when options are configured). State that a restart is needed, and update CodeWorkDisabled in Strings.resx and the Off by default text in CodeWorkOptions.cs.
+- [ ] Docs updated for the default.
+- [ ] Tests: the default is on; off blocks generation and confirm of an existing draft; the off reply text.
+- [ ] Lite gate green. Commit, push, merge into wip.
+
+### Unit 3: file_edit generate and confirm
+Status: pending
+
+- [ ] Generate: with CodeWork on and a supported extension, the model generates from the instruction; the reply carries the token, the generated content and the sha256 of the file read at generation (or none for create).
+- [ ] Confirm: the confirm call writes the content it carries; no further confirm. An empty returned string is refused by a null check, so "" never falls back to the draft. Fix CodeWorkConfirm (draft.Content ?? content drops the caller's edits).
+- [ ] Altered detection: compare the returned content with the generated content after normalizing line endings. A line-ending-only difference gives altered false; a real change gives altered true.
+- [ ] Stored sha256 is checked at confirm; a changed file is refused.
+- [ ] Write path per type: .cs and .fs through the IDE, .py direct; named in the reply. A failed write keeps the token and draft.
+- [ ] Tests: the trigger (null generates, "" and delete and rename and rollback do not); wrong or reused token; token expiry; altered false for line endings only, true for a change; caller content beats draft.Content on disk for code_work; hashless old draft refused or asked about; .py direct write; .fs through the IDE; a failed write keeps token and draft; a setting turned off blocks confirm; changed file refused; handoff returns the prompt or refuses, as decided; capped reply not writable; timeout writes nothing.
+- [ ] Lite gate green. Commit, push, merge into wip.
