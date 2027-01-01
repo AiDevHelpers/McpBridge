@@ -23,6 +23,8 @@ Same method, repo AiDevHelpers/AiDevHelpers.Plugins.SourceControl, submodule ext
 
 ### Unit 3: Unit 3: Context cleaner plugin repo (AiDevHelpers.Plugins.ContextClean)
 Status: pending
+Review: model=sonnet prompt=68521d209105
+[low] No findings beyond the plan dependencies; proceed.
 
 Needs plan F units 1 and 3 (call filter pipeline). New repo (submodule external/Plugins.ContextClean, built-in). Move the ContextClean pipeline (ContextCleanerService, ContextCleanFilter, stages, PromptAssessor, StrippingHealthAnalyzer, SpaghettiReport, WeightProfile, Diagnostics, ContextHelperConfig) and its tests out of MCP.Core. The plugin registers an IToolCallFilter; its on/off state and settings become a plugin config section (replacing the static intercepts.contextClean toggle, mapping handled per the user's answer below). Anything else in core that calls the cleaner (adaptive context, token economy tools) consumes it through an optional contract and works without it. With the plugin enabled, tool names, filter behavior and results are identical; absent or denied, calls pass through unfiltered. Ask the user before any backwards-compat mapping of intercepts.contextClean and policy seeding. TDD: existing context-clean tests pass unchanged in the new repo; filter ordering and toggle tests from plan F; core works with the plugin absent.
 
