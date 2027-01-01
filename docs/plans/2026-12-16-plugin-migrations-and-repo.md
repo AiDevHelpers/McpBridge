@@ -100,5 +100,7 @@ Anything real author feedback from plans B, F and G asks for (the dotnet new tem
 
 ### Unit 14: Unit 14: Stabilize the shared repo
 Status: pending
+Review: model=sonnet prompt=17506879b7b0
+[medium] Release, compat policy, naming rules and build-from-checkout checks are in one unit -- split the first stable release from the policy work.
 
 First stable release of AiDevHelpers.Plugins packages, publish the plugin API compatibility policy decided in plan A unit 0b item 15 (ranges, additive minors, current and previous major) and confirm the compatibility matrix is green, check that no plugin repo references host code, confirm every plugin repo builds from its own checkout and the Sample builds from a release alone, and finish the plugin-repo naming and submodule rules (AiDevHelpers.Plugins.<Name>, branch rules, submodule pushed first) in the Plugins README. Submodule and branch rules from the global instructions apply. Every migrated helper ships its SKILL/SKILL.md listed in plugin.xml (plan A item 37) before its unit is done.
