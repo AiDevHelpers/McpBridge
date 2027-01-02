@@ -31,7 +31,7 @@ Work to the end without stopping for routine steps. Stop only when the user must
 
 ## 4. Keep going
 - Never end the turn while a unit is pending or in progress and not blocked. A commit, merge, green gate, review, subagent report, long turn or status summary is not an end: the next tool call is the next step.
-- Never send a message without a tool call while a unit is open. Status lists ("Unit N is still open. Still to do…", "I'll keep working them in that order", "next I will…") are stops. Say what you are doing in the same message as the tool call that does it.
+- Any statement that names work still to do is not a stop. That covers a status list, "next I will…", "I'll keep working them", "Unit N is still open…", or a summary of what remains. Treat the statement as the next step and perform it in the same message, with a tool call. Never end a message on one; say what you are doing as the tool call that does it.
 - Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
 - Review findings and sub-steps (worktree, branch, review, commit, merge into `wip`, push of the unit's branch) are done, not asked, whatever their number or name. A tool asking for a yes on a sub-step is a tool setting: use the route the plan or rules allow.
 - A report of unstarted units or an open gap is not an end. Do not hand the plan back, and do not archive it, while any unit is pending.
