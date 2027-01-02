@@ -33,7 +33,7 @@ description: Make a plan for a task before any code is written. Use when the use
 - For a multi-plan orchestrator, run the same plan-level review once across all child plans' units, after each child has its own.
 - A review is not a stop. While review subagents run, keep reviewing the units that do not wait on them. Record each finding set as it comes back and continue. Never end the turn or ask the user to continue because a review is pending.
 - The subagent is read-only and returns findings only; it never edits the plan or calls the plan tool. The main thread records the findings with `action: review`, `unit`, and `findings`.
-- Fold the findings into the plan (`revise` for units not done). Findings that change a user decision go to the user as questions.
+- Fold every finding into the plan automatically, with no question to the user (`revise` for units not done). Only a finding that changes a decision the user already made goes to the user, as a question.
 - Each new loop set: record the flagged areas first (`action: context`, `stage: problem`, `context` = the areas), so the next review carries them.
 - At the loop limit, `recheck` returns `ask: true`. Ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset without a yes.
 - Only then ask the user to approve. Never ask for approval before every unit has a review.
