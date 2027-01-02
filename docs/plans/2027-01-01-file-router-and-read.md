@@ -92,7 +92,7 @@ Commit: 8091dccc
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 6: Bridge dogfood for file_read through the IDE
-Status: pending
+Status: held
 
 Status: held
 Depends: 3
