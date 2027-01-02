@@ -136,6 +136,27 @@ public sealed class FileReadPipelineTests : IDisposable
         });
 
     [Fact]
+    public Task A_read_by_absolute_path_inside_our_root_asks_nothing()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, Path.GetFullPath(Path.Combine(_inside, "in.txt")))));
+
+            Assert.Contains("inside text", reply);
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public Task A_dot_dot_path_that_leaves_our_root_asks_and_reads_nothing_when_denied()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, Path.Combine(_inside, "..", "elsewhere", "out.txt"))));
+
+            Assert.Equal(1, tray.Asked);
+            Assert.DoesNotContain("outside text", reply);
+            Assert.Equal(Path.GetFullPath(Path.Combine(_outside, "out.txt")), tray.LastTarget);
+        });
+
+    [Fact]
     public Task A_read_outside_our_root_is_refused_when_the_person_says_no_and_reads_nothing()
         => WithServer(approve: false, async (client, tray) =>
         {
