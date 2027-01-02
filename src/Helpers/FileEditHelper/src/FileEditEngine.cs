@@ -41,12 +41,14 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
     {
         var text = content;
         var lines = 0;
+        // Every edit in the batch takes the file's majority ending from the text the batch started with.
+        var majority = NewlineMatch.MajorityEnding(content);
         for (var index = 0; index < batch.Edits.Count; index++)
         {
             var (next, changed, error) = batch.Edits[index] switch
             {
-                ReplaceOperation r => ApplyReplace(text, r),
-                InsertOperation i => ApplyInsert(text, i),
+                ReplaceOperation r => ApplyReplace(text, r, majority),
+                InsertOperation i => ApplyInsert(text, i, majority),
                 DeleteOperation d => ApplyDelete(text, d),
                 RenameOperation n => ApplyRename(text, n),
                 EditBatchOperation => (text, 0, Strings.Get("BatchNested")),
@@ -90,8 +92,8 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
 
         var (newContent, lines, error) = op switch
         {
-            ReplaceOperation r => ApplyReplace(content, r),
-            InsertOperation i => ApplyInsert(content, i),
+            ReplaceOperation r => ApplyReplace(content, r, NewlineMatch.MajorityEnding(content)),
+            InsertOperation i => ApplyInsert(content, i, NewlineMatch.MajorityEnding(content)),
             DeleteOperation d => ApplyDelete(content, d),
             RenameOperation n => ApplyRename(content, n),
             EditBatchOperation b => ApplyBatch(content, b),
@@ -237,7 +239,7 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
 
     // ── operation handlers ──
 
-    private (string Content, int Lines, string? Error) ApplyReplace(string content, ReplaceOperation op)
+    private (string Content, int Lines, string? Error) ApplyReplace(string content, ReplaceOperation op, string majority)
     {
         if (string.IsNullOrEmpty(op.OldText))
             return (content, 0, Strings.Get("OldTextEmpty"));
@@ -248,13 +250,13 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
 
         var lines = CountLines(op.OldText);
         if (op.Occurrence == 0)
-            return (SpliceAll(content, matches, (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l))), lines, null);
+            return (SpliceAll(content, matches, (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l, majority))), lines, null);
 
         if (op.Occurrence < 1 || op.Occurrence > matches.Count)
             return (content, 0, Strings.Format("OccurrenceNotFound", op.Occurrence, op.FilePath));
 
         var (start, length) = matches[op.Occurrence - 1];
-        return (SpliceAll(content, [(start, length)], (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l))), lines, null);
+        return (SpliceAll(content, [(start, length)], (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l, majority))), lines, null);
     }
 
     /// <summary>Replaces each matched region (start, length) of the content, in order, with the text the replacement gives for it.</summary>
@@ -273,7 +275,7 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         return sb.ToString();
     }
 
-    private (string Content, int Lines, string? Error) ApplyInsert(string content, InsertOperation op)
+    private (string Content, int Lines, string? Error) ApplyInsert(string content, InsertOperation op, string majority)
     {
         if (string.IsNullOrEmpty(op.Anchor))
             return (content, 0, Strings.Get("AnchorEmpty"));
@@ -284,9 +286,9 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
 
         // The anchor's own bytes are kept: only the inserted content is written, in the anchor's line ending.
         if (start < 0)
-            return (content + NewlineMatch.WithEnding(op.Content, NewlineMatch.MajorityEnding(content)), CountLines(op.Content), null);
+            return (content + NewlineMatch.WithEnding(op.Content, majority), CountLines(op.Content), null);
 
-        var text = NewlineMatch.WithEnding(op.Content, NewlineMatch.EndingFor(content, start, length));
+        var text = NewlineMatch.WithEnding(op.Content, NewlineMatch.EndingFor(content, start, length, majority));
         var at = op.After ? start + length : start;
         return (content[..at] + text + content[at..], CountLines(op.Content), null);
     }

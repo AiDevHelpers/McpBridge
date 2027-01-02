@@ -62,8 +62,14 @@ internal static class NewlineMatch
         while (idx >= 0)
         {
             var start = norm.Map[idx];
-            var end = norm.Map[idx + folded.Length];
-            found.Add((start, end - start));
+            // An edit that starts with an LF does not match the LF of a CRLF pair: that match would begin inside the pair.
+            var insidePair = editText.StartsWith('\n') && original[start] == '\r';
+            if (!insidePair)
+            {
+                var end = norm.Map[idx + folded.Length];
+                found.Add((start, end - start));
+            }
+
             idx = norm.Text.IndexOf(folded, idx + folded.Length, StringComparison.Ordinal);
         }
 
@@ -72,16 +78,17 @@ internal static class NewlineMatch
 
     /// <summary>
     /// The line ending the written text takes for a region of the original text. A one-line region takes the terminator of its line (the
-    /// file's majority when that line has none). A multi-line region with one ending takes it; with mixed endings it takes the file's majority.
+    /// file's majority when that line has none). A multi-line region with one ending takes it; with mixed endings it takes the majority.
+    /// The majority is passed in: a batch takes it from the file it started with, not from the text after earlier edits.
     /// </summary>
-    public static string EndingFor(string original, int start, int length)
+    public static string EndingFor(string original, int start, int length, string majority)
     {
         var region = original.AsSpan(start, length);
         if (region.IndexOf('\n') < 0)
         {
             var next = original.IndexOf('\n', start + length);
             if (next < 0)
-                return MajorityEnding(original);
+                return majority;
 
             return next > 0 && original[next - 1] == '\r' ? "\r\n" : "\n";
         }
@@ -92,7 +99,7 @@ internal static class NewlineMatch
             return "\r\n";
         if (lf > 0 && crlf == 0)
             return "\n";
-        return MajorityEnding(original);
+        return majority;
     }
 
     /// <summary>The file's line ending by majority: CRLF on a tie when both occur, LF when the file has none.</summary>

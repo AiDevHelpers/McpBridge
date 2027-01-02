@@ -25,7 +25,15 @@ Missing parameter text: "<name> is required for action '<action>'." Applies to f
 ## Write path (all mutating actions)
 1. Resolve the path with the workspace guard (see below).
 2. File must exist: "File not found: <path>".
-3. Read bytes; detect encoding: UTF-8 BOM, UTF-16 LE BOM, UTF-16 BE BOM, else UTF-8 without BOM. Encoding is kept on write.
+3. Read bytes; detect encoding: UTF-8 BOM, UTF-16 LE BOM, UTF-16 BE BOM, else UTF-8 without BOM. Encoding is kept on write. Refused, file left byte-identical: UTF-32 (either BOM order), bytes that are not valid in the encoding, a NUL with no BOM, and a lone CR (not part of a CRLF). The same list applies in the VS bridge, the VS Code bridge and `replaceInFiles`.
+
+### Newlines (apply, insert, literal delete)
+- Matching runs on text where each CRLF is one line break. An LF in an edit matches a CRLF in the file, and a CRLF in an edit matches an LF. An edit that starts with an LF does not match the LF of a CRLF pair. A bare CR in an edit matches nothing.
+- Matches do not overlap: the search advances by the match length. `aaaa` with `aa`: occurrence 0 is at index 0, occurrence 2 at index 2, occurrence 3 is not found.
+- Written text takes the ending of the region it replaces: a one-line match takes its line's terminator; a match on a last line with no terminator takes the file's majority ending; a multi-line match with one ending takes it; a mixed multi-line match takes the majority of the original file. Ties take CRLF; a file with no line breaks takes LF. The majority is counted on the file the batch started with.
+- Insert writes only the inserted content and keeps the anchor's bytes. The IDE path sends insert with `insert: "before" | "after"` so the bridge never rewrites the anchor.
+- Regex delete matches the normalized text: `\n` and `$` match CRLF lines, and `.` does not take a CR. Bytes outside the match are kept.
+- Rename keeps CRLF bytes. Create writes content unchanged.
 4. Apply the operation in memory. Error: no write.
 5. `dryRun=true`: return `ok=true`, `dryRun=true`, `linesChanged`; write nothing and create no backup.
 6. Backup: byte-exact copy to `<root>/.aidevhelpers/backups/<yyyyMMdd_HHmmss_fff>_<6 hex>_<path with / \ : replaced by _>`. Created with `CreateNew`. Failure: "Backup failed: <msg>", file untouched.
@@ -41,7 +49,7 @@ Missing parameter text: "<name> is required for action '<action>'." Applies to f
 - Rollback source must resolve under the backup root; the target under the workspace root.
 
 ## Batch
-A batch (`EditBatchOperation`) applies its steps in order to one text copy and writes once. A failing step returns the step number and writes nothing. A batch with a rename or regex delete is refused on the IDE path.
+A batch (`EditBatchOperation`) applies its steps in order to one text copy and writes once. A failing step returns the step number and writes nothing. Each step matches the text left by the earlier steps; the line ending majority is taken from the file before the batch. A batch with a rename or regex delete is refused on the IDE path.
 
 ## IDE path (.NET files)
 - Route: refused unless exactly one solution is open or known for the root. A known solution with no open instance is launched only when the apply needs it, and the apply stops with an error if the launch fails.
