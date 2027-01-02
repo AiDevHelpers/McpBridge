@@ -73,7 +73,7 @@ Review findings folded in: insert through the IDE path is sent as replace, so it
 - [ ] Lite gate green. Own commit, push, merge into wip.
 
 ### Unit 5: file_read read path, reply, encoding and tests
-Status: pending
+Status: held
 
 Status: held
 Depends: none
