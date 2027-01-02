@@ -598,6 +598,18 @@ For each unit, list the other units that must be finished before it can start. A
   <data name="IdeRouteMultipleSolutions" xml:space="preserve"><value>More than one solution file in the workspace root.</value></data>
   <data name="IdeRouteNoInstance" xml:space="preserve"><value>No running IDE has this solution open.</value></data>
   <data name="IdeRouteAmbiguousInstances" xml:space="preserve"><value>Several IDE instances have this solution open.</value></data>
+  <data name="IdePrecedencePidNotFound" xml:space="preserve"><value>No running IDE has process id {0}.</value></data>
+  <data name="IdePrecedencePidMismatch" xml:space="preserve"><value>The ide and instancePid given do not name the same IDE window.</value></data>
+  <data name="IdePrecedencePidWithoutSolution" xml:space="preserve"><value>That IDE window does not have this solution open.</value></data>
+  <data name="IdePrecedenceIdeNotRunning" xml:space="preserve"><value>No {0} instance is running.</value></data>
+  <data name="IdePrecedenceIdeWithoutSolution" xml:space="preserve"><value>{0} is running, but without this solution open.</value></data>
+  <data name="IdePrecedenceIdeAmbiguous" xml:space="preserve"><value>Several {0} instances have this solution open; pass instancePid to choose one.</value></data>
+  <data name="IdePrecedencePreferredAmbiguous" xml:space="preserve"><value>Several instances of the preferred IDE ({0}) have this solution open; pass instancePid to choose one.</value></data>
+  <data name="IdePrecedencePreferredWithoutSolution" xml:space="preserve"><value>The preferred IDE ({0}) is open without this solution. Close it or open the solution in it.</value></data>
+  <data name="IdePrecedenceInvalidPreference" xml:space="preserve"><value>The preferred IDE setting '{0}' is not VisualStudio or VsCode.</value></data>
+  <data name="IdePrecedenceNothingOpen" xml:space="preserve"><value>No IDE is open with this solution, and no preferred IDE is set to launch.</value></data>
+  <data name="IdePrecedenceAmbiguousOpen" xml:space="preserve"><value>Several IDE instances have this solution open; set a preferred IDE or pass ide or instancePid.</value></data>
+  <data name="IdePrecedenceOpenWithoutSolution" xml:space="preserve"><value>An IDE is open without this solution, and no preferred IDE is set.</value></data>
   <data name="IdeVsCodeLaunchUnsupported" xml:space="preserve"><value>Launching a VS Code solution is not supported yet. Open it in VS Code yourself, then plan again.</value></data>
   <data name="IdeEditNoReply" xml:space="preserve"><value>The IDE gave no usable reply to the edit.</value></data>
   <data name="IdeEditNotAnswering" xml:space="preserve"><value>Visual Studio did not answer the edit, so nothing was written. Check the instance with ide_bridge_health; if it is hung, it needs the person's yes to close before a retry. Reason: {0}</value></data>
