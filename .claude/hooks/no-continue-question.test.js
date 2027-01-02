@@ -33,6 +33,8 @@ for (const left of [
 assert.strictEqual(run('All units are done and pushed.'), null);
 assert.strictEqual(run('Unit 2 is still in progress.', { stop_hook_active: true }), null);
 
+assert.strictEqual(run('The hook now blocks "still in progress" and `nothing is committed`.'), null, 'quoted phrases are not a report');
+
 // End to end, reading the last message from the transcript.
 const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'stop-hook-'));
 const file = path.join(dir, 'stop-hook-transcript.jsonl');

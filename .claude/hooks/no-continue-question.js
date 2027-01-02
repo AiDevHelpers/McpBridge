@@ -22,7 +22,8 @@ function lastText(transcript) {
 
 function decide(input, transcript) {
   if (input.stop_hook_active || !PLAN_USE.test(transcript)) return null;
-  const text = input.last_assistant_message ?? lastText(transcript);
+  // Quoted and code spans only name a phrase; they do not report it.
+  const text = (input.last_assistant_message ?? lastText(transcript)).replace(/`[^`]*`|"[^"\n]*"|“[^”\n]*”/g, '');
   const ask = ASK.exec(text);
   const match = ask && !EXEMPT.test(ask[0]) ? ask : LEFT.exec(text);
   if (!match) return null;
