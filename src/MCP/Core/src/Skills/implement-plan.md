@@ -1,6 +1,6 @@
 ---
 name: implement-plan
-description: Implement an approved plan unit by unit. Use when the user approves a plan, says "implement it", "go ahead", "keep going" or "do the plan", or asks to work through plan units. Uses the plan tool to start, review and mark units, commits each unit, and archives the plan when done.
+description: This skill should be used when the user approves a plan, or asks to "implement it", "go ahead", "keep going", "do the plan", or work through plan units. It drives the plan tool to start, review and mark units, commits each unit, and archives the plan when done.
 ---
 
 # Implement a plan
