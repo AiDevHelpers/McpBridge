@@ -15,6 +15,7 @@ description: This skill should be used when the user approves a plan, or asks to
 - Add the section 5 finish steps as the last items of the implement file, so they are tracked like units.
 
 ## 2. Review each unit before it starts
+- Skip sections 2 and 2b for a simple change: one unit, a few lines in one place, no new decision and no shared resource. Start the unit without review subagents or the plan-level review.
 - If the plan has no goal context yet, record it first: `action: context`, `stage: goal`. Review refuses without it.
 - Run each unit's review in its own read-only Sonnet subagent, not in the main thread. Call `action: review` for the unit; if the tool returns a handoff prompt, give that prompt to the subagent, then send its findings back with `action: review` and `findings`. Units that share no file review in parallel, one subagent each. The subagent ends its findings with one line, `Concurrency: likely-ok` or `Concurrency: no`, and lists the files and shared resources the unit touches. Record that line with the findings.
 
