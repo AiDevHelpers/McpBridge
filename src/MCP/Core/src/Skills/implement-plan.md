@@ -16,7 +16,7 @@ Work through the plan until a turn-end condition in section 4 is met.
 
 ## 2. Review each unit before it starts
 - If the plan has no goal context yet, record it first: `action: context`, `stage: goal`. Review refuses without it.
-- Call `action: review` for the unit. For a chat-type difficult model the tool returns a handoff prompt: run it as a read-only Sonnet subagent, then send its findings back with `action: review` and `findings`.
+- Run each unit's review in its own read-only Sonnet subagent, not in the main thread. Call `action: review` for the unit; if the tool returns a handoff prompt, give that prompt to the subagent, then send its findings back with `action: review` and `findings`. Units that share no file review in parallel, one subagent each.
 - Fold the findings into the unit. `set_status` to `in progress` is refused until the unit has a review.
 - Between review loop sets, record the flagged areas (`action: context`, `stage: problem`).
 - Loop limit: when `recheck` returns `ask: true`, ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset on your own.
@@ -25,6 +25,11 @@ Work through the plan until a turn-end condition in section 4 is met.
 ## 3. Work each unit
 - `set_status` to `in progress`. Write the failing test first and record the red run.
 - Use Haiku subagents (`model: "haiku"`) for small or isolated files. Check every result yourself: diff, build, tests. Do not mark a unit done on a subagent's word.
+- Parallel units: when `action: next` lists several ready units whose files do not overlap and whose shared resources are free, run them together, up to the `maxConcurrent` limit that `set_status` enforces. Never run two units in parallel that share a file or resource; run those in order.
+  - Give each unit its own worktree from the plan branch (git-worktree-workflow skill), and one Haiku subagent per unit. Each subagent prompt names that one worktree path and says to edit only files inside it, never to commit, push or call the plan tool, and to report the files changed and the test results.
+  - Subagents are not the source of truth. For each finished unit, check its diff, run its tests and the lite gate yourself, then commit it in its worktree through `git_plan` and `git_confirm`, and merge its branch into the plan branch. `set_status` `done` only after that.
+  - A unit whose subagent fails or whose checks fail goes back to `in progress` or `held`. The other units keep going.
+  - Remove no worktree until the plan is archived, unless the user asks; follow the git-worktree-workflow skill for reuse.
 - A unit is done only when every test it plans is written and run, and its checks pass. "Done as far as the branch allows" is not done.
 - When the unit's checks pass, run the lite gate, commit the unit through `git_plan` and `git_confirm`, then `set_status` to `done` with `commit`.
 - A gap the unit cannot close: `set_status` to `held`, record the follow-up in the plan, and continue with `action: next`.
