@@ -1,5 +1,6 @@
 using System.IO.Pipelines;
 using System.Text.Json;
+using AiDevHelpers.Helpers.FileEditHelper;
 using AiDevHelpers.MCP.Core.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +31,18 @@ public sealed class FileReadPipelineTests : IDisposable
         File.WriteAllText(Path.Combine(_outside, "out.txt"), "outside text\n");
     }
 
-    public void Dispose() => Directory.Delete(_work, true);
+    public void Dispose()
+    {
+        // A junction is removed on its own first, so the recursive delete never walks into its target.
+        foreach (var link in Directory.EnumerateDirectories(_inside).Where(IsLink))
+        {
+            Directory.Delete(link, false);
+        }
+
+        Directory.Delete(_work, true);
+    }
+
+    private static bool IsLink(string path) => new DirectoryInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     private sealed class ScriptedTray(bool approve) : IApprovalChannel
     {
@@ -49,10 +61,28 @@ public sealed class FileReadPipelineTests : IDisposable
     private static string Text(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text));
 
     // Runs the body against a server that has the real tools, the real gate and the given answer to each prompt.
-    private async Task WithServer(bool approve, Func<McpClient, ScriptedTray, Task> body)
+    private sealed class ServingHelper : IFileTypeHelper
+    {
+        public IReadOnlyCollection<string> Extensions { get; } = [".fakeread"];
+
+        public bool CanHandle(EditOperation op) => false;
+
+        public Task<FilePlan> PlanAsync(EditOperation op, string fullPath, string content, CancellationToken ct) =>
+            Task.FromResult(new FilePlan(null, 0, "not used"));
+
+        public FileReadResult? TryRead(string fullPath, int? startLine, int? endLine) =>
+            new(true, null, fullPath, "served-by-helper", 0, null, "none", 1, null, null, [new FileLine(1, "served by helper")]);
+    }
+
+    private async Task WithServer(bool approve, Func<McpClient, ScriptedTray, Task> body, bool withServingHelper = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (withServingHelper)
+        {
+            services.AddSingleton<IFileTypeHelper>(new ServingHelper());
+        }
+
         // The configured approval root is the one folder that runs without a prompt.
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Approval:WorkspaceRoots:0"] = _inside }).Build();
         services.AddSingleton<IConfiguration>(config);
@@ -180,4 +210,99 @@ public sealed class FileReadPipelineTests : IDisposable
             Assert.Equal("inside text", doc.GetProperty("lines")[0].GetProperty("text").GetString());
             Assert.Equal(0, tray.Asked);
         });
+
+    [Fact]
+    public Task A_dot_dot_path_that_leaves_the_root_asks_and_reads_nothing_when_refused()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, Path.Combine("..", "elsewhere", "out.txt"))));
+
+            Assert.Equal(1, tray.Asked);
+            Assert.DoesNotContain("outside text", reply);
+        });
+
+    [Fact]
+    public Task A_lone_carriage_return_file_is_refused_through_the_pipeline()
+        => WithServer(approve: true, async (client, tray) =>
+        {
+            File.WriteAllBytes(Path.Combine(_inside, "cr.txt"), [0x61, 0x0D, 0x62]);
+
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, "cr.txt")));
+
+            Assert.Contains("\"ok\":false", reply);
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public Task A_link_inside_the_root_that_points_inside_reads_without_a_prompt()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var target = Path.Combine(_inside, "real");
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "x.txt"), "linked text\n");
+            var link = Path.Combine(_inside, "alias");
+            if (!MakeJunction(link, target))
+            {
+                return; // No junction rights here: nothing to check.
+            }
+
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, Path.Combine("alias", "x.txt"))));
+
+            Assert.Contains("linked text", reply);
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public Task A_link_inside_the_root_that_points_outside_is_refused_without_a_prompt()
+        => WithServer(approve: true, async (client, tray) =>
+        {
+            var link = Path.Combine(_inside, "out");
+            if (!MakeJunction(link, _outside))
+            {
+                return; // No junction rights here: nothing to check.
+            }
+
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, Path.Combine("out", "out.txt"))));
+
+            Assert.Contains("\"ok\":false", reply);
+            Assert.DoesNotContain("outside text", reply);
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public Task A_helper_that_claims_the_type_serves_file_read_after_the_guard()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            File.WriteAllText(Path.Combine(_inside, "note.fakeread"), "raw\n");
+
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, "note.fakeread")));
+
+            Assert.Contains("served by helper", reply);
+            Assert.Contains("served-by-helper", reply);
+            Assert.Equal(0, tray.Asked);
+        }, withServingHelper: true);
+
+    [Fact]
+    public Task A_helper_does_not_bypass_the_guard_for_a_path_outside_the_root()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var outsideFile = Path.Combine(_outside, "outside.fakeread");
+            File.WriteAllText(outsideFile, "raw\n");
+
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, outsideFile)));
+
+            Assert.Equal(1, tray.Asked);
+            Assert.DoesNotContain("served by helper", reply);
+        }, withServingHelper: true);
+
+    private static bool MakeJunction(string link, string target)
+    {
+        var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", $"/c mklink /J \"{link}\" \"{target}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        });
+        made!.WaitForExit();
+        return made.ExitCode == 0;
+    }
 }

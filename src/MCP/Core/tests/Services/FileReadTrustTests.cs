@@ -166,7 +166,7 @@ public sealed class FileReadTrustTests
     [Fact]
     public void file_read_with_no_root_is_refused()
     {
-        var reply = new FileReadTools().FileRead("x.txt", root: null);
+        var reply = new FileReadTools(new AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter()).FileRead("x.txt", root: null);
 
         Assert.Contains("\"ok\":false", reply);
     }
@@ -180,7 +180,7 @@ public sealed class FileReadTrustTests
         {
             File.WriteAllText(Path.Combine(root, "a.txt"), "1\n2\n3\n");
 
-            var reply = JsonDocument.Parse(new FileReadTools().FileRead("a.txt", root, 2, 2)).RootElement;
+            var reply = JsonDocument.Parse(new FileReadTools(new AiDevHelpers.Helpers.FileEditHelper.FileTypeRouter()).FileRead("a.txt", root, 2, 2)).RootElement;
 
             Assert.True(reply.GetProperty("ok").GetBoolean());
             Assert.Equal(3, reply.GetProperty("lineCount").GetInt32());

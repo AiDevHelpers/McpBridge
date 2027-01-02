@@ -23,6 +23,12 @@ public interface IFileTypeHelper
 
     /// <summary>Plans the text of a new file from the caller's content. Called only when <see cref="CanCreate" /> is true.</summary>
     FilePlan PlanCreate(string filePath, string content) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Serves a read of a file this helper owns (file_read). <paramref name="fullPath" /> has already passed the path guard. Null, the default,
+    /// means not claimed: the text reader reads the file.
+    /// </summary>
+    FileReadResult? TryRead(string fullPath, int? startLine, int? endLine) => null;
 }
 
 /// <summary>Holds the registered <see cref="IFileTypeHelper" />s by extension and finds the one that claims an operation.</summary>
@@ -68,6 +74,10 @@ public sealed class FileTypeRouter
 
         return best;
     }
+
+    /// <summary>The read served by the helper for this file's extension, or null when no helper claims the read (the text reader serves it).</summary>
+    public FileReadResult? Read(string fullPath, int? startLine, int? endLine) =>
+        FindByPath(fullPath)?.TryRead(fullPath, startLine, endLine);
 
     /// <summary>The helper for this file that claims the operation, or null.</summary>
     public IFileTypeHelper? Find(string filePath, EditOperation op)

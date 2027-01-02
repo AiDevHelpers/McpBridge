@@ -8,7 +8,7 @@ namespace AiDevHelpers.MCP.Core.Tools;
 /// <summary>Reads a text file inside a workspace root: whole-file sha256 and a numbered line range.</summary>
 [ToolCategory("files")]
 [McpServerToolType]
-internal sealed class FileReadTools
+internal sealed class FileReadTools(FileTypeRouter router)
 {
     /// <summary>Reads a text file (or a line range of it). Nothing is written.</summary>
     [McpServerTool(ReadOnly = true)]
@@ -30,7 +30,14 @@ internal sealed class FileReadTools
             return JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileRootRequired") });
         }
 
-        var r = FileTextReader.Read(filePath, root, startLine, endLine);
+        // The path guard runs first; a helper that claims the file's type serves the read, otherwise the text reader does.
+        var check = AiDevHelpers.Common.WorkspacePathGuard.Resolve(filePath, root);
+        if (!check.Ok)
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = check.Error });
+        }
+
+        var r = router.Read(check.FullPath!, startLine, endLine) ?? FileTextReader.Read(filePath, root, startLine, endLine);
         if (!r.Ok)
         {
             return JsonSerializer.Serialize(new { ok = false, error = r.Error });
