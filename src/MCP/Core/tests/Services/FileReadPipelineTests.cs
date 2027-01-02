@@ -305,4 +305,82 @@ public sealed class FileReadPipelineTests : IDisposable
         made!.WaitForExit();
         return made.ExitCode == 0;
     }
+
+    [Fact]
+    public Task A_line_range_returns_only_those_lines()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var numbered = string.Concat(Enumerable.Range(1, 10).Select(n => $"line {n}\n"));
+            File.WriteAllText(Path.Combine(_inside, "ten.txt"), numbered);
+
+            var doc = JsonDocument.Parse(Text(await client.CallToolAsync("file_read", Read(_inside, "ten.txt", 3, 5)))).RootElement;
+
+            Assert.True(doc.GetProperty("ok").GetBoolean());
+            var lines = doc.GetProperty("lines").EnumerateArray().ToList();
+            Assert.Equal(new[] { 3, 4, 5 }, lines.Select(l => l.GetProperty("n").GetInt32()).ToArray());
+            Assert.Equal("line 3", lines[0].GetProperty("text").GetString());
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public Task A_utf16_be_file_is_read_through_the_tool_with_its_encoding_named()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            var bytes = new byte[] { 0xFE, 0xFF }.Concat(System.Text.Encoding.BigEndianUnicode.GetBytes("first\r\nsecond")).ToArray();
+            File.WriteAllBytes(Path.Combine(_inside, "be.txt"), bytes);
+
+            var doc = JsonDocument.Parse(Text(await client.CallToolAsync("file_read", Read(_inside, "be.txt")))).RootElement;
+
+            Assert.Equal("utf-16be", doc.GetProperty("encoding").GetString());
+            Assert.Equal(2, doc.GetProperty("lineCount").GetInt32());
+            Assert.Equal("first", doc.GetProperty("lines")[0].GetProperty("text").GetString());
+            Assert.Equal("second", doc.GetProperty("lines")[1].GetProperty("text").GetString());
+        });
+
+    [Fact]
+    public Task A_large_read_is_cut_to_whole_lines_and_the_next_call_continues_from_nextLine()
+        => WithServer(approve: false, async (client, tray) =>
+        {
+            // 2,500 lines of 200 characters: more than one read allows and more than a caller's budget holds.
+            var body = string.Concat(Enumerable.Range(1, 2500).Select(n => $"line{n:D4} " + new string('x', 190) + "\n"));
+            File.WriteAllText(Path.Combine(_inside, "big.txt"), body);
+
+            var first = JsonDocument.Parse(Text(await client.CallToolAsync("file_read", Read(_inside, "big.txt")))).RootElement;
+
+            Assert.True(first.GetProperty("ok").GetBoolean());
+            Assert.True(first.GetProperty("truncated").GetBoolean());
+            var kept = first.GetProperty("lines").GetArrayLength();
+            Assert.True(kept > 0 && kept < 2000, $"kept {kept}");
+            Assert.Equal(2500, first.GetProperty("lineCount").GetInt32());
+            var next = first.GetProperty("nextLine").GetInt32();
+            Assert.Equal(kept + 1, next);
+
+            var second = JsonDocument.Parse(Text(await client.CallToolAsync("file_read", Read(_inside, "big.txt", next)))).RootElement;
+            Assert.Equal($"line{next:D4} " + new string('x', 190), second.GetProperty("lines")[0].GetProperty("text").GetString());
+            Assert.Equal(0, tray.Asked);
+        });
+
+    [Fact]
+    public async Task A_real_file_symlink_inside_our_root_that_points_outside_is_refused_without_a_prompt()
+    {
+        var target = Path.Combine(_outside, "secret.txt");
+        File.WriteAllText(target, "secret text\n");
+        var link = Path.Combine(_inside, "secret-link.txt");
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return; // No symlink rights here: nothing to check.
+        }
+
+        await WithServer(approve: false, async (client, tray) =>
+        {
+            var reply = Text(await client.CallToolAsync("file_read", Read(_inside, "secret-link.txt")));
+
+            Assert.DoesNotContain("secret text", reply);
+            Assert.Equal(0, tray.Asked);
+        });
+    }
 }
