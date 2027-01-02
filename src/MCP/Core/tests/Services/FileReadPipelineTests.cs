@@ -15,6 +15,7 @@ namespace AiDevHelpers.MCP.Core.Tests.Services;
 /// file_read and file_edit through the real CallTool pipeline, in process. The temp folders sit outside any indexed repo and any
 /// Claude Code folder, so the prompt behaves the same on every machine, and no test writes the real trust file.
 /// </summary>
+[Collection("ProcessCurrentDirectory")]
 public sealed class FileReadPipelineTests : IDisposable
 {
     private readonly string _work = Path.Combine(Path.GetTempPath(), "fr-pipe-" + Guid.NewGuid().ToString("N"));
