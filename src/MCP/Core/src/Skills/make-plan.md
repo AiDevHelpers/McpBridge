@@ -27,7 +27,7 @@ description: Make a plan for a task before any code is written. Use when the use
 - A child plan with a dependency names it in its header: `Depends on: <plan names>`.
 
 ## 3. Review before asking
-- Skip this whole section for a minor change: one unit, a few lines in one place, no new decision and no shared resource. Make the plan and ask for approval without review, Sonnet subagents and plan-level review.
+- The user can bypass any review, in any plan, by saying so in chat; then skip it and record that the user skipped it. Skip this whole section for a minor change: one unit, a few lines in one place, no new decision and no shared resource. Make the plan and ask for approval without review, Sonnet subagents and plan-level review.
 - Record the goal first: `action: context`, `stage: goal`, `context` = the plan's goal in one or two sentences. Review refuses until a goal exists, and the goal is sent with every review request.
 - Before asking the user to approve, review every unit, each in its own read-only Sonnet subagent: call `mcp__AiDevHelpers__plan` `action: review` per unit (`unit` = its number), give any handoff prompt it returns to the subagent, and send the findings back. Units review in parallel where they share no file. Each subagent ends with `Concurrency: likely-ok` or `Concurrency: no` and lists the files and shared resources its unit touches.
 - Then run the plan-level concurrency review: `action: review` with `unit: 0`, in a read-only Sonnet subagent, given every unit's findings and its `Concurrency` line. Record the result in the plan, and show it with the approval question.
