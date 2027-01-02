@@ -32,7 +32,8 @@ public static class FindSymbolActions
 
         var document = solution.GetDocument(documentId)!;
         var text = await document.GetTextAsync().ConfigureAwait(false);
-        var result = FindSymbolEngine.Find(text.ToString(), name, line, column, kind, containingType);
+        using var timeout = new CancellationTokenSource(FindSymbolReply.DefaultTimeout);
+        var result = FindSymbolEngine.Find(text.ToString(), name, line, column, kind, containingType, timeout.Token);
 
         var bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
