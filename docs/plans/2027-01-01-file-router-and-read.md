@@ -68,9 +68,10 @@ Commit: 8091dccc
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 4: Newline-aware matching and writing
-Status: in progress
+Status: done
 Review: model=sonnet prompt=94b1ade7b3f5
 [high] Insert via IDE path rewrites anchor bytes -- folded: insert keeps anchor bytes. [high] . matches CR; $ misses CRLF -- folded: regex delete on normalized text (decision). [high] VS Code lossy decode in replaceInFile/replaceInFiles -- folded: fatal decoder. [high] Undecodable defined three ways -- folded: one refusal list. [medium] Lone CR conflict -- folded: refuse in bridges (decision). [medium] FindNthOccurrence copy list stale -- folded. [medium] Insert/delete/requireAnchorMatch need the same matcher -- folded. [medium] Bridge edits must match dry run -- folded. [medium] Shared cases must load in VS bridge -- folded. [medium] Tie rule and boundary gaps -- folded. [medium] Passing-today tests -- folded. [medium] countChangedLines BE bug -- folded. [low] Missing tests and docs -- folded.
+Commit: 2a68246f
 Depends: none
 Review findings folded in: insert through the IDE path is sent as replace, so it must keep the anchor's bytes; .NET . matches CR and $ misses CRLF, so regex delete uses normalized text; VS Code replaceInFile and replaceInFiles decode lossily, so they use a fatal decoder; "undecodable" had three definitions, now one list; FindNthOccurrence is only FileEditEngine.cs:486 plus the bridges; insert, literal delete and requireAnchorMatch need the same matcher; bridge edits must match the dry run; the shared cases load in the VS bridge too; the tie rule and boundary results are stated; several listed tests passed already, so their expectations are stronger; VS Code countChangedLines uses the wrong text for UTF-16 BE.
 
