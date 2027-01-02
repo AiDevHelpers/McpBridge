@@ -11,12 +11,17 @@ Work through the plan until a turn-end condition in section 4 is met.
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
 - Locate the work yourself: the plan's repo and worktree (`git worktree list`), the branch it names (local, then `git fetch` and remote), and the plan's docs. Never ask the user where a unit, branch or repo lives. Report a blocker in one line only when nothing the plan points to has it.
 - Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill). Then call `action: implement` with `worktree` and `branch`; it writes `docs/plans/implement-<name>.md`.
-- Concurrency review: call `action: review` with `unit: 0`. It returns which units must finish before each other unit can start. Record the result in the implement file, and run `action: next` to list the units that can start now. A unit that shares a file with another runs after it. A shared resource with no safe order is a question for the user: ask with AskUserQuestion before that unit starts.
+- The concurrency review runs after every unit has a review, in section 2b. A shared resource with no safe order is a question for the user: ask with AskUserQuestion before that unit starts.
 - Add the section 5 finish steps as the last items of the implement file, so they are tracked like units.
 
 ## 2. Review each unit before it starts
 - If the plan has no goal context yet, record it first: `action: context`, `stage: goal`. Review refuses without it.
-- Run each unit's review in its own read-only Sonnet subagent, not in the main thread. Call `action: review` for the unit; if the tool returns a handoff prompt, give that prompt to the subagent, then send its findings back with `action: review` and `findings`. Units that share no file review in parallel, one subagent each.
+- Run each unit's review in its own read-only Sonnet subagent, not in the main thread. Call `action: review` for the unit; if the tool returns a handoff prompt, give that prompt to the subagent, then send its findings back with `action: review` and `findings`. Units that share no file review in parallel, one subagent each. The subagent ends its findings with one line, `Concurrency: likely-ok` or `Concurrency: no`, and lists the files and shared resources the unit touches. Record that line with the findings.
+
+## 2b. Plan-level review
+- After every unit has a review, run the plan-level concurrency review: `action: review` with `unit: 0`, in a read-only Sonnet subagent. Give it every unit's findings, its `Concurrency` line and its file list. It returns which units must finish before each other unit can start. Record the result in the implement file.
+- Use that result and the unit verdicts to set the parallel groups. `action: next` then lists the units that can start now. A unit marked `Concurrency: no`, or one sharing a file with another, runs in order.
+- Multi-plan orchestrator: when the plan is a master plan over child plans, run the same review once every child plan has its own plan-level review. Give it the units of all the children together, so files shared across plans are caught. Record the result on the master plan.
 - Fold the findings into the unit. `set_status` to `in progress` is refused until the unit has a review.
 - Between review loop sets, record the flagged areas (`action: context`, `stage: problem`).
 - Loop limit: when `recheck` returns `ask: true`, ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset on your own.
