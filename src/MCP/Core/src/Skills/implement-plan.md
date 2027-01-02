@@ -7,6 +7,8 @@ description: This skill should be used when the user approves a plan, or asks to
 
 When the user says "implement it" (or "implement the plan", "do it"), start the approved plan at its next unit with no further question. Those words are also the user's bypass of every review for that plan: spawn no review subagent and run no plan-level review unless the user asks for one. For each unit, record `action: review` with `findings`: "Skipped by the user; no review was run", and say so in the final report. Tests, the lite gate, permissions and denied tool calls are unchanged.
 
+If a unit's text, files or repo is not where you expect, find it before reporting it missing: read the plan with the plan tool (`action: read`, `name`), then search the repo. Not finding it at first is not a stop.
+
 **Do not stop.** Keep working until every unit is done and the finish steps are reported, or a decision only the user can make blocks every remaining unit, or a tool fails in a way you cannot route around. Never end a message on a status list, a pending review, or open items: make the next tool call instead. Section 4 has the full list of what does and does not end a turn.
 
 ## 1. Start
