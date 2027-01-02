@@ -5,7 +5,7 @@ Change: Unit 1 review: the helper contract returns a planned content (FilePlan),
 Change: Drop two unit 1 items the person chose to remove: rollback claimed by a helper (no provider needs a rollback hook yet) and an interceptor-specific test (ApplyAsync delegates to PlanAndConfirmAsync, which is tested). Create routing, the shared rollback engine, DI and reply tests stay as built.
 Change: Review fixes: unknown actions keep the legacy error (the pass-through to the router is dropped: no operation carries an action name yet); helpers join the router from DI; the rename flags are carried through; create uses CreateNew; registration validates every extension before adding any; CanHandle and CanCreate errors are reported, not thrown; file_edit and PatchEngine share one backup root and anchor setting from the configured CodeWork options.
 Change: Unit 2 review (Sonnet, read-only) and the person's answers: trusted root is the locked repo only, with no server-cwd fallback; file_edit gets the same refusal with no root and no locked repo; bridges use their existing read tools, with no new bridge read code. Unit 2 folds in the review findings (separate trusted root, link resolution on root, explicit gate lines, per-case expected results, range semantics, reply size and truncation, test isolation, docs registration).
-Concurrency: e22767782b64
+Change: Split the held IDE dogfood out of unit 3 into unit 5 (held, needs a running Visual Studio). Unit 3 keeps the Core read path and its pipeline tests; its remaining unchecked items are still open. Unit 2 questions flag cleared.
 Branch: feat/file-router-and-read
 Worktree: F:\source\McpBridge-wt\file-router-and-read
 
@@ -47,31 +47,11 @@ Commit: 150e16a5
 - [ ] Locked repo root goes into ourRoots, so a locked, unindexed repo does not prompt on its own files.
 - [ ] Lite gate green. Commit, push, merge into wip.
 
-### Unit 3: file_read read path, reply, encoding and tests
-Status: held
-Depends: none
-Held: the bridge dogfood run needs a running IDE that this session could not reach. Remaining: that run, and the pipeline tests listed below that are still unit-level only.
-Commit: 8091dccc
-
-- [ ] Decisions (from the person): the trusted root is the locked repo only, a lock taken without an explicit root argument. No server current-directory fallback. No root and no locked repo: refuse. The same refusal applies to file_edit in this unit (file_edit no longer defaults to the server cwd repo). Bridges: no new bridge read code; file_read uses the bridges' existing read tools where they serve reads (the step names the tool, or is dropped if none does).
-- [x] Read routing (built in 8091dccc): IFileTypeHelper.TryRead (default null = not claimed); file_read runs the path guard, then the router; the text reader serves every file no helper claims. Tests: a registered helper serves a read; it does not bypass the guard. Was: file_read goes through the router. Extensions the edit router refuses to register (RequiresIde: .cs, .csproj, .xaml and others) are read from disk by the text reader. A .cs read test asserts the text reader serves it.
-- [ ] Reply: path (full), encoding, bytes, sha256 (Sha256Hex.OfBytes of the raw bytes, BOM included), lineEndings (LF, CRLF, mixed, none), lineCount (a trailing newline adds no line; empty is 0), range {startLine, endLine}, lines [{n, text}], truncated (bool), nextLine (int or null). sha256 and lineCount describe the whole file when a range is given.
-- [ ] Reply size: file_read sizes its lines to the caller's token budget before serializing, and AgentFormatting.Fit does not cut its raw text (so the JSON stays valid). A line larger than the whole budget is returned cut to the budget with lineTruncated: true; nextLine points to the next line the reply did not include. Tests: a large file's ranged read for a small-budget client and a large one; each reply is valid JSON; the one-huge-line case.
-- [ ] Range semantics: startLine 0 is an error; startLine past EOF is an error; endLine before startLine is an error; endLine past EOF clamps to the last line; only startLine reads to EOF; only endLine reads from line 1; an empty file gives lineCount 0 and lines []; a missing file is an error; a directory is an error. Each case is a test with its expected values.
-- [ ] Encoding: check UTF-32 LE (FF FE 00 00) before UTF-16 LE (FF FE). UTF-32 is refused by file_edit in this unit (decided), and the reader reports it. A lone CR is refused at read. Strict decoders on every read path. A NUL check refuses ASCII-only BOM-less UTF-16 (valid UTF-8 with NULs). Tests for each.
-- [ ] file_edit is strict in this unit: undecodable files and UTF-32 are refused at its read step, with the file unchanged.
-- [ ] Tests through the real pipeline, with state redirected: IndexerSettingsFile.DefaultPath, USERPROFILE\.claude\settings.json, LOCALAPPDATA claude-folders.json and the server cwd, all to a temp folder, plus a fake IApprovalChannel. No test writes the real trust file. Cases: registration; file_read in BuiltInAllow; outside-root prompt with the path in Target; denial reads nothing; a file_edit outside-root denial writes nothing (rollback and create included); a symlinked file and a junction pointing outside refused or prompted; a relative path through a junction; an omitted root; a passed root not overwritten; no root and no locked repo refused (file_read and file_edit); the locked-to-A, root-B case; an absolute and a .. path; the range cases above; UTF-8 BOM; UTF-16 LE and BE; UTF-32 LE and BE; Latin-1 and BOM-less UTF-16 refused; lone CR refused; real binary refused; CRLF, mixed, none; empty file; a file holding only a newline; no trailing newline; link inside root pointing inside root reads without a prompt; ranged read returns whole-file sha256 and lineCount.
-- [ ] Docs and registration: WithTools<FileReadTools> registered. file_read added to docs/ide-bridge.md and src/Common/src/Resources/mcp-tools.md (DocsMatchCodeTests fails without the first). SelfTestCoverageTests includes ("FileReadTools", "FileEditHelper") with FileRead in that self-test.
-- [ ] Bridge dogfood: run file_read once through the bridge before the PR. OPEN: needs a running IDE.
-- [ ] Unit-level only, not yet through the pipeline: reply-size fitting at a small and a large budget; ranged reads; UTF-16 and UTF-32 BE; a real symlink to a file (needs file-symlink rights, so junctions are tested instead).
-- [ ] Lite gate green. Commit, push, merge into wip.
-
 ### Unit 4: Newline-aware matching and writing
 Status: done
 Review: model=sonnet prompt=94b1ade7b3f5
 [high] Insert via IDE path rewrites anchor bytes -- folded: insert keeps anchor bytes. [high] . matches CR; $ misses CRLF -- folded: regex delete on normalized text (decision). [high] VS Code lossy decode in replaceInFile/replaceInFiles -- folded: fatal decoder. [high] Undecodable defined three ways -- folded: one refusal list. [medium] Lone CR conflict -- folded: refuse in bridges (decision). [medium] FindNthOccurrence copy list stale -- folded. [medium] Insert/delete/requireAnchorMatch need the same matcher -- folded. [medium] Bridge edits must match dry run -- folded. [medium] Shared cases must load in VS bridge -- folded. [medium] Tie rule and boundary gaps -- folded. [medium] Passing-today tests -- folded. [medium] countChangedLines BE bug -- folded. [low] Missing tests and docs -- folded.
 Commit: 2a68246f
-Depends: none
 Review findings folded in: insert through the IDE path is sent as replace, so it must keep the anchor's bytes; .NET . matches CR and $ misses CRLF, so regex delete uses normalized text; VS Code replaceInFile and replaceInFiles decode lossily, so they use a fatal decoder; "undecodable" had three definitions, now one list; FindNthOccurrence is only FileEditEngine.cs:486 plus the bridges; insert, literal delete and requireAnchorMatch need the same matcher; bridge edits must match the dry run; the shared cases load in the VS bridge too; the tie rule and boundary results are stated; several listed tests passed already, so their expectations are stronger; VS Code countChangedLines uses the wrong text for UTF-16 BE.
 
 - [ ] Refusal list, one set in Core, the VS bridge and the VS Code bridge: UTF-32 LE and BE checked first by BOM; invalid bytes; NUL; lone CR. Each item has a test in all three. Core rename has one byte test; bridges have no rename.
@@ -91,3 +71,32 @@ Review findings folded in: insert through the IDE path is sent as replace, so it
 - [ ] Tests (expected results exact): LF on CRLF; CRLF on LF; mixed file at occurrence 0 and N; insert before and after with LF content on CRLF; insert whose anchor spans CRLF with an LF anchor; multi-line delete; untouched lines byte-identical; one-line oldText with multi-line newText; lone CR refused in all three; UTF-16 BE with BOM in each bridge; dry run and apply match counts exact; offset map with several CRLFs before the match; a surrogate pair or non-ASCII text before the match; no trailing newline preserved; aaaa/aa; undecodable file unchanged; a claimed helper edit unaffected; create unchanged; requireAnchorMatch=false append takes the file majority; single (non-batch) delete and insert; a batch on a file with LF and CRLF regions (LF regions stay LF).
 - [ ] Submodule: same-named branch in external/IdeHelpers; commit and push the submodule; merge it into its wip; then update the superproject pointer.
 - [ ] Lite gate green. Own commit, push, merge into wip.
+
+### Unit 5: file_read read path, reply, encoding and tests
+Status: pending
+
+Status: held
+Depends: none
+Held: unchecked items below are not yet verified by tests. Core pipeline tests for line range, UTF-16 BE encoding, large read truncation with nextLine, and symlink refusal are in 7146fafe on test/file-read-core-tests. The IDE bridge dogfood run is unit 5.
+Commit: 8091dccc
+
+- [ ] Decisions (from the person): the trusted root is the locked repo only, a lock taken without an explicit root argument. No server current-directory fallback. No root and no locked repo: refuse. The same refusal applies to file_edit in this unit. Bridges: no new bridge read code; file_read uses the bridges' existing read tools where they serve reads.
+- [x] Read routing (built in 8091dccc): IFileTypeHelper.TryRead (default null = not claimed); file_read runs the path guard, then the router; the text reader serves every file no helper claims. Tests: a registered helper serves a read; it does not bypass the guard. Extensions the edit router refuses to register (RequiresIde) are read from disk by the text reader. A .cs read test asserts the text reader serves it.
+- [ ] Reply: path (full), encoding, bytes, sha256 (Sha256Hex.OfBytes of the raw bytes, BOM included), lineEndings (LF, CRLF, mixed, none), lineCount (a trailing newline adds no line; empty is 0), range {startLine, endLine}, lines [{n, text}], truncated (bool), nextLine (int or null). sha256 and lineCount describe the whole file when a range is given.
+- [ ] Reply size: file_read sizes its lines to the caller's token budget before serializing, and AgentFormatting.Fit does not cut its raw text. A line larger than the whole budget is returned cut to the budget with lineTruncated: true; nextLine points to the next line the reply did not include. Tests: a ranged read at a small and a large budget; each reply is valid JSON; the one-huge-line case.
+- [ ] Range semantics: startLine 0 is an error; startLine past EOF is an error; endLine before startLine is an error; endLine past EOF clamps to the last line; only startLine reads to EOF; only endLine reads from line 1; an empty file gives lineCount 0 and lines []; a missing file is an error; a directory is an error. Each case is a test with its expected values.
+- [ ] Encoding: check UTF-32 LE (FF FE 00 00) before UTF-16 LE (FF FE). UTF-32 is refused by file_edit in this unit, and the reader reports it. A lone CR is refused at read. Strict decoders on every read path. A NUL check refuses ASCII-only BOM-less UTF-16. Tests for each.
+- [ ] file_edit is strict in this unit: undecodable files and UTF-32 are refused at its read step, with the file unchanged.
+- [ ] Tests through the real pipeline, with state redirected: IndexerSettingsFile.DefaultPath, USERPROFILE\.claude\settings.json, LOCALAPPDATA claude-folders.json and the server cwd, all to a temp folder, plus a fake IApprovalChannel. No test writes the real trust file. Cases: registration; file_read in BuiltInAllow; outside-root prompt with the path in Target; denial reads nothing; a file_edit outside-root denial writes nothing; a symlinked file and a junction pointing outside refused or prompted; a relative path through a junction; an omitted root; a passed root not overwritten; no root and no locked repo refused; the locked-to-A, root-B case; an absolute and a .. path; the range cases; UTF-8 BOM; UTF-16 LE and BE; UTF-32 LE and BE; Latin-1 and BOM-less UTF-16 refused; lone CR refused; real binary refused; CRLF, mixed, none; empty file; a file holding only a newline; no trailing newline; link inside root pointing inside root reads without a prompt; ranged read returns whole-file sha256 and lineCount.
+- [ ] Docs and registration: WithTools<FileReadTools> registered. file_read added to docs/ide-bridge.md and src/Common/src/Resources/mcp-tools.md (DocsMatchCodeTests fails without the first). SelfTestCoverageTests includes ("FileReadTools", "FileEditHelper") with FileRead in that self-test.
+- [ ] Lite gate green. Commit, push, merge into wip.
+
+### Unit 6: Bridge dogfood for file_read through the IDE
+Status: pending
+
+Status: held
+Depends: 3
+Held: needs a running Visual Studio. Visual Studio instance 7272 was unresponsive in this session.
+
+- [ ] Run file_read once through the bridge (ide_launch_instance, terminal_session) before the PR, and record the result here.
+- [ ] Lite gate green. Commit, push, merge into wip.
