@@ -145,6 +145,7 @@ Does the response correctly and completely address the task? Reply YES or NO onl
   <data name="SessionNotFound" xml:space="preserve"><value>No snapshot with that name for this root.</value></data>
   <data name="DirtyCheckNoReply" xml:space="preserve"><value>The {0} bridge did not answer the unsaved-edit check, so the rename is refused. Make sure the {0} bridge is running and up to date.</value></data>
   <data name="DirtyCheckTooOld" xml:space="preserve"><value>The {0} bridge is too old to check unsaved edits, so the rename is refused. Update the {0} extension.</value></data>
+  <data name="FindSymbolTooOld" xml:space="preserve"><value>The {0} bridge is too old to look up symbols for a rename, so the rename is refused. Update the {0} extension.</value></data>
   <data name="DirtyCheckUnsavedEdits" xml:space="preserve"><value>{0} has unsaved edits in {1}. Save or discard them, then rename.</value></data>
   <data name="CodeIndexSymbolNotFound" xml:space="preserve"><value>Symbol '{0}' is not in the index. It may not be indexed yet; check completeness and retry.</value></data>
   <data name="BookmarkRefused" xml:space="preserve"><value>The IDE refused '{0}'.</value></data>

@@ -30,6 +30,25 @@ public static class FindSymbolActions
             return new { status = "fileNotInSolution", capability = "findSymbol/1", hash = (string?)null, declarations = Array.Empty<object>() };
         }
 
+        // Every document of the solution must still match disk; a changed one makes the positions unsafe to edit against.
+        foreach (var project in solution.Projects)
+        {
+            foreach (var other in project.Documents)
+            {
+                if (other.FilePath is not { } path || !File.Exists(path))
+                {
+                    continue;
+                }
+
+                var diskText = FindSymbolReply.Decode(await File.ReadAllBytesAsync(path).ConfigureAwait(false));
+                var workspaceText = (await other.GetTextAsync().ConfigureAwait(false)).ToString();
+                if (!string.Equals(diskText, workspaceText, StringComparison.Ordinal))
+                {
+                    return new { status = "stale", capability = "findSymbol/1", hash = (string?)null, declarations = Array.Empty<object>(), file = path };
+                }
+            }
+        }
+
         var document = solution.GetDocument(documentId)!;
         var text = await document.GetTextAsync().ConfigureAwait(false);
         using var timeout = new CancellationTokenSource(FindSymbolReply.DefaultTimeout);

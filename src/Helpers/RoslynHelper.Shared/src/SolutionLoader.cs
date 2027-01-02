@@ -42,19 +42,23 @@ public sealed class SolutionLoader
 
     private readonly object _gate = new();
     private readonly Dictionary<string, Task<LoadedSolution>> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<ProjectFile>> _fingerprints = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<LoadedSolution> LoadAsync(string solutionPath)
     {
         var key = Path.GetFullPath(solutionPath);
         lock (_gate)
         {
-            if (_cache.TryGetValue(key, out var cached))
+            // A change to the solution, a project, or Directory.Build.props/targets reloads the project model.
+            var fingerprint = ProjectFingerprint(key);
+            if (_cache.TryGetValue(key, out var cached) && _fingerprints.TryGetValue(key, out var seen) && seen.SequenceEqual(fingerprint))
             {
                 return cached;
             }
 
             var task = LoadCoreAsync(key);
             _cache[key] = task;
+            _fingerprints[key] = fingerprint;
             task.ContinueWith(
                 _ =>
                 {
@@ -78,6 +82,16 @@ public sealed class SolutionLoader
         var listed = ReadProjectPaths(solutionPath);
         EnsureMSBuildRegistered();
         var (solution, diagnostics) = await OpenAsync(solutionPath).ConfigureAwait(false);
+        // Roslyn reads a document's text from disk on first access. Read every document now, so the loaded snapshot is the
+        // text at load time and a later edit on disk shows up as a stale document (see FindSymbolActions).
+        foreach (var project in solution.Projects)
+        {
+            foreach (var document in project.Documents)
+            {
+                await document.GetTextAsync().ConfigureAwait(false);
+            }
+        }
+
         return new LoadedSolution(solution, BuildResults(solutionPath, listed, solution, diagnostics));
     }
 
@@ -120,6 +134,34 @@ public sealed class SolutionLoader
         var workspace = MSBuildWorkspace.Create();
         var solution = await workspace.OpenSolutionAsync(solutionPath).ConfigureAwait(false);
         return (solution, workspace.Diagnostics);
+    }
+
+    /// <summary>
+    /// Identifies the solution's project model on disk: the solution file, each project it lists, and any Directory.Build.props or
+    /// Directory.Build.targets beside the solution or a project. Each file contributes its path, write time and length.
+    /// </summary>
+    private sealed record ProjectFile(string Path, long WriteTicks, long Length);
+
+    private static IReadOnlyList<ProjectFile> ProjectFingerprint(string solutionPath)
+    {
+        var files = new List<string> { solutionPath };
+        if (File.Exists(solutionPath))
+        {
+            var projects = ReadProjectPaths(solutionPath);
+            files.AddRange(projects);
+            var folders = projects.Select(p => Path.GetDirectoryName(p)!).Append(Path.GetDirectoryName(solutionPath)!).Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var folder in folders)
+            {
+                foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+                {
+                    files.Add(Path.Combine(folder, name));
+                }
+            }
+        }
+
+        return files.Select(f => File.Exists(f)
+            ? new ProjectFile(f, File.GetLastWriteTimeUtc(f).Ticks, new FileInfo(f).Length)
+            : new ProjectFile(f, -1, -1)).ToList();
     }
 
     /// <summary>Project file paths listed in the solution file, as full paths, in file order.</summary>

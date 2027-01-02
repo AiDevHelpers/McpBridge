@@ -113,7 +113,7 @@ the BOM kept, an atomic write, and a batch that stops at the first failure.
 Request arguments: `file` (path), `name`, optional `kind`, optional `line` (1-based), optional `column` (1-based UTF-16 code units; needs `line`), optional `containingType` (dotted path, generic arity as `Box<T>`), `solution` (path).
 
 Reply: `{status, capability, hash, encoding, declarations:[{kind, containingType, name, line, column, startLine, startColumn, endLine, endColumn, generated, symbolKey}], files:[{file, hash}]}`.
-- `status`: `found`, `notFound`, `noMatch`, `ambiguous`, `fileNotInSolution`, `loadFailed`.
+- `status`: `found`, `notFound`, `noMatch`, `ambiguous`, `fileNotInSolution`, `loadFailed`, `stale`. `stale` means a document of the solution differs from disk (its path is in `file`); no declarations are returned.
 - `capability`: a version marker for findSymbol. A reply without it, or an unknown-action reply, means the bridge is too old; the caller refuses.
 - `hash`: SHA-256 over the raw file bytes on disk, as lowercase hex. The bridge reads the bytes once, hashes them, decodes them, and refuses if the decoded text does not equal the parsed text.
 - `files`: one entry per returned file with its own hash. Every file of the searched projects and their referenced source files is compared with disk; a stale file refuses.
