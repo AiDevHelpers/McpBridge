@@ -18,6 +18,8 @@ Review: model=sonnet prompt=dc44a7d79d8b
 
 ### Unit 2: CodeWork on by default
 Status: pending
+Review: model=sonnet prompt=944dcae87c2d
+[medium] Setting is read once, so off-blocks-confirm only holds after restart; build the test from options configured with off and say so. [medium] A default-on test on SettingKeys.Defaults alone would pass if CodeWorkOptions or the tray still showed off -- assert through configured options and the tray's displayed state. [medium] Missing test: an explicit stored off stays off after the default changes. [medium] Missing tests: code_work start and execute refused when off; default on with unset model type refuses and writes nothing. [low] Off-blocks-generation covers file_edit, which does not exist until Unit 3 -- scope Unit 2 to code_work and move file_edit tests to Unit 3.
 
 - [ ] The whole code_work family is on by default (decided): SettingKeys.Defaults and SettingsResolverTests (line 57) change; code_work start, execute and confirm follow the same setting.
 - [ ] When off, the reply says generation needs CodeWork on and where to turn it on (the global tray toggle, read once when options are configured). State that a restart is needed, and update CodeWorkDisabled in Strings.resx and the Off by default text in CodeWorkOptions.cs.
