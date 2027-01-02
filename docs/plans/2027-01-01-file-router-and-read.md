@@ -5,6 +5,7 @@ Change: Unit 1 review: the helper contract returns a planned content (FilePlan),
 Change: Drop two unit 1 items the person chose to remove: rollback claimed by a helper (no provider needs a rollback hook yet) and an interceptor-specific test (ApplyAsync delegates to PlanAndConfirmAsync, which is tested). Create routing, the shared rollback engine, DI and reply tests stay as built.
 Change: Review fixes: unknown actions keep the legacy error (the pass-through to the router is dropped: no operation carries an action name yet); helpers join the router from DI; the rename flags are carried through; create uses CreateNew; registration validates every extension before adding any; CanHandle and CanCreate errors are reported, not thrown; file_edit and PatchEngine share one backup root and anchor setting from the configured CodeWork options.
 Change: Unit 2 review (Sonnet, read-only) and the person's answers: trusted root is the locked repo only, with no server-cwd fallback; file_edit gets the same refusal with no root and no locked repo; bridges use their existing read tools, with no new bridge read code. Unit 2 folds in the review findings (separate trusted root, link resolution on root, explicit gate lines, per-case expected results, range semantics, reply size and truncation, test isolation, docs registration).
+Concurrency: e22767782b64
 Branch: feat/file-router-and-read
 Worktree: F:\source\McpBridge-wt\file-router-and-read
 
@@ -49,6 +50,7 @@ Questions: yes
 
 ### Unit 3: file_read read path, reply, encoding and tests
 Status: held
+Depends: none
 Held: the bridge dogfood run needs a running IDE that this session could not reach. Remaining: that run, and the pipeline tests listed below that are still unit-level only.
 Commit: 8091dccc
 
@@ -69,6 +71,7 @@ Commit: 8091dccc
 Status: pending
 Review: model=sonnet prompt=94b1ade7b3f5
 [high] Insert via IDE path rewrites anchor bytes -- folded: insert keeps anchor bytes. [high] . matches CR; $ misses CRLF -- folded: regex delete on normalized text (decision). [high] VS Code lossy decode in replaceInFile/replaceInFiles -- folded: fatal decoder. [high] Undecodable defined three ways -- folded: one refusal list. [medium] Lone CR conflict -- folded: refuse in bridges (decision). [medium] FindNthOccurrence copy list stale -- folded. [medium] Insert/delete/requireAnchorMatch need the same matcher -- folded. [medium] Bridge edits must match dry run -- folded. [medium] Shared cases must load in VS bridge -- folded. [medium] Tie rule and boundary gaps -- folded. [medium] Passing-today tests -- folded. [medium] countChangedLines BE bug -- folded. [low] Missing tests and docs -- folded.
+Depends: none
 Review findings folded in: insert through the IDE path is sent as replace, so it must keep the anchor's bytes; .NET . matches CR and $ misses CRLF, so regex delete uses normalized text; VS Code replaceInFile and replaceInFiles decode lossily, so they use a fatal decoder; "undecodable" had three definitions, now one list; FindNthOccurrence is only FileEditEngine.cs:486 plus the bridges; insert, literal delete and requireAnchorMatch need the same matcher; bridge edits must match the dry run; the shared cases load in the VS bridge too; the tie rule and boundary results are stated; several listed tests passed already, so their expectations are stronger; VS Code countChangedLines uses the wrong text for UTF-16 BE.
 
 - [ ] Refusal list, one set in Core, the VS bridge and the VS Code bridge: UTF-32 LE and BE checked first by BOM; invalid bytes; NUL; lone CR. Each item has a test in all three. Core rename has one byte test; bridges have no rename.
