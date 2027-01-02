@@ -5,18 +5,31 @@ description: This skill should be used when the user approves a plan, or asks to
 
 # Implement a plan
 
+**Required: before any other step, read [Not stopping](#not-stopping) below and follow it for the whole plan.**
+
 When the user says "implement it" (or "implement the plan", "do it"), start the approved plan at its next unit with no further question. Those words are also the user's bypass of every review for that plan: spawn no review subagent and run no plan-level review unless the user asks for one. For each unit, record `action: review` with `findings`: "Skipped by the user; no review was run", and say so in the final report. Tests, the lite gate, permissions and denied tool calls are unchanged.
 
 If a unit's text, files or repo is not where you expect, find it before reporting it missing: read the plan with the plan tool (`action: read`, `name`), then search the repo. Not finding it at first is not a stop.
 
-**Do not stop.** Keep working until every unit is done and the finish steps are reported, or a decision only the user can make blocks every remaining unit, or a tool fails in a way you cannot route around. Never end a message on a status list, a pending review, or open items: make the next tool call instead. Section 4 has the full list of what does and does not end a turn.
+## Not stopping
+**Do not stop.** Keep working until every unit is done and the finish steps are reported, or a decision only the user can make blocks every remaining unit, or a tool fails in a way you cannot route around. Never end a message on a status list, a pending review, or open items: make the next tool call instead.
+
+- The turn ends in only three cases: every unit is done and the finish steps are reported; a decision only the user can make blocks every remaining unit (ask it with AskUserQuestion, and keep working any unit that does not depend on it); or a tool fails in a way you cannot route around (say which step is next). Nothing else ends it: not a commit, merge, green gate, review, subagent report, status list, statement of remaining work, long turn or large context. The system summarizes older context automatically.
+- Any statement that names work still to do is not a stop. Treat it as the next step and perform it in the same message, with a tool call.
+- Open items are work, whatever the turn's end looks like. A final message that lists "still open", "not checked", "not verified", "recorded, not done" or "I have not…" is a stop, and it is wrong. Do each item with a tool call now. An item that truly cannot be done goes to `held` with its reason and the next step, and the plan continues.
+- Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
+- Review findings and sub-steps (worktree, branch, review, lite gate, commit, merge into the integration branch, push of the unit's branch) are done, not asked, whatever their number or name.
+- If a call is denied or needs an approval, never work around it: ask, and continue the other units.
+- For a small choice the plan does not spell out, use common sense: pick the sensible option, note it in the unit, keep going.
+- Ask only when the answer could cause a major change: data loss, a release, reversing a user decision, or an unsettled security or cost trade-off. Besides the asks in sections 1 and 2, ask with `set_status` `questions: true` and AskUserQuestion, and keep working the units that do not depend on it.
+- The plan proves wrong: `action: revise` with `reason`, then run the unit 0 review again.
 
 ## 1. Start
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
 - Locate the work yourself: the plan's repo and worktree (`git worktree list`), the branch it names (local, then `git fetch` and remote), and the plan's docs. Never ask the user where a unit, branch or repo lives. Report a blocker in one line only when nothing the plan points to has it.
 - Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill). Then call `action: implement` with `worktree` and `branch`; it writes `docs/plans/implement-<name>.md`.
 - The concurrency review runs after every unit has a review, in section 2b. A shared resource with no safe order is a question for the user: ask with AskUserQuestion before that unit starts.
-- Add the section 5 finish steps as the last items of the implement file, so they are tracked like units.
+- Add the section 4 finish steps as the last items of the implement file, so they are tracked like units.
 
 ## 2. Review each unit before it starts
 - The user can bypass any review, in any plan, by saying so in chat; then skip it and record that the user skipped it. A change to a unit whose finding the user already answered needs no full review unless the change is substantial. Skip sections 2 and 2b for a minor change: one unit, a few lines in one place, no new decision and no shared resource. Start the unit without review subagents or the plan-level review.
@@ -47,18 +60,7 @@ If a unit's text, files or repo is not where you expect, find it before reportin
 - A gap the unit cannot close: `set_status` to `held`, record the follow-up in the plan, and continue with `action: next`.
 - Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev` without the user's explicit approval for that step.
 
-## 4. Keep going
-- The turn ends in only three cases: every unit is done and the finish steps are reported; a decision only the user can make blocks every remaining unit (ask it with AskUserQuestion, and keep working any unit that does not depend on it); or a tool fails in a way you cannot route around (say which step is next). Nothing else ends it: not a commit, merge, green gate, review, subagent report, status list, statement of remaining work, long turn or large context. The system summarizes older context automatically.
-- Any statement that names work still to do is not a stop. Treat it as the next step and perform it in the same message, with a tool call.
-- Open items are work, whatever the turn's end looks like. A final message that lists "still open", "not checked", "not verified", "recorded, not done" or "I have not…" is a stop, and it is wrong. Do each item with a tool call now. An item that truly cannot be done goes to `held` with its reason and the next step, and the plan continues.
-- Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
-- Review findings and sub-steps (worktree, branch, review, lite gate, commit, merge into the integration branch, push of the unit's branch) are done, not asked, whatever their number or name.
-- If a call is denied or needs an approval, never work around it: ask, and continue the other units.
-- For a small choice the plan does not spell out, use common sense: pick the sensible option, note it in the unit, keep going.
-- Ask only when the answer could cause a major change: data loss, a release, reversing a user decision, or an unsettled security or cost trade-off. Besides the asks in sections 1 and 2, ask with `set_status` `questions: true` and AskUserQuestion, and keep working the units that do not depend on it.
-- The plan proves wrong: `action: revise` with `reason`, then run the unit 0 review again.
-
-## 5. Finish
+## 4. Finish
 These are the last items of the plan, run in this order without asking. Each one starts when the one before it is done:
 1. Update every doc the change affects: the CHANGELOG entry, the feature or change docs (`docs/*.md`, the tool docs such as `mcp-tools.md`, any embedded skill text), and this plan's file (unit status, commit, and its Change line). Nothing the change touches is left stale.
 2. Run the lite gate. The full gate only before a PR.
