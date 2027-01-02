@@ -28,8 +28,8 @@ description: Make a plan for a task before any code is written. Use when the use
 
 ## 3. Review before asking
 - Record the goal first: `action: context`, `stage: goal`, `context` = the plan's goal in one or two sentences. Review refuses until a goal exists, and the goal is sent with every review request.
-- Before asking the user to approve, review every unit: `mcp__AiDevHelpers__plan` `action: review` per unit (`unit` = its number).
-- For a handoff (calling-ai, sonnet) result, run the review in a read-only Sonnet subagent (standing approval, see `docs/subagent-model-selection.md`) with the prompt the tool returns, then send its findings back with `action: review`, `unit`, and `findings`.
+- Before asking the user to approve, review every unit, each in its own read-only Sonnet subagent: call `mcp__AiDevHelpers__plan` `action: review` per unit (`unit` = its number), give any handoff prompt it returns to the subagent, and send the findings back. Units review in parallel where they share no file.
+- The subagent is read-only and returns findings only; it never edits the plan or calls the plan tool. The main thread records the findings with `action: review`, `unit`, and `findings`.
 - Fold the findings into the plan (`revise` for units not done). Findings that change a user decision go to the user as questions.
 - Each new loop set: record the flagged areas first (`action: context`, `stage: problem`, `context` = the areas), so the next review carries them.
 - At the loop limit, `recheck` returns `ask: true`. Ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset without a yes.
