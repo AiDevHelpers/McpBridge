@@ -1,5 +1,10 @@
 # Changelog
 
+## Claude Code stop hook (unreleased)
+
+- On the first call from Claude Code, the HTTP server installs `no-continue-question.js` into `~/.claude/hooks` and registers it as a Stop hook in `~/.claude/settings.json` (a `.bak` copy is kept). It needs `node` on the server's PATH. It rejects a turn that ends by asking whether to continue a plan.
+- It installs once: removing it later is kept. `node scripts/install-hooks.js remove` removes it.
+
 ## Diagnostics logs and installer plugins (unreleased)
 
 - Approval decisions are logged to `%ProgramData%\AiDevHelpers\logs\approvals.log`: approved, denied, refused (no channel or no reason), no reply, timed out, or error. The log holds the tool and reason, not the arguments.

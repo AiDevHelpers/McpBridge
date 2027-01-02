@@ -55,6 +55,7 @@
     <EmbeddedResource Include="..\..\..\ScriptHelper\SelfTest.md" LogicalName="AiDevHelpers.ScriptHelper.SelfTest.md" />
     <EmbeddedResource Include="Skills\make-plan.md" LogicalName="skills/make-plan.md" />
     <EmbeddedResource Include="Skills\implement-plan.md" LogicalName="skills/implement-plan.md" />
+    <EmbeddedResource Include="..\..\..\..\.claude\hooks\no-continue-question.js" LogicalName="hooks/no-continue-question.js" />
   </ItemGroup>
 
   <ItemGroup>

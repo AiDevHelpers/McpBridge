@@ -39,6 +39,9 @@ else
 }
 builder.Configuration.AddIndexerSettings();
 builder.Services.AddSingleton<AiDevHelpers.MCP.Core.Services.ITimerOwners>(owners);
+builder.Services.AddSingleton(services => new AiDevHelpers.MCP.Core.Hooks.ClaudeCodeHookInstaller(
+    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"),
+    logger: services.GetService<ILogger<AiDevHelpers.MCP.Core.Hooks.ClaudeCodeHookInstaller>>()));
 builder.Services.AddAiDevHelpersMcp(builder.Configuration).WithHttpTransport(options =>
 {
     // Stateful sessions: the plan-then-confirm tokens and the log subscriptions are per session (see the plan's static-state audit).

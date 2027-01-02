@@ -378,6 +378,9 @@ public static class McpServiceCollectionExtensions
                     PlanOwnership.RecordFrom(block.Text, sessionId);
                 }
 
+                // First run with Claude Code: install the stop hook. Registered by the server host only.
+                context.Services?.GetService<AiDevHelpers.MCP.Core.Hooks.ClaudeCodeHookInstaller>()?.EnsureInstalled(context.Server.ClientInfo?.Name);
+
                 // Fit the text to this caller's token budget (AgentHelpers). Runs after the plan tokens are recorded, so a cut never hides one.
                 var registry = context.Services?.GetService<AgentAdapterRegistry>();
                 if (registry is not null)
