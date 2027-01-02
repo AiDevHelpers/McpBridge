@@ -5,6 +5,8 @@ State: draft
 
 ### Unit 1: Contract for generate and confirm
 Status: pending
+Review: model=sonnet prompt=dc44a7d79d8b
+[high] Generate and confirm request and reply fields, and the per-action replace/insert/create table, are not stated -- write them in the plan. [high] Confirm has no safety binding and writes without a prompt -- bind the token to canonical path, action and hash; ignore caller path; single use; re-run root, protected-path and approval checks. [medium] Create stores no sha256, so a file appearing before confirm can be overwritten -- refuse at confirm if target exists. [medium] Trigger truth table missing (replace with no code, newText with instruction, one of newText/content null) -- define errors and direct edits. [medium] Chat handoff is both decided-at-approval and open, and has no token, hash or altered baseline -- decide before approval and define how AI-written code returns. [medium] CodeWorkDraft sha256 field has no task to add, set or check -- add one with changed-file refusal tests. [low] Missing tests: blank instruction, uppercase .CS, each unsupported action; .ts/.md tests are not in Unit 3 -- add them. [low] No gate or commit step -- add one or merge into Unit 3. QUESTION: For a chat handoff, should file_edit return the prompt or refuse?
 
 - [ ] Generation runs only for the named actions (insert, replace with no code, create), and only when newText and content are both null (not empty, and not for delete, rename or rollback). A non-empty instruction field is required; it is new, since file_edit has none today.
 - [ ] Supported extensions: .cs, .fs and .py, registered in the router's helpers (the list lives in one registry). Other extensions (for example .ts and .md) get no generation; tests cover .ts and .md.
