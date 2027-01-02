@@ -48,10 +48,12 @@ Questions: yes
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 3: file_read read path, reply, encoding and tests
-Status: pending
+Status: held
+Held: the bridge dogfood run needs a running IDE that this session could not reach. Remaining: that run, and the pipeline tests listed below that are still unit-level only.
+Commit: 8091dccc
 
 - [ ] Decisions (from the person): the trusted root is the locked repo only, a lock taken without an explicit root argument. No server current-directory fallback. No root and no locked repo: refuse. The same refusal applies to file_edit in this unit (file_edit no longer defaults to the server cwd repo). Bridges: no new bridge read code; file_read uses the bridges' existing read tools where they serve reads (the step names the tool, or is dropped if none does).
-- [ ] Read routing: file_read goes through the router. Extensions the edit router refuses to register (RequiresIde: .cs, .csproj, .xaml and others) are read from disk by the text reader. A .cs read test asserts the text reader serves it.
+- [x] Read routing (built in 8091dccc): IFileTypeHelper.TryRead (default null = not claimed); file_read runs the path guard, then the router; the text reader serves every file no helper claims. Tests: a registered helper serves a read; it does not bypass the guard. Was: file_read goes through the router. Extensions the edit router refuses to register (RequiresIde: .cs, .csproj, .xaml and others) are read from disk by the text reader. A .cs read test asserts the text reader serves it.
 - [ ] Reply: path (full), encoding, bytes, sha256 (Sha256Hex.OfBytes of the raw bytes, BOM included), lineEndings (LF, CRLF, mixed, none), lineCount (a trailing newline adds no line; empty is 0), range {startLine, endLine}, lines [{n, text}], truncated (bool), nextLine (int or null). sha256 and lineCount describe the whole file when a range is given.
 - [ ] Reply size: file_read sizes its lines to the caller's token budget before serializing, and AgentFormatting.Fit does not cut its raw text (so the JSON stays valid). A line larger than the whole budget is returned cut to the budget with lineTruncated: true; nextLine points to the next line the reply did not include. Tests: a large file's ranged read for a small-budget client and a large one; each reply is valid JSON; the one-huge-line case.
 - [ ] Range semantics: startLine 0 is an error; startLine past EOF is an error; endLine before startLine is an error; endLine past EOF clamps to the last line; only startLine reads to EOF; only endLine reads from line 1; an empty file gives lineCount 0 and lines []; a missing file is an error; a directory is an error. Each case is a test with its expected values.
@@ -59,7 +61,8 @@ Status: pending
 - [ ] file_edit is strict in this unit: undecodable files and UTF-32 are refused at its read step, with the file unchanged.
 - [ ] Tests through the real pipeline, with state redirected: IndexerSettingsFile.DefaultPath, USERPROFILE\.claude\settings.json, LOCALAPPDATA claude-folders.json and the server cwd, all to a temp folder, plus a fake IApprovalChannel. No test writes the real trust file. Cases: registration; file_read in BuiltInAllow; outside-root prompt with the path in Target; denial reads nothing; a file_edit outside-root denial writes nothing (rollback and create included); a symlinked file and a junction pointing outside refused or prompted; a relative path through a junction; an omitted root; a passed root not overwritten; no root and no locked repo refused (file_read and file_edit); the locked-to-A, root-B case; an absolute and a .. path; the range cases above; UTF-8 BOM; UTF-16 LE and BE; UTF-32 LE and BE; Latin-1 and BOM-less UTF-16 refused; lone CR refused; real binary refused; CRLF, mixed, none; empty file; a file holding only a newline; no trailing newline; link inside root pointing inside root reads without a prompt; ranged read returns whole-file sha256 and lineCount.
 - [ ] Docs and registration: WithTools<FileReadTools> registered. file_read added to docs/ide-bridge.md and src/Common/src/Resources/mcp-tools.md (DocsMatchCodeTests fails without the first). SelfTestCoverageTests includes ("FileReadTools", "FileEditHelper") with FileRead in that self-test.
-- [ ] Bridge dogfood: run file_read once through the bridge before the PR.
+- [ ] Bridge dogfood: run file_read once through the bridge before the PR. OPEN: needs a running IDE.
+- [ ] Unit-level only, not yet through the pipeline: reply-size fitting at a small and a large budget; ranged reads; UTF-16 and UTF-32 BE; a real symlink to a file (needs file-symlink rights, so junctions are tested instead).
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 4: Newline-aware matching and writing
