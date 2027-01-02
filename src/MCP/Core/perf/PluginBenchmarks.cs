@@ -35,7 +35,7 @@ public class PluginBenchmarks
         var policy = Path.Combine(temp, "policy.json");
         File.WriteAllText(policy, "{\"categories\":{" + string.Join(",", modes) + ",\"aidevhelpers.notes\":\"allow\"}}");
         store = new ToolPolicyStore(policy);
-        ZipFile.ExtractToDirectory(Path.Combine(AppContext.BaseDirectory, "Notes-1.0.0.zip"), Path.Combine(temp, "Plugins", "Notes"));
+        ZipFile.ExtractToDirectory(Path.Combine(AppContext.BaseDirectory, "Notes-1.1.0.zip"), Path.Combine(temp, "Plugins", "Notes"));
     }
 
     [GlobalCleanup]
