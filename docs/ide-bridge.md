@@ -327,7 +327,7 @@ Call shape: one package per bridge call, so a slow restore cannot exceed the 60 
   `main`, `master`, `wip`) and `BaseRefs` (repository folder to ref) set what `code_changes` compares with; `code_context` ranks changed code higher.
   `UseEditorBuffers` (default true): before `code_context`, `get_symbol` and `code_refresh` answer, the server asks each running Visual Studio
   and VS Code instance that has the solution open for its unsaved documents (bridge action `dirtyDocuments`) and indexes that text in place of
-  the file on disk. A buffer record keeps no size or time, so the next pass compares hashes: a saved file keeps its record, a closed or
+  the file on disk. The rename check asks with `includeLarge: true`, which keeps buffers over 2,000,000 characters and adds the capability marker `dirtyDocuments/2`; a reply without it refuses. A buffer record keeps no size or time, so the next pass compares hashes: a saved file keeps its record, a closed or
   reverted one is read from disk again. Buffer text goes through the same secret scanner as any source. `code_refresh` also re-reads every file
   `code_changes` lists (after a branch switch, a rebase or a change made outside the IDE).
   The tray's Indexer tab shows the indexer and controls it. Each MCP server process that runs an indexer serves a pipe
@@ -397,6 +397,7 @@ CI builds both packages on pull requests and `v*` tags. See the README for the r
 | Tool | Purpose |
 | --- | --- |
 | `ide_add_project_item` | Add a file to a project: mode fromFile adds an existing file; mode fromNew creates one from a template path. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
+| `findSymbol` | Lookup behind the .NET rename (bridge action, VS Code answered by the Roslyn helper). Finds declarations by name, optional line and column, kind and containing type in one file. Returns the status, the declarations, the SHA-256 of the file's bytes and a capability marker; see `conformance/protocol.md`. Not an MCP tool. |
 | `ide_add_task` | Add a task to the Visual Studio Task List under the bridge's own provider. Category is Error, Warning, or Message. Without confirm it only returns the plan. Show the plan to the user and get their yes before setting confirm to true. |
 | `ide_add_watch` | Add a watch expression to an IDE instance's watch list. Watches are kept by the extension, not the Watch window. |
 | `ide_attach_process` | Attach the debugger to one local process by pid. Without confirm it only returns the target. Show the plan to the user and get their yes before setting confirm to true. |

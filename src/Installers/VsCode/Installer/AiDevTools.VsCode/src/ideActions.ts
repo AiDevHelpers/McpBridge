@@ -792,7 +792,7 @@ export async function runIdeAction(action: string, args: Args): Promise<unknown>
             );
 
         case "dirtyDocuments":
-            return shapeDirtyDocuments(vscode.workspace.textDocuments);
+            return shapeDirtyDocuments(vscode.workspace.textDocuments, optionalBool(args, "includeLarge") === true);
 
         case "saveDocument": {
             const file = requireString(args, "file");

@@ -45,20 +45,25 @@ export interface DirtyDocument {
     text: string;
 }
 
+// The capability marker is returned only when includeLarge is set. The rename check asks for it, so an older bridge that
+// ignores includeLarge and omits the marker is refused rather than read as clean.
+export const DIRTY_DOCUMENTS_CAPABILITY = "dirtyDocuments/2";
+
 export function shapeDirtyDocuments(
     documents: readonly { uri: { fsPath: string; scheme: string }; isDirty: boolean; getText(): string }[],
-): { documents: DirtyDocument[] } {
+    includeLarge = false,
+): { capability?: string; documents: DirtyDocument[] } {
     const result: DirtyDocument[] = [];
     for (const d of documents) {
         if (!d.isDirty || d.uri.scheme !== "file") {
             continue;
         }
         const text = d.getText();
-        if (text.length <= MAX_DIRTY_TEXT_CHARS) {
+        if (includeLarge || text.length <= MAX_DIRTY_TEXT_CHARS) {
             result.push({ file: d.uri.fsPath, text });
         }
     }
-    return { documents: result };
+    return includeLarge ? { capability: DIRTY_DOCUMENTS_CAPABILITY, documents: result } : { documents: result };
 }
 
 export function dirtyPaths(documents: readonly OpenDocument[]): string[] {

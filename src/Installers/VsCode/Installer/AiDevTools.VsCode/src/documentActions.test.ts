@@ -147,6 +147,24 @@ describe("dirtyDocuments", () => {
 
         expect(await runIdeAction("dirtyDocuments", {})).toEqual({ documents: [] });
     });
+
+    it("includes a buffer over the cap and a capability marker when includeLarge is set", async () => {
+        const big = doc(A, true);
+        big.text = "x".repeat(2_000_001);
+        state.docs = [big];
+
+        const reply = await runIdeAction("dirtyDocuments", { includeLarge: true });
+
+        expect(reply).toEqual({ capability: "dirtyDocuments/2", documents: [{ file: A, text: big.text }] });
+    });
+
+    it("keeps the default reply without a capability marker", async () => {
+        const dirty = doc(A, true);
+        dirty.text = "class Edited {}";
+        state.docs = [dirty];
+
+        expect(await runIdeAction("dirtyDocuments", {})).toEqual({ documents: [{ file: A, text: "class Edited {}" }] });
+    });
 });
 
 describe("saveDocument", () => {
