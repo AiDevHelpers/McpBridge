@@ -325,6 +325,8 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
+                // A yes for this call approves its paths for this call only (see ApprovedPaths).
+                using var approvalScope = AiDevHelpers.Common.ApprovedPaths.Scope();
                 if (approvalChannel is not null && !promptedByPolicy && (ToolClassification.RequiresApproval(toolName) || ApprovalScope.PathGated(toolName)))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
@@ -350,6 +352,12 @@ public static class McpServiceCollectionExtensions
                                 IsError = true,
                                 Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
                             };
+                        }
+
+                        // The person said yes to these paths: this call may reach them.
+                        if (ApprovalScope.PathGated(toolName))
+                        {
+                            AiDevHelpers.Common.ApprovedPaths.Add(ApprovalScope.GatedPaths(argumentsJson).Where(p => !p.StartsWith('\0')));
                         }
 
                         if (askingForClaude)

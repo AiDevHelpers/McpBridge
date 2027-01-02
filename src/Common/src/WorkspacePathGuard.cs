@@ -54,6 +54,13 @@ public static class WorkspacePathGuard
                 return PathCheck.Pass(normalized);
         }
 
+        // A folder the person approved on the tray for this call.
+        foreach (var approved in ApprovedPaths.Roots)
+        {
+            if (IsUnder(real, RealPath(Path.TrimEndingDirectorySeparator(Path.GetFullPath(approved)))))
+                return PathCheck.Pass(normalized);
+        }
+
         return PathCheck.Fail(Strings.Format("PathOutsideRoot", path, workspaceRoot));
     }
 
