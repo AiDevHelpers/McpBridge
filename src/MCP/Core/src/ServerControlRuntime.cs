@@ -141,7 +141,7 @@ public static class ApprovalGate
     public static ApprovalRequest CreateRequest(string toolName, string argumentsJson, DateTime nowUtc, DangerLevel? level = null, string? plannedCommand = null, ApprovalSubject? subject = null) =>
         new(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), toolName, HashOf(toolName, argumentsJson), nowUtc + Limit,
             Action: string.IsNullOrWhiteSpace(plannedCommand) ? StringArgument(argumentsJson, "action") : plannedCommand.Trim(),
-            Target: StringArgument(argumentsJson, "containerName"),
+            Target: ApprovalScope.PathGated(toolName) ? ApprovalScope.TargetPathOf(argumentsJson) : StringArgument(argumentsJson, "containerName"),
             Reason: ReasonOf(argumentsJson) ?? string.Empty,
             Level: (level ?? ToolClassification.LevelOf(toolName)).ToString(),
             Subject: subject,

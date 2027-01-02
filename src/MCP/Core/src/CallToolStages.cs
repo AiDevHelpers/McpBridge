@@ -198,7 +198,7 @@ internal static class CallToolStages
         var approvalChannel = context.Services?.GetService<IApprovalChannel>();
         var toolName = context.Params?.Name;
         var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
-        if (approvalChannel is not null && !promptedByPolicy && ApprovalScope.GateLooksAt(toolName, argumentsJson))
+        if (approvalChannel is not null && !promptedByPolicy && (ApprovalScope.GateLooksAt(toolName, argumentsJson) || ApprovalScope.PathGated(toolName)))
         {
             // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
             // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
@@ -221,6 +221,12 @@ internal static class CallToolStages
                         IsError = true,
                         Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
                     };
+                }
+
+                // The yes lets this call reach the paths it was asked about, and no others (see ApprovedPaths).
+                if (ApprovalScope.PathGated(toolName))
+                {
+                    AiDevHelpers.Common.ApprovedPaths.Add(ApprovalScope.GatedPaths(argumentsJson).Where(p => !p.StartsWith('\0')));
                 }
 
                 if (askingForClaude)

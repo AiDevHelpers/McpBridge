@@ -11,11 +11,14 @@ public static class FileEditLockedRoot
     /// <summary>The root to add to the arguments, or null when nothing is added.</summary>
     public static string? RootToInject(string? toolName, IDictionary<string, JsonElement>? arguments, string? lockedRoot)
     {
-        if (toolName != "file_edit" || string.IsNullOrWhiteSpace(lockedRoot))
+        if (toolName is not ("file_edit" or "file_read") || string.IsNullOrWhiteSpace(lockedRoot))
         {
             return null;
         }
 
-        return arguments is not null && arguments.ContainsKey("root") ? null : lockedRoot;
+        // A root that is absent, null or blank counts as omitted; a passed root is never overwritten.
+        return arguments is not null && arguments.TryGetValue("root", out var root) && root.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(root.GetString())
+            ? null
+            : lockedRoot;
     }
 }

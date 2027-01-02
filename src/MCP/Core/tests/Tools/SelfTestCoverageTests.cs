@@ -16,6 +16,7 @@ public sealed class SelfTestCoverageTests
         ("CodeIndexTools", "CodeIndexHelper"),
         ("ModelServerTools", "ModelServerHelper"),
         ("FileEditTools", "FileEditHelper"),
+        ("FileReadTools", "FileEditHelper"),
         ("ContainerTools", "ContainerHelper"),
         ("WslTools", "WslHelper"),
         ("ConfigTools", "ConfigHelper"),

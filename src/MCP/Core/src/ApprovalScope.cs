@@ -27,6 +27,16 @@ public static class ApprovalScope
             return true;
         }
 
+        // file_read and file_edit are Low or unlevelled, but they reach files: a path outside our roots asks.
+        if (PathGated(toolName))
+        {
+            // A file path that is named inside a root but leads out through a link is refused by the path guard itself, so it is not a prompt.
+            var files = GatedPaths(argumentsJson, includeRoot: false);
+            return GatedPaths(argumentsJson).Any(path => !ourRoots.Any(root => Inside(path, root))
+                && !(claudeAllowed && claudeRoots.Any(root => Inside(path, root)))
+                && !(files.Contains(path) && ourRoots.Any(root => LinksOut(path, root))));
+        }
+
         if (!ToolClassification.IsDangerous(toolName))
         {
             return false;
@@ -47,6 +57,58 @@ public static class ApprovalScope
     public static bool RaisesToHigh(string? toolName, string argumentsJson) =>
         !ToolClassification.RequiresApproval(toolName)
         && (RunsElevated(toolName, argumentsJson) || AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson));
+
+    /// <summary>True for a tool whose path arguments are checked against our roots (file_read and file_edit).</summary>
+    public static bool PathGated(string? toolName) => toolName is "file_read" or "file_edit";
+
+    /// <summary>
+    /// The full paths a path-gated call reaches: filePath, targetFilePath and backupPath. A relative one is joined with the call's root
+    /// argument, so it is checked where the tool will act, not against the server's current folder.
+    /// </summary>
+    /// <summary>The file a path-gated call acts on, shown as the prompt's target (the resolved full path). Empty when the call names none.</summary>
+    public static string TargetPathOf(string? argumentsJson) =>
+        GatedPaths(argumentsJson, includeRoot: false).FirstOrDefault() ?? string.Empty;
+
+    public static IReadOnlyList<string> GatedPaths(string? argumentsJson, bool includeRoot = true)
+    {
+        var found = new List<string>();
+        if (string.IsNullOrWhiteSpace(argumentsJson))
+        {
+            return found;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(argumentsJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return found;
+            }
+
+            var root = doc.RootElement.TryGetProperty("root", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+            // The root itself is checked too: a root outside our roots asks, even when the files under it would not.
+            if (includeRoot && !string.IsNullOrWhiteSpace(root))
+            {
+                found.Add(Resolve(root));
+            }
+
+            foreach (var key in new[] { "filePath", "targetFilePath", "backupPath" })
+            {
+                if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
+                {
+                    var text = value.GetString()!;
+                    found.Add(Resolve(!Path.IsPathRooted(text) && !string.IsNullOrWhiteSpace(root) ? Path.Combine(root, text) : text));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // An unreadable call names no checkable path: it keeps asking.
+            found.Add("\u0000unreadable");
+        }
+
+        return found;
+    }
 
     /// <summary>True for a script_run call that asks to run elevated.</summary>
     public static bool RunsElevated(string? toolName, string? argumentsJson)
@@ -69,9 +131,13 @@ public static class ApprovalScope
     }
 
     /// <summary>True when a call would need Claude Code's folders to be allowed: some path is inside them and none is outside all roots.</summary>
-    public static bool NeedsClaudeFolders(string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots)
+    public static bool NeedsClaudeFolders(string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots) =>
+        NeedsClaudeFolders(null, argumentsJson, ourRoots, claudeRoots);
+
+    /// <summary>As above, for a tool: a path-gated tool (file_read, file_edit) is checked on the paths it acts on, so a rollback's target counts.</summary>
+    public static bool NeedsClaudeFolders(string? toolName, string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots)
     {
-        var paths = PathsIn(argumentsJson);
+        var paths = PathGated(toolName) ? GatedPaths(argumentsJson) : PathsIn(argumentsJson);
         return paths.Count > 0
             && paths.All(path => ourRoots.Any(root => Inside(path, root)) || claudeRoots.Any(root => Inside(path, root)))
             && paths.Any(path => !ourRoots.Any(root => Inside(path, root)));
@@ -204,8 +270,9 @@ public static class ApprovalScope
     /// <summary>True when the path is the root or sits under it. A prefix match must end on a separator, so "C:\src\app2" is not under "C:\src\app".</summary>
     public static bool Inside(string path, string root)
     {
-        var fullRoot = Resolve(root).TrimEnd('\\', '/');
-        var fullPath = Resolve(path);
+        // Links are followed on both sides, so a junction inside a root that points outside is not inside it, and a link inside a root that points outside is not inside it.
+        var fullRoot = AiDevHelpers.Common.WorkspacePathGuard.RealPath(Resolve(root)).TrimEnd('\\', '/');
+        var fullPath = AiDevHelpers.Common.WorkspacePathGuard.RealPath(Resolve(path));
         if (string.Equals(fullPath.TrimEnd('\\', '/'), fullRoot, StringComparison.OrdinalIgnoreCase))
         {
             return true;
@@ -213,6 +280,16 @@ public static class ApprovalScope
 
         return fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             || fullPath.StartsWith(fullRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when the path is named under the root (by its text) but its real location is outside the root, because a link leads out.</summary>
+    public static bool LinksOut(string path, string root)
+    {
+        var lexicalRoot = Resolve(root).TrimEnd('\\', '/');
+        var lexicalPath = Resolve(path);
+        var under = lexicalPath.StartsWith(lexicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || lexicalPath.StartsWith(lexicalRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return under && !Inside(path, root);
     }
 
     // Full path with "..", "." and relative parts resolved. A path that cannot be resolved is kept as written, so it is not inside a root.
