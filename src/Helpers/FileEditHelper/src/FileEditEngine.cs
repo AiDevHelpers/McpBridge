@@ -39,16 +39,14 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
     /// <summary>Applies the edits in order to an in-memory copy. A failing edit returns its error and nothing is written.</summary>
     private (string, int, string?) ApplyBatch(string content, EditBatchOperation batch)
     {
-        var newline = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var text = content;
         var lines = 0;
         for (var index = 0; index < batch.Edits.Count; index++)
         {
             var (next, changed, error) = batch.Edits[index] switch
             {
-                ReplaceOperation r => ApplyReplace(text, r with { OldText = Newlines(r.OldText, newline), NewText = Newlines(r.NewText, newline) }),
-                InsertOperation i => ApplyInsert(text, i with { Anchor = Newlines(i.Anchor, newline), Content = Newlines(i.Content, newline) }),
-                DeleteOperation d when !d.IsRegex => ApplyDelete(text, d with { Pattern = Newlines(d.Pattern, newline) }),
+                ReplaceOperation r => ApplyReplace(text, r),
+                InsertOperation i => ApplyInsert(text, i),
                 DeleteOperation d => ApplyDelete(text, d),
                 RenameOperation n => ApplyRename(text, n),
                 EditBatchOperation => (text, 0, Strings.Get("BatchNested")),
@@ -64,10 +62,6 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
 
         return (text, lines, null);
     }
-
-    /// <summary>Rewrites line breaks in an edit's text to the file's own line ending.</summary>
-    private static string Newlines(string value, string newline) =>
-        value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", newline, StringComparison.Ordinal);
 
     public async Task<EditResult> ApplyAsync(EditOperation op, string workspaceRoot, CancellationToken ct = default)
     {
@@ -248,18 +242,35 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         if (string.IsNullOrEmpty(op.OldText))
             return (content, 0, Strings.Get("OldTextEmpty"));
 
-        if (requireAnchorMatch && !content.Contains(op.OldText, StringComparison.Ordinal))
+        var matches = NewlineMatch.FindAll(content, op.OldText);
+        if (requireAnchorMatch && matches.Count == 0)
             return (content, 0, Strings.Format("AnchorNotFound", op.FilePath, Truncate(op.OldText, 60)));
 
         var lines = CountLines(op.OldText);
         if (op.Occurrence == 0)
-            return (content.Replace(op.OldText, op.NewText, StringComparison.Ordinal), lines, null);
+            return (SpliceAll(content, matches, (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l))), lines, null);
 
-        var idx = FindNthOccurrence(content, op.OldText, op.Occurrence);
-        if (idx < 0)
+        if (op.Occurrence < 1 || op.Occurrence > matches.Count)
             return (content, 0, Strings.Format("OccurrenceNotFound", op.Occurrence, op.FilePath));
 
-        return (content[..idx] + op.NewText + content[(idx + op.OldText.Length)..], lines, null);
+        var (start, length) = matches[op.Occurrence - 1];
+        return (SpliceAll(content, [(start, length)], (s, l) => NewlineMatch.WithEnding(op.NewText, NewlineMatch.EndingFor(content, s, l))), lines, null);
+    }
+
+    /// <summary>Replaces each matched region (start, length) of the content, in order, with the text the replacement gives for it.</summary>
+    private static string SpliceAll(string content, IReadOnlyList<(int Start, int Length)> matches, Func<int, int, string> replacement)
+    {
+        var sb = new StringBuilder(content.Length);
+        var position = 0;
+        foreach (var (start, length) in matches)
+        {
+            sb.Append(content, position, start - position);
+            sb.Append(replacement(start, length));
+            position = start + length;
+        }
+
+        sb.Append(content, position, content.Length - position);
+        return sb.ToString();
     }
 
     private (string Content, int Lines, string? Error) ApplyInsert(string content, InsertOperation op)
@@ -267,17 +278,17 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         if (string.IsNullOrEmpty(op.Anchor))
             return (content, 0, Strings.Get("AnchorEmpty"));
 
-        var idx = content.IndexOf(op.Anchor, StringComparison.Ordinal);
-        if (requireAnchorMatch && idx < 0)
+        var (start, length) = NewlineMatch.FindNth(content, op.Anchor, 1);
+        if (requireAnchorMatch && start < 0)
             return (content, 0, Strings.Format("AnchorNotFound", op.FilePath, Truncate(op.Anchor, 60)));
 
-        if (idx < 0)
-            return (content + op.Content, CountLines(op.Content), null);
+        // The anchor's own bytes are kept: only the inserted content is written, in the anchor's line ending.
+        if (start < 0)
+            return (content + NewlineMatch.WithEnding(op.Content, NewlineMatch.MajorityEnding(content)), CountLines(op.Content), null);
 
-        var result = op.After
-            ? content[..(idx + op.Anchor.Length)] + op.Content + content[(idx + op.Anchor.Length)..]
-            : content[..idx] + op.Content + content[idx..];
-        return (result, CountLines(op.Content), null);
+        var text = NewlineMatch.WithEnding(op.Content, NewlineMatch.EndingFor(content, start, length));
+        var at = op.After ? start + length : start;
+        return (content[..at] + text + content[at..], CountLines(op.Content), null);
     }
 
     private (string Content, int Lines, string? Error) ApplyDelete(string content, DeleteOperation op)
@@ -289,7 +300,16 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         {
             try
             {
-                var result = new Regex(op.Pattern, RegexOptions.Multiline, TimeSpan.FromSeconds(2)).Replace(content, "");
+                // The pattern runs on the normalized text, so \n and $ match CRLF lines and a . never takes a CR; the spans are cut from the original.
+                var norm = NewlineMatch.Normalize(content);
+                var regexSpans = new List<(int Start, int Length)>();
+                foreach (Match m in new Regex(op.Pattern, RegexOptions.Multiline, TimeSpan.FromSeconds(2)).Matches(norm.Text))
+                {
+                    if (m.Length > 0)
+                        regexSpans.Add((norm.Map[m.Index], norm.Map[m.Index + m.Length] - norm.Map[m.Index]));
+                }
+
+                var result = SpliceAll(content, regexSpans, (_, _) => string.Empty);
                 return (result, CountLines(content) - CountLines(result), null);
             }
             catch (ArgumentException ex) // RegexParseException derives from ArgumentException
@@ -302,10 +322,11 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
             }
         }
 
-        if (requireAnchorMatch && !content.Contains(op.Pattern, StringComparison.Ordinal))
+        var spans = NewlineMatch.FindAll(content, op.Pattern);
+        if (requireAnchorMatch && spans.Count == 0)
             return (content, 0, Strings.Format("PatternNotFound", op.FilePath, Truncate(op.Pattern, 60)));
 
-        return (content.Replace(op.Pattern, "", StringComparison.Ordinal), CountLines(op.Pattern), null);
+        return (SpliceAll(content, spans, (_, _) => string.Empty), CountLines(op.Pattern), null);
     }
 
     private (string Content, int Lines, string? Error) ApplyRename(string content, RenameOperation op)
@@ -481,19 +502,6 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
             if (File.Exists(temp))
                 File.Delete(temp);
         }
-    }
-
-    private static int FindNthOccurrence(string source, string pattern, int n)
-    {
-        var idx = -1;
-        for (var i = 0; i < n; i++)
-        {
-            idx = source.IndexOf(pattern, idx + 1, StringComparison.Ordinal);
-            if (idx < 0)
-                return -1;
-        }
-
-        return idx;
     }
 
     private static int CountLines(string s) => s.Count(c => c == '\n') + 1;
