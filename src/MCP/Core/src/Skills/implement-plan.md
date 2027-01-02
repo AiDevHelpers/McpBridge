@@ -30,12 +30,10 @@ Work to the end without stopping for routine steps. Stop only when the user must
 - Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev`.
 
 ## 4. Keep going
-- Never end the turn while a unit is pending or in progress and not blocked. A commit, merge, green gate, review, subagent report, long turn or status summary is not an end: the next tool call is the next step.
+- The turn ends in only three cases: every unit is done and the finish steps are reported; a decision only the user can make blocks every remaining unit (ask it with AskUserQuestion, and keep working any unit that does not depend on it); or a tool fails in a way you cannot route around (say which step is next). Nothing else ends it: not a commit, merge, green gate, review, subagent report, status list, statement of remaining work, long turn or large context. The system summarizes older context automatically.
 - Any statement that names work still to do is not a stop. That covers a status list, "next I will…", "I'll keep working them", "Unit N is still open…", or a summary of what remains. Treat the statement as the next step and perform it in the same message, with a tool call. Never end a message on one; say what you are doing as the tool call that does it.
 - Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
 - Review findings and sub-steps (worktree, branch, review, commit, merge into `wip`, push of the unit's branch) are done, not asked, whatever their number or name. A tool asking for a yes on a sub-step is a tool setting: use the route the plan or rules allow.
-- A report of unstarted units or an open gap is not an end. Do not hand the plan back, and do not archive it, while any unit is pending.
-- A long turn or a large context is not a reason to stop: the system summarizes older context. Only a failing tool you cannot route around ends the turn early, and then say which step is next.
 - For a small choice the plan does not spell out, use common sense: pick the sensible option, note it in the unit, keep going.
 - Ask only when the answer could cause a major change: data loss, a push to `main` or `dev`, a release, reversing a user decision, or an unsettled security or cost trade-off. Ask that one question with `set_status` `questions: true` and AskUserQuestion, and keep working the units that do not depend on it.
 - The plan proves wrong: `action: revise` with `reason` before going on.
