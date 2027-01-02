@@ -26,6 +26,7 @@ Work through the plan until a turn-end condition in section 4 is met.
 - Between review loop sets, record the flagged areas (`action: context`, `stage: problem`).
 - Loop limit: when `recheck` returns `ask: true`, ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset on your own.
 - Findings that reverse a user decision go back to the user as a question.
+- A review is not a stop. While a review subagent runs, keep working the units that do not wait on it. When its findings come back, record them with `action: review`, fold them in and continue. Never end the turn, send a closing message or ask whether to proceed because a review is pending or returned findings. Only a user decision that the findings raise blocks that unit.
 
 ## 3. Work each unit
 - `set_status` to `in progress`. Write the failing test first and record the red run.
