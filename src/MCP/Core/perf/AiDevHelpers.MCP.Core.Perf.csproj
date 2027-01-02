@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\src\AiDevHelpers.MCP.Core.csproj" />
-    <None Include="..\tests\compat\Notes-1.0.0.zip" Link="Notes-1.0.0.zip" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\tests\compat\Notes-1.1.0.zip" Link="Notes-1.1.0.zip" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
