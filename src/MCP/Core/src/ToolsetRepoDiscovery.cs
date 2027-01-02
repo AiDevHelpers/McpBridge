@@ -69,6 +69,6 @@ public static class ToolsetRepoDiscovery
 
             var settings = RepoSettings.Resolve(options, probe);
             return (settings.Options.ToolsetPath, settings.Warnings);
-        });
+        }, trusted: explicitRoot is null);
     }
 }

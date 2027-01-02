@@ -27,6 +27,13 @@ public static class ApprovalScope
             return true;
         }
 
+        // file_read and file_edit are Low or unlevelled, but they reach files: a path outside our roots asks.
+        if (PathGated(toolName))
+        {
+            return GatedPaths(argumentsJson).Any(path => !ourRoots.Any(root => Inside(path, root))
+                && !(claudeAllowed && claudeRoots.Any(root => Inside(path, root))));
+        }
+
         if (!ToolClassification.IsDangerous(toolName))
         {
             return false;
@@ -47,6 +54,48 @@ public static class ApprovalScope
     public static bool RaisesToHigh(string? toolName, string argumentsJson) =>
         !ToolClassification.RequiresApproval(toolName)
         && (RunsElevated(toolName, argumentsJson) || AiDevHelpers.MCP.Core.Tools.SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson));
+
+    /// <summary>True for a tool whose path arguments are checked against our roots (file_read and file_edit).</summary>
+    public static bool PathGated(string? toolName) => toolName is "file_read" or "file_edit";
+
+    /// <summary>
+    /// The full paths a path-gated call reaches: filePath, targetFilePath and backupPath. A relative one is joined with the call's root
+    /// argument, so it is checked where the tool will act, not against the server's current folder.
+    /// </summary>
+    public static IReadOnlyList<string> GatedPaths(string? argumentsJson)
+    {
+        var found = new List<string>();
+        if (string.IsNullOrWhiteSpace(argumentsJson))
+        {
+            return found;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(argumentsJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return found;
+            }
+
+            var root = doc.RootElement.TryGetProperty("root", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+            foreach (var key in new[] { "filePath", "targetFilePath", "backupPath" })
+            {
+                if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
+                {
+                    var text = value.GetString()!;
+                    found.Add(Resolve(!Path.IsPathRooted(text) && !string.IsNullOrWhiteSpace(root) ? Path.Combine(root, text) : text));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // An unreadable call names no checkable path: it keeps asking.
+            found.Add("\u0000unreadable");
+        }
+
+        return found;
+    }
 
     /// <summary>True for a script_run call that asks to run elevated.</summary>
     public static bool RunsElevated(string? toolName, string? argumentsJson)

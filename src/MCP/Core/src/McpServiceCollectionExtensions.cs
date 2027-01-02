@@ -315,7 +315,7 @@ public static class McpServiceCollectionExtensions
 
                 // On a locked toolset, file_edit with no root plans in the locked repo (before the approval gate reads the root).
                 var injectedRoot = AiDevHelpers.MCP.Core.Services.FileEditLockedRoot.RootToInject(
-                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.RepoRoot);
+                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.TrustedRoot);
                 if (injectedRoot is not null && context.Params?.Arguments is not null)
                 {
                     context.Params.Arguments["root"] = System.Text.Json.JsonSerializer.SerializeToElement(injectedRoot);
@@ -325,13 +325,14 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
-                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.RequiresApproval(toolName))
+                if (approvalChannel is not null && !promptedByPolicy && (ToolClassification.RequiresApproval(toolName) || ApprovalScope.PathGated(toolName)))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
                     // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
                     var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
                         .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
+                        .Concat(toolsetLock?.TrustedRoot is { } trustedRoot ? [trustedRoot] : Array.Empty<string>())
                         .ToList());
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
@@ -473,6 +474,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<CompletionTools>()
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
+            .WithTools<FileReadTools>()
             .WithTools<ContainerTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()
