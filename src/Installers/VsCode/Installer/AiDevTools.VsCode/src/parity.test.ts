@@ -31,6 +31,7 @@ const planned: Record<string, string> = {
     addInterfaceMember: "helper", changeSignature: "helper", addMethod: "helper", addOverload: "helper",
     deleteMember: "helper", deleteType: "helper", listUnused: "helper", renameNamespace: "helper",
     moveType: "helper", addMember: "helper", editMember: "helper", tddAddTest: "helper", tddUpdateTest: "helper",
+    findSymbol: "helper",
 };
 
 // Name -> reason it will not be in VS Code (kept out of scope by the plan answers or the platform).

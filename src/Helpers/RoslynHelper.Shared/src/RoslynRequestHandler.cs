@@ -32,6 +32,7 @@ public sealed class RoslynRequestHandler
         PlanActions.Register(_dispatcher, () => _solution, s => _solution = s);
         ListUnusedActions.Register(_dispatcher, () => _solution);
         RenameSymbolActions.Register(_dispatcher, () => _solution, s => _solution = s);
+        FindSymbolActions.Register(_dispatcher, () => _solution);
     }
 
     /// <summary>Runs one action. Unknown actions throw, and the pipe server turns the message into an error reply.</summary>

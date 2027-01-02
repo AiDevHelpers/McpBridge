@@ -109,6 +109,21 @@ the BOM kept, an atomic write, and a batch that stops at the first failure.
 - A bridge that does not implement the action answers the generic refusal (see Fixtures). The engine's own tests live in
   each bridge's test project, not in the shared fixtures, because the shared harness answers every action with a refusal.
 
+## findSymbol (lookup for rename and edit)
+Request arguments: `file` (path), `name`, optional `kind`, optional `line` (1-based), optional `column` (1-based UTF-16 code units; needs `line`), optional `containingType` (dotted path, generic arity as `Box<T>`), `solution` (path).
+
+Reply: `{status, capability, hash, encoding, declarations:[{kind, containingType, name, line, column, startLine, startColumn, endLine, endColumn, generated, symbolKey}], files:[{file, hash}]}`.
+- `status`: `found`, `notFound`, `noMatch`, `ambiguous`, `fileNotInSolution`, `loadFailed`.
+- `capability`: a version marker for findSymbol. A reply without it, or an unknown-action reply, means the bridge is too old; the caller refuses.
+- `hash`: SHA-256 over the raw file bytes on disk, as lowercase hex. The bridge reads the bytes once, hashes them, decodes them, and refuses if the decoded text does not equal the parsed text.
+- `files`: one entry per returned file with its own hash. Every file of the searched projects and their referenced source files is compared with disk; a stale file refuses.
+- Columns count UTF-16 code units; end columns are inclusive.
+
+Shared fixtures in `conformance/findSymbol/` run against the VS bridge and the VS Code helper.
+
+## dirtyDocuments (size limit)
+`dirtyDocuments` keeps its default: buffers over 2,000,000 characters are left out, so the code index is unchanged. The rename check passes `includeLarge: true`, which includes every dirty buffer. A reply without the `capability` marker is from an old bridge and refuses.
+
 ## Events pipe
 
 Served by Visual Studio and by VS Code. Separate from the request pipe, which is unchanged (one request, one reply).
