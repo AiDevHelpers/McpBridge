@@ -52,9 +52,13 @@ internal sealed class FileEditTools(FileEditService service)
             return JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileEditActionRequired") });
         }
 
-        var effectiveRoot = string.IsNullOrWhiteSpace(root)
-            ? RepoSettingsFile.FindRepoRootFromFolder(Directory.GetCurrentDirectory())
-            : root;
+        // No root and no locked repo: refuse. The server's current folder is not a trusted root.
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return JsonSerializer.Serialize(new { ok = false, error = Strings.Get("FileRootRequired") });
+        }
+
+        var effectiveRoot = root;
 
         var request = new FileEditRequest(editAction, filePath, oldText, newText, occurrence, anchor, content, position, pattern, isRegex,
             oldName, newName, wholeWordOnly, replaceInComments, description, dryRun, backupPath, targetFilePath);

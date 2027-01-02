@@ -288,6 +288,14 @@
     "SchemaHash": "B5C946A5788C90F5"
   },
   {
+    "Name": "file_read",
+    "Category": "files",
+    "Level": "None",
+    "StandaloneOnly": false,
+    "DescriptionHash": "9AAD3F35798CC947",
+    "SchemaHash": "0F819274D2D7AA18"
+  },
+  {
     "Name": "find_all_references",
     "Category": "ide-read",
     "Level": "None",

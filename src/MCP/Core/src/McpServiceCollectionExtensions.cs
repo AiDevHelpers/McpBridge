@@ -315,7 +315,7 @@ public static class McpServiceCollectionExtensions
 
                 // On a locked toolset, file_edit with no root plans in the locked repo (before the approval gate reads the root).
                 var injectedRoot = AiDevHelpers.MCP.Core.Services.FileEditLockedRoot.RootToInject(
-                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.RepoRoot);
+                    context.Params?.Name, context.Params?.Arguments, toolsetLock?.TrustedRoot);
                 if (injectedRoot is not null && context.Params?.Arguments is not null)
                 {
                     context.Params.Arguments["root"] = System.Text.Json.JsonSerializer.SerializeToElement(injectedRoot);
@@ -325,13 +325,16 @@ public static class McpServiceCollectionExtensions
                 // stdio registers none and keeps its behaviour.
                 var approvalChannel = context.Services?.GetService<IApprovalChannel>();
                 var toolName = context.Params?.Name;
-                if (approvalChannel is not null && !promptedByPolicy && ToolClassification.RequiresApproval(toolName))
+                // A yes for this call approves its paths for this call only (see ApprovedPaths).
+                using var approvalScope = AiDevHelpers.Common.ApprovedPaths.Scope();
+                if (approvalChannel is not null && !promptedByPolicy && (ToolClassification.RequiresApproval(toolName) || ApprovalScope.PathGated(toolName)))
                 {
                     var argumentsJson = System.Text.Json.JsonSerializer.Serialize(context.Params?.Arguments);
                     // Our workspace roots run without a prompt. Folders only Claude Code allows ask once; a yes is remembered (ApprovalScope).
                     // Our roots: the configured approval roots plus the folders the tray indexes (indexer.json), which are the person's repos.
                     var ourRoots = ApprovalScope.WithWorktreeRoots((context.Services?.GetService<IConfiguration>()?.GetSection("Approval:WorkspaceRoots").Get<string[]>() ?? [])
                         .Concat(IndexerSettingsFile.Load(IndexerSettingsFile.DefaultPath()).Roots)
+                        .Concat(toolsetLock?.TrustedRoot is { } trustedRoot ? [trustedRoot] : Array.Empty<string>())
                         .ToList());
                     var claudeRoots = ApprovalScope.RootsFromClaudeSettings(Path.Combine(
                         Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty, ".claude", "settings.json"));
@@ -341,7 +344,7 @@ public static class McpServiceCollectionExtensions
                     var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
                     if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.GateAsks(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(toolName, argumentsJson, ourRoots, claudeRoots);
                         if (!await ApprovalGate.ApproveTimedAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
@@ -349,6 +352,12 @@ public static class McpServiceCollectionExtensions
                                 IsError = true,
                                 Content = [new ModelContextProtocol.Protocol.TextContentBlock { Text = ApprovalGate.RefusalText(toolName!, argumentsJson) }],
                             };
+                        }
+
+                        // The person said yes to these paths: this call may reach them.
+                        if (ApprovalScope.PathGated(toolName))
+                        {
+                            AiDevHelpers.Common.ApprovedPaths.Add(ApprovalScope.GatedPaths(argumentsJson).Where(p => !p.StartsWith('\0')));
                         }
 
                         if (askingForClaude)
@@ -377,7 +386,13 @@ public static class McpServiceCollectionExtensions
                     var format = AgentFormatting.FormatFor(registry, caller);
                     result.Content = result.Content
                         .Select(block => block is ModelContextProtocol.Protocol.TextContentBlock text
-                            ? new ModelContextProtocol.Protocol.TextContentBlock { Text = AgentFormatting.Fit(text.Text, format) }
+                            ? new ModelContextProtocol.Protocol.TextContentBlock
+                            {
+                                // file_read is JSON: its lines are dropped to fit, so the reply stays valid JSON.
+                                Text = toolName == "file_read"
+                                    ? AiDevHelpers.MCP.Core.Services.FileReadReplyFit.Fit(text.Text, format.ContextTokenBudget)
+                                    : AgentFormatting.Fit(text.Text, format),
+                            }
                             : block)
                         .ToList();
                 }
@@ -473,6 +488,7 @@ public static class McpServiceCollectionExtensions
             .WithTools<CompletionTools>()
             .WithTools<FixCodeTools>()
             .WithTools<FileEditTools>()
+            .WithTools<FileReadTools>()
             .WithTools<ContainerTools>()
             .WithTools<LintTools>()
             .WithTools<LocalizationTools>()

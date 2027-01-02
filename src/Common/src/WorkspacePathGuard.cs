@@ -54,6 +54,13 @@ public static class WorkspacePathGuard
                 return PathCheck.Pass(normalized);
         }
 
+        // A folder the person approved on the tray for this call.
+        foreach (var approved in ApprovedPaths.Roots)
+        {
+            if (IsUnder(real, RealPath(Path.TrimEndingDirectorySeparator(Path.GetFullPath(approved)))))
+                return PathCheck.Pass(normalized);
+        }
+
         return PathCheck.Fail(Strings.Format("PathOutsideRoot", path, workspaceRoot));
     }
 
@@ -69,7 +76,8 @@ public static class WorkspacePathGuard
     }
 
     // Replaces every existing symbolic link or junction by its final target; missing segments are kept.
-    private static string RealPath(string fullPath)
+    /// <summary>The path with every existing symbolic link or junction replaced by its final target; missing segments are kept.</summary>
+    public static string RealPath(string fullPath)
     {
         var pathRoot = Path.GetPathRoot(fullPath);
         if (string.IsNullOrEmpty(pathRoot))

@@ -84,8 +84,10 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         try
         {
             var raw = await File.ReadAllBytesAsync(abs, ct);
-            encoding = DetectEncoding(raw, out var preamble);
-            content = encoding.GetString(raw, preamble, raw.Length - preamble);
+            if (!TryReadText(raw, out content, out encoding))
+            {
+                return Fail(op, Strings.Get("EditEncodingRefused"));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -148,8 +150,10 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         try
         {
             var raw = await File.ReadAllBytesAsync(abs, ct);
-            encoding = DetectEncoding(raw, out var preamble);
-            content = encoding.GetString(raw, preamble, raw.Length - preamble);
+            if (!TryReadText(raw, out content, out encoding))
+            {
+                return Fail(op, Strings.Get("EditEncodingRefused"));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -378,29 +382,72 @@ public sealed class FileEditEngine(bool requireAnchorMatch = true, string? backu
         return dest;
     }
 
-    // BOM-aware: keeps the file's own encoding. No BOM means UTF-8 without BOM.
+    /// <summary>
+    /// Decodes a file for an edit, strictly. Refused (false): UTF-32 (its marks are not supported for writes), bytes that are not valid in
+    /// the detected encoding, NUL bytes with no byte order mark, and a carriage return that is not part of a CRLF. The encoding keeps the
+    /// file's own byte order mark on write.
+    /// </summary>
+    private static bool TryReadText(byte[] raw, out string content, out Encoding encoding)
+    {
+        content = string.Empty;
+        encoding = new UTF8Encoding(false, true);
+        var utf32 = raw.Length >= 4
+            && ((raw[0] == 0xFF && raw[1] == 0xFE && raw[2] == 0 && raw[3] == 0) || (raw[0] == 0 && raw[1] == 0 && raw[2] == 0xFE && raw[3] == 0xFF));
+        if (utf32)
+        {
+            return false;
+        }
+
+        var preamble = DetectEncoding(raw, out var preambleLength);
+        encoding = preamble;
+        if (preambleLength == 0 && raw.Contains((byte)0))
+        {
+            return false;
+        }
+
+        try
+        {
+            content = encoding.GetString(raw, preambleLength, raw.Length - preambleLength);
+        }
+        catch (DecoderFallbackException)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < content.Length; i++)
+        {
+            if (content[i] == '\r' && (i + 1 >= content.Length || content[i + 1] != '\n'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // BOM-aware: keeps the file's own encoding. No BOM means UTF-8 without BOM. Every encoding throws on invalid bytes.
     private static Encoding DetectEncoding(byte[] raw, out int preambleLength)
     {
         if (raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF)
         {
             preambleLength = 3;
-            return new UTF8Encoding(true);
+            return new UTF8Encoding(true, true);
         }
 
         if (raw.Length >= 2 && raw[0] == 0xFF && raw[1] == 0xFE)
         {
             preambleLength = 2;
-            return new UnicodeEncoding(false, true);
+            return new UnicodeEncoding(false, true, true);
         }
 
         if (raw.Length >= 2 && raw[0] == 0xFE && raw[1] == 0xFF)
         {
             preambleLength = 2;
-            return new UnicodeEncoding(true, true);
+            return new UnicodeEncoding(true, true, true);
         }
 
         preambleLength = 0;
-        return new UTF8Encoding(false);
+        return new UTF8Encoding(false, true);
     }
 
     // Temp file in the target folder, then File.Replace, so a crash never leaves a half-written file.
