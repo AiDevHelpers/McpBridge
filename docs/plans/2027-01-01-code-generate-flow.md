@@ -1,41 +1,52 @@
 # Generate-and-confirm flow for code_work and file_edit (depends on 2027-01-01-file-router-and-read)
 State: draft
+Change: Fold in the review and the person's decisions: a chat handoff returns the prompt; with no IDE connected, a confirmed .cs or .fs edit is refused and the token is kept; the confirm path is bound to the canonical path, action and hash; a create refuses at confirm if the target exists.
 
 ## Units
 
 ### Unit 1: Contract for generate and confirm
 Status: pending
-Review: model=sonnet prompt=dc44a7d79d8b
-[high] Generate and confirm request and reply fields, and the per-action replace/insert/create table, are not stated -- write them in the plan. [high] Confirm has no safety binding and writes without a prompt -- bind the token to canonical path, action and hash; ignore caller path; single use; re-run root, protected-path and approval checks. [medium] Create stores no sha256, so a file appearing before confirm can be overwritten -- refuse at confirm if target exists. [medium] Trigger truth table missing (replace with no code, newText with instruction, one of newText/content null) -- define errors and direct edits. [medium] Chat handoff is both decided-at-approval and open, and has no token, hash or altered baseline -- decide before approval and define how AI-written code returns. [medium] CodeWorkDraft sha256 field has no task to add, set or check -- add one with changed-file refusal tests. [low] Missing tests: blank instruction, uppercase .CS, each unsupported action; .ts/.md tests are not in Unit 3 -- add them. [low] No gate or commit step -- add one or merge into Unit 3. QUESTION: For a chat handoff, should file_edit return the prompt or refuse?
 
-- [ ] Generation runs only for the named actions (insert, replace with no code, create), and only when newText and content are both null (not empty, and not for delete, rename or rollback). A non-empty instruction field is required; it is new, since file_edit has none today.
-- [ ] Supported extensions: .cs, .fs and .py, registered in the router's helpers (the list lives in one registry). Other extensions (for example .ts and .md) get no generation; tests cover .ts and .md.
-- [ ] Define the generate request and reply, and the confirm request and reply, for file_edit. Define what is generated and replaced: the whole file, or the oldText region (state which per action). A create with no existing file stores no sha256 and says so.
-- [ ] One store per tool, decided now. The in-memory token store (15 minute expiry) is for file_edit only. CodeWorkDraft (persisted by CodeWorkStore) stays for code_work; its sha256 field is added there. Tokens and drafts do not share one store.
-- [ ] Draft model outcomes: a chat handoff (ModelRouter.ChatTarget) returns the prompt for the calling AI to write (decided by the person when this plan is approved, open); an unset model type refuses; a failed, capped or timed-out reply writes nothing, and a capped reply is never writable.
-- [ ] Generated edits are written on the AI's confirm call without a person prompt. This is the intended behaviour, stated in the docs.
-- [ ] Open for the person before coding: for a chat handoff, return the prompt or refuse?
+Status: pending
+
+- [ ] Trigger truth table for file_edit: generation runs only for insert, replace and create, only with a non-empty instruction, and only when newText and content are both null. Errors: blank or missing instruction; an unsupported action (delete, rename, rollback); uppercase extension .CS is treated as .cs. Any non-null newText or content edits directly, unchanged.
+- [ ] Supported extensions: .cs, .fs and .py, from the router's one registry. Other extensions (.ts, .md) get no generation; tests cover .ts, .md and .CS.
+- [ ] Generate request: filePath, action, instruction, root, reason. Generate reply: token, generated content, sha256 of the file read at generation (none for create), the action, and the canonical path.
+- [ ] Confirm request: token, confirm true. The token binds to the canonical path, action and sha256; the caller's path is ignored at confirm. Single use, expires after 15 minutes.
+- [ ] Per-action replacement: replace covers the oldText region; insert puts the generated text at the anchor; create writes a whole new file. State this in the docs.
+- [ ] Create refuses at confirm if the target now exists; test it.
+- [ ] Confirm re-runs the root, protected-path and approval checks that a direct edit runs.
+- [ ] Chat handoff (decided): a chat handoff returns the prompt for the calling AI to write; the AI's code comes back through confirm with a sha256 baseline and the altered check. An unset model type refuses.
+- [ ] One store per tool: the in-memory token store (15 minute expiry) is for file_edit; CodeWorkDraft (CodeWorkStore) stays for code_work with a sha256 field added in unit 3.
+- [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 2: CodeWork on by default
 Status: pending
-Review: model=sonnet prompt=944dcae87c2d
-[medium] Setting is read once, so off-blocks-confirm only holds after restart; build the test from options configured with off and say so. [medium] A default-on test on SettingKeys.Defaults alone would pass if CodeWorkOptions or the tray still showed off -- assert through configured options and the tray's displayed state. [medium] Missing test: an explicit stored off stays off after the default changes. [medium] Missing tests: code_work start and execute refused when off; default on with unset model type refuses and writes nothing. [low] Off-blocks-generation covers file_edit, which does not exist until Unit 3 -- scope Unit 2 to code_work and move file_edit tests to Unit 3.
 
-- [ ] The whole code_work family is on by default (decided): SettingKeys.Defaults and SettingsResolverTests (line 57) change; code_work start, execute and confirm follow the same setting.
-- [ ] When off, the reply says generation needs CodeWork on and where to turn it on (the global tray toggle, read once when options are configured). State that a restart is needed, and update CodeWorkDisabled in Strings.resx and the Off by default text in CodeWorkOptions.cs.
+Status: pending
+
+- [ ] The whole code_work family is on by default (decided): SettingKeys.Defaults and SettingsResolverTests change; code_work start, execute and confirm follow the same setting.
+- [ ] Assert the default through the configured CodeWorkOptions and the tray's displayed state, not SettingKeys.Defaults alone.
+- [ ] Setting is read once at options configuration; a restart is needed after a toggle. Tests build options with the setting off.
+- [ ] A stored explicit off stays off after the default changes; test it.
+- [ ] When off, code_work start, execute and confirm refuse and say generation needs CodeWork on, where to turn it on, and that a restart is needed. Update CodeWorkDisabled in Strings.resx and the Off by default text in CodeWorkOptions.cs.
+- [ ] Default on with an unset model type refuses and writes nothing.
 - [ ] Docs updated for the default.
-- [ ] Tests: the default is on; off blocks generation and confirm of an existing draft; the off reply text.
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 3: file_edit generate and confirm
 Status: pending
-Review: model=sonnet prompt=f5e979ada8a7
-[high] "An empty returned string is refused by a null check" is wrong: a null check does not refuse "" -- require an explicit empty check, use caller content over draft.Content, test that "" is refused with the file untouched. [high] Disk sha256 misses unsaved edits in an open IDE buffer, which a .cs/.fs IDE write could overwrite -- check buffer or dirty state and refuse; test it. [medium] Behaviour when confirm omits content is unstated -- specify for file_edit and code_work and test it. [medium] No behaviour for .cs/.fs when no IDE is connected -- say refuse (keeping token) or direct write; test it. [medium] Hashless old draft: refuse or ask is undecided, and asking conflicts with no-prompt confirm -- pick refuse. [medium] No undo stated for unprompted write -- say rollback covers confirmed writes including deleting a created file; test it. [medium] Line endings normalized for comparison only -- say which EOL, BOM and encoding get written; test CRLF and BOM files keep them. [medium] Missing tests: confirm on create when file now exists; generate blocked when off; unset model type and failed reply write nothing; .cs through IDE; non-null newText still edits directly; replace with oldText absent or ambiguous; insert; token cannot write another path; concurrent double confirm. [low] Failed-write-keeps-token test would pass if retry were rejected -- assert retry succeeds and expiry still applies. QUESTION: If no IDE is connected, may a confirmed .cs/.fs edit be written directly to disk?
 
-- [ ] Generate: with CodeWork on and a supported extension, the model generates from the instruction; the reply carries the token, the generated content and the sha256 of the file read at generation (or none for create).
-- [ ] Confirm: the confirm call writes the content it carries; no further confirm. An empty returned string is refused by a null check, so "" never falls back to the draft. Fix CodeWorkConfirm (draft.Content ?? content drops the caller's edits).
-- [ ] Altered detection: compare the returned content with the generated content after normalizing line endings. A line-ending-only difference gives altered false; a real change gives altered true.
-- [ ] Stored sha256 is checked at confirm; a changed file is refused.
-- [ ] Write path per type: .cs and .fs through the IDE, .py direct; named in the reply. A failed write keeps the token and draft.
-- [ ] Tests: the trigger (null generates, "" and delete and rename and rollback do not); wrong or reused token; token expiry; altered false for line endings only, true for a change; caller content beats draft.Content on disk for code_work; hashless old draft refused or asked about; .py direct write; .fs through the IDE; a failed write keeps token and draft; a setting turned off blocks confirm; changed file refused; handoff returns the prompt or refuses, as decided; capped reply not writable; timeout writes nothing.
+Status: pending
+
+- [ ] Generate: with CodeWork on and a supported extension, the model generates from the instruction; the reply carries the token, generated content and sha256 of the file read at generation (none for create).
+- [ ] Confirm writes the content the caller carries; an explicit empty-string check refuses "" and leaves the file untouched; the caller's content is used over draft.Content (fix CodeWorkConfirm).
+- [ ] Confirm with content omitted writes the generated text from the token. Test it for file_edit and code_work.
+- [ ] Altered detection: compare with the generated content after normalizing line endings for comparison only. A line-ending-only difference gives altered false; a real change gives altered true.
+- [ ] Write keeps the file's own line endings, BOM and encoding; test CRLF and BOM files.
+- [ ] Stored sha256 is checked at confirm against the disk and the open IDE buffer; a changed file or a dirty buffer is refused.
+- [ ] Write path: .cs and .fs go through the IDE; .py is written directly. With no IDE connected, a .cs or .fs confirm is refused and the token is kept (decided). A failed write keeps the token; a retry succeeds and expiry still applies.
+- [ ] Hashless old CodeWork draft is refused (decided).
+- [ ] Undo: a confirmed write is covered by the rollback action, including deleting a created file; test it.
+- [ ] Tests: trigger (null generates; "" and delete and rename and rollback do not); wrong or reused token; token expiry; altered false for line endings only and true for a change; caller content beats draft.Content; hashless draft refused; .py direct write; .cs and .fs through the IDE; no IDE refuses and keeps the token; failed write keeps token and retry succeeds; setting off blocks confirm; changed file refused; dirty buffer refused; create refused when the file now exists; token cannot write another path; concurrent double confirm; generate blocked when off; unset model type and failed reply write nothing; insert and replace with oldText absent or ambiguous; handoff returns the prompt; capped reply not writable; timeout writes nothing.
 - [ ] Lite gate green. Commit, push, merge into wip.
