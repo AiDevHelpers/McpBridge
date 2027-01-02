@@ -5,18 +5,18 @@ description: Implement an approved plan unit by unit. Use when the user approves
 
 # Implement a plan
 
-Work to the end without stopping for routine steps. Stop only when the user must decide something, or when every unit left is blocked on an answer.
+Work through the plan until a turn-end condition in section 4 is met.
 
 ## 1. Start
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
 - Locate the work yourself: the plan's repo and worktree (`git worktree list`), the branch it names (local, then `git fetch` and remote), and the plan's docs. Never ask the user where a unit, branch or repo lives. Report a blocker in one line only when nothing the plan points to has it.
-- Concurrency review before any unit starts: the files each unit touches (and whether another unit or worktree changes them), shared state (logs, policy files, plan docs, submodule pointers, build folders), and which units can run in parallel. Record the result in the implement file. A unit that shares a file runs after the other. A shared resource with no safe order is a question for the user: ask with AskUserQuestion before that unit starts.
+- Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill). Then call `action: implement` with `worktree` and `branch`; it writes `docs/plans/implement-<name>.md`.
+- Concurrency review: call `action: review` with `unit: 0`. It returns which units must finish before each other unit can start. Record the result in the implement file, and run `action: next` to list the units that can start now. A unit that shares a file with another runs after it. A shared resource with no safe order is a question for the user: ask with AskUserQuestion before that unit starts.
 - Add the section 5 finish steps as the last items of the implement file, so they are tracked like units.
-- Create the worktree and branch the repo's rules name (see the git-worktree-workflow skill), then call `action: implement` with `worktree` and `branch`. The tool writes `docs/plans/implement-<name>.md`.
 
 ## 2. Review each unit before it starts
 - If the plan has no goal context yet, record it first: `action: context`, `stage: goal`. Review refuses without it.
-- Call `action: review` for the unit. For a chat-type difficult model the tool returns a handoff prompt: run the review in a read-only Sonnet subagent (standing approval, see `docs/subagent-model-selection.md`), then send its findings back with `action: review` and `findings`.
+- Call `action: review` for the unit. For a chat-type difficult model the tool returns a handoff prompt: run it as a read-only Sonnet subagent, then send its findings back with `action: review` and `findings`.
 - Fold the findings into the unit. `set_status` to `in progress` is refused until the unit has a review.
 - Between review loop sets, record the flagged areas (`action: context`, `stage: problem`).
 - Loop limit: when `recheck` returns `ask: true`, ask the user with AskUserQuestion whether to loop again. On yes, add a problem entry, then `recheck` with `resetLoop: true`. Never reset on your own.
@@ -25,23 +25,25 @@ Work to the end without stopping for routine steps. Stop only when the user must
 ## 3. Work each unit
 - `set_status` to `in progress`. Write the failing test first and record the red run.
 - Use Haiku subagents (`model: "haiku"`) for small or isolated files. Check every result yourself: diff, build, tests. Do not mark a unit done on a subagent's word.
-- A unit is done only when every test it plans is written and run, and its checks pass. "Done as far as the branch allows" is not done. A gap the unit cannot close becomes a follow-up or a later unit; it never stops the plan.
-- When the unit's checks pass, commit it through `git_plan` and `git_confirm`, then `set_status` to `done` with `commit`.
-- Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev`.
+- A unit is done only when every test it plans is written and run, and its checks pass. "Done as far as the branch allows" is not done.
+- When the unit's checks pass, run the lite gate, commit the unit through `git_plan` and `git_confirm`, then `set_status` to `done` with `commit`.
+- A gap the unit cannot close: `set_status` to `held`, record the follow-up in the plan, and continue with `action: next`.
+- Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev` without the user's explicit approval for that step.
 
 ## 4. Keep going
 - The turn ends in only three cases: every unit is done and the finish steps are reported; a decision only the user can make blocks every remaining unit (ask it with AskUserQuestion, and keep working any unit that does not depend on it); or a tool fails in a way you cannot route around (say which step is next). Nothing else ends it: not a commit, merge, green gate, review, subagent report, status list, statement of remaining work, long turn or large context. The system summarizes older context automatically.
-- Any statement that names work still to do is not a stop. That covers a status list, "next I will…", "I'll keep working them", "Unit N is still open…", or a summary of what remains. Treat the statement as the next step and perform it in the same message, with a tool call. Never end a message on one; say what you are doing as the tool call that does it.
+- Any statement that names work still to do is not a stop. Treat it as the next step and perform it in the same message, with a tool call.
 - Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
-- Review findings and sub-steps (worktree, branch, review, commit, merge into `wip`, push of the unit's branch) are done, not asked, whatever their number or name. A tool asking for a yes on a sub-step is a tool setting: use the route the plan or rules allow.
+- Review findings and sub-steps (worktree, branch, review, lite gate, commit, merge into the integration branch, push of the unit's branch) are done, not asked, whatever their number or name.
+- If a call is denied or needs an approval, never work around it: ask, and continue the other units.
 - For a small choice the plan does not spell out, use common sense: pick the sensible option, note it in the unit, keep going.
-- Ask only when the answer could cause a major change: data loss, a push to `main` or `dev`, a release, reversing a user decision, or an unsettled security or cost trade-off. Ask that one question with `set_status` `questions: true` and AskUserQuestion, and keep working the units that do not depend on it.
-- The plan proves wrong: `action: revise` with `reason` before going on.
+- Ask only when the answer could cause a major change: data loss, a release, reversing a user decision, or an unsettled security or cost trade-off. Besides the asks in sections 1 and 2, ask with `set_status` `questions: true` and AskUserQuestion, and keep working the units that do not depend on it.
+- The plan proves wrong: `action: revise` with `reason`, then run the unit 0 review again.
 
 ## 5. Finish
 These are the last items of the plan, run in this order without asking. Each one starts when the one before it is done:
-1. Update every doc the change affects before pushing: the CHANGELOG entry, the feature or change docs (`docs/*.md`, the tool docs such as `mcp-tools.md`, any embedded skill text), and this plan's file (unit status, commit, and its Change line). Nothing the change touches is left stale.
+1. Update every doc the change affects: the CHANGELOG entry, the feature or change docs (`docs/*.md`, the tool docs such as `mcp-tools.md`, any embedded skill text), and this plan's file (unit status, commit, and its Change line). Nothing the change touches is left stale.
 2. Run the lite gate. The full gate only before a PR.
-3. Push the branch (`git_plan` push, then `git_confirm`). Never push `main` or `dev`.
-4. When every unit is done and pushed, `action: archive`.
+3. Commit the docs, then push the branch (`git_plan` push, then `git_confirm`).
+4. When every unit is done and pushed, `action: archive`. The archive commits, so push again.
 5. Report what was done and what was not verified.
