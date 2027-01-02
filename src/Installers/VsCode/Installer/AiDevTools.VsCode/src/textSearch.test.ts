@@ -147,3 +147,34 @@ describe("replaceInFiles", () => {
         expect(readFileSync(file, "utf8")).toBe("cost $& $$\n");
     });
 });
+
+describe("applyReplace keeps bytes the strict reader accepts", () => {
+    it("keeps a UTF-16 LE BOM and rewrites only the matched text", async () => {
+        const { applyReplace } = await import("./textSearch.js");
+        const dir = mkdtempSync(path.join(tmpdir(), "replace-bom-"));
+        const file = path.join(dir, "u16.txt");
+        writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("hi there", "utf16le")]));
+        const regex = buildSearchPattern("there", true, false);
+
+        const result = applyReplace([{ file, matches: 1 }], regex, "you", false);
+
+        expect(result.failed).toEqual([]);
+        expect(readFileSync(file).equals(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("hi you", "utf16le")]))).toBe(true);
+    });
+
+    it("leaves a file the strict reader refuses byte-identical and does not plan it", async () => {
+        const { applyReplace } = await import("./textSearch.js");
+        const dir = mkdtempSync(path.join(tmpdir(), "replace-refused-"));
+        const file = path.join(dir, "bad.txt");
+        const bytes = Buffer.from("a\rthere", "utf8");
+        writeFileSync(file, bytes);
+        const regex = buildSearchPattern("there", true, false);
+
+        const plan = planReplace([file], regex, []);
+        expect(plan.planned).toEqual([]);
+        expect(plan.skipped).toEqual([file]);
+
+        applyReplace([{ file, matches: 1 }], regex, "you", false);
+        expect(readFileSync(file).equals(bytes)).toBe(true);
+    });
+});

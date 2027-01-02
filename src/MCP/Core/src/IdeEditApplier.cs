@@ -89,7 +89,8 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
     private static Dictionary<string, object?>? EditFor(EditOperation op) => op switch
     {
         ReplaceOperation r => Edit(r.OldText, r.NewText, r.Occurrence),
-        InsertOperation i => Edit(i.Anchor, i.After ? i.Anchor + i.Content : i.Content + i.Anchor, 1),
+        // An insert goes as an insert: the bridge adds the content beside the anchor and never rewrites the anchor's bytes.
+        InsertOperation i => Insert(i.Anchor, i.Content, i.After ? "after" : "before"),
         DeleteOperation d when !d.IsRegex => Edit(d.Pattern, string.Empty, 0),
         _ => null,
     };
@@ -248,6 +249,14 @@ public sealed class IdeEditApplier(IIdeBridge bridge) : IIdeEditApplier
         ["oldText"] = oldText,
         ["newText"] = newText,
         ["occurrence"] = occurrence,
+    };
+
+    private static Dictionary<string, object?> Insert(string anchor, string content, string position) => new()
+    {
+        ["oldText"] = anchor,
+        ["newText"] = content,
+        ["occurrence"] = 1,
+        ["insert"] = position,
     };
 
     /// <summary>Reads the router's reply for a replaceInFile call. Refuses when the IDE skipped the file or could not write it.</summary>

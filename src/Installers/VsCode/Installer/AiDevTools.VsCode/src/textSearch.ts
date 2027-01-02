@@ -1,5 +1,6 @@
 import { type Dirent, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
+import { encodeText, readText } from "./fileEdit.js";
 
 // Text search over files on disk. No vscode import, so it can be tested without the extension host.
 // It follows the Visual Studio bridge's managed search (IdeActions.cs FindInFiles and ReplaceInFiles):
@@ -122,6 +123,16 @@ function countMatchingLines(file: string, regex: RegExp): number {
     return (readLines(file) ?? []).filter((line) => regex.test(line)).length;
 }
 
+// True when the file can be read as text under the strict rules (the same ones replaceInFile uses). A file it refuses is not planned.
+function isEditableText(file: string): boolean {
+    try {
+        readText(readFileSync(file));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 // Files that would be written, in the order given and without repeats. A file with no match is left out.
 // A file in dirtyFiles goes to skipped instead, so its unsaved edits are not overwritten.
 export function planReplace(files: readonly string[], regex: RegExp, dirtyFiles: readonly string[]): ReplacePlan {
@@ -135,6 +146,10 @@ export function planReplace(files: readonly string[], regex: RegExp, dirtyFiles:
             continue;
         }
         seen.add(key);
+        if (!isEditableText(file)) {
+            skipped.push(file);
+            continue;
+        }
         const matches = countMatchingLines(file, regex);
         if (matches === 0) {
             continue;
@@ -156,11 +171,14 @@ export function applyReplace(planned: readonly FileCount[], regex: RegExp, repla
     const failed: Array<{ file: string; error: string }> = [];
     for (const target of planned) {
         try {
-            const original = readFileSync(target.file, "utf8");
+            // The file is read and written with its BOM and encoding kept; a file the strict reader refuses is a failure, not a lossy write.
+            const original = readFileSync(target.file);
+            const { bom, text } = readText(original);
             const updated = useRegex
-                ? original.replace(global, replacement)
-                : original.replace(global, () => replacement);
-            writeFileSync(target.file, updated, "utf8");
+                ? text.replace(global, replacement)
+                : text.replace(global, () => replacement);
+            const bomBytes = bom.bomLength === 0 ? Buffer.alloc(0) : original.subarray(0, bom.bomLength);
+            writeFileSync(target.file, Buffer.concat([bomBytes, encodeText(updated, bom.encoding)]));
             applied.push(target);
         } catch (err) {
             failed.push({ file: target.file, error: err instanceof Error ? err.message : String(err) });

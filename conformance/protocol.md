@@ -95,13 +95,17 @@ Used by `file_edit` on the VisualStudio and VsCode toolset paths. The same rules
 the BOM kept, an atomic write, and a batch that stops at the first failure.
 
 - Args: `file` (required, relative to the repo root or absolute under it), `edits` (required array, at least one of
-  `{ "oldText", "newText", "occurrence"? }`; occurrence 0 = all matches, N = the Nth), `confirm` (default false),
+  `{ "oldText", "newText", "occurrence"?, "insert"? }`; occurrence 0 = all matches, N = the Nth; `insert` = `"before"` or `"after"`
+  makes the edit an insert, where `newText` is added beside the anchor `oldText` and the anchor's bytes are kept), `confirm` (default false),
   `root` (the repo root; defaults to the solution's repo).
 - Plan reply (`confirm` not true): `{"ok":true,"pid":N,"result":{"planned":true,"file":...,"matches":N,"wouldWrite":true}}`.
   Nothing is written.
 - Applied reply (`confirm` true): `{"ok":true,"pid":N,"result":{"planned":false,"file":...,"linesChanged":N,"backupPath":...}}`.
 - Refusals (`ok:false` with `error`): missing `file` or `edits`; the path is outside `root`, or goes through a link or junction;
-  an `oldText` with no match when anchor matching is required; a file that is not valid in its BOM encoding.
+  an `oldText` with no match when anchor matching is required; a file that is not valid in its BOM encoding; UTF-32; a NUL with no
+  BOM; a lone CR that is not part of a CRLF. A refused file is left byte-identical.
+- Newlines: an LF in `oldText` matches a CRLF, and the written text takes the ending of the region it replaces (see
+  `docs/Host-MCP/file-edit-contract.md`, Newlines). Matches do not overlap. `replaceInFiles` uses the same reader and refusals.
 - A bridge that does not implement the action answers the generic refusal (see Fixtures). The engine's own tests live in
   each bridge's test project, not in the shared fixtures, because the shared harness answers every action with a refusal.
 
