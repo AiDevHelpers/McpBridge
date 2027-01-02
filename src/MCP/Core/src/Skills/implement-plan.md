@@ -5,7 +5,7 @@ description: This skill should be used when the user approves a plan, or asks to
 
 # Implement a plan
 
-Work through the plan until a turn-end condition in section 4 is met.
+**Do not stop.** Keep working until every unit is done and the finish steps are reported, or a decision only the user can make blocks every remaining unit, or a tool fails in a way you cannot route around. Never end a message on a status list, a pending review, or open items: make the next tool call instead. Section 4 has the full list of what does and does not end a turn.
 
 ## 1. Start
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
