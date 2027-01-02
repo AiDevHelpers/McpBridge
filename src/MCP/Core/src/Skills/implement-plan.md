@@ -44,6 +44,7 @@ Work through the plan until a turn-end condition in section 4 is met.
 ## 4. Keep going
 - The turn ends in only three cases: every unit is done and the finish steps are reported; a decision only the user can make blocks every remaining unit (ask it with AskUserQuestion, and keep working any unit that does not depend on it); or a tool fails in a way you cannot route around (say which step is next). Nothing else ends it: not a commit, merge, green gate, review, subagent report, status list, statement of remaining work, long turn or large context. The system summarizes older context automatically.
 - Any statement that names work still to do is not a stop. Treat it as the next step and perform it in the same message, with a tool call.
+- Open items are work, whatever the turn's end looks like. A final message that lists "still open", "not checked", "not verified", "recorded, not done" or "I have not…" is a stop, and it is wrong. Do each item with a tool call now. An item that truly cannot be done goes to `held` with its reason and the next step, and the plan continues.
 - Never ask whether to continue, start the next unit, proceed, move on, keep going or stop, in any wording. The approved plan is the answer.
 - Review findings and sub-steps (worktree, branch, review, lite gate, commit, merge into the integration branch, push of the unit's branch) are done, not asked, whatever their number or name.
 - If a call is denied or needs an approval, never work around it: ask, and continue the other units.
