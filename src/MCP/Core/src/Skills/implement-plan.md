@@ -28,6 +28,7 @@ Work to the end without stopping for routine steps. Stop only when the user must
 ## 3. Work each unit
 - `set_status` to `in progress`. Write the failing test first and record the red run.
 - Use Haiku subagents (`model: "haiku"`) for small or isolated files. Check every result yourself: diff, build, tests. Do not mark a unit done on a subagent's word.
+- A unit is done only when every test it plans is written and run, and its checks pass. "Done as far as the branch allows" is not done. A gap the unit cannot close (for example a host that does not exist yet) becomes a follow-up in the plan or a later unit, and the unit is then finished or the gap is assigned; it never stops the plan.
 - When the unit's checks pass, commit it through `git_plan` and `git_confirm`, then `set_status` to `done` with `commit`.
 - Merge and push follow the repo and user CLAUDE.md rules. Never push `main` or `dev`.
 
@@ -38,6 +39,7 @@ Work to the end without stopping for routine steps. Stop only when the user must
 - Never ask whether to continue, whether to start the next unit, whether to proceed with the plan, or whether to stop. The approved plan is the answer to all of these. This covers every form of it, including "Continue unit 2 with smells 23 next?", "Shall I move on?" and "Want me to keep going?". Never put a "continue", "next" or "proceed" question to the user in any wording.
 - Review findings are not questions. A smell, SOLID, single-responsibility or performance check that finds something: fix it in the unit, or if it is out of the unit's scope, record it as a follow-up in the plan. Never ask whether to fix, defer or take the next finding, whatever its number or name.
 - The same goes for sub-steps the unit already implies (worktree, branch, review, commit, merge into `wip`, push of the unit's branch): do them, do not ask. A tool that asks for a yes on one of them is a tool setting, not a user decision: use the route the plan or rules already allow (for example a branch in this chat's own worktree) and keep going.
+- A report that some units are not started, or that a gap is open, does not end the turn. Work the next unit. Do not hand the plan back, and do not archive it, while any unit is still pending.
 - A unit too big for one turn is split into steps in the implement file, and the work continues at the next step in the same turn. Only a hard limit (context, a failing tool you cannot route around) ends the turn early, and then say which step is next.
 - Use common sense. For a small choice the plan does not spell out, pick the sensible option, note it in the unit, and keep going.
 - Ask only when the answer could cause a major change: data loss, a push to `main` or `dev`, a release, reversing a user decision, or a security or cost trade-off the plan does not settle. Ask that one question, then keep working the units that do not depend on the answer.
