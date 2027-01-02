@@ -68,7 +68,7 @@ Commit: 8091dccc
 - [ ] Lite gate green. Commit, push, merge into wip.
 
 ### Unit 4: Newline-aware matching and writing
-Status: pending
+Status: in progress
 Review: model=sonnet prompt=94b1ade7b3f5
 [high] Insert via IDE path rewrites anchor bytes -- folded: insert keeps anchor bytes. [high] . matches CR; $ misses CRLF -- folded: regex delete on normalized text (decision). [high] VS Code lossy decode in replaceInFile/replaceInFiles -- folded: fatal decoder. [high] Undecodable defined three ways -- folded: one refusal list. [medium] Lone CR conflict -- folded: refuse in bridges (decision). [medium] FindNthOccurrence copy list stale -- folded. [medium] Insert/delete/requireAnchorMatch need the same matcher -- folded. [medium] Bridge edits must match dry run -- folded. [medium] Shared cases must load in VS bridge -- folded. [medium] Tie rule and boundary gaps -- folded. [medium] Passing-today tests -- folded. [medium] countChangedLines BE bug -- folded. [low] Missing tests and docs -- folded.
 Depends: none
