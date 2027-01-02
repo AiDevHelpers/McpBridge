@@ -21,7 +21,7 @@ export interface PipeTransport {
  */
 export const ROSLYN_ACTIONS: ReadonlySet<string> = new Set([
     "addEnumMember", "addInterfaceMember", "addMember", "addMethod", "addOverload", "addType", "changeSignature",
-    "deleteMember", "deleteType", "editEnumMember", "editMember", "editMethod", "editType", "generateConstructor",
+    "deleteMember", "deleteType", "editEnumMember", "editMember", "editMethod", "editType", "findSymbol", "generateConstructor",
     "implementMembers", "listUnused", "moveType", "renameNamespace", "renameSymbol", "tddAddTest", "tddUpdateTest",
     "threadParameter",
 ]);

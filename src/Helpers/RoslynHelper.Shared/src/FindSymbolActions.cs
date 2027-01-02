@@ -40,7 +40,7 @@ public static class FindSymbolActions
                     continue;
                 }
 
-                var diskText = FindSymbolReply.Decode(await File.ReadAllBytesAsync(path).ConfigureAwait(false));
+                var diskText = FindSymbolReply.Decode(File.ReadAllBytes(path));
                 var workspaceText = (await other.GetTextAsync().ConfigureAwait(false)).ToString();
                 if (!string.Equals(diskText, workspaceText, StringComparison.Ordinal))
                 {
@@ -54,8 +54,8 @@ public static class FindSymbolActions
         using var timeout = new CancellationTokenSource(FindSymbolReply.DefaultTimeout);
         var result = FindSymbolEngine.Find(text.ToString(), name, line, column, kind, containingType, timeout.Token);
 
-        var bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
-        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var bytes = File.ReadAllBytes(file);
+        var hash = FindSymbolReply.Sha256Hex(bytes);
 
         return new
         {
