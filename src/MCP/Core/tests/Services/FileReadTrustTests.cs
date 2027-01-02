@@ -90,6 +90,45 @@ public sealed class FileReadTrustTests
     }
 
     [Fact]
+    public void A_link_inside_our_root_that_points_outside_is_refused_without_a_prompt()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "linkout-" + Guid.NewGuid().ToString("N"));
+        var ours = Path.Combine(work, "ours");
+        var outside = Path.Combine(work, "outside");
+        Directory.CreateDirectory(ours);
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "secret\n");
+        var junction = Path.Combine(ours, "link");
+        try
+        {
+            var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", $"/c mklink /J \"{junction}\" \"{outside}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            made!.WaitForExit();
+            if (made.ExitCode != 0)
+            {
+                return; // No junction rights here: nothing to check.
+            }
+
+            var args = Json(new { root = ours, filePath = Path.Combine("link", "secret.txt") });
+
+            Assert.False(ApprovalScope.GateAsks("file_read", args, [ours], [], false));
+            Assert.False(AiDevHelpers.Helpers.FileEditHelper.FileTextReader.Read(Path.Combine("link", "secret.txt"), ours).Ok);
+        }
+        finally
+        {
+            if (Directory.Exists(junction))
+            {
+                Directory.Delete(junction);
+            }
+
+            Directory.Delete(work, true);
+        }
+    }
+
+    [Fact]
     public void A_junction_inside_our_root_that_points_outside_asks()
     {
         var work = Path.Combine(Path.GetTempPath(), "junction-" + Guid.NewGuid().ToString("N"));

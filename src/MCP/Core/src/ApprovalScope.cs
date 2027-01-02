@@ -30,8 +30,11 @@ public static class ApprovalScope
         // file_read and file_edit are Low or unlevelled, but they reach files: a path outside our roots asks.
         if (PathGated(toolName))
         {
+            // A file path that is named inside a root but leads out through a link is refused by the path guard itself, so it is not a prompt.
+            var files = GatedPaths(argumentsJson, includeRoot: false);
             return GatedPaths(argumentsJson).Any(path => !ourRoots.Any(root => Inside(path, root))
-                && !(claudeAllowed && claudeRoots.Any(root => Inside(path, root))));
+                && !(claudeAllowed && claudeRoots.Any(root => Inside(path, root)))
+                && !(files.Contains(path) && ourRoots.Any(root => LinksOut(path, root))));
         }
 
         if (!ToolClassification.IsDangerous(toolName))
@@ -277,6 +280,16 @@ public static class ApprovalScope
 
         return fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             || fullPath.StartsWith(fullRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when the path is named under the root (by its text) but its real location is outside the root, because a link leads out.</summary>
+    public static bool LinksOut(string path, string root)
+    {
+        var lexicalRoot = Resolve(root).TrimEnd('\\', '/');
+        var lexicalPath = Resolve(path);
+        var under = lexicalPath.StartsWith(lexicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || lexicalPath.StartsWith(lexicalRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return under && !Inside(path, root);
     }
 
     // Full path with "..", "." and relative parts resolved. A path that cannot be resolved is kept as written, so it is not inside a root.
