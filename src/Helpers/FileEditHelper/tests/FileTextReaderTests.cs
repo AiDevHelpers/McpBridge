@@ -178,6 +178,24 @@ public sealed class FileTextReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task file_edit_refuses_utf32_and_lone_cr_and_changes_nothing()
+    {
+        var utf32 = Write("e32.txt", [0xFF, 0xFE, 0x00, 0x00, .. new UTF32Encoding(false, false).GetBytes("one")]);
+        var loneCr = Write("ecr.txt", Utf8("one\rtwo"));
+        var svc = new FileEditService(new FileEditEngine());
+        var before32 = File.ReadAllBytes(Path.Combine(_root, utf32));
+        var beforeCr = File.ReadAllBytes(Path.Combine(_root, loneCr));
+
+        var a = await svc.ExecuteAsync(new FileEditRequest("apply", FilePath: utf32, OldText: "one", NewText: "1"), _root);
+        var b = await svc.ExecuteAsync(new FileEditRequest("apply", FilePath: loneCr, OldText: "one", NewText: "1"), _root);
+
+        Assert.False(a.Ok);
+        Assert.False(b.Ok);
+        Assert.Equal(before32, File.ReadAllBytes(Path.Combine(_root, utf32)));
+        Assert.Equal(beforeCr, File.ReadAllBytes(Path.Combine(_root, loneCr)));
+    }
+
+    [Fact]
     public void Missing_file_and_directory_are_errors()
     {
         Directory.CreateDirectory(Path.Combine(_root, "folder"));

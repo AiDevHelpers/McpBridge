@@ -25,6 +25,7 @@
   <data name="UnknownAction" xml:space="preserve"><value>Unknown action. Use 'apply', 'insert', 'delete', 'rename', or 'rollback'.</value></data>
   <data name="FileTypeDotNet" xml:space="preserve"><value>Extension {0} is a .NET file type and cannot have a file-type helper.</value></data>
   <data name="HelperFailed" xml:space="preserve"><value>The file-type helper failed, so the file was not changed: {0}</value></data>
+  <data name="EditEncodingRefused" xml:space="preserve"><value>The file cannot be edited safely: it is UTF-32, not valid text in its encoding, or has a carriage return that is not part of a CRLF. It was not changed.</value></data>
   <data name="ReadIsDirectory" xml:space="preserve"><value>{0} is a folder, not a file.</value></data>
   <data name="ReadNotFound" xml:space="preserve"><value>File not found: {0}</value></data>
   <data name="ReadNotText" xml:space="preserve"><value>The file is not text in a supported encoding (UTF-8, UTF-16 or UTF-32 with a byte order mark), so it was not read.</value></data>

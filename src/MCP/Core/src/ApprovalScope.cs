@@ -62,7 +62,11 @@ public static class ApprovalScope
     /// The full paths a path-gated call reaches: filePath, targetFilePath and backupPath. A relative one is joined with the call's root
     /// argument, so it is checked where the tool will act, not against the server's current folder.
     /// </summary>
-    public static IReadOnlyList<string> GatedPaths(string? argumentsJson)
+    /// <summary>The file a path-gated call acts on, shown as the prompt's target (the resolved full path). Empty when the call names none.</summary>
+    public static string TargetPathOf(string? argumentsJson) =>
+        GatedPaths(argumentsJson, includeRoot: false).FirstOrDefault() ?? string.Empty;
+
+    public static IReadOnlyList<string> GatedPaths(string? argumentsJson, bool includeRoot = true)
     {
         var found = new List<string>();
         if (string.IsNullOrWhiteSpace(argumentsJson))
@@ -79,6 +83,12 @@ public static class ApprovalScope
             }
 
             var root = doc.RootElement.TryGetProperty("root", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+            // The root itself is checked too: a root outside our roots asks, even when the files under it would not.
+            if (includeRoot && !string.IsNullOrWhiteSpace(root))
+            {
+                found.Add(Resolve(root));
+            }
+
             foreach (var key in new[] { "filePath", "targetFilePath", "backupPath" })
             {
                 if (doc.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
@@ -118,9 +128,13 @@ public static class ApprovalScope
     }
 
     /// <summary>True when a call would need Claude Code's folders to be allowed: some path is inside them and none is outside all roots.</summary>
-    public static bool NeedsClaudeFolders(string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots)
+    public static bool NeedsClaudeFolders(string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots) =>
+        NeedsClaudeFolders(null, argumentsJson, ourRoots, claudeRoots);
+
+    /// <summary>As above, for a tool: a path-gated tool (file_read, file_edit) is checked on the paths it acts on, so a rollback's target counts.</summary>
+    public static bool NeedsClaudeFolders(string? toolName, string? argumentsJson, IReadOnlyList<string> ourRoots, IReadOnlyList<string> claudeRoots)
     {
-        var paths = PathsIn(argumentsJson);
+        var paths = PathGated(toolName) ? GatedPaths(argumentsJson) : PathsIn(argumentsJson);
         return paths.Count > 0
             && paths.All(path => ourRoots.Any(root => Inside(path, root)) || claudeRoots.Any(root => Inside(path, root)))
             && paths.Any(path => !ourRoots.Any(root => Inside(path, root)));
@@ -253,8 +267,9 @@ public static class ApprovalScope
     /// <summary>True when the path is the root or sits under it. A prefix match must end on a separator, so "C:\src\app2" is not under "C:\src\app".</summary>
     public static bool Inside(string path, string root)
     {
-        var fullRoot = Resolve(root).TrimEnd('\\', '/');
-        var fullPath = Resolve(path);
+        // Links are followed on both sides, so a junction inside a root that points outside is not inside it, and a link inside a root that points outside is not inside it.
+        var fullRoot = AiDevHelpers.Common.WorkspacePathGuard.RealPath(Resolve(root)).TrimEnd('\\', '/');
+        var fullPath = AiDevHelpers.Common.WorkspacePathGuard.RealPath(Resolve(path));
         if (string.Equals(fullPath.TrimEnd('\\', '/'), fullRoot, StringComparison.OrdinalIgnoreCase))
         {
             return true;

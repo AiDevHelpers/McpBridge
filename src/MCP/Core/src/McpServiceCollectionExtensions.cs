@@ -342,7 +342,7 @@ public static class McpServiceCollectionExtensions
                     var raisedToHigh = !ToolClassification.RequiresApproval(toolName) && SourceControlTools.ConfirmNeedsHigh(toolName, argumentsJson);
                     if (ToolClassification.RequiresApproval(toolName) || raisedToHigh || ApprovalScope.GateAsks(toolName, argumentsJson, ourRoots, claudeRoots, claudeAllowed))
                     {
-                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(argumentsJson, ourRoots, claudeRoots);
+                        var askingForClaude = !ToolClassification.RequiresApproval(toolName) && !raisedToHigh && ApprovalScope.NeedsClaudeFolders(toolName, argumentsJson, ourRoots, claudeRoots);
                         if (!await ApprovalGate.ApproveTimedAsync(approvalChannel, toolName!, argumentsJson, () => DateTime.UtcNow, ct, level: raisedToHigh ? DangerLevel.High : null, plannedCommand: SourceControlTools.ConfirmCommand(toolName, argumentsJson), subject: AiDevHelpers.MCP.Core.Tools.ExtensionTools.ApprovalSubjectFor(toolName, argumentsJson)).ConfigureAwait(false))
                         {
                             return new ModelContextProtocol.Protocol.CallToolResult
@@ -378,7 +378,13 @@ public static class McpServiceCollectionExtensions
                     var format = AgentFormatting.FormatFor(registry, caller);
                     result.Content = result.Content
                         .Select(block => block is ModelContextProtocol.Protocol.TextContentBlock text
-                            ? new ModelContextProtocol.Protocol.TextContentBlock { Text = AgentFormatting.Fit(text.Text, format) }
+                            ? new ModelContextProtocol.Protocol.TextContentBlock
+                            {
+                                // file_read is JSON: its lines are dropped to fit, so the reply stays valid JSON.
+                                Text = toolName == "file_read"
+                                    ? AiDevHelpers.MCP.Core.Services.FileReadReplyFit.Fit(text.Text, format.ContextTokenBudget)
+                                    : AgentFormatting.Fit(text.Text, format),
+                            }
                             : block)
                         .ToList();
                 }

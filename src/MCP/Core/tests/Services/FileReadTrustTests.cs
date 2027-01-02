@@ -90,6 +90,41 @@ public sealed class FileReadTrustTests
     }
 
     [Fact]
+    public void A_junction_inside_our_root_that_points_outside_asks()
+    {
+        var work = Path.Combine(Path.GetTempPath(), "junction-" + Guid.NewGuid().ToString("N"));
+        var ours = Path.Combine(work, "ours");
+        var outside = Path.Combine(work, "outside");
+        Directory.CreateDirectory(ours);
+        Directory.CreateDirectory(outside);
+        var junction = Path.Combine(ours, "link");
+        try
+        {
+            var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", $"/c mklink /J \"{junction}\" \"{outside}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            made!.WaitForExit();
+            if (made.ExitCode != 0)
+            {
+                return; // No junction rights here: nothing to check.
+            }
+
+            Assert.True(ApprovalScope.GateAsks("file_read", Json(new { root = junction, filePath = "x.txt" }), [ours], [], false));
+        }
+        finally
+        {
+            if (Directory.Exists(junction))
+            {
+                Directory.Delete(junction);
+            }
+
+            Directory.Delete(work, true);
+        }
+    }
+
+    [Fact]
     public void file_read_with_no_root_is_refused()
     {
         var reply = new FileReadTools().FileRead("x.txt", root: null);

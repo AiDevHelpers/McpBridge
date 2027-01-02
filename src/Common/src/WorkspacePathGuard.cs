@@ -69,7 +69,8 @@ public static class WorkspacePathGuard
     }
 
     // Replaces every existing symbolic link or junction by its final target; missing segments are kept.
-    private static string RealPath(string fullPath)
+    /// <summary>The path with every existing symbolic link or junction replaced by its final target; missing segments are kept.</summary>
+    public static string RealPath(string fullPath)
     {
         var pathRoot = Path.GetPathRoot(fullPath);
         if (string.IsNullOrEmpty(pathRoot))
