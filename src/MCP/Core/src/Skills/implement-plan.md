@@ -9,6 +9,7 @@ Work to the end without stopping for routine steps. Stop only when the user must
 
 ## 1. Start
 - Check the plan with `mcp__AiDevHelpers__plan` `action: read`. It must be approved. If it is not, use the `make-plan` skill first.
+- Locate the work yourself before anything else: the plan's repo and worktree (`git worktree list`), the branch it names (local, then `git fetch` and remote), and the plan's own docs. Never ask the user where a unit, branch or repo lives. Keep searching until it is found; only when it truly is not anywhere the plan points, report that in one line as a blocker.
 - Concurrency review before any unit starts. For the whole plan, check:
   - the files each unit touches, and whether another unit or another chat's worktree (`git worktree list`, open branches) changes the same files;
   - shared state the units write: logs, policy files, the plan's own docs, submodule pointers, build output folders;
