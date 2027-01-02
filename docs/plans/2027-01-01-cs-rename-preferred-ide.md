@@ -19,6 +19,8 @@ Review: model=sonnet prompt=51c337019af2
 
 ### Unit 2: findSymbol in both IDE bridges
 Status: pending
+Review: model=sonnet prompt=ce1d0f632d72
+[high] findSymbol's text hash is compared with the caller's sha256; a BOM, non-UTF-8 encoding, or an unsaved VS buffer makes them differ -- define the hash over file bytes (or one exact decoding) and test BOM, UTF-16 and CRLF files. [medium] VS refresh is left as "state how" -- decide now (refuse or wait when workspace text differs from disk), with a bounded wait. [medium] "rename, external edit, rename keeps setCurrent consistent" needs unit 4's rename path -- test today's renameSymbol here or move it to unit 4. [medium] Missing tests: older bridge without findSymbol refuses clearly; findSymbol timeout; reload failure (broken csproj) refuses instead of using the cache; findSymbol on a deleted file. [medium] "Every planned file is checked, the planned-file check governs" is ambiguous and no plan exists in this unit -- say which path list is compared with dirtyDocuments, how paths normalize (case, links), and test case-differing and linked paths. [low] No real-IDE check listed -- add an install from wip and one findSymbol run in VS and VS Code.
 
 - [ ] Put the lookup in the shared Engines project. Register it in RoslynHelper.Shared and in the VS IdeActions.cs dispatch (external/IdeHelpers), off the UI thread in TryInvokeAsync, with tests for each.
 - [ ] Route: IdeInstanceRouter.CallAsync sends RoslynRouting.Actions to the helper when ide=VsCode. Add findSymbol to RoslynRouting.Actions, ROSLYN_ACTIONS and conformance/roslyn-actions.json, with its roslynClient test. Test the IdeInstanceRouter path. Add the docs/ide-bridge.md entry here.
