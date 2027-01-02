@@ -1,9 +1,11 @@
-// Stop hook: while a plan is being worked, reject a turn that ends by asking whether to continue.
+// Stop hook: while a plan is being worked, reject a turn that ends by asking whether to continue,
+// or by listing the work still left.
 const fs = require('fs');
 
 const ASK = /\b(?:(?:should|shall) (?:i|we)|(?:do you )?want me to|would you like me to)\s+(?:now\s+)?(?:continue|start|proceed|move on|go ahead|keep going|carry on|resume|finish|run\b[^.?!]*\breview)\b[^?\n]*\?/i;
 // Questions about outward-facing or destructive steps must still reach the user.
 const EXEMPT = /\b(push|merge|delete|remove|drop|release|publish|deploy|force|overwrite|reset|production|send)\w*/i;
+const LEFT = /\b(?:still (?:in progress|open|pending|left)|left in it|left to do|remaining work|nothing is committed|not yet (?:committed|started|implemented)|is not (?:implemented|started|done))\b/i;
 const PLAN_USE = /"name":"mcp__AiDevHelpers__plan"|"skill":"implement-plan"/;
 
 function lastText(transcript) {
@@ -21,11 +23,12 @@ function lastText(transcript) {
 function decide(input, transcript) {
   if (input.stop_hook_active || !PLAN_USE.test(transcript)) return null;
   const text = input.last_assistant_message ?? lastText(transcript);
-  const match = ASK.exec(text);
-  if (!match || EXEMPT.test(match[0])) return null;
+  const ask = ASK.exec(text);
+  const match = ask && !EXEMPT.test(ask[0]) ? ask : LEFT.exec(text);
+  if (!match) return null;
   return {
     decision: 'block',
-    reason: `Do not end the turn by asking "${match[0]}". The approved plan is the answer: do that step now with tool calls. ` +
+    reason: `Do not end the turn on "${match[0]}". The approved plan is the answer: do the work that is left now, with tool calls. ` +
       'Stop only for a decision the user alone can make, or a denied or failing call, and say which.',
   };
 }

@@ -62,7 +62,15 @@ public sealed partial class ClaudeCodeHookInstaller
     {
         var hooksDir = Path.Combine(_claudeHome, "hooks");
         var marker = Path.Combine(hooksDir, MarkerFile);
-        if (File.Exists(marker) || !_nodeAvailable())
+        var hookPath = Path.Combine(hooksDir, HookFile);
+        if (File.Exists(marker))
+        {
+            // Installed before: only a newer hook is written. A hook the user removed is not registered again.
+            WriteHook(hookPath);
+            return;
+        }
+
+        if (!_nodeAvailable())
         {
             return;
         }
@@ -74,14 +82,7 @@ public sealed partial class ClaudeCodeHookInstaller
         var settings = exists ? JsonNode.Parse(File.ReadAllText(settingsPath))!.AsObject() : [];
 
         Directory.CreateDirectory(hooksDir);
-        var hookPath = Path.Combine(hooksDir, HookFile);
-        if (!File.Exists(hookPath))
-        {
-            using var source = typeof(ClaudeCodeHookInstaller).Assembly.GetManifestResourceStream("hooks/" + HookFile)
-                ?? throw new InvalidOperationException(HookFile);
-            using var target = File.Create(hookPath);
-            source.CopyTo(target);
-        }
+        WriteHook(hookPath);
 
         var hooks = settings["hooks"] ??= new JsonObject();
         var stop = (hooks["Stop"] ??= new JsonArray()).AsArray();
@@ -104,6 +105,14 @@ public sealed partial class ClaudeCodeHookInstaller
         }
 
         File.WriteAllText(marker, string.Empty);
+    }
+
+    private static void WriteHook(string hookPath)
+    {
+        using var source = typeof(ClaudeCodeHookInstaller).Assembly.GetManifestResourceStream("hooks/" + HookFile)
+            ?? throw new InvalidOperationException(HookFile);
+        using var target = File.Create(hookPath);
+        source.CopyTo(target);
     }
 
     private static bool NodeOnPath()

@@ -25,6 +25,14 @@ for (const ok of [
 assert.strictEqual(run('Should I continue?', { stop_hook_active: true }), null, 'blocks once only');
 assert.strictEqual(run('Should I continue?', {}, ''), null, 'ignores sessions with no plan');
 
+for (const left of [
+  'Unit 2 is still in progress. Left in it: the VS Code helper and the lite gate. Nothing is committed yet.',
+  'Unit 1 is not implemented.',
+  'The routing tests are still open.',
+]) assert.strictEqual(run(left)?.decision, 'block', left);
+assert.strictEqual(run('All units are done and pushed.'), null);
+assert.strictEqual(run('Unit 2 is still in progress.', { stop_hook_active: true }), null);
+
 // End to end, reading the last message from the transcript.
 const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'stop-hook-'));
 const file = path.join(dir, 'stop-hook-transcript.jsonl');

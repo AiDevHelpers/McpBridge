@@ -60,6 +60,19 @@ public sealed class ClaudeCodeHookInstallerTests : IDisposable
     }
 
     [Fact]
+    public void AnOlderHookFile_IsUpdated_WithoutReRegistering()
+    {
+        Installer().EnsureInstalled("claude-code");
+        File.WriteAllText(HookPath, "// old");
+        File.WriteAllText(SettingsPath, "{}");
+
+        Installer().EnsureInstalled("claude-code");
+
+        Assert.Contains("stop_hook_active", File.ReadAllText(HookPath));
+        Assert.Equal("{}", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
     public void AnAlreadyRegisteredHook_IsNotAddedTwice()
     {
         Directory.CreateDirectory(_home);

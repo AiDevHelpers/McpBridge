@@ -3,7 +3,8 @@
 ## Claude Code stop hook (unreleased)
 
 - On the first call from Claude Code, the HTTP server installs `no-continue-question.js` into `~/.claude/hooks` and registers it as a Stop hook in `~/.claude/settings.json` (a `.bak` copy is kept). It needs `node` on the server's PATH. It rejects a turn that ends by asking whether to continue a plan.
-- It installs once: removing it later is kept. `node scripts/install-hooks.js remove` removes it.
+- It also rejects a turn that ends on a list of work still left.
+- It installs once: removing it later is kept. A newer server updates the hook file. `node scripts/install-hooks.js remove` removes it.
 
 ## Diagnostics logs and installer plugins (unreleased)
 
